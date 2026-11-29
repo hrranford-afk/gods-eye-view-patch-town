@@ -59,8 +59,8 @@ canvas { display: block; position: fixed; inset: 0; width: 100%; height: 100%; }
 .toast { font-family: var(--display); font-size: 14px; color: var(--paper); text-shadow: 0 2px 0 var(--ink); min-height: 18px; text-align: center; }
 
 .controls {
-  position: fixed; right: 0; bottom: 0; z-index: 3; display: grid; justify-items: end; gap: 10px;
-  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  position: fixed; right: 0; bottom: 0; z-index: 3; display: flex; flex-direction: column; align-items: flex-end; gap: 12px; box-sizing: border-box; max-width: 100vw;
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); padding-right: max(12px, env(safe-area-inset-right, 0px)); padding-left: max(12px, env(safe-area-inset-left, 0px));
 }
 .row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; justify-content: flex-end; }
 button {
@@ -71,18 +71,73 @@ button {
 button small { font-size: 12px; color: var(--gold); font-weight: 700; }
 button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 button[disabled] { opacity: 0.4; }
-button.dtype { min-width: 56px; padding-left: 8px; padding-right: 8px; }
-button.dtype span { font-size: 18px; line-height: 1; }
-button.dtype small { font-size: 18px; }
-button.fire { width: 104px; height: 104px; border-radius: 50%; font: 20px var(--display); background: rgba(239, 65, 54, 0.75); border-color: var(--paper); }
-button.fire.on { background: var(--red); transform: scale(0.96); }
 
-.garage {
-  position: fixed; left: 50%; transform: translateX(-50%); z-index: 3; bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
-  display: flex; gap: 8px; padding: 8px; border-radius: 18px; background: var(--glass); max-width: calc(100vw - 300px); overflow-x: auto;
+/* ===== The arcade control panel: BUILD, ARMY and BOOST plates of chunky buttons, and the big red FIRE button ===== */
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
+.ic { width: 42px; height: 42px; flex: none; display: block; overflow: visible; }
+.dock { display: flex; align-items: flex-end; justify-content: flex-end; gap: 12px; max-width: 100%; }
+.groups { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: flex-end; gap: 18px 10px; min-width: 0; }
+.plate { --pc: #3b6fd4; position: relative; box-sizing: border-box; padding: 16px 8px 4px; border-radius: 18px; background: rgba(28, 23, 18, 0.7); border: 3px solid var(--pc); box-shadow: 0 4px 0 rgba(28, 23, 18, 0.55); }
+.plate.pArmy { --pc: #2f9e5a; } .plate.pBoost { --pc: #e08a1e; }
+.plateTag { position: absolute; left: 10px; top: -13px; margin: 0; font: 12px/1 var(--display); letter-spacing: 0.06em; color: #fff; background: var(--pc); padding: 4px 9px 3px; border-radius: 9px; border: 2px solid var(--ink); text-shadow: 0 1px 0 var(--ink); white-space: nowrap; }
+.plateTag i { font: 700 11px var(--body); font-style: normal; letter-spacing: 0; opacity: 0.9; margin-left: 4px; text-transform: none; }
+.pb { display: flex; gap: 14px 8px; flex-wrap: wrap; justify-content: flex-end; align-items: flex-end; padding-bottom: 8px; }
+.ab {
+  --c: #8a96a8; position: relative; box-sizing: border-box; width: 64px; min-width: 64px; height: 74px; min-height: 48px; padding: 5px 1px 4px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 0;
+  color: var(--ink); font: 800 12px/1 var(--body); letter-spacing: 0.02em; text-transform: uppercase; text-align: center; white-space: nowrap;
+  background: linear-gradient(180deg, #fffdf4 0%, #ffebc4 100%); border: 4px solid var(--c); border-radius: 18px;
+  box-shadow: 0 0 0 2px var(--ink), 0 6px 0 2px var(--ink), 0 10px 8px rgba(0, 0, 0, 0.35), inset 0 3px 0 rgba(255, 255, 255, 0.9);
+  transition: transform 0.06s, box-shadow 0.06s, filter 0.15s, opacity 0.15s;
 }
-.garage button { min-width: 74px; }
-.garage button.cur { border-color: var(--blue); background: rgba(47, 125, 246, 0.55); }
+.ab .w { display: block; max-width: 100%; overflow: hidden; text-overflow: clip; }
+.ab .cost { position: absolute; top: -12px; right: -10px; min-width: 26px; height: 26px; box-sizing: border-box; padding: 0 5px; border-radius: 13px; background: #ffd23d; color: var(--ink); border: 3px solid var(--ink); font: 800 13px/20px var(--body); letter-spacing: 0; text-align: center; font-variant-numeric: tabular-nums; }
+.ab.press, .ab:active { transform: translateY(6px); box-shadow: 0 0 0 2px var(--ink), 0 0 0 2px var(--ink), inset 0 3px 0 rgba(0, 0, 0, 0.14); }
+.ab.poor { filter: saturate(0.3) brightness(0.86); } .ab.poor .cost { background: #ff8a80; }
+.ab.cool { filter: grayscale(1) brightness(0.78); opacity: 0.62; } .ab.cool .cost { background: #cfcfcf; }
+.ab.sel { box-shadow: 0 0 0 2px var(--ink), 0 6px 0 2px var(--ink), 0 0 0 7px #fff8ec, 0 0 22px 8px var(--c); }
+.ab.pop { animation: abPop 0.38s ease-out; } .ab.pulse { animation: abPulse 1s ease-out 1; }
+.ab.shake { animation: abShake 0.3s; }
+.ab.wide { width: 94px; min-width: 94px; }
+.ab.typeSw { width: 50px; min-width: 50px; padding: 4px 0; }
+.ab.typeSw .ic { width: 28px; height: 28px; } .ab.typeSw svg.chev { width: 22px; height: 12px; stroke: var(--ink); stroke-width: 5; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.ab .need { position: absolute; left: 50%; bottom: calc(100% + 10px); transform: translateX(-50%); z-index: 6; pointer-events: none; background: #ff5a4a; color: #fff; border: 3px solid var(--ink); border-radius: 12px; padding: 4px 8px; font: 800 13px/1 var(--body); text-transform: none; white-space: nowrap; animation: abNeed 1.5s ease-out forwards; }
+@keyframes abPop { 0% { transform: scale(1); } 35% { transform: scale(1.2) rotate(-3deg); } 100% { transform: scale(1); } }
+@keyframes abPulse { 0% { box-shadow: 0 0 0 2px var(--ink), 0 6px 0 2px var(--ink), 0 0 0 0 var(--c); transform: scale(1); } 30% { transform: scale(1.14); } 100% { box-shadow: 0 0 0 2px var(--ink), 0 6px 0 2px var(--ink), 0 0 0 22px rgba(255, 248, 236, 0); transform: scale(1); } }
+@keyframes abShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+@keyframes abNeed { 0% { opacity: 0; transform: translate(-50%, 8px); } 12%, 75% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, -6px); } }
+.fireCol { display: grid; justify-items: end; gap: 12px; }
+.fireTop { display: flex; gap: 12px; align-items: flex-end; }
+button.help { width: 50px; height: 50px; min-width: 0; min-height: 0; padding: 0; border-radius: 50%; display: grid; place-items: center; font: 26px/1 var(--display); color: var(--ink); background: linear-gradient(180deg, #fffdf4, #ffebc4); border: 4px solid #ffc23d; box-shadow: 0 0 0 2px var(--ink), 0 5px 0 2px var(--ink); margin-bottom: 6px; }
+button.help.sel { background: #ffc23d; box-shadow: 0 0 0 2px var(--ink), 0 5px 0 2px var(--ink), 0 0 18px 6px #ffc23d; }
+button.help:active { transform: translateY(5px); box-shadow: 0 0 0 2px var(--ink); }
+.controls.helping .ab[data-tool], .controls.helping button.fire { outline: 3px dashed #ffc23d; outline-offset: 4px; }
+button.fire {
+  width: 112px; height: 112px; min-width: 0; min-height: 0; padding: 0; border-radius: 50%; display: block; font: 24px/1 var(--display); color: #fff; text-shadow: 0 3px 0 #7d140d; letter-spacing: 0.04em;
+  background: radial-gradient(circle at 35% 26%, #ff9d8e 0%, #ef4136 42%, #b3231a 100%); border: 6px solid #8f1b14; margin: 0 4px 10px 0;
+  box-shadow: 0 0 0 3px var(--ink), 0 9px 0 3px var(--ink), 0 14px 12px rgba(0, 0, 0, 0.4), inset 0 5px 0 rgba(255, 255, 255, 0.45); transition: transform 0.06s, box-shadow 0.06s;
+}
+button.fire.on { transform: translateY(8px); box-shadow: 0 0 0 3px var(--ink), 0 1px 0 3px var(--ink), inset 0 5px 0 rgba(0, 0, 0, 0.18); background: radial-gradient(circle at 35% 26%, #ff7d6c 0%, #d9362c 48%, #a21c13 100%); }
+.tip { position: fixed; z-index: 4; right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(var(--dockH, 190px) + 18px); max-width: min(430px, calc(100vw - 24px)); box-sizing: border-box; display: flex; gap: 10px; align-items: center; padding: 8px 14px 8px 8px; border-radius: 18px; background: #fff8ec; color: var(--ink); border: 4px solid var(--c, #ffc23d); box-shadow: 0 0 0 2px var(--ink), 0 6px 0 2px var(--ink); font: 700 17px/1.25 var(--body); pointer-events: none; animation: tipIn 0.2s ease-out; }
+.tip .ic { width: 44px; height: 44px; } .tip b { display: block; font: 15px var(--display); letter-spacing: 0.03em; }
+@keyframes tipIn { from { opacity: 0; transform: translateY(8px); } }
+.picker { position: fixed; z-index: 5; display: flex; gap: 10px; padding: 14px 10px 6px; border-radius: 20px; background: rgba(28, 23, 18, 0.9); border: 4px solid #2f9e5a; box-shadow: 0 0 0 2px var(--ink), 0 8px 18px rgba(0, 0, 0, 0.5); max-width: calc(100vw - 16px); box-sizing: border-box; flex-wrap: wrap; justify-content: center; }
+.picker .pTag { position: absolute; left: 12px; top: -14px; font: 12px/1 var(--display); background: #2f9e5a; color: #fff; padding: 4px 9px 3px; border-radius: 9px; border: 2px solid var(--ink); }
+.picker .ab { width: 78px; height: 92px; margin-bottom: 8px; font-size: 13px; } .picker .ab .ic { width: 46px; height: 46px; }
+.garage { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 8px 10px; border-radius: 18px; background: rgba(28, 23, 18, 0.7); border: 3px solid #c9a24a; max-width: 100%; box-sizing: border-box; }
+.garage button { min-width: 78px; min-height: 52px; padding: 6px 8px; font: 800 13px/1.1 var(--body); text-transform: uppercase; color: var(--ink); background: linear-gradient(180deg, #fffdf4, #ffebc4); border: 3px solid #8a96a8; border-radius: 14px; box-shadow: 0 0 0 2px var(--ink), 0 4px 0 2px var(--ink); margin-bottom: 4px; }
+.garage button small { color: #6b5a3f; font-size: 11px; text-transform: none; }
+.garage button:active { transform: translateY(4px); box-shadow: 0 0 0 2px var(--ink); }
+.garage button.cur { border-color: var(--blue); background: linear-gradient(180deg, #e4efff, #b9d3ff); }
+@media (max-height: 520px), (max-width: 560px) {
+  .ab { width: 56px; min-width: 56px; height: 62px; padding-top: 3px; font-size: 10.5px; border-width: 3px; border-radius: 15px; }
+  .ab .ic { width: 33px; height: 33px; } .ab.wide { width: 84px; min-width: 84px; } .ab.typeSw { width: 48px; min-width: 48px; }
+  .ab .cost { top: -11px; right: -9px; min-width: 24px; height: 24px; font-size: 12px; line-height: 18px; }
+  .plate { padding: 15px 6px 2px; } .pb { gap: 13px 6px; padding-bottom: 7px; } .groups { gap: 16px 8px; } .dock { gap: 8px; }
+  button.fire { width: 88px; height: 88px; font-size: 20px; border-width: 5px; } button.help { width: 48px; height: 48px; }
+  .controls { gap: 8px; } .garage { padding: 4px 6px; gap: 6px; } .garage button { min-height: 48px; min-width: 70px; }
+  .tip { font-size: 15px; } .tip .ic { width: 36px; height: 36px; }
+}
+@media (prefers-reduced-motion: reduce) { .ab.pulse, .ab.pop, .ab.shake { animation: none; } }
 
 .stick { position: fixed; z-index: 3; width: 130px; height: 130px; margin: -65px 0 0 -65px; border-radius: 50%; border: 3px solid rgba(255, 248, 236, 0.45); background: rgba(28, 23, 18, 0.25); pointer-events: none; }
 .stick i { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: rgba(255, 248, 236, 0.75); }
@@ -115,16 +170,17 @@ button.fire.on { background: var(--red); transform: scale(0.96); }
 .raceHud .line { font: 15px var(--display); color: var(--gold); text-shadow: 0 2px 0 var(--ink); text-align: center; text-wrap: balance; }
 .raceHud button { pointer-events: auto; min-height: 40px; padding: 6px 14px; font-size: 14px; }
 body.racing .res, body.racing .pips { display: none; }
-body.racing .controls .row:not(.raceRow) { display: none; }
+body.racing .controls .row:not(.raceRow), body.racing .controls .groups, body.racing .controls .fireCol { display: none; }
 button.drop { width: 104px; height: 104px; border-radius: 50%; font: 20px var(--display); background: rgba(255, 194, 61, 0.78); border-color: var(--paper); color: var(--ink); }
 button.drop small { color: var(--ink); }
 button.drop[disabled] { opacity: 0.45; }
 .gateArrow { position: fixed; z-index: 3; width: 0; height: 0; border-left: 14px solid transparent; border-right: 14px solid transparent; border-bottom: 26px solid #ffc23d; filter: drop-shadow(0 2px 0 #1c1712); pointer-events: none; }
 /* Loadout Race: the tool slots, the intro card, the loadout card; buttons you did not win are hidden (.off) */
-button.off, .row.off { display: none !important; }
+button.off, .row.off, .plate.off { display: none !important; }
 .slots { display: flex; gap: 6px; justify-content: center; align-items: center; min-height: 40px; }
 .slots i { font-style: normal; width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; font-size: 22px; background: var(--glass); border: 2px solid rgba(255, 248, 236, 0.4); }
-.slots i.full { border-color: var(--gold); background: rgba(255, 194, 61, 0.28); }
+.slots i.full { border-color: var(--gold); background: rgba(255, 248, 236, 0.85); } .slots i .ic { width: 30px; height: 30px; } .banner .ic { width: 44px; height: 44px; display: inline-block; vertical-align: middle; } .ico { display: inline-grid; }
+.ab[data-clips] .cost { background: #dfe3ea; }
 .slots i.new { animation: pop 0.5s ease-out; }
 .slots .lost { font: 13px var(--display); color: #ff8a80; text-shadow: 0 2px 0 var(--ink); margin-left: 6px; animation: fade 3.2s forwards; }
 @keyframes pop { 0% { transform: scale(1.6); } 100% { transform: scale(1); } }
@@ -138,19 +194,19 @@ button.mode.sel span { opacity: 1; }
 button.mode[aria-disabled="true"] { opacity: 0.4; cursor: default; }
 .chips { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; max-width: 640px; }
 .chips span { display: grid; justify-items: center; gap: 2px; width: 84px; padding: 6px 4px; border-radius: 12px; background: var(--glass); font: 700 12px var(--body); }
-.chips span em { font-style: normal; font-size: 28px; }
+.chips span em { font-style: normal; font-size: 28px; } .chips span em .ic { width: 38px; height: 38px; }
 .card.wide { max-width: 760px; }
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; width: min(740px, 94vw); }
 .tile { display: flex; gap: 12px; align-items: center; text-align: left; padding: 8px 12px; border-radius: 16px; background: var(--glass); border: 3px solid rgba(255, 248, 236, 0.3); min-height: 62px; }
 .tile.won { border-color: var(--blue); }
 .tile.free { border-color: var(--gold); background: rgba(255, 194, 61, 0.25); }
-.tile em { font-style: normal; font-size: 38px; width: 50px; text-align: center; flex: none; }
+.tile em { font-style: normal; font-size: 38px; width: 50px; text-align: center; flex: none; } .tile em .ic { width: 46px; height: 46px; }
 .tile b { font: 17px var(--display); display: block; }
 .tile b u { text-decoration: none; font: 11px var(--display); color: var(--gold); margin-left: 6px; letter-spacing: 0.06em; }
 .tile span { font-size: 15px; line-height: 1.25; display: block; }
 .card .foe { font-size: 15px; opacity: 0.9; max-width: 60ch; }
 @media (max-width: 700px) { .tiles { grid-template-columns: 1fr; } }
-@media (max-width: 700px) { .garage { max-width: calc(100vw - 32px); bottom: calc(env(safe-area-inset-bottom, 0px) + 140px); } .card h1 { font-size: 34px; } }
+@media (max-width: 700px) { .card h1 { font-size: 34px; } }
 @media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
 </style>
 
@@ -169,39 +225,73 @@ button.mode[aria-disabled="true"] { opacity: 0.4; cursor: default; }
 <div class="bossbar" id="bossbar" hidden><b id="bossName">THE STAPLER</b><div class="bar"><i id="bossHp"></i></div></div>
 <div class="hint" id="hint">Drag on the left to drive</div>
 <div class="stick" id="stick" hidden><i id="knob"></i></div>
-<div class="garage" id="garage" hidden></div>
-<div class="controls">
+<svg class="sprite" width="0" height="0" aria-hidden="true" focusable="false"><defs>
+<symbol id="i-gun" viewBox="0 0 48 48"><g stroke="#1c1712" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path style="fill:#5b5148;" d="M7 42h30l-4-9H11z"/><rect style="fill:#5b5148;" x="24" y="15" width="21" height="8" rx="3"/><circle style="fill:var(--c,#8a96a8);" cx="20" cy="26" r="12"/><path style="fill:none;stroke:#fff8ec;" d="M13 25a8 8 0 0 1 5-8"/></g></symbol>
+<symbol id="i-rocket" viewBox="0 0 48 48"><g stroke="#1c1712" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path style="fill:var(--c,#8a96a8);" d="M24 3c6 4 8 11 8 19v13H16V22c0-8 2-15 8-19z"/><circle style="fill:#fff8ec;" cx="24" cy="16" r="4.5"/><path style="fill:#5b5148;" d="M16 26l-7 10h7zM32 26l7 10h-7z"/><path style="fill:#5b5148;" d="M9 44l3-8h24l3 8z"/><path style="fill:#ffd23d;" d="M20 36h8l-4 8z"/></g></symbol>
+<symbol id="i-truck" viewBox="0 0 48 48"><g stroke="#1c1712" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><circle style="fill:#ffd23d;" cx="9" cy="14" r="4"/><circle style="fill:#ffd23d;" cx="16" cy="11" r="4.5"/><circle style="fill:#ffd23d;" cx="23" cy="14" r="4"/><rect style="fill:var(--c,#8a96a8);" x="3" y="16" width="25" height="18" rx="2"/><path style="fill:var(--c,#8a96a8);" d="M28 21h9l8 8v5H28z"/><path style="fill:#fff8ec;" d="M31 24h5l4 5h-9z"/><circle style="fill:#5b5148;" cx="13" cy="36" r="5.5"/><circle style="fill:#5b5148;" cx="36" cy="36" r="5.5"/><circle style="fill:#c9ced6;stroke:none;" cx="13" cy="36" r="2"/><circle style="fill:#c9ced6;stroke:none;" cx="36" cy="36" r="2"/></g></symbol>
+<symbol id="i-digger" viewBox="0 0 48 48"><g stroke="#1c1712" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><rect style="fill:#5b5148;" x="4" y="35" width="30" height="9" rx="4.5"/><path style="fill:var(--c,#8a96a8);" d="M7 35V24c0-2 1-4 3-4h12l5 6v9z"/><path style="fill:#fff8ec;" d="M12 24h8l3 4h-11z"/><path style="fill:var(--c,#8a96a8);" d="M24 25L33 8l6 3-8 17z"/><path style="fill:#5b5148;" d="M35 9l9 3-2 9-8-2z"/></g></symbol>
+<symbol id="i-drones" viewBox="0 0 48 48"><g stroke="#1c1712" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path style="fill:none;" d="M14 19L9 12M34 19l5-7M14 29l-5 7M34 29l5 7"/><ellipse style="fill:#c9ced6;" cx="7" cy="10" rx="6" ry="2.5"/><ellipse style="fill:#c9ced6;" cx="41" cy="10" rx="6" ry="2.5"/><ellipse style="fill:#c9ced6;" cx="7" cy="38" rx="6" ry="2.5"/><ellipse style="fill:#c9ced6;" cx="41" cy="38" rx="6" ry="2.5"/><rect style="fill:#5b5148;" x="22" y="30" width="4" height="12" rx="1.5"/><rect style="fill:var(--c,#8a96a8);" x="12" y="15" width="24" height="17" rx="7"/><circle style="fill:#fff8ec;" cx="24" cy="23" r="4.5"/></g></symbol>
+<symbol id="i-dr_shield" viewBox="0 0 48 48"><g stroke="#1c1712" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><ellipse style="fill:#c9ced6;" cx="24" cy="5" rx="11" ry="2.5"/><path style="fill:none;" d="M24 7v5"/><path style="fill:var(--c,#8a96a8);" d="M24 11l15 5v10c0 8-6 13-15 17-9-4-15-9-15-17V16z"/><path style="fill:#fff8ec;" d="M24 18l8 3v6c0 4-3 7-8 9-5-2-8-5-8-9v-6z"/></g></symbol>
+<symbol id="i-dr_repair" viewBox="0 0 48 48"><g stroke="#1c1712" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><ellipse style="fill:#c9ced6;" cx="9" cy="7" rx="7" ry="2.5"/><ellipse style="fill:#c9ced6;" cx="39" cy="7" rx="7" ry="2.5"/><path style="fill:none;" d="M12 14L9 9M36 14l3-5"/><rect style="fill:#fff8ec;" x="8" y="13" width="32" height="30" rx="9"/><path style="fill:var(--c,#8a96a8);" d="M21 19h6v7h7v6h-7v7h-6v-7h-7v-6h7z"/></g></symbol>
+<symbol id="i-dr_scout" viewBox="0 0 48 48"><g stroke="#1c1712" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><ellipse style="fill:#c9ced6;" cx="22" cy="6" rx="10" ry="2.5"/><path style="fill:none;" d="M22 8v13"/><path style="fill:var(--c,#8a96a8);" d="M3 17l42 12L3 41l8-12z"/><circle style="fill:#fff8ec;" cx="26" cy="29" r="8.5"/><circle style="fill:#5fe3f0;" cx="28" cy="29" r="5"/><circle style="fill:#1c1712;stroke:none;" cx="29" cy="29" r="2.2"/></g></symbol>
+<symbol id="i-dr_bomber" viewBox="0 0 48 48"><g stroke="#1c1712" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><ellipse style="fill:#c9ced6;" cx="24" cy="5" rx="13" ry="2.5"/><path style="fill:none;" d="M24 7v5"/><rect style="fill:var(--c,#8a96a8);" x="8" y="12" width="32" height="9" rx="4"/><circle style="fill:#5b5148;" cx="24" cy="33" r="10.5"/><path style="fill:none;" d="M31 25q5-5 9-3"/><path style="fill:#ffd23d;" d="M40 15l2 5 5 1-4 3 1 5-5-3-5 2 2-5-3-4 5 0z"/><path style="fill:none;stroke:#fff8ec;" d="M18 30a6 6 0 0 1 3-4"/></g></symbol>
+<symbol id="i-upgrade" viewBox="0 0 48 48"><g stroke="#1c1712" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><rect style="fill:var(--c,#8a96a8);" x="17" y="30" width="14" height="14" rx="2"/><path style="fill:var(--c,#8a96a8);" d="M24 15l17 17H7z"/><path style="fill:var(--c,#8a96a8);" d="M24 3l17 17H7z"/></g></symbol>
+<symbol id="i-domino" viewBox="0 0 48 48"><g stroke="#1c1712" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><rect style="fill:var(--c,#8a96a8);" x="4" y="9" width="14" height="33" rx="3"/><circle style="fill:#fff8ec;stroke:none;" cx="11" cy="17" r="2.6"/><circle style="fill:#fff8ec;stroke:none;" cx="11" cy="34" r="2.6"/><g transform="rotate(26 26 42)"><rect style="fill:var(--c,#8a96a8);" x="19" y="9" width="14" height="33" rx="3"/><circle style="fill:#fff8ec;stroke:none;" cx="26" cy="17" r="2.6"/><circle style="fill:#fff8ec;stroke:none;" cx="26" cy="25" r="2.6"/><circle style="fill:#fff8ec;stroke:none;" cx="26" cy="33" r="2.6"/></g><path style="fill:none;" d="M2 45h44"/></g></symbol>
+<symbol id="i-trojan" viewBox="0 0 48 48"><g stroke="#1c1712" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path style="fill:none;" d="M8 22L3 29"/><rect style="fill:var(--c,#8a96a8);" x="8" y="20" width="25" height="11" rx="4"/><path style="fill:var(--c,#8a96a8);" d="M28 22l4-13 9 3-2 15z"/><path style="fill:var(--c,#8a96a8);" d="M32 9l11 4v6l-10-1z"/><path style="fill:#5b5148;" d="M33 9l-1-6 5 4z"/><circle style="fill:#1c1712;stroke:none;" cx="38" cy="14" r="1.8"/><rect style="fill:var(--c,#8a96a8);" x="11" y="31" width="5" height="9"/><rect style="fill:var(--c,#8a96a8);" x="25" y="31" width="5" height="9"/><circle style="fill:#5b5148;" cx="13.5" cy="42" r="3.6"/><circle style="fill:#5b5148;" cx="27.5" cy="42" r="3.6"/></g></symbol>
+<symbol id="i-staple" viewBox="0 0 48 48"><g stroke="#1c1712" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><rect style="fill:#5b5148;" x="3" y="33" width="42" height="9" rx="3"/><path style="fill:var(--c,#8a96a8);" d="M5 31V23c0-5 4-8 9-8h29v16z"/><circle style="fill:#5b5148;" cx="10" cy="23" r="3"/><path style="fill:none;" d="M18 22h20"/><path style="fill:none;stroke:#fff8ec;" d="M29 37v-2h9v2"/></g></symbol>
+<symbol id="i-magnet" viewBox="0 0 48 48"><g stroke="#1c1712" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path style="fill:var(--c,#8a96a8);" d="M8 6h12v17a4 4 0 0 0 8 0V6h12v17a16 16 0 0 1-32 0z"/><path style="fill:#fff8ec;" d="M8 6h12v9H8zM28 6h12v9H28z"/></g></symbol>
+<symbol id="i-catapult" viewBox="0 0 48 48"><g stroke="#1c1712" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path style="fill:#5b5148;" d="M8 38l7-13 7 13z"/><rect style="fill:#5b5148;" x="3" y="37" width="40" height="6" rx="3"/><path style="fill:var(--c,#8a96a8);" d="M12 38L30 9l5 3-16 29z"/><path style="fill:var(--c,#8a96a8);" d="M29 9l10-4 4 8-9 5z"/><rect style="fill:#fff8ec;" x="34" y="1" width="10" height="7" rx="2" transform="rotate(-18 39 4)"/><circle style="fill:#5b5148;" cx="10" cy="44" r="3"/><circle style="fill:#5b5148;" cx="37" cy="44" r="3"/></g></symbol>
+<symbol id="i-armour" viewBox="0 0 48 48"><g stroke="#1c1712" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><rect style="fill:var(--c,#8a96a8);" x="6" y="6" width="36" height="36" rx="8"/><circle style="fill:#c9ced6;" cx="13" cy="13" r="2.8"/><circle style="fill:#c9ced6;" cx="35" cy="13" r="2.8"/><circle style="fill:#c9ced6;" cx="13" cy="35" r="2.8"/><circle style="fill:#c9ced6;" cx="35" cy="35" r="2.8"/><path style="fill:none;stroke:#fff8ec;stroke-width:3.5;" d="M17 31L31 17M17 38l21-21"/></g></symbol>
+<symbol id="i-flare" viewBox="0 0 48 48"><g stroke="#1c1712" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path style="fill:var(--c,#8a96a8);" d="M24 2l5 14 14-5-8 12 11 7-14 2 3 14-11-9-11 9 3-14-14-2 11-7-8-12 14 5z"/><circle style="fill:#fff8ec;" cx="24" cy="24" r="6"/></g></symbol>
+<symbol id="i-laser" viewBox="0 0 48 48"><g stroke="#1c1712" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path style="fill:var(--c,#8a96a8);" d="M29 2L9 27h12l-4 19 22-27H26z"/><path style="fill:none;stroke-width:3.5;" d="M3 12l5 3M2 24h5M5 36l5-3"/></g></symbol>
+<symbol id="i-boat" viewBox="0 0 48 48"><g stroke="#1c1712" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path style="fill:none;stroke:#7ad3ff;" d="M3 45q5-4 10 0t10 0t10 0t10 0"/><path style="fill:var(--c,#8a96a8);" d="M4 28h40l-6 11H10z"/><rect style="fill:#fff8ec;" x="12" y="16" width="16" height="12" rx="2"/><rect style="fill:#5b5148;" x="28" y="19" width="17" height="5" rx="2"/><path style="fill:none;stroke-width:2.5;" d="M20 16V8h7l-2 3 2 3h-7"/></g></symbol>
+<symbol id="i-toaster" viewBox="0 0 48 48"><g stroke="#1c1712" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path style="fill:#fff8ec;" d="M10 17V9c0-4 3-5 5-5s5 1 5 5v8zM26 17V9c0-4 3-5 5-5s5 1 5 5v8z"/><rect style="fill:var(--c,#8a96a8);" x="4" y="15" width="38" height="25" rx="8"/><rect style="fill:#5b5148;" x="11" y="15" width="12" height="4" rx="2"/><rect style="fill:#5b5148;" x="27" y="15" width="12" height="4" rx="2"/><rect style="fill:#c9ced6;" x="39" y="24" width="7" height="9" rx="3"/><rect style="fill:#5b5148;" x="8" y="40" width="7" height="4" rx="1.5"/><rect style="fill:#5b5148;" x="31" y="40" width="7" height="4" rx="1.5"/></g></symbol>
+<symbol id="i-sq_tanks" viewBox="0 0 48 48"><g stroke="#1c1712" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><rect style="fill:#5b5148;" x="3" y="30" width="42" height="13" rx="6.5"/><path style="fill:var(--c,#8a96a8);" d="M8 30l3-9h22l4 9z"/><rect style="fill:var(--c,#8a96a8);" x="15" y="12" width="17" height="10" rx="3"/><rect style="fill:#5b5148;" x="30" y="14" width="16" height="5" rx="2"/><circle style="fill:#c9ced6;" cx="11" cy="36.5" r="2.5"/><circle style="fill:#c9ced6;" cx="24" cy="36.5" r="2.5"/><circle style="fill:#c9ced6;" cx="37" cy="36.5" r="2.5"/></g></symbol>
+<symbol id="i-sq_bombers" viewBox="0 0 48 48"><g stroke="#1c1712" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path style="fill:var(--c,#8a96a8);" d="M2 26l20-4 22 2c3 0 3 3 0 3L22 29z" transform="translate(0 -2)"/><path style="fill:var(--c,#8a96a8);" d="M20 22L12 4h6l12 18zM20 28L12 44h6l12-16z"/><path style="fill:var(--c,#8a96a8);" d="M4 22l-2-8 6 2 3 6z"/><circle style="fill:#fff8ec;" cx="38" cy="24" r="2.4"/></g></symbol>
+<symbol id="i-sq_raiders" viewBox="0 0 48 48"><g stroke="#1c1712" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path style="fill:none;stroke-width:3.5;" d="M2 18h9M4 26h8M2 34h9"/><path style="fill:var(--c,#8a96a8);" d="M13 32c0-4 2-6 6-7l5-7h10l4 7c4 1 6 3 6 7v3H13z"/><path style="fill:#fff8ec;" d="M26 20h6l3 5H24z"/><circle style="fill:#5b5148;" cx="21" cy="37" r="5.5"/><circle style="fill:#5b5148;" cx="39" cy="37" r="5.5"/></g></symbol>
+<symbol id="i-sq_foot" viewBox="0 0 48 48"><g stroke="#1c1712" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path style="fill:var(--c,#8a96a8);" d="M13 22h22v14a4 4 0 0 1-4 4H17a4 4 0 0 1-4-4z"/><circle style="fill:#fff8ec;" cx="24" cy="13" r="8"/><path style="fill:var(--c,#8a96a8);" d="M15 12a9 9 0 0 1 18 0z"/><path style="fill:#5b5148;" d="M14 41h8v4h-8zM26 41h8v4h-8z"/><circle style="fill:#1c1712;stroke:none;" cx="21" cy="15" r="1.4"/><circle style="fill:#1c1712;stroke:none;" cx="27" cy="15" r="1.4"/></g></symbol>
+<symbol id="i-wall" viewBox="0 0 48 48"><g stroke="#1c1712" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><rect style="fill:#fff8ec;" x="3" y="8" width="42" height="32" rx="3"/><path style="fill:none;" d="M3 19h42M3 30h42M17 8v11M31 8v11M10 19v11M24 19v11M38 19v11M17 30v10M31 30v10"/></g></symbol>
+<symbol id="i-flag" viewBox="0 0 48 48"><g stroke="#1c1712" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path style="fill:none;" d="M12 44V4"/><path style="fill:var(--c,#8a96a8);fill:#ff9633;" d="M12 6h28l-7 9 7 9H12z"/></g></symbol>
+<symbol id="i-eye" viewBox="0 0 48 48"><g stroke="#1c1712" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path style="fill:#fff8ec;" d="M2 24C9 12 39 12 46 24 39 36 9 36 2 24z"/><circle style="fill:#5fe3f0;" cx="24" cy="24" r="8"/><circle style="fill:#1c1712;stroke:none;" cx="24" cy="24" r="3.5"/></g></symbol>
+<symbol id="i-gift" viewBox="0 0 48 48"><g stroke="#1c1712" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><rect style="fill:var(--c,#8a96a8);" x="6" y="20" width="36" height="24" rx="3"/><rect style="fill:var(--c,#8a96a8);" x="4" y="13" width="40" height="9" rx="3"/><path style="fill:#ffd23d;" d="M21 13h6v31h-6z"/><path style="fill:#ffd23d;" d="M24 13c-6-9-14-4-10 0zM24 13c6-9 14-4 10 0z"/></g></symbol>
+</defs></svg>
+<div class="controls" id="controls">
+  <div class="garage" id="garage" hidden></div>
   <div class="row raceRow" id="raceRow" hidden><button class="drop" id="bDrop" disabled>Drop<small>Z</small></button></div>
-  <div class="row">
-    <button id="bDomino">Domino<small>4</small></button>
-    <button id="bTrojan">Trojan<small>30</small></button>
-    <button id="bBoat" hidden>Boat<small>30</small></button>
-    <button id="bToaster" hidden>Toaster<small id="toasterCost">30</small></button>
-  </div>
-  <div class="row" id="darkRow" hidden>
-    <button id="bFlare">Flare<small id="flareCost">8</small></button>
-    <button id="bLaser">Laser<small id="laserCost">35</small></button>
-  </div>
-  <div class="row clipsRow" id="clipsRow" hidden>
-    <button id="bStaple">Staple<small id="stapleCost">20</small></button>
-    <button id="bMagnet">Magnet<small id="magnetCost">30</small></button>
-    <button id="bCatapult">Catapult<small id="catapultCost">45</small></button>
-    <button id="bArmour">Armour<small id="armourCost">15 clips</small></button>
-  </div>
-  <div class="row">
-    <button id="bTruck">Truck<small>15</small></button>
-    <button id="bDigger">Digger<small>20</small></button>
-    <button id="bDrones"><span id="droneName">Drones</span><small id="droneCost">20</small></button>
-    <button id="bDroneType" class="dtype" hidden aria-label="Change drone type"><span>&#8646;</span><small id="droneTypeIcon"></small></button>
-    <button id="bUpgrade" disabled>Upgrade<small id="upCost">—</small></button>
-  </div>
-  <div class="row">
-    <button id="bGun">Gun<small id="gunCost">25</small></button>
-    <button id="bRocket">Rocket<small id="rocketCost">40</small></button>
-    <button id="bUse" hidden>Use<small id="useIcon"></small></button>
+  <div class="dock">
+   <div class="groups">
+    <section class="plate pBuild" aria-label="BUILD"><h3 class="plateTag">BUILD<i>turrets</i></h3><div class="pb">
+      <button id="bGun" class="ab" data-tool="gun"><svg class="ic" viewBox="0 0 48 48"><use href="#i-gun"/></svg><span class="w">Gun</span><small class="cost" id="gunCost">0</small></button>
+      <button id="bRocket" class="ab" data-tool="rocket"><svg class="ic" viewBox="0 0 48 48"><use href="#i-rocket"/></svg><span class="w">Rocket</span><small class="cost" id="rocketCost">0</small></button>
+      <button id="bLaser" class="ab" data-tool="laser"><svg class="ic" viewBox="0 0 48 48"><use href="#i-laser"/></svg><span class="w">Laser</span><small class="cost" id="laserCost">0</small></button>
+      <button id="bStaple" class="ab" data-tool="staple"><svg class="ic" viewBox="0 0 48 48"><use href="#i-staple"/></svg><span class="w">Staple</span><small class="cost" id="stapleCost">0</small></button>
+      <button id="bMagnet" class="ab" data-tool="magnet"><svg class="ic" viewBox="0 0 48 48"><use href="#i-magnet"/></svg><span class="w">Magnet</span><small class="cost" id="magnetCost">0</small></button>
+      <button id="bCatapult" class="ab" data-tool="catapult"><svg class="ic" viewBox="0 0 48 48"><use href="#i-catapult"/></svg><span class="w">Catapult</span><small class="cost" id="catapultCost">0</small></button>
+      <button id="bToaster" class="ab" data-tool="toaster"><svg class="ic" viewBox="0 0 48 48"><use href="#i-toaster"/></svg><span class="w">Toaster</span><small class="cost" id="toasterCost">0</small></button>
+    </div></section>
+    <section class="plate pArmy" aria-label="ARMY"><h3 class="plateTag">ARMY<i>workers and drones</i></h3><div class="pb">
+      <button id="bTruck" class="ab" data-tool="truck"><svg class="ic" viewBox="0 0 48 48"><use href="#i-truck"/></svg><span class="w">Truck</span><small class="cost" id="truckCost">0</small></button>
+      <button id="bDigger" class="ab" data-tool="digger"><svg class="ic" viewBox="0 0 48 48"><use href="#i-digger"/></svg><span class="w">Digger</span><small class="cost" id="diggerCost">0</small></button>
+      <button id="bDrones" class="ab wide" data-tool="drones"><svg class="ic" id="droneIco" viewBox="0 0 48 48"><use href="#i-drones"/></svg><span class="w" id="droneName">Drones</span><small class="cost" id="droneCost">20</small></button>
+      <button id="bDroneType" class="ab typeSw" hidden aria-label="Choose drone type" aria-haspopup="true"><span id="droneTypeIcon"></span><svg class="chev" viewBox="0 0 22 12"><path d="M3 2l8 8 8-8"/></svg><span class="w">Type</span></button>
+      <button id="bBoat" class="ab" data-tool="boat"><svg class="ic" viewBox="0 0 48 48"><use href="#i-boat"/></svg><span class="w">Boat</span><small class="cost" id="boatCost">0</small></button>
+    </div></section>
+    <section class="plate pBoost" aria-label="BOOST"><h3 class="plateTag">BOOST<i>tricks and upgrades</i></h3><div class="pb">
+      <button id="bUpgrade" class="ab" data-tool="upgrade"><svg class="ic" viewBox="0 0 48 48"><use href="#i-upgrade"/></svg><span class="w">Upgrade</span><small class="cost" id="upCost">0</small></button>
+      <button id="bArmour" class="ab" data-tool="armour"><svg class="ic" viewBox="0 0 48 48"><use href="#i-armour"/></svg><span class="w">Armour</span><small class="cost" id="armourCost">0</small></button>
+      <button id="bDomino" class="ab" data-tool="domino"><svg class="ic" viewBox="0 0 48 48"><use href="#i-domino"/></svg><span class="w">Domino</span><small class="cost" id="dominoCost">0</small></button>
+      <button id="bTrojan" class="ab" data-tool="trojan"><svg class="ic" viewBox="0 0 48 48"><use href="#i-trojan"/></svg><span class="w">Trojan</span><small class="cost" id="trojanCost">0</small></button>
+      <button id="bFlare" class="ab" data-tool="flare"><svg class="ic" viewBox="0 0 48 48"><use href="#i-flare"/></svg><span class="w">Flare</span><small class="cost" id="flareCost">0</small></button>
+    </div></section>
+   </div>
+   <div class="fireCol">
+    <div class="fireTop"><button id="bUse" class="ab" hidden data-tool="use" style="--c:#3ddc84"><svg class="ic" viewBox="0 0 48 48"><use href="#i-gift"/></svg><span class="w" id="useIcon">Use</span><small class="cost">Z</small></button><button class="help" id="bHelp" aria-label="What does each button do?" aria-pressed="false">?</button></div>
     <button class="fire" id="bFire">FIRE</button>
+   </div>
   </div>
 </div>
+<div class="tip" id="tip" hidden role="status" aria-live="polite"></div>
+<div class="picker" id="picker" hidden role="menu" aria-label="Drone type"></div>
 <div class="screen" id="start">
   <div class="card">
     <h1>BAGUETTES &amp; BALLISTICS</h1>
@@ -835,7 +925,7 @@ function hobBurn(h) {
     if (e.kind === 'player' && !e.alive) continue;
     if (!ringAt(e.x, e.z)) continue;
     burst(e.x, e.z, 0xff7b2a, 5, 7, 1);
-    // Harry: red-hot should wreck you. Cars, trucks and boats on a hot ring burn up; turrets melt fast.
+    // the player: red-hot should wreck you. Cars, trucks and boats on a hot ring burn up; turrets melt fast.
     if (e.kind === 'turret') hurt(e, h.turretDmg, null);
     else { burst(e.x, e.z, 0x2b2b2b, 10, 9, 1.5); hurt(e, 99999, null); }
     if (e === state.player) { toast('Burnt to a crisp! Red-hot rings wreck you'); sfx('sizzle'); }
@@ -895,7 +985,7 @@ function hobDecor() {
     knob.rotation.x = Math.PI / 2;
     mesh(new THREE.BoxGeometry(0.2, 0.2, 0.2), mat(0xffffff), -12 + i * 6, 14.1, O.z0 + 1.4).castShadow = false;
   }
-  // The cooker's screen (Harry's idea): a big display on the back panel saying what the rings will do next.
+  // The cooker's screen (the owner's idea): a big display on the back panel saying what the rings will do next.
   const scr = document.createElement('canvas'); scr.width = 512; scr.height = 160;
   const scrTex = new THREE.CanvasTexture(scr);
   // It lies on the hob glass just in front of the oven door, like a real hob's touch display, so the camera always sees it.
@@ -1240,7 +1330,7 @@ const LEVELS = [
       '<b>Drips:</b> watch for the white ring. A splash shoves cars and boats sideways',
       '<b>The Rubber Duck:</b> slow and big, lobs bubbles that pop with splash damage. Gunboats and rockets bring it down',
     ],
-    // Harry (2 Nov): the sink should be really big. The basin now fills most of the table (88 of 150 wide);
+    // the owner (2 Nov): the sink should be really big. The basin now fills most of the table (88 of 150 wide);
     // each toy box sits on its own draining board, and the water in between is where the fighting happens.
     blocks: [
       ...mirrored([
@@ -1309,7 +1399,7 @@ const LEVELS = [
     oven: { x0: -20, x1: 20, z0: -48, z1: -32, rw: 8, rz1: -23.5 },
     toaster: true,
     outposts: [[-38, -27], [-38, 27], [0, -40, LEDGE_H], [38, -27], [38, 27]],   // the middle cap sits on the oven ledge
-    // Harry: "why is there cereal all over the thing?" On the hob it's spilled frozen peas, and fewer piles.
+    // the player: "why is there cereal all over the thing?" On the hob it's spilled frozen peas, and fewer piles.
     pileLook: 'peas', cerealName: 'peas',
     cook: true, // the cook puts a hot pan down on a random spot every so often
     piles: [
@@ -2256,7 +2346,7 @@ tap('bToaster', () => buildToaster());
 tap('bCatapult', () => build('catapult'));
 tap('bUpgrade', () => upgrade());
 tap('bDrones', () => drones());
-tap('bDroneType', () => droneCycle());
+tap('bDroneType', () => pickerToggle());
 tap('bTruck', () => buyWorker('truck', BLUE));
 tap('bDigger', () => buyWorker('digger', BLUE));
 $('bDrop').addEventListener('pointerdown', (e) => { e.preventDefault(); dropCrate(state.player); });
@@ -2291,6 +2381,7 @@ function noise(filter, f0, f1, vol, len, at = 0, q = 1) {
   src.connect(f); f.connect(g); g.connect(master); src.start(t, Math.random() * 0.5); src.stop(t + len + 0.03);
 }
 const SOUNDS = {
+  click: () => { tone('square', 1700, 800, 0.035, 0.03); noise('highpass', 4500, 3500, 0.05, 0.02); }, // a panel button goes down
   mg: () => { noise('highpass', 3000, 2000, 0.12, 0.03); tone('square', 900, 500, 0.03, 0.03); }, // plastic cap-gun click
   cannon: () => { tone('sine', 160, 45, 0.5, 0.25); noise('lowpass', 1200, 200, 0.3, 0.18); }, // toy cannon thump
   missile: () => { noise('bandpass', 600, 3000, 0.18, 0.35, 0, 3); tone('sawtooth', 300, 900, 0.03, 0.3); }, // whoosh
@@ -2940,7 +3031,7 @@ function trojanThink(w, dt) {
   }
 }
 
-// ---------- The Gumball Machine (level 2, Harry's idea): ram the button, pay 10 cereal, get a random prize ----------
+// ---------- The Gumball Machine (level 2, the owner's idea): ram the button, pay 10 cereal, get a random prize ----------
 // Both sides can use it. It sits where the fighting is, so guarding it is its own battle. Game cereal only, never real money.
 const GUMBALL_COST = 10;
 const PRIZES = [
@@ -2993,7 +3084,7 @@ function gumballUpdate(dt) {
   for (const t of [BLUE, RED]) if (state.buff[t] && state.time > state.buff[t].until) { state.buff[t] = null; if (t === BLUE) toast('Gumball power-up wore off'); }
 }
 
-// ---------- Battle items from the gumball machine (Harry: "like Mario Kart") ----------
+// ---------- Battle items from the gumball machine (the player: "like Mario Kart") ----------
 // Some gumballs are items you CARRY (one at a time) and use with the Use button (key Z): drop one behind you, or fire one ahead.
 // Their cars win and use items too.
 const ITEMS = {
@@ -3008,7 +3099,7 @@ for (const [k, w] of [['butter', 3], ['jam', 2], ['marble', 3], ['wasp', 2], ['f
 const traps = []; // butter and jam on the table
 const marbles = [];
 function giveItem(t, k) {
-  if (t === BLUE) { state.item = k; $('bUse').hidden = false; $('useIcon').textContent = ITEMS[k].icon; }
+  if (t === BLUE) { state.item = k; $('bUse').hidden = false; $('useIcon').textContent = ITEMS[k].name.split(' ')[0]; $('bUse').title = `Use: ${ITEMS[k].name}`; }
   else state.redItems.push(k);
   return `a ${ITEMS[k].name} (${ITEMS[k].how === 'drop' ? 'Use drops it behind you' : ITEMS[k].how === 'fire' ? 'Use fires it' : 'Use sets it off'})`;
 }
@@ -3191,21 +3282,24 @@ addEventListener('keydown', (e) => {
 });
 function updateCosts() {
   if (!state.player) return;
-  $('gunCost').textContent = priceText('gun');
-  $('rocketCost').textContent = priceText('rocket');
-  $('stapleCost').textContent = priceText('staple');
-  $('darkRow').hidden = !state.level.dark;
-  $('flareCost').textContent = FLARE_COST;
-  $('laserCost').textContent = priceText('laser');
-  $('clipsRow').hidden = !hasClips();
+  const badge = (type) => costOf(type) + (clipsOf(type) ? `+${clipsOf(type)}` : ''); // (the round badge is small: "20+12" is cereal + paperclips)
+  for (const [id, type] of [['gunCost', 'gun'], ['rocketCost', 'rocket'], ['stapleCost', 'staple'], ['laserCost', 'laser'], ['magnetCost', 'magnet'], ['catapultCost', 'catapult']]) $(id).textContent = badge(type);
+  const dark = !!state.level.dark, clips = hasClips();
+  for (const id of ['bFlare', 'bLaser']) $(id).hidden = !dark; // the drawer (dark) level only
+  for (const id of ['bStaple', 'bMagnet', 'bCatapult', 'bArmour']) $(id).hidden = !clips; // levels with paperclips
   $('bBoat').hidden = !state.level.boats;
   $('bToaster').hidden = !state.level.toaster;
+  $('flareCost').textContent = FLARE_COST;
   $('toasterCost').textContent = TOASTER.cost;
-  $('bBoat').querySelector('small').textContent = BOATS.gunboat.cost;
-  $('magnetCost').textContent = priceText('magnet');
-  $('catapultCost').textContent = priceText('catapult');
-  $('armourCost').textContent = (state.plates || 0) >= 3 ? 'full' : `${armourCost()} clips`;
+  $('boatCost').textContent = BOATS.gunboat.cost;
+  $('truckCost').textContent = WORKERS.truck.cost;
+  $('diggerCost').textContent = WORKERS.digger.cost;
+  $('dominoCost').textContent = 4;
+  $('trojanCost').textContent = 30;
+  $('armourCost').textContent = (state.plates || 0) >= 3 ? 'full' : armourCost();
+  $('armourCost').parentNode.dataset.clips = '1'; // paid in paperclips, not cereal
   droneUi();
+  arcadeNudge();
 }
 
 // ---------- Enemy commander ----------
@@ -4131,7 +4225,7 @@ const SQUADS = {
 const stockCost = (S) => [['clips', S.clips, 'clips'], ['peas', S.peas, 'peas'], ['batts', S.batts, 'batteries']].filter((c) => c[1]).map(([k, n, w]) => ({ k, n, w }));
 const hasStock = (team, S) => state.cereal[team] >= S.cereal && stockCost(S).every((c) => (c.k === 'clips' ? state.clips : c.k === 'peas' ? state.peas : state.batts)[team] >= c.n);
 const payStock = (team, S) => { state.cereal[team] -= S.cereal; for (const c of stockCost(S)) (c.k === 'clips' ? state.clips : c.k === 'peas' ? state.peas : state.batts)[team] -= c.n; };
-const costText = (S) => `${S.cereal}${stockCost(S).map((c) => ` + ${c.n} ${c.w}`).join('')}`;
+const costText = (S) => `${S.cereal}${stockCost(S).map((c) => ` + ${c.n} ${c.w === 'batteries' ? 'batt' : c.w}`).join('')}`;
 const squadWeight = (S) => S.n * (S.inf ? 0.5 : 1); // what a squadron adds to the army cap
 const ORDERS = ['attack', 'defend', 'raid'];
 const LANE_WORD = ['LEFT', 'MIDDLE', 'RIGHT'], ROW_WORD = ['top', 'middle', 'bottom'];
@@ -4721,21 +4815,39 @@ function drones(id = state.droneSel) { // the Drones button / key 3: buy the sel
   dronesSpawn(id, BLUE);
   sfx('build'); toast(id === 'drones' ? 'Drones away!' : `${droneName(id)} away!`);
 }
-function droneCycle() { // the type button / key N
+const DRONE_LINE = { // one plain line for each drone type (the banner when you pick one, and the picker)
+  drones: 'fast little gunners. They fly off and shoot enemies',
+  dr_shield: 'hovers by your car or a turret and soaks up the hits',
+  dr_repair: 'slowly mends your turrets, trucks and toy box',
+  dr_scout: 'fast, lights up the dark, helps turrets see further',
+  dr_bomber: 'slow flyer. Drops crumb bombs on turrets and toy boxes',
+};
+const droneWord = (id) => (id === 'drones' ? 'Basic' : DRONES[id].label); // (the basic ones are never called Gunner: it reads like the Gun button)
+function selectDrone(id) { // a type picked from the picker
+  if (!DRONES[id] || !toolOn(id)) return;
+  state.droneSel = id;
+  droneUi(); sfx('cap');
+  showTip(`Drones: ${droneWord(id)}`, DRONE_LINE[id], id);
+}
+function droneCycle() { // key N: the next owned type
   if (state.phase && state.phase !== 'battle') return;
   const own = droneOwned();
   if (own.length < 2) return;
-  state.droneSel = own[(own.indexOf(state.droneSel) + 1) % own.length];
-  droneUi(); sfx('cap');
-  toast(`${droneName(state.droneSel)}: ${TOOLS[state.droneSel].text}`);
+  selectDrone(own[(own.indexOf(state.droneSel) + 1) % own.length]);
 }
-function droneUi() { // the label, the price and the type button
+function droneUi() { // the label, the price, the picture and the type switcher
   if (!DRONES[state.droneSel] || !toolOn(state.droneSel)) state.droneSel = 'drones';
   const id = state.droneSel, own = droneOwned();
-  $('droneName').textContent = id === 'drones' ? 'Drones' : DRONES[id].label; // (the basic ones stay 'Drones': 'Gunner' read too much like the Gun button)
+  $('droneName').textContent = id === 'drones' ? 'Drones' : `Drones: ${DRONES[id].label}`; // (the basic ones stay 'Drones': 'Gunner' read too much like the Gun button)
   $('droneCost').textContent = DRONES[id].cost;
   $('bDroneType').hidden = own.length < 2;
-  $('droneTypeIcon').textContent = TOOLS[id].icon;
+  if (own.length < 2) pickerClose();
+  const btn = $('bDrones');
+  btn.dataset.tool = id; btn.style.setProperty('--c', hex6(TOOLS[id].col));
+  $('droneIco').firstChild.setAttribute('href', `#i-${id}`);
+  $('droneTypeIcon').innerHTML = icoSvg(id);
+  $('bDroneType').style.setProperty('--c', hex6(TOOLS[id].col));
+  btn.title = `${droneName(id)}: ${TOOLS[id].text}`;
 }
 
 // --- models: shared shapes and materials (sgeo / smat), a few meshes each; the rotors spin and a dark blob under the drone shows how high it is ---
@@ -5054,10 +5166,27 @@ function finaleUI() {
 .squadPanel { position: fixed; z-index: 3; left: max(12px, env(safe-area-inset-left, 0px)); top: calc(env(safe-area-inset-top, 0px) + 112px); width: 214px; padding: 8px; border-radius: 14px; background: var(--glass); display: grid; gap: 6px; }
 .squadPanel .hd { display: flex; justify-content: space-between; align-items: baseline; font: 13px var(--display); color: var(--gold); }
 .squadPanel .buy { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.squadPanel { width: 244px; box-sizing: border-box; border: 3px solid #2f9e5a; } .squadPanel .hd { text-shadow: 0 1px 0 var(--ink); }
 .squadPanel button { min-width: 0; min-height: 36px; padding: 3px 6px; font-size: 13px; border-width: 2px; border-radius: 10px; }
+.squadPanel .sqb { display: flex; align-items: center; gap: 5px; width: 100%; min-height: 48px; padding: 3px 5px 3px 4px; text-align: left; font: 800 12px/1.1 var(--body); color: var(--ink); background: linear-gradient(180deg, #fffdf4, #ffebc4); border: 3px solid var(--sc, #6b8cae); border-radius: 14px; box-shadow: 0 0 0 2px var(--ink), 0 4px 0 2px var(--ink); margin-bottom: 4px; white-space: nowrap; }
+.squadPanel .sqb .ic { width: 30px; height: 30px; } .squadPanel .sqb > span:last-child { min-width: 0; } .squadPanel .sqb b { display: block; font-weight: 800; } .squadPanel .sqb small { display: block; color: #6b5a3f; font-size: 11px; font-weight: 700; }
+.squadPanel .sqb.poor { filter: saturate(0.3) brightness(0.86); } .squadPanel .sqb:active { transform: translateY(4px); box-shadow: 0 0 0 2px var(--ink); }
+.squadPanel .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.squadPanel .sq .ico { vertical-align: middle; } .squadPanel .sq .ic { width: 24px; height: 24px; }
+.squadPanel small u { display: none; text-decoration: none; }
+@media (max-height: 520px) {
+  .squadPanel { top: calc(env(safe-area-inset-top, 0px) + 62px); width: 228px; padding: 5px; gap: 3px; max-height: calc(100vh - env(safe-area-inset-top, 0px) - 70px); overflow-y: auto; touch-action: pan-y; }
+  .squadPanel .buy { grid-template-columns: repeat(4, 1fr); gap: 3px; }
+  .squadPanel .buy .sqb { flex-direction: column; justify-content: center; gap: 0; padding: 2px 0; text-align: center; min-height: 50px; margin: 0 0 3px; border-width: 2px; border-radius: 11px; }
+  .squadPanel .buy .sqb .ic { width: 26px; height: 26px; } .squadPanel .buy .sqb b { font-size: 10px; } .squadPanel .buy .sqb b em { display: none; } .squadPanel .buy .sqb small { font-size: 10px; } .squadPanel .buy .sqb small i { display: none; } .squadPanel .buy .sqb small u { display: inline; }
+  .squadPanel .sqb { min-height: 48px; margin-bottom: 3px; } .squadPanel .sqb small { font-size: 10px; } .squadPanel #bPeek small { display: none; }
+  .squadPanel .none { font-size: 11px; line-height: 1.15; }
+  body.squads .controls { max-width: calc(100vw - 244px); }
+  html .miniMap { width: 128px; height: 80px; top: calc(env(safe-area-inset-top, 0px) + 62px); }
+}
 .squadPanel button small { font-size: 11px; }
 .squadPanel .sq { display: flex; justify-content: space-between; align-items: center; gap: 6px; font: 700 14px var(--body); }
-.squadPanel .sq button { min-width: 84px; font-family: var(--display); font-size: 12px; }
+.squadPanel .sq button { min-width: 84px; min-height: 44px; font-family: var(--display); font-size: 12px; }
 .squadPanel .ord-attack { background: rgba(239, 65, 54, 0.6); } .squadPanel .ord-defend { background: rgba(47, 125, 246, 0.6); } .squadPanel .ord-raid { background: rgba(255, 150, 30, 0.65); }
 .squadPanel #sqBody { display: grid; gap: 6px; }
 .squadPanel .none { font: 12px var(--body); opacity: 0.7; }
@@ -5078,7 +5207,7 @@ function finaleUI() {
   const mm = document.createElement('canvas'); mm.id = 'miniMap'; mm.className = 'miniMap'; mm.width = 380; mm.height = 238; mm.hidden = true; document.body.appendChild(mm); // stage 3: the minimap (level 6 only)
   const endEl = mk('ending', 'screen'); endEl.style.background = 'rgba(40, 26, 12, 0.6)'; endEl.innerHTML = '<div class="card"></div>';
   const panel = mk('squadPanel', 'squadPanel');
-  panel.innerHTML = '<div id="sqBody"></div><button id="bPeek">Peek at Red<small>hold to look at their side</small></button>';
+  panel.innerHTML = '<div id="sqBody"></div><button id="bPeek" class="sqb" style="--sc:#c8281f"><span class="ico" style="--c:#5fe3f0"><svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><use href="#i-eye"/></svg></span><span><b>Peek at Red</b><small>hold to look at their side</small></span></button>';
   const peek = (on) => { if (state.finale) state.finale.peek = on; };
   const pk = panel.querySelector('#bPeek');
   pk.addEventListener('pointerdown', (e) => { e.preventDefault(); peek(true); });
@@ -5186,6 +5315,7 @@ function finaleDraw(dt, time) {
   const putHud = (id, v) => { const el = $(id); if (el._v !== v) { el._v = v; el.textContent = v; } };
   putHud('peasHud', `${Math.floor(state.peas[BLUE])} peas`); putHud('battHud', `${Math.floor(state.batts[BLUE])} batteries`);
   $('finHud').hidden = !uiOn; $('squadPanel').hidden = !uiOn;
+  if (F.sqCls !== uiOn) { F.sqCls = uiOn; document.body.classList.toggle('squads', uiOn); } // (the build panel makes room for it on a short screen)
   miniMapDraw(dt, uiOn && !state.over);
   const secs = F.stage === 'buildup' ? Math.ceil(F.left) : Math.floor(state.time), mm = Math.floor(secs / 60), ss = String(secs % 60).padStart(2, '0');
   const put = (id, v) => { const el = $(id); if (el._v !== v) { el._v = v; el.textContent = v; } }; // only touch the page when the text changes
@@ -5201,9 +5331,10 @@ function finaleDraw(dt, time) {
   const sig = `${wallsOf(BLUE)}|${state.cereal[BLUE] >= WALL.cost}|${armyOf(BLUE)}|${Object.keys(SQUADS).map((k) => +canBuy(k)).join('')}|${mine.map((q) => `${q.id}${q.order}${q.units.length}`).join(',')}|${F.rally[BLUE]}|${F.plan[BLUE]}|${showPlan}`;
   if (sig !== F.ui) {
     F.ui = sig;
-    const buy = Object.entries(SQUADS).filter(([k]) => squadOn(k)).map(([k, S]) => `<button data-buy="${k}" ${canBuy(k) ? '' : 'style="opacity:0.5"'}>${S.short} x${S.n}<small>${costText(S)}</small></button>`).join('');
-    const rows = mine.length ? mine.map((q) => `<div class="sq"><span>${SQUADS[q.kind].short} ${q.units.length}/${q.n}</span><button data-ord="${q.id}" class="ord-${q.order}">${q.order.toUpperCase()}</button></div>`).join('') : '<div class="none">No squadrons yet. Buy one above, then tap its order.</div>';
-    $('sqBody').innerHTML = `<div class="hd"><span>SQUADRONS</span><span>${armyOf(BLUE)}/${ARMY_CAP}</span></div><div class="buy">${buy}</div>${rows}<button data-wall="1">Sugar wall ${wallsOf(BLUE)}/${WALL.max}<small>${WALL.cost}, across your path</small></button><button data-rally="1">Rally: ${ROW_WORD[F.rally[BLUE]]} gate<small>tap to move the marker</small></button>`;
+    const SQC = { bombers: 0x6e8fb8, boats: 0x2f7df6, tanks: 0x5b7a3a, raiders: 0xff9633, loopers: 0xb98a4c, pikemen: 0xb98a4c, peashooters: 0x9be564, botsq: 0x7dffb0 };
+    const buy = Object.entries(SQUADS).filter(([k]) => squadOn(k)).map(([k, S]) => `<button class="sqb${canBuy(k) ? '' : ' poor'}" data-buy="${k}" style="--sc:${hex6(SQC[k])}" title="${S.name}: ${S.n} for ${costText(S)}">${icoIn(SQ_TOOL[k] || 'sq_tanks', SQC[k])}<span><b>${S.short}<em> x${S.n}</em></b><small>${S.cereal}<i>${costText(S).slice(String(S.cereal).length)}</i><u>${stockCost(S).map((c) => `+${c.n}`).join('')}</u></small></span></button>`).join('');
+    const rows = mine.length ? mine.map((q) => `<div class="sq"><span>${icoIn(SQ_TOOL[q.kind] || 'sq_tanks', SQC[q.kind])} ${SQUADS[q.kind].short} ${q.units.length}/${q.n}</span><button data-ord="${q.id}" class="ord-${q.order}">${q.order.toUpperCase()}</button></div>`).join('') : '<div class="none">No squads yet. Tap one above, then tap its order.</div>';
+    $('sqBody').innerHTML = `<div class="hd"><span>ARMY: SQUADS</span><span>${armyOf(BLUE)}/${ARMY_CAP}</span></div><div class="buy">${buy}</div>${rows}<div class="pair"><button class="sqb${state.cereal[BLUE] >= WALL.cost ? '' : ' poor'}" data-wall="1" style="--sc:#d9a05b" title="Sugar wall: ${WALL.cost} cereal, across your path">${icoIn('wall', 0xd9a05b)}<span><b>Wall ${wallsOf(BLUE)}/${WALL.max}</b><small>${WALL.cost}</small></span></button><button class="sqb" data-rally="1" style="--sc:#ff9633" title="Tap to move the rally marker">${icoIn('flag', 0xff9633)}<span><b>Rally</b><small>${ROW_WORD[F.rally[BLUE]]} gate</small></span></button></div>`;
     for (const b of $('planBox').querySelectorAll('button')) b.classList.toggle('cur', +b.dataset.lane === F.plan[BLUE]);
   }
 }
@@ -5642,7 +5773,7 @@ function endingDraw(dt, time) {
   if (!E.shown && t > 2.8) showEnding();
 }
 
-// ---------- Level 6, finale gumball (Harry's owner idea): the gumball machine in the middle of the bend, the STAND MIXER and four special team members ----------
+// ---------- Level 6, finale gumball (the owner's idea): the gumball machine in the middle of the bend, the STAND MIXER and four special team members ----------
 // The machine is level 2's (PRIZES, ITEMS, useItem, spinGumball, cereal only). On this level `finalePrizes` adds five bigger prizes:
 //   THE STAND MIXER (rare, at most ONE per match for both sides together: `F.mixerDone`), and four heroes (one alive at a time per side per type):
 //   Captain Teaspoon (fast melee, flips infantry, +25% damage to squads near him), the Salt Shaker (sniper, his shots leave salt that slows enemy cars),
@@ -6322,26 +6453,26 @@ function raceUpdate(dt) {
 // shows what you start with, and the level is then built for real (`pendingLoad`) or, on level 1, the boxes unfold. The build bar shows only
 // the always-on basics, the level's must-have and what you won (`state.load`, a Set of tool ids; null means every tool, as before).
 const TOOLS = {
-  gun: { name: 'Gun turret', icon: '🔫', col: 0x8a96a8, btn: 'bGun', key: 'Digit1', text: 'Builds a gun turret in front of you. It shoots anything close.' },
-  truck: { name: 'Dump truck', icon: '🚚', col: 0xffc23d, btn: 'bTruck', key: 'KeyT', text: 'Hauls cereal home. More trucks, more cereal.' },
+  gun: { name: 'Gun turret', icon: '🔫', col: 0x8a96a8, btn: 'bGun', key: 'Digit1', text: 'Builds a gun turret next to you. It shoots enemies that come close.' },
+  truck: { name: 'Dump truck', icon: '🚚', col: 0xffc23d, btn: 'bTruck', key: 'KeyT', text: 'Carries cereal home. More trucks, more cereal.' },
   digger: { name: 'Digger', icon: '🚜', col: 0xe8912d, btn: 'bDigger', key: 'KeyG', text: 'Scoops cereal out of the spilled bowls.' },
   rocket: { name: 'Rocket turret', icon: '🚀', col: 0xef4136, btn: 'bRocket', key: 'Digit2', text: 'A slow turret that hits hard from far away.' },
-  drones: { name: 'Gunner drones', icon: '🛸', col: 0x7a6cf0, btn: 'bDrones', key: 'Digit3', text: 'Three little gunners that zoom off and shoot. Always yours.' },
-  dr_shield: { name: 'Shield drones', icon: '🔰', col: 0x39c6d6, key: 'KeyN', text: 'Two drones hover beside your car, a turret or your toy box and soak the hits.' },
-  dr_repair: { name: 'Repair drones', icon: '🔧', col: 0x4fd16b, key: 'KeyN', text: 'Two drones that slowly mend your turrets, trucks, diggers and toy box.' },
-  dr_scout: { name: 'Scout drones', icon: '🔭', col: 0xffb13d, key: 'KeyN', text: 'Two fast little eyes. They show hidden enemies and let turrets see further.' },
-  dr_bomber: { name: 'Bomber drones', icon: '💣', col: 0xa77a52, key: 'KeyN', text: 'Two slow flyers that drop crumb bombs on turrets and toy boxes.' },
-  upgrade: { name: 'Upgrade', icon: '⏫', col: 0x3ddc84, btn: 'bUpgrade', key: 'KeyU', text: 'Makes the turret next to you stronger.' },
-  domino: { name: 'Dominoes', icon: '🧱', col: 0xc77d3a, btn: 'bDomino', key: 'KeyX', text: 'Line them up and tip them: the last one hits their toy box.' },
-  trojan: { name: 'Trojan truck', icon: '🐴', col: 0xa05a2c, btn: 'bTrojan', key: 'KeyY', text: 'Steal an enemy truck. It drives home and goes bang.' },
-  staple: { name: 'Staple gun', icon: '📌', col: 0xd9dde3, btn: 'bStaple', key: 'KeyQ', text: 'A turret whose staples pin enemy cars in place.' },
-  magnet: { name: 'Magnet', icon: '🧲', col: 0xd23b3b, btn: 'bMagnet', key: 'KeyF', text: 'Pulls cereal in and drags enemy cars about.' },
+  drones: { name: 'Gunner drones', icon: '🛸', col: 0x7a6cf0, btn: 'bDrones', key: 'Digit3', text: 'Three little gunners zoom off and shoot. Always yours.' },
+  dr_shield: { name: 'Shield drones', icon: '🔰', col: 0x39c6d6, key: 'KeyN', text: 'Two drones hover by your car, a turret or your toy box and soak up hits.' },
+  dr_repair: { name: 'Repair drones', icon: '🔧', col: 0x4fd16b, key: 'KeyN', text: 'Two drones that slowly mend your turrets, trucks and toy box.' },
+  dr_scout: { name: 'Scout drones', icon: '🔭', col: 0xffb13d, key: 'KeyN', text: 'Fast and lights up the dark. Shows hidden enemies and helps turrets see further.' },
+  dr_bomber: { name: 'Bomber drones', icon: '💣', col: 0xa77a52, key: 'KeyN', text: 'Two slow flyers. They drop crumb bombs on turrets and toy boxes.' },
+  upgrade: { name: 'Upgrade', icon: '⏫', col: 0x3ddc84, btn: 'bUpgrade', key: 'KeyU', text: 'Makes the turret next to you stronger. Drive up close to it first.' },
+  domino: { name: 'Dominoes', icon: '🧱', col: 0xc77d3a, btn: 'bDomino', key: 'KeyX', text: 'Stand them in a line, then knock them over. The last one hits their toy box.' },
+  trojan: { name: 'Trojan truck', icon: '🐴', col: 0xa05a2c, btn: 'bTrojan', key: 'KeyY', text: 'Steal an enemy truck. It drives home and goes bang. Get next to one first.' },
+  staple: { name: 'Staple gun', icon: '📌', col: 0xd9dde3, btn: 'bStaple', key: 'KeyQ', text: 'A turret that staples enemy cars to the spot.' },
+  magnet: { name: 'Magnet', icon: '🧲', col: 0xd23b3b, btn: 'bMagnet', key: 'KeyF', text: 'A turret that pulls cereal in and drags enemy cars about.' },
   catapult: { name: 'Catapult', icon: '🏹', col: 0x9b7a4a, btn: 'bCatapult', key: 'KeyE', text: 'A turret that lobs erasers a long way.' },
-  armour: { name: 'Armour', icon: '🛡', col: 0x6b8cae, btn: 'bArmour', key: 'KeyR', text: 'Steel plates for your own car. Costs paperclips.' },
+  armour: { name: 'Armour', icon: '🛡', col: 0x6b8cae, btn: 'bArmour', key: 'KeyR', text: 'Steel plates for your car. Costs paperclips. Drive home first.' },
   flare: { name: 'Flare', icon: '🎇', col: 0xffd08a, btn: 'bFlare', key: 'KeyV', text: 'Lights up the dark and shows hidden enemies.' },
   laser: { name: 'Laser turret', icon: '⚡', col: 0x4fd6e0, btn: 'bLaser', key: 'KeyL', text: 'A fast beam turret. Costs batteries.' },
-  boat: { name: 'Gunboat', icon: '⛵', col: 0x2f7df6, btn: 'bBoat', key: 'KeyB', text: 'Sails the sink and shoots. Water is no wall to it.' },
-  toaster: { name: 'Toaster launcher', icon: '🍞', col: 0xd9a05b, btn: 'bToaster', key: 'KeyK', text: 'Springs your cars over the hot hob.' },
+  boat: { name: 'Gunboat', icon: '⛵', col: 0x2f7df6, btn: 'bBoat', key: 'KeyB', text: 'A gunboat. It sails the sink and shoots.' },
+  toaster: { name: 'Toaster launcher', icon: '🍞', col: 0xd9a05b, btn: 'bToaster', key: 'KeyK', text: 'Springs your car over the hot hob.' },
   sq_tanks: { name: 'Tank squad', icon: '🪖', col: 0x5b7a3a, text: 'Three tanks. Tell them: attack, defend or raid.' },
   sq_bombers: { name: 'Bombers', icon: '✈', col: 0x6e8fb8, text: 'Fly over walls and drop crumb bombs.' },
   sq_boats: { name: 'Boat squad', icon: '🚤', col: 0x2f7df6, text: 'Gunboats that sail the sink.' },
@@ -6380,6 +6511,132 @@ const aiHas = (id) => !state.aiLoad || state.aiLoad.has(id);
 const aiSquadOk = (kind) => aiHas(SQ_TOOL[kind] || 'sq_tanks');
 const squadOn = (kind) => toolOn(SQ_TOOL[kind] || 'sq_tanks');
 
+// ---------- The arcade control panel (28 Nov 2026) ----------
+// Drawn icons (the SVG sprite in the page, one `<symbol id="i-<tool>">` each), chunky raised buttons in three plates (BUILD, ARMY, BOOST) and a big red FIRE.
+// The page is only touched when something changes: `arcadeSync` runs ten times a second, compares each button's state with the last one and flips a class on a change.
+const AB = { help: false, tipT: 0, sig: '', clock: 0, seen: new Set(), items: [], ready: false, turret: null, upT: undefined, down: null };
+const ICON_OF = { sq_boats: 'boat' }; // (a squad of boats wears the boat)
+const hex6 = (n) => `#${n.toString(16).padStart(6, '0')}`;
+const icoSvg = (id, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><use href="#i-${ICON_OF[id] || id}"/></svg>`;
+const icoIn = (id, col) => `<span class="ico" style="--c:${hex6(col ?? TOOLS[id].col)}">${icoSvg(id)}</span>`; // a coloured icon for cards and slots
+const upFirst = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+const keyWord = (code) => code.replace('Digit', '').replace('Key', '');
+// What each button costs (cereal, paperclips or batteries), and when it is greyed out for a reason other than money.
+const AB_SPEC = {
+  bGun: { n: () => [costOf('gun'), clipsOf('gun')] }, bRocket: { n: () => [costOf('rocket'), clipsOf('rocket')] }, bLaser: { n: () => [costOf('laser'), clipsOf('laser')] },
+  bStaple: { n: () => [costOf('staple'), clipsOf('staple')] }, bMagnet: { n: () => [costOf('magnet'), clipsOf('magnet')] }, bCatapult: { n: () => [costOf('catapult'), clipsOf('catapult')] },
+  bToaster: { n: () => [TOASTER.cost, 0], cool: () => toasters.filter((t) => t.team === BLUE && !t.pre).length >= TOASTER.max },
+  bTruck: { n: () => [WORKERS.truck.cost, 0], cool: () => workersOf(BLUE, 'truck').length >= WORKERS.truck.max },
+  bDigger: { n: () => [WORKERS.digger.cost, 0], cool: () => workersOf(BLUE, 'digger').length >= WORKERS.digger.max },
+  bDrones: { n: () => [DRONES[state.droneSel].cost, 0], cool: () => !droneRoom(BLUE, DRONES[state.droneSel].n) },
+  bBoat: { n: () => [BOATS.gunboat.cost, 0], cool: () => boatsOf(BLUE).length >= BOAT_CAP },
+  bUpgrade: { n: () => [AB.turret && !(state.freeUp > 0) ? upgradeCost(AB.turret) : 0, 0], cool: () => !AB.turret },
+  bArmour: { n: () => [0, armourCost()], cool: () => (state.plates || 0) >= 3 },
+  bDomino: { n: () => [4, 0], cool: () => dominoes.filter((d) => d.team === BLUE).length >= 40 },
+  bTrojan: { n: () => [30, 0] }, bFlare: { n: () => [FLARE_COST, 0] },
+};
+function arcadeCanSee() { return state.phase === 'battle' && !stageL && $('start').hidden && $('lrIntro').hidden && $('lrCard').hidden && !document.body.classList.contains('racing'); }
+function arcadeSync(dt, turret) {
+  if (!AB.ready || !state.player || state.phase !== 'battle') return;
+  AB.clock -= dt; if (AB.clock > 0) return;
+  AB.clock = 0.1; AB.turret = turret;
+  const c = state.cereal[BLUE], k = state.clips[BLUE];
+  for (const it of AB.items) {
+    const el = it.el;
+    if (el.hidden || el.classList.contains('off')) { it.st = ''; continue; }
+    const n = it.spec.n(); it.need = n;
+    const st = it.spec.cool && it.spec.cool() ? 'cool' : c < n[0] || k < n[1] ? 'poor' : 'ok';
+    if (st === it.st) continue;
+    it.st = st;
+    el.classList.toggle('poor', st === 'poor'); el.classList.toggle('cool', st === 'cool'); el.dataset.cool = st === 'cool' ? '1' : '';
+  }
+  if (arcadeCanSee()) { // the first time a tool shows on a level it pulses once
+    let i = 0;
+    for (const it of AB.items) if (it.st && !AB.seen.has(it.el.id)) { AB.seen.add(it.el.id); abPulse(it.el, i++); }
+  }
+}
+function arcadeNudge() { AB.clock = 0; if (state.player) arcadeSync(0, nearOwnTurret()); }
+function abPulse(el, i) {
+  el.style.animationDelay = `${i * 70}ms`; el.classList.add('pulse');
+  setTimeout(() => { el.classList.remove('pulse'); el.style.animationDelay = ''; }, 1250 + i * 70);
+}
+function abPop(el) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); setTimeout(() => el.classList.remove('pop'), 420); }
+function abNeed(el, text) { // the missing amount, shown briefly above the button
+  el.querySelector('.need')?.remove();
+  const n = document.createElement('i'); n.className = 'need'; n.textContent = text; el.appendChild(n);
+  el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
+  setTimeout(() => { n.remove(); el.classList.remove('shake'); }, 1500);
+}
+function showTip(title, text, id) { // the one-line explanation bubble above the panel
+  const el = $('tip'), T = id && TOOLS[id];
+  el.style.setProperty('--c', T ? hex6(T.col) : '#ffc23d');
+  el.innerHTML = `${T ? icoSvg(id) : ''}<div><b>${title}</b>${upFirst(text)}</div>`;
+  el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+  clearTimeout(AB.tipT); AB.tipT = setTimeout(() => { el.hidden = true; }, 4500);
+}
+function tipFor(b) {
+  if (b.id === 'bFire') return showTip('FIRE', 'Shoots your car\'s gun. Hold it down to keep shooting. Space on a keyboard.');
+  if (b.id === 'bDroneType') return showTip('Drone type', 'Pick which kind of drone the Drones button buys. Key N swaps too.', state.droneSel);
+  if (b.id === 'bUse') return showTip('Use your item', 'Drops it behind you, fires it ahead or sets it off. Key Z.');
+  const id = b.dataset.tool, T = TOOLS[id];
+  if (!T) return;
+  const key = T.key && !id.startsWith('dr_') ? ` Key ${keyWord(T.key)}.` : id.startsWith('dr_') ? ' Key 3 buys, N swaps.' : '';
+  showTip(id === 'drones' ? 'Drones: Basic' : T.name, T.text + key, id);
+}
+function helpSet(on) {
+  AB.help = on; $('controls').classList.toggle('helping', on); $('bHelp').classList.toggle('sel', on); $('bHelp').setAttribute('aria-pressed', on ? 'true' : 'false');
+  if (on) showTip('Help is on', 'Tap any button to see what it does. Tap the ? again to play.'); else { clearTimeout(AB.tipT); $('tip').hidden = true; }
+}
+// The drone type picker: a tiny row of the types you own, each a big icon with its name.
+function pickerClose() { const P = $('picker'); if (!P || P.hidden) return; P.hidden = true; $('bDroneType').setAttribute('aria-expanded', 'false'); }
+function pickerToggle() {
+  const P = $('picker');
+  if (!P.hidden) return pickerClose();
+  const own = droneOwned();
+  if (own.length < 2) return;
+  P.innerHTML = '<b class="pTag">DRONE TYPE</b>' + own.map((id) => `<button class="ab${id === state.droneSel ? ' sel' : ''}" role="menuitem" data-type="${id}" style="--c:${hex6(TOOLS[id].col)}" title="${droneWord(id)}: ${DRONE_LINE[id]}">${icoSvg(id)}<span class="w">${droneWord(id)}</span></button>`).join('');
+  P.hidden = false; $('bDroneType').setAttribute('aria-expanded', 'true');
+  const r = $('bDroneType').getBoundingClientRect(), pw = P.offsetWidth, ph = P.offsetHeight;
+  P.style.left = `${Math.max(8, Math.min(r.right - pw, innerWidth - pw - 8))}px`; P.style.top = `${Math.max(8, r.top - ph - 16)}px`;
+  $('tip').hidden = true;
+}
+function arcadeInit() {
+  for (const el of $('controls').querySelectorAll('.ab[id]')) if (AB_SPEC[el.id]) AB.items.push({ el, spec: AB_SPEC[el.id], st: '', need: [0, 0] });
+  for (const el of $('controls').querySelectorAll('[data-tool]')) {
+    const T = TOOLS[el.dataset.tool];
+    if (T) { el.style.setProperty('--c', hex6(T.col)); el.title = `${T.name}: ${T.text}`; el.setAttribute('aria-label', T.name); }
+  }
+  $('controls').addEventListener('pointerdown', (e) => { // capture: runs before each button's own handler
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.id === 'bHelp') { e.preventDefault(); e.stopPropagation(); sfx('click'); helpSet(!AB.help); return; }
+    if (!b.classList.contains('ab') && b.id !== 'bFire') return; // (the garage and Drop keep their own behaviour)
+    if (AB.help) { e.preventDefault(); e.stopPropagation(); sfx('click'); tipFor(b); return; }
+    if (b.id !== 'bFire') { sfx('click'); b.classList.add('press'); AB.down = b; }
+    const it = AB.items.find((x) => x.el === b);
+    if (it && it.st === 'poor' && state.phase === 'battle') { // can't afford it: say how much is missing
+      const [nc, nk] = it.need, c = state.cereal[BLUE], k = state.clips[BLUE];
+      abNeed(b, c < nc ? `Need ${Math.ceil(nc - c)} more ${state.level.cerealName || 'cereal'}` : `Need ${Math.ceil(nk - k)} more ${secondName()}`);
+    }
+    const before = [state.cereal[BLUE], state.clips[BLUE], state.freeUp | 0];
+    setTimeout(() => { if (state.cereal[BLUE] < before[0] || state.clips[BLUE] < before[1] || (state.freeUp | 0) < before[2]) abPop(b); }, 0); // it worked: pop
+  }, true);
+  const up = () => { if (AB.down) { AB.down.classList.remove('press'); AB.down = null; } };
+  addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  $('picker').addEventListener('pointerdown', (e) => {
+    const b = e.target.closest('button[data-type]');
+    if (!b) return;
+    e.preventDefault(); sfx('click'); pickerClose(); selectDrone(b.dataset.type);
+  });
+  addEventListener('pointerdown', (e) => { if (!$('picker').hidden && !e.target.closest('#picker, #bDroneType')) pickerClose(); }, true);
+  addEventListener('keydown', (e) => { if (e.code === 'Escape') { pickerClose(); if (AB.help) helpSet(false); } });
+  const dockH = () => document.documentElement.style.setProperty('--dockH', `${$('controls').offsetHeight}px`);
+  if (window.ResizeObserver) new ResizeObserver(dockH).observe($('controls')); else addEventListener('resize', dockH);
+  dockH();
+  AB.ready = true;
+}
+arcadeInit();
+
 // The stand-in level for a race: nothing on it (the Kitchen Run builds its own kitchen and hides the table). No economy, no enemy.
 function stageLevel(L) {
   return {
@@ -6391,17 +6648,26 @@ function stageLevel(L) {
 }
 
 // --- tokens: a coin on the track with the tool's picture floating over it ---
+// The drawn icon as a picture a canvas can use (the same shapes as the buttons, painted in the tool's colour).
+function iconImage(id, col, size, done) {
+  const sym = document.getElementById(`i-${ICON_OF[id] || id}`);
+  if (!sym) return;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="${size}" height="${size}">${sym.innerHTML.split('var(--c,#8a96a8)').join(col)}</svg>`;
+  const img = new Image(); img.onload = () => done(img); img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
 function tokenMat(id) {
   return shared(`tok:${id}`, () => {
     const T = TOOLS[id], c = document.createElement('canvas'); c.width = 128; c.height = 168;
-    const g = c.getContext('2d');
-    g.fillStyle = `#${T.col.toString(16).padStart(6, '0')}`; g.beginPath(); g.arc(64, 64, 58, 0, Math.PI * 2); g.fill();
-    g.lineWidth = 8; g.strokeStyle = '#fff8ec'; g.stroke();
-    g.font = '64px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(T.icon, 64, 68);
-    g.font = '700 19px sans-serif'; g.lineWidth = 5; g.strokeStyle = '#1c1712'; g.fillStyle = '#fff8ec';
+    const g = c.getContext('2d'), col = hex6(T.col);
+    g.fillStyle = '#fff8ec'; g.beginPath(); g.arc(64, 64, 58, 0, Math.PI * 2); g.fill();
+    g.lineWidth = 12; g.strokeStyle = col; g.stroke();
+    g.lineWidth = 4; g.strokeStyle = '#1c1712'; g.beginPath(); g.arc(64, 64, 64, 0, Math.PI * 2); g.stroke();
+    g.font = '700 19px sans-serif'; g.lineWidth = 5; g.strokeStyle = '#1c1712'; g.fillStyle = '#fff8ec'; g.textAlign = 'center'; g.textBaseline = 'middle';
     const name = T.name.toUpperCase().replace(' TURRET', '').replace(' LAUNCHER', '');
     g.strokeText(name, 64, 146); g.fillText(name, 64, 146);
-    return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false });
+    const tex = new THREE.CanvasTexture(c);
+    iconImage(id, col, 72, (img) => { g.drawImage(img, 28, 28, 72, 72); tex.needsUpdate = true; });
+    return new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
   });
 }
 function placeTokens(R, ids) {
@@ -6438,7 +6704,7 @@ function tokenPick(t) {
   const dropped = R.carried.length > LR_MAX ? R.carried.shift() : null;
   R.swap = dropped ? { id: dropped, until: R.t + 3.2 } : null;
   burst(t.x, t.z, T.col, 10, 9, 2); sfx('cap');
-  if (dropped) { banner(`${T.icon} ${T.name}`, `Swapped out your oldest: ${TOOLS[dropped].icon} ${TOOLS[dropped].name}`); bannerTimer = 2.2; toast(`${TOOLS[dropped].name} dropped`); }
+  if (dropped) { banner(`${icoIn(t.id)} ${T.name}`, `Swapped out your oldest: ${TOOLS[dropped].name}`); bannerTimer = 2.2; toast(`${TOOLS[dropped].name} dropped`); }
   else toast(`Got ${T.name} (${R.carried.length}/${LR_MAX})`);
 }
 function slotsDraw() {
@@ -6449,8 +6715,8 @@ function slotsDraw() {
   R.slotSig = sig;
   const last = R.carried.length - 1;
   let h = '';
-  for (let i = 0; i < LR_MAX; i++) h += R.carried[i] ? `<i class="full${i === last ? ' new' : ''}" title="${TOOLS[R.carried[i]].name}">${TOOLS[R.carried[i]].icon}</i>` : '<i></i>';
-  if (R.swap) h += `<span class="lost">${TOOLS[R.swap.id].icon} out</span>`;
+  for (let i = 0; i < LR_MAX; i++) h += R.carried[i] ? `<i class="full${i === last ? ' new' : ''}" title="${TOOLS[R.carried[i]].name}">${icoIn(R.carried[i])}</i>` : '<i></i>';
+  if (R.swap) h += `<span class="lost">${TOOLS[R.swap.id].name} out</span>`;
   $('slots').innerHTML = h;
 }
 
@@ -6460,7 +6726,7 @@ function lrIntro() {
   if (!R) return;
   R.intro = true;
   $('lrLvl').textContent = `Level ${curLevel + 1} · ${LEVELS[curLevel].name}`;
-  $('lrChips').innerHTML = LOADOUTS[curLevel].pool.map((id) => `<span><em>${TOOLS[id].icon}</em>${TOOLS[id].name}</span>`).join('');
+  $('lrChips').innerHTML = LOADOUTS[curLevel].pool.map((id) => `<span><em>${icoIn(id)}</em>${TOOLS[id].name}</span>`).join('');
   lrModesDraw();
   $('lrIntro').hidden = false;
 }
@@ -6534,7 +6800,7 @@ function lrOpenCard(place, foe, skipped) {
   const { tools, ai, freeUp, picks } = R.load;
   state.phase = 'loadout';
   $('banner').hidden = true; bannerTimer = 0; $('toast').textContent = '';
-  const tile = (id, cls, tag) => `<div class="tile ${cls}"><em>${TOOLS[id].icon}</em><div><b>${TOOLS[id].name}${tag ? `<u>${tag}</u>` : ''}</b><span>${TOOLS[id].text}</span></div></div>`;
+  const tile = (id, cls, tag) => `<div class="tile ${cls}"><em>${icoIn(id)}</em><div><b>${TOOLS[id].name}${tag ? `<u>${tag}</u>` : ''}</b><span>${TOOLS[id].text}</span></div></div>`;
   let h = '';
   for (const id of tools) {
     const free = freeUp && id === 'upgrade';
@@ -6543,7 +6809,7 @@ function lrOpenCard(place, foe, skipped) {
   $('lrTiles').innerHTML = h;
   $('lrRes').textContent = skipped ? `Race skipped. You start with +${R.load.bonus} cereal.` : `${place === 1 ? 'You won the race!' : `${R.result}.`} You get +${R.load.bonus} starting cereal${freeUp ? ' and a free Upgrade' : ''}.`;
   const foeTools = ai.filter((id) => !BASICS.includes(id) && !L.must.includes(id));
-  $('lrFoe').textContent = `The enemy finished ${ordinal(foe)}: +${R.load.aiBonus} cereal and ${foeTools.length} tool${foeTools.length === 1 ? '' : 's'}: ${foeTools.map((id) => TOOLS[id].icon).join(' ') || 'none'}`;
+  $('lrFoe').textContent = `The enemy finished ${ordinal(foe)}: +${R.load.aiBonus} cereal and ${foeTools.length} tool${foeTools.length === 1 ? '' : 's'}: ${foeTools.map((id) => TOOLS[id].name).join(', ') || 'none'}`;
   $('lrCard').hidden = false;
 }
 function applyLoad(ld) {
@@ -6561,16 +6827,18 @@ function lrStartGo() {
 // Show only the buttons you have a tool for; a row with nothing left disappears.
 function applyBar() {
   for (const [id, T] of Object.entries(TOOLS)) if (T.btn) $(T.btn).classList.toggle('off', !toolOn(id));
-  for (const row of document.querySelectorAll('.controls > .row:not(.raceRow)')) row.classList.toggle('off', ![...row.querySelectorAll('button')].some((b) => !b.classList.contains('off')));
   if (state.finale) state.finale.ui = '';
+  document.body.classList.remove('squads'); AB.seen.clear(); pickerClose(); // a new battle: every button pulses once the first time you see it
   droneUi();
+  updateCosts();
+  for (const row of document.querySelectorAll('.controls .plate')) row.classList.toggle('off', ![...row.querySelectorAll('button')].some((b) => !b.classList.contains('off') && !b.hidden)); // a plate with nothing left disappears
 }
 $('lrGo').addEventListener('click', lrGoClicked);
 for (const b of $('lrModes').querySelectorAll('button')) b.addEventListener('click', () => setRaceMode(b.dataset.mode));
 $('lrStart').addEventListener('click', lrStartGo);
 
 // ---------- The Kitchen Run (2 Nov 2026): the Loadout Race course, a toy obstacle course through a whole kitchen ----------
-// Harry: "the racetrack looks a bit rubbish... we've made it so basic". Every level's race is now this one course, built in its own space when the race
+// the player: "the racetrack looks a bit rubbish... we've made it so basic". Every level's race is now this one course, built in its own space when the race
 // starts and thrown away (disposeTree) before the level is built. One lap, start and finish in front of the oven:
 //   chopping-board ramp onto the bread bin, jump the gap to the biscuit tin, [cutlery-drawer shortcut | the kitchen-roll tunnel], [whisk spring
 //   shortcut | two cereal-box ramps], along the window sill above the kitchen, round the tea caddy, down the baking-tray slide, [ruler bridge shortcut |
@@ -7658,8 +7926,9 @@ function update(dt) {
   const atHome = p.alive && dist2(p, state.bases[BLUE]) < 16 * 16;
   if ($('garage').hidden === atHome) { $('garage').hidden = !atHome; if (atHome) renderGarage(); }
   const t = nearOwnTurret();
-  $('bUpgrade').disabled = !t;
-  $('upCost').textContent = t ? (state.freeUp > 0 ? 'FREE' : upgradeCost(t)) : state.freeUp > 0 ? 'free' : '—';
+  arcadeSync(dt, t); // (the panel only touches the page when a button changes state)
+  const upT = t ? (state.freeUp > 0 ? 'FREE' : upgradeCost(t)) : state.freeUp > 0 ? 'free' : '—';
+  if (AB.upT !== upT) { AB.upT = upT; $('upCost').textContent = upT; }
   toastTimer -= dt;
   if (toastTimer <= 0) $('toast').textContent = '';
 }
@@ -7792,7 +8061,7 @@ try {
 } catch (e) { /* no storage: progress lasts until the page closes */ }
 function saveProgress() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(progress)); } catch (e) { /* ignore */ } }
 const starsOf = (i) => progress.stars[i + 1] | 0;
-const isUnlocked = () => true; // Harry: pick any level from the start (no locks); stars still save
+const isUnlocked = () => true; // the owner: pick any level from the start (no locks); stars still save
 const isPlayable = (i) => isUnlocked(i) && !LEVELS[i].soon;
 const starRow = (n) => [0, 1, 2].map((k) => `<span class="${k < n ? '' : 'off'}">\u2605</span>`).join('');
 const FAST_WIN = 480; // seconds: the "under 8 minutes" star

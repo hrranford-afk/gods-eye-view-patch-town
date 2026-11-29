@@ -833,6 +833,28 @@ The intro card (`#lrIntro`) has three radio buttons: **Kitchen Run** (tokens win
 
 **Not done / only software-tested.** Software GL only: no iPad, no feel of the real speed, nobody has played it against a human. The commander's route stays inside your turrets' reach when the only way is through it. It can be camped at its box (a turret of yours near its park spot kills it again every 12 s: that is meant, but it is a cheese). Claiming and raiding are cheap versions (a short ride, no group). Level 6 and My Track have no commander. It has no minimap dot (there is no minimap on 1 to 5). The Gunner drones still spawn at the box, not beside the car.
 
+## Arcade control panel (28 Nov 2026; the player: "let's have proper buttons so it's more like an arcade game... one's got like a UFO and the other one's got like a telescope")
+
+![l2](shots/arcade-l2-portrait.png) ![l6](shots/arcade-l6-landscape.png) ![help](shots/arcade-help-l3.png) ![picker](shots/arcade-picker-l3.png)
+
+**Icons.** No emoji in the battle HUD any more. One inline SVG sprite (`<svg class="sprite">`, one `<symbol id="i-<toolid>">` per tool, 48 x 48, thick ink outline, flat colours; the main colour is `var(--c)`, set per button from `TOOLS[id].col`). Fills are inline `style` attributes on purpose: class selectors do NOT reach inside `<use>` shadow trees (the first version drew black blobs). `icoSvg(id)` / `icoIn(id)` make the markup; the loadout tiles, chips, slots and the race tokens (canvas, `iconImage`) use the same drawings. `TOOLS[id].icon` (emoji) is still there but only unused leftovers. The Scout is an orange dart with one big eye (not a telescope), Basic drones a quad-copter, Shield a shield with a rotor, Repair a green cross, Bomber a bomb.
+
+**Panel.** `.controls` (bottom right) = garage (now the first child, shown at home) + `.dock` = three plates `BUILD` (turrets), `ARMY` (Truck, Digger, Drones, type switcher, Boat) and `BOOST` (Upgrade, Armour, Domino, Trojan, Flare) that wrap on narrow screens, + the FIRE column (`?` help, Use item, big red FIRE). Buttons are `.ab` (cream face, coloured ring, ledge shadow; `.press` sinks 6 px; `.pop` on success; `.pulse` once the first time a tool shows on a level; `.poor` = dim, red cost badge; `.cool` = grey, e.g. Upgrade with no turret near; `.sel`). All the old ids are kept (`bGun`, `bDrones`, `droneName`, `droneCost`, `bDroneType`, `upCost`, `bUse`, `useIcon`, `bFire`, `bDrop`, `garage`...). `bUpgrade.disabled` is gone (a `.cool` button still answers with its toast); `darkRow`/`clipsRow` are gone (`updateCosts` hides each button). The cost badge holds only numbers ("40+10" = cereal + paperclips or batteries).
+
+**State.** `arcadeSync(dt, turret)` runs from `update` ten times a second, works out `ok / poor / cool` per button from `AB_SPEC` (cost and cap) and touches the page only when a state changes. `arcadeNudge()` forces it (called from `updateCosts`). Tap on a `.poor` button shows "Need 15 more cereal" above it (`abNeed`). A capture listener on `#controls` does the press look, the click sound (`SOUNDS.click`), the pop, and the help mode.
+
+**Drones.** The Drones button reads `Drones` (basic) or `Drones: Scout` and wears the chosen type's icon; the small `Type` switcher (`bDroneType`, only with 2+ owned types) opens `#picker`, a row of big icons with names (Basic, Shield, Repair, Scout, Bomber); picking one selects it and shows the plain line in `#tip` (`DRONE_LINE`). `droneCycle` (key N) and key 3 still work. `selectDrone`, `pickerToggle`, `pickerClose`.
+
+**Help.** The `?` button (`bHelp`) turns help on: a tap on any button shows its `TOOLS[id].text` (reworded shorter) in `#tip` and does nothing else. Desktop gets the same text as a hover `title`. There is NO long-press: actions fire on pointer-down as before, so a long-press could not cancel them.
+
+**Level 6.** The squad panel got drawn icons and arcade buttons (`.sqb`), is headed `ARMY: SQUADS`, and on short screens (max-height 520) goes to a 4-column grid, the minimap shrinks, and `body.squads` narrows the build panel so the two never overlap (the panel scrolls if you own many squads).
+
+**Sizes.** Normal buttons 64 x 74, drones 94 wide; at max-height 520 or max-width 560, 56 x 62 (never under 48). FIRE 112 (88 compact). `--dockH` (ResizeObserver) places the tip above the panel. Safe-area insets are respected left, right and bottom (the page relies on the host's viewport-fit=cover; there is no viewport meta in the file).
+
+**Tests: `node test_buttons.js`** (`--only=layout,actions,states,drones,help,squads`, `--shots=dir`): all six levels x 1180x820, 834x1112, 1024x768, 844x390 with the whole prize pool won (worst case): every control on screen, at least 44 px, no overlaps, topmost at its centre, text not clipped, none over the minimap; picker open; each button calls its handler; group membership; keys; afford / dim / grey / need bubble / pop / pulse / press / garage / FIRE; drone picker, banner, N, 3; help mode; level 6 squad buttons. 99 checks, 0 failures (28 Nov). Fonts: the sandbox has no web fonts, so the fallback (wider) font was tested, which is the harder case.
+
+**Not done / seen.** Software GL only, no real iPad. No long-press help. The old `TOOLS[].icon` emoji are still used by nothing visible except the data. Drift, AR and My Track HUDs were not changed (the panel hides during a race as before).
+
 ## Characters and dialogue (2 Nov 2026; Harry: "a bit of beef before each race", 16-bit style)
 
 ![crumb](shots/48-talk-crumb.png) ![baron](shots/49-talk-baron.png) ![rick](shots/50-talk-rick.png) ![nana](shots/51-talk-nana.png)
