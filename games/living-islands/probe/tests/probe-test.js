@@ -35,7 +35,7 @@ try {
     for (const [n, s] of [['control', r.ctl], ['game', r.game]]) {
       /* the empty control must be fast and many-framed; the real game under software GL is very slow (about 1 frame a second), so for it we only require real, finite, correctly ordered numbers (a slow result is a valid result) */
       const strict = n === 'control';
-      ok([s.median, s.p95, s.worst, s.fps].every(Number.isFinite) && s.n > (strict ? 20 : 1), w + ' ' + n + ': finite numbers, ' + s.n + ' frames');
+      ok([s.median, s.p95, s.worst, s.fps].every(Number.isFinite) && s.n > (strict ? 20 : 0), w + ' ' + n + ': finite numbers, ' + s.n + ' frames');
       ok(s.median > 1 && (!strict || s.median < 200) && s.p95 >= s.median && s.worst >= s.p95 && s.fps > 0 && s.fps < 400 && (!strict || s.fps > 3), w + ' ' + n + ': plausible median ' + s.median.toFixed(1) + ' p95 ' + s.p95.toFixed(1) + ' worst ' + s.worst.toFixed(1) + ' fps ' + s.fps.toFixed(1));
     }
     const t = r.text;
@@ -74,6 +74,20 @@ try {
     const r = await p.evaluate(() => window.__probeResult);
     ok(r.text.includes('Scene: Gift first day (ultra)') && r.text.includes('q=ultra'), 'ultra: the result text names ultra and the page address ends q=ultra');
     ok(errs.length === 0, 'ultra: no page errors ' + errs.join('|'));
+    await ctx.close();
+  }
+  /* extra game switches pass through the probe's own address, and only safe characters survive */
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1180, height: 820 } });
+    const p = await ctx.newPage(); const errs = [];
+    p.on('pageerror', e => errs.push(e.message));
+    await p.goto(URL0 + '&extra=sound%3D0%26x%3D%3Cscript%3E');
+    await p.click('#start');
+    await p.waitForFunction(() => window.__probeResult, null, { timeout: 60000 });
+    const r = await p.evaluate(() => window.__probeResult);
+    ok(r.text.includes('&sound=0') && r.text.includes('q=high&sound=0'), 'extra: the game address carries &sound=0 after q=high');
+    ok(!r.text.includes('<') && !r.text.includes('>') && r.text.includes('&x=script'), 'extra: unsafe characters are removed from the extra switches');
+    ok(errs.length === 0, 'extra: no page errors ' + errs.join('|'));
     await ctx.close();
   }
 } finally { await browser.close(); srv.kill(); }
