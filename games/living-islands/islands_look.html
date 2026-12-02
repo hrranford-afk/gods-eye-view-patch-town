@@ -2293,7 +2293,7 @@ function frame(now){if(stopLoop)return;requestAnimationFrame(frame);
   U.uTide.value=tide;U.uTime.value=clock.t;waterMesh.position.y=tide;
   if(SEA2){const u=waterMesh.material.uniforms;u.uSeaT.value=SEAT===null?clock.t:SEAT;u.uPix.value=2*Math.tan(camera.fov*Math.PI/360)/Math.max(1,renderH());u.uQ.value=QL().hiWaves;if(WVS.on){wvUpdate(dt);wvSprayUpdate();}}
   el.tideLbl.textContent=(tide>=0?'+':'')+tide.toFixed(2)+' m';
-  if(FLOW){FL.Tcur=flowTime();if(MC.dirtyFlow){MC.dirtyFlow=false;flowTexUpdate(FL.Tcur,true);}}applyCam(dt);if(XB.cam)XB.cam(dt);animate(dt);if(LIFE_RT)LIFE_RT.frame(dt,clock.t);if(CP.rt)CP.rt.frame(clock.hold?0:dt,clock.t);if(FLOW)flowFrame(dt);if(SB)sbOverlayFrame();if(WXR){WXR.frame(dt,camera);wxChipUpdate();}
+  if(FLOW){FL.Tcur=flowTime();if(MC.dirtyFlow){MC.dirtyFlow=false;flowTexUpdate(FL.Tcur,true);}}applyCam(dt);if(window.LI_POLISH)LI_POLISH.cam(dt);if(XB.cam)XB.cam(dt);animate(dt);if(LIFE_RT)LIFE_RT.frame(dt,clock.t);if(CP.rt)CP.rt.frame(clock.hold?0:dt,clock.t);if(FLOW)flowFrame(dt);if(SB)sbOverlayFrame();if(WXR){WXR.frame(dt,camera);wxChipUpdate();}
   if(CKON)ckFrame(dt);
   if(LTON)ltFrame(dt);
   if(MDON)mdFrame(dt);
@@ -2303,7 +2303,7 @@ function frame(now){if(stopLoop)return;requestAnimationFrame(frame);
   const sc=sun.shadow.camera;sc.left=-s;sc.right=s;sc.top=s;sc.bottom=-s;sc.updateProjectionMatrix();if(ULT.on&&ULO.fit)ultraShadowFit(tgt);
   /* tilt shift focus */
   const pv=tgt.clone().project(camera);postMat.uniforms.uFocus.value=clamp(pv.y*.5+.5,.2,.8)+.02;
-  const hpx=renderer.domElement.height;postMat.uniforms.uBlur.value=XB.noBlur?0:hpx*.0085*(quality==='high'?1:.8);postMat.uniforms.uBand.value=.13;
+  const hpx=renderer.domElement.height;postMat.uniforms.uBlur.value=XB.noBlur?0:hpx*.0085*(quality==='high'?1:.8);postMat.uniforms.uBand.value=.13;if(window.LI_POLISH)LI_POLISH.pre();   /* &polish=1 / &gfx=1 only (polish.js): the look polish nudges the post uniforms for this frame; absent = nothing */
   if(ULT.on||UB.active||UB.vis){renderer.info.reset();ultraTimed(renderScene);if(ULT.on)ultraShadowCheck();}   /* the ultra tier and the bench panel: the same render, timed */
   else if(NOPOST){renderer.render(scene,camera);}else{renderer.setRenderTarget(rt);renderer.render(scene,camera);renderer.setRenderTarget(null);renderer.render(postScene,postCam);}
   window.__liFrames=(window.__liFrames||0)+1;}
