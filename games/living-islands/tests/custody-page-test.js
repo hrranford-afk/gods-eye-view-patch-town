@@ -3,15 +3,22 @@
    1 flag OFF is unchanged: no custody script, no ledger, the opening has five floating instances, the save has no custody key, the default look page keeps hash 8d962c0c and 88,790 triangles
    2 phase 1, flag ON: the marked plank is a ledger item; water, tender (a boat within reach), dock (a tender at the landing), yard bay (a carry up the beach); stock counts it exactly once; refused steps change nothing; replay adds nothing
    3 phase 1 save and restore: at water, tender, dock, yard bay the same one plank in the same place after a save and a load (a reload of the page)
-   (phases 2 and 3 are added to this file when they are built) */
+   4 phase 2: a family collector reserves the plank, walks to the bench, unfolds its arm; the pad between its fingers is measured against the plank's strap; the fingers close until the measured gap equals the strap;
+     the plank is parented to arm_tip and carried; set on the lining bracket; fingers open; the unit is counted placed; the held press installs it; no stage advance without it
+   5 phase 2 save and reload at every boundary (reserved, mid-carry, at the socket, installed)
+   7 interruptions during the carry: a change of render detail and camera (P17), rain called while the plank is in the fingers
+   (phase 3 is added to this file when it is built) */
 import { launch, ROOT } from './shoot.js';
+import fs from 'node:fs';
 let fails = 0, n = 0;
 const ok = (c, m) => { n++; console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 const onlyArg = (process.argv.find(a => a.startsWith('only=')) || '').split('=')[1], want = k => !onlyArg || onlyArg.split(',').includes(String(k));
 const { browser, ctx } = await launch(); const NOISE = /GL Driver|GPU stall|ReadPixels/;
 const SHOTS = process.env.CUSTODY_SHOTS || '';
 async function open(qs, o = {}) {
-  const p = o.page || await ctx.newPage(); p.setDefaultTimeout(240000); await p.setViewportSize({ width: o.w || 1200, height: o.h || 800 }); const errs = [];
+  const c2 = await browser.newContext({ viewport: { width: 1200, height: 800 }, deviceScaleFactor: 1 }), local = process.env.THREE_JS || '/tmp/three.js';   /* a context of its own: every page starts with empty storage, so no save leaks from one scenario into the next */
+  if (fs.existsSync(local)) await c2.route('**/three.min.js', r => r.fulfill({ path: local, contentType: 'application/javascript' }));
+  const p = o.page || await c2.newPage(); const close0 = p.close.bind(p); p.close = async () => { await close0().catch(() => { }); await c2.close().catch(() => { }); }; p.setDefaultTimeout(240000); await p.setViewportSize({ width: o.w || 1200, height: o.h || 800 }); const errs = [];
   p.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && !NOISE.test(m.text())) errs.push(m.type() + ': ' + m.text()); }); p.on('pageerror', e => errs.push('pageerror: ' + e.message));
   await p.goto('file://' + ROOT + '/islands_look.html' + qs + (/glide=/.test(qs) ? '' : '&glide=0'));
   await waitReady(p, qs);
@@ -22,7 +29,7 @@ async function waitReady(p, qs) {
   if (/game=gift/.test(qs)) { await p.waitForFunction(() => window.__gift && window.__gift.spots(), null, { timeout: 300000 }); await p.waitForFunction(() => __li.campstart.rt().ready(), null, { timeout: 300000 }).catch(() => { }); await p.waitForTimeout(2500); }
 }
 const S = (p, f, a) => p.evaluate(f, a);
-const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: SHOTS + '/' + name + '.png' }); };
+const shot = async (p, name) => { if (SHOTS) { await p.waitForTimeout(1600); await p.screenshot({ path: SHOTS + '/' + name + '.png' }); } };
 const cust = p => S(p, () => ({ st: __custody.state(), items: __custody.ledger().items(), log: __custody.log(), derived: window.LivingIslands.custody.stockCounts(__custody.ledger()), stock: __gift.state().stock, boat: __boat.state().b.load, errs: __gift.phys().state().errs, gerr: __gift.err(), floats: __gift.phys().floats(), counts: __gift.phys().state().counts, mesh: __custody.plankPos() }));
 const BASE = '?game=gift&q=low&device=desktop&giftsave=1';
 /* a real save and a real reload of the page: the same one plank in the same place, the same counts */
@@ -106,6 +113,129 @@ if (want(2) || want(3)) {
   const before = JSON.stringify(c.log); await S(p, () => __gift.phys().advance(180)); c = await cust(p); ok(JSON.stringify(c.log) === before && c.stock.planks >= 1 && c.st.place === 'yard_bay' && c.items.length === 1, 'three minutes with the robots working the dock: the same log, plank-001 still in the bay, never taken as a count unit (stock ' + c.stock.planks + '), still one plank');
   const e2 = await S(p, () => __gift.phys().state().errs.concat(__gift.err(), __custody.state().errs)); ok(errs.length === 0 && e2.length === 0, 'zero console errors and zero page errors through the whole chain' + (errs[0] ? ' ' + errs[0] : '') + (e2[0] ? ' ' + e2[0] : ''));
   const logFull = c.log, stockEnd = c.stock;
+  await p.close();
+}
+
+/* ================= 4. phase 2: the measured grip and the real carry ================= */
+const BASE2 = BASE + '&custody=1&dev=1';
+async function toBay(p) {
+  await S(p, () => { const f = __gift.phys().floats().find(f => f.id === __custody.state().pose.floatId); __boat.teleport(f.x, f.z, 0, 'drive'); __gift.phys().advance(.6); });
+  await S(p, () => { const l = __boat.landings().find(l => l.id === 'beach'); __boat.teleport(l.berth.x, l.berth.z, l.berth.yaw, 'drive'); __gift.phys().advance(.3); __boat.dockHere(); __boat.advance(2); __boat.unload(); __gift.closeCard(); __gift.phys().advance(2); });
+  await S(p, () => { __custody.startCarryUp(true); __gift.phys().advance(60); });
+}
+const lining = p => S(p, () => { __gift.phys().forceBuild('cistern', 3); const b = __gift.phys().state().ph.b; b.placed[2] = 0; b.hand = []; });
+const runTo = (p, phase, max) => S(p, ([ph, mx]) => { let t = 0; const order = ['walk', 'unfold', 'align', 'engage', 'carry', 'dest', 'open', 'return']; while (t < mx) { const j = __custody.job(); if (j && (j.stuck || order.indexOf(j.phase) >= order.indexOf(ph))) break; if (!j && ph === 'done' && t > 5) break; __gift.phys().advance(.25); t += .25; } const j = __custody.job(); return { t, phase: j && j.phase, stuck: j && j.stuck }; }, [phase, max]);
+const snap = p => S(p, () => ({ place: __custody.state().place, stock: __gift.state().stock, b: __gift.phys().state().ph.b, probs: __custody.state().probs, errs: __custody.state().errs.concat(__gift.phys().state().errs, __gift.err()), refusal: __custody.state().refusal, job: __custody.job(), ledgerJob: __custody.ledger().jobs()[0] || null, derived: window.LivingIslands.custody.stockCounts(__custody.ledger()).planks, stage: __custody.ledger().builds()[0] ? __custody.ledger().builds()[0].stage : null }));
+const plankXZ = p => S(p, () => { const g = __custody.plankGeom(); return [g.c[0], g.c[2]]; });
+const view = (p, x, z, dist, phi, theta) => S(p, v => { __li.setView(v); __gift.focus(v.tx, v.tz, v.dist, v.theta, v.phi); }, { tx: x, tz: z, dist, phi, theta });   /* focus too, or a page focus move pulls the camera away */
+if (want(4)) {
+  const { p, errs } = await open(BASE2); await toBay(p); await lining(p);
+  await S(p, () => __gift.setRobots([true, false, false]));   /* the roller (no arm) stands down, so the stock moves only by the job */
+  let c = await snap(p), stock0 = c.stock.planks;
+  ok(c.place === 'yard_bay' && c.b && c.b.stage === 3 && c.b.placed[2] === 0 && c.b.hand.length === 0 && !c.ledgerJob, 'setup: plank-001 is on the bench, the cistern is at the lining stage and wants its plank, nothing is reserved (stock planks ' + stock0 + ')');
+  const kinds = await S(p, () => __li.campstart.rt().robots().map(r => r.kind)); ok(kinds[0] === 'family' && kinds[1] === 'roller', 'the easy-start carriers: robot 0 is a family collector (it has an arm), robot 1 is a roller (it has none): ' + kinds.join(','));
+  let r = await runTo(p, 'unfold', 600); c = await snap(p); stock0 = c.stock.planks;   /* the family robot's own shore hauls end when it is sent */
+  ok(r.phase === 'unfold' && c.ledgerJob && c.ledgerJob.robotId === 'carrier0', 'robot 0 was sent (it reserved the plank) and is at the bench with its arm unfolding (after ' + r.t + ' s of waiting for it to be free)');
+  ok(c.ledgerJob.phase === 'approach' && c.ledgerJob.toolLocked === false && c.place === 'yard_bay' && c.stock.planks === stock0 && c.b.hand.length === 0, 'P01: while the arm is still moving there is no grip, no lift and no stock change (job phase ' + c.ledgerJob.phase + ', stock ' + c.stock.planks + ', hand ' + c.b.hand.length + ')');
+  ok(c.job.m.anchorDistance > .05, 'the pad is ' + (c.job.m.anchorDistance * 100).toFixed(0) + ' cm from the strap at that moment: far outside the 5 cm tolerance');
+  await view(p, ...await plankXZ(p), 12, .9, .9); await shot(p, 'p2-01-unfold');
+  r = await runTo(p, 'engage', 60); c = await snap(p);
+  ok(r.phase === 'engage' && c.ledgerJob.phase === 'align' && c.job.m.anchorDistance <= .05, 'aligned: the ledger took the align step with the pad ' + (c.job.m.anchorDistance * 1000).toFixed(1) + ' mm from the strap, strap ' + c.job.m.tabDeg.toFixed(1) + ' degrees off the finger axis');
+  ok(c.place === 'yard_bay' && c.stock.planks === stock0, 'still nothing lifted: the plank is on the bench, the stock is unchanged');
+  r = await runTo(p, 'carry', 60); c = await snap(p);
+  ok(r.phase === 'carry' && c.place === 'gripper:carrier0' && c.derived === 0, 'engaged and lifted: the plank is in the gripper of carrier0 (ledger), the derived stock is 0');
+  ok(c.stock.planks === stock0 - 1 && c.b.hand.length === 1 && c.b.hand[0] === 'planks' && c.probs.length === 0, 'the game counters moved in the same step: the stock is ' + (stock0 - 1) + ' (was ' + stock0 + '), one plank in the build hand, audit agrees');
+  const lg = await S(p, () => __custody.log().filter(e => e.type === 'phase').map(e => e.phase + ':' + e.cause)); const eng = lg.find(x => x.startsWith('engage')), tr = lg.find(x => x.startsWith('transfer'));
+  ok(/gap \d+\.\d mm = strap 16 mm/.test(eng) && /world pose unchanged to 0\.0\d mm/.test(tr), 'the log carries the measurements: "' + eng.slice(0, 80) + '" / "' + tr.slice(0, 90) + '"');
+  await view(p, ...await plankXZ(p), 9, .55, .9); await shot(p, 'p2-02-grip-closeup');
+  /* the carry: the same one mesh follows the real pad, frame by frame */
+  const samples = []; for (let k = 0; k < 80; k++) { const q = await S(p, () => { __gift.phys().advance(.4); const g = __custody.plankGeom(), rg = __custody.rig(0), m = __custody.mesh(), j = __custody.job(); return { d: Math.hypot(g.tab[0] - rg.pad[0], g.tab[1] - rg.pad[1], g.tab[2] - rg.pad[2]), parent: m.parent && m.parent.name, phase: j && j.phase, place: __custody.state().place, c: g.c, pad: rg.pad }; }); samples.push(q); if (q.phase !== 'carry') break; if (k === 6) { await view(p, q.c[0], q.c[2], 13, .8, .9); await shot(p, 'p2-03-carry'); } }
+  const carrying = samples.filter(q => q.phase === 'carry'); ok(carrying.length >= 5 && carrying.every(q => q.d < .006 && q.parent === 'arm_tip' && q.place === 'gripper:carrier0'), 'P03: through ' + carrying.length + ' samples of the carry the plank is a child of arm_tip, its strap stays within ' + Math.max(...carrying.map(q => q.d * 1000)).toFixed(1) + ' mm of the measured pad, custody stays gripper:carrier0');
+  let moved = 0; for (let k = 1; k < carrying.length; k++) moved += Math.hypot(carrying[k].c[0] - carrying[k - 1].c[0], carrying[k].c[2] - carrying[k - 1].c[2]); ok(moved > 3, 'and it really travelled with the robot: ' + moved.toFixed(1) + ' m over the samples (the strap-to-pad distance above is the continuity proof: no snap, no slide)');
+  r = await runTo(p, 'dest', 120); c = await snap(p); ok(r.phase === 'dest' || r.phase === 'open' || r.phase === 'return', 'the robot reached the cistern stance with the plank (phase ' + r.phase + ')');
+  r = await runTo(p, 'open', 60); c = await snap(p); await view(p, ...await plankXZ(p), 11, .6, .9); await shot(p, 'p2-04-at-the-socket');
+  const lg2 = await S(p, () => __custody.log().filter(e => e.type === 'phase').map(e => e.phase + ':' + e.cause)); ok(/clear of the staves by \d+ cm/.test(lg2.find(x => x.startsWith('align_dest')) || '') && /resting on them/.test(lg2.find(x => x.startsWith('lower')) || ''), 'align_dest and lower were witnessed from the scene: "' + (lg2.find(x => x.startsWith('align_dest')) || '').slice(0, 90) + '"');
+  r = await runTo(p, 'return', 60); c = await snap(p);
+  ok(c.place === 'site:cistern:lining1' && c.stock.planks === stock0 - 1 && c.b.hand.length === 0 && c.b.placed[2] === 1 && c.probs.length === 0, 'released at the socket: the ledger says site:cistern:lining1, no plank in a hand, one unit placed in the lining stage, the stock is unchanged at ' + (stock0 - 1));
+  ok(c.b.stage === 3 && c.stage === 0, 'but the stage has NOT advanced (it is still stage 3, the ledger stage is 0): a placed plank is not an installed plank');
+  const px = await S(p, () => __custody.plankPos()); ok(px.parent === 'physical', 'the plank was handed back to the world on the bracket, not left on the arm (parent ' + px.parent + ')');
+  await S(p, () => __gift.phys().advance(20)); c = await snap(p);
+  ok(!c.job && c.ledgerJob.status === 'done' && c.ledgerJob.phase === 'return', 'return: the arm is folded, nothing in the gripper, the job is done (ledger: ' + c.ledgerJob.status + ' at ' + c.ledgerJob.phase + ')');
+  const rep = await S(p, () => { const L = __custody.ledger(), W = __custody.core.W, before = JSON.stringify(L.snapshot()), st = JSON.stringify(__gift.state().stock); const a = L.advance({ jobId: 'job-1', phase: 'release', completionId: 'release-job-1', witness: W.release({ bottomErr: 0, tilt: 0, gap: .03, tabT: .016 }), cause: 'late duplicate' }); return { replayed: a.replayed, same: JSON.stringify(L.snapshot()) === before, stock: JSON.stringify(__gift.state().stock) === st }; });
+  ok(rep.replayed && rep.same && rep.stock, 'P12: a duplicate release completion replays: no log line, no second plank, no stock change');
+  await S(p, () => __gift.phys().advance(120)); c = await snap(p); ok(c.b.stage === 3 && c.stage === 0 && c.place === 'site:cistern:lining1', 'P16: two minutes later with nobody holding the site, the stage is still 3 and the plank is not installed (no gate moves on a timer)');
+  const ins = await S(p, () => { __gift.phys().startAct('site', true); __gift.phys().advance(3); return { b: __gift.phys().state().ph.b, place: __custody.state().place, stage: __custody.ledger().builds()[0].stage, toast: __gift.toast() }; });
+  ok(ins.place === 'installed:cistern:lining1' && ins.stage === 1 && ins.b.stage === 4, 'the held press fastens it: installed:cistern:lining1, ledger stage 1, the build moves to stage 4 (Lid and gutter): ' + ins.toast);
+  c = await snap(p); const lgE = await S(p, () => __custody.log().map(e => e.type + ':' + (e.phase || e.to || '')).join(' ')); ok(/phase:return install:installed:cistern:lining1 stage:/.test(lgE) && c.probs.length === 0, 'the log ends: return, install, stage; audit agrees');
+  ok(errs.length === 0 && c.errs.length === 0, 'zero console errors and zero page errors through the whole job' + (errs[0] ? ' ' + errs[0] : '') + (c.errs[0] ? ' ' + c.errs[0] : ''));
+  await view(p, ...await S(p, () => { const k = __custody.sock(); return [k.p.x, k.p.z]; }), 12, .6, .9); await shot(p, 'p2-05-installed');
+  await p.close();
+}
+/* P16 as the old count path would do it: a plank counted as placed with no plank installed does not move the stage */
+if (want(4)) {
+  const { p } = await open(BASE2); await toBay(p); await lining(p);
+  await S(p, () => { const b = __gift.phys().state().ph.b; b.placed[2] = 1; });   /* the count says the unit is placed; the ledger says the plank is on the bench */
+  const g = await S(p, () => { __gift.phys().startAct('site', true); __gift.phys().advance(3); return { b: __gift.phys().state().ph.b, place: __custody.state().place, stage: __custody.ledger().builds()[0] && __custody.ledger().builds()[0].stage, refusal: __custody.state().refusal, toast: __gift.toast() }; });
+  ok(g.b.stage === 3 && g.place === 'yard_bay', 'P16: a unit counted as placed while the plank is still on the bench: the held press does not advance the stage (stage ' + g.b.stage + ')');
+  ok(/not on its bracket/.test(g.refusal) && /not on its bracket/.test(g.toast || ''), 'and it says why: "' + g.refusal + '"');
+  await p.close();
+}
+
+/* ================= 5. phase 2: save and reload at every boundary ================= */
+async function reload(p) { await S(p, () => __gift.save()); await p.reload(); await waitReady(p, BASE2); }
+async function scenario(label, phase) {
+  const { p, errs } = await open(BASE2); await toBay(p); await lining(p); await S(p, () => __gift.setRobots([true, false, false]));
+  let r = await runTo(p, phase, 600); const b = await snap(p);
+  ok(r.phase === phase || (phase === 'return' && !r.phase), label + ': reached the boundary (' + (r.phase || 'job done') + ')');
+  await reload(p); const a = await snap(p);
+  if (process.env.CUSTODY_DEBUG) console.log('DEBUG ' + label, JSON.stringify({ b: { place: b.place, stock: b.stock, hand: b.b && b.b.hand }, a: { place: a.place, stock: a.stock, b: a.b, errs: a.errs, note: await S(p, () => __custody.state().note) } }));
+  return { p, errs, b, a, phase: r.phase };
+}
+if (want(5)) {
+  const only5 = process.env.CUSTODY_SCEN || 'ABC';
+  /* A. reserved, robot on its way */
+  if (only5.includes('A')) { const { p, b, a } = await scenario('reserved', 'walk');
+    ok(b.place === 'yard_bay' && b.ledgerJob.status === 'active' && a.place === 'yard_bay' && a.ledgerJob.status === 'aborted' && a.stock.planks === b.stock.planks && a.probs.length === 0, 'reserved: a reload cancels the reservation (the robot errand is not saved), the same plank is on the bench, the stock is the same (' + b.stock.planks + ' to ' + a.stock.planks + ')');
+    const r = await runTo(p, 'return', 400); const c = await snap(p); ok(c.place === 'site:cistern:lining1' && c.derived === 0 && c.probs.length === 0, 'and the robot goes again and the plank is placed at the socket after the reload (one plank, ' + (await S(p, () => __custody.ledger().items().length)) + ' item)');
+    await p.close(); }
+  /* B. mid-carry */
+  if (only5.includes('B')) { const { p, b, a } = await scenario('mid-carry', 'carry'); const sk = await S(p, () => __custody.mesh().parent && __custody.mesh().parent.name);
+    ok(b.place === 'gripper:carrier0' && b.b.hand.length === 1, 'mid-carry before the save: the plank is in the gripper, one unit is in the build hand');
+    ok(a.place === 'yard_bay' && a.b.hand.length === 0 && a.stock.planks === b.stock.planks + 1 && a.probs.length === 0 && a.derived === 1, 'mid-carry: after the reload it is the same one plank back in the yard bay with the stable-support witness, the hand is empty and the stock is ' + a.stock.planks + ' (was ' + b.stock.planks + ' with the unit in the hand): one plank, one place, never both a mesh in the gripper and a stock unit');
+    ok(sk === 'physical', 'the mesh is back in the world on the bench, not hanging from a gripper (parent ' + sk + ')');
+    const note = await S(p, () => __custody.state().note); ok(note.length >= 1 && /rolled back/.test(note.join(' ')), 'the load says what it did: ' + note.join('; '));
+    const cnt = await S(p, () => { let n = 0; (window.__li && 0); return __custody.ledger().items().length; }); ok(cnt === 1, 'one plank-001 in the ledger');
+    await runTo(p, 'return', 400); const c = await snap(p); ok(c.place === 'site:cistern:lining1' && c.probs.length === 0, 'the job runs again after the rollback and the plank reaches the socket');
+    await p.close(); }
+  /* C. placed at the socket, arm not yet folded */
+  if (only5.includes('C')) { const { p, b, a } = await scenario('at the socket', 'return'); const q = await S(p, () => __custody.plankPos());
+    ok(b.place === 'site:cistern:lining1' && a.place === 'site:cistern:lining1' && a.b.placed[2] === 1 && a.stock.planks === b.stock.planks && a.probs.length === 0, 'at the socket: after the reload the plank is still at site:cistern:lining1, one unit placed, stock unchanged');
+    const sock = await S(p, () => { const k = __custody.sock(); return [k.cx, k.cz]; }); ok(Math.hypot(q.x - sock[0], q.z - sock[1]) < .02 && q.visible, 'its mesh is drawn on the bracket at the socket (within ' + (Math.hypot(q.x - sock[0], q.z - sock[1]) * 1000).toFixed(1) + ' mm)');
+    await S(p, () => __gift.phys().advance(10)); const c = await snap(p); ok(c.ledgerJob.status === 'done' && c.ledgerJob.phase === 'return', 'the return is witnessed after the load from the arm as it is (folded, nothing in the gripper)');
+    const ins = await S(p, () => { __gift.phys().startAct('site', true); __gift.phys().advance(3); return { place: __custody.state().place, stage: __custody.ledger().builds()[0].stage, b: __gift.phys().state().ph.b }; }); ok(ins.place === 'installed:cistern:lining1' && ins.stage === 1 && ins.b.stage === 4, 'and the held press installs it');
+    await reload(p); const d = await snap(p); ok(d.place === 'installed:cistern:lining1' && d.stage === 1 && d.b.stage === 4 && d.probs.length === 0, 'installed: after another reload it is still installed, ledger stage 1, build stage 4, audit agrees');
+    const q2 = await S(p, () => __custody.plankPos()); ok(Math.hypot(q2.x - sock[0], q2.z - sock[1]) < .02 && q2.visible, 'and the mesh is still on the bracket');
+    const eAll = await S(p, () => __custody.state().errs.concat(__gift.phys().state().errs, __gift.err())); ok(eAll.length === 0, 'no custody, physical or page error after the reloads' + (eAll[0] ? ' ' + eAll[0] : ''));
+    await p.close(); }
+}
+
+/* ================= 7. interruptions during the carry: rain, a change of render detail and camera ================= */
+if (want(7)) {
+  const { p, errs } = await open(BASE2); await toBay(p); await lining(p); await S(p, () => __gift.setRobots([true, false, false]));
+  let r = await runTo(p, 'carry', 600); let c = await snap(p); ok(r.phase === 'carry' && c.place === 'gripper:carrier0', 'setup: robot 0 is carrying the plank');
+  const pad0 = await S(p, () => { const g = __custody.plankGeom(), rg = __custody.rig(0); return Math.hypot(g.tab[0] - rg.pad[0], g.tab[1] - rg.pad[1], g.tab[2] - rg.pad[2]); });
+  /* P17: render detail and camera change mid-carry */
+  const before = await S(p, () => ({ place: __custody.state().place, items: __custody.ledger().items().length, parent: __custody.mesh().parent.name, log: __custody.log().length }));
+  await S(p, () => { __li.setQuality('high'); }); await p.waitForTimeout(1500); await S(p, () => { __gift.phys().advance(2); __li.setView({ tx: 20, tz: -5, dist: 40, phi: .5, theta: 2 }); __gift.phys().advance(2); });
+  const mid = await S(p, () => { const g = __custody.plankGeom(), rg = __custody.rig(0); return { place: __custody.state().place, items: __custody.ledger().items().length, parent: __custody.mesh() && __custody.mesh().parent && __custody.mesh().parent.name, d: Math.hypot(g.tab[0] - rg.pad[0], g.tab[1] - rg.pad[1], g.tab[2] - rg.pad[2]), log: __custody.log().length, job: __custody.job() && __custody.job().phase, probs: __custody.state().probs, vis: __custody.mesh().visible }; });
+  ok(mid.place === 'gripper:carrier0' && mid.items === 1 && mid.parent === 'arm_tip' && mid.d < .006 && mid.vis && mid.probs.length === 0, 'P17: after the render detail went low to high and the camera moved, during the carry: still one plank-001, still in the gripper of carrier0, still a child of arm_tip, strap ' + (mid.d * 1000).toFixed(1) + ' mm from the pad (parent ' + mid.parent + ', phase ' + mid.job + ')');
+  await S(p, () => { __li.setQuality('low'); }); await p.waitForTimeout(1500);
+  /* rain called during the carry: the robot holding the plank finishes the set-down */
+  await S(p, () => { __li.campstart.rt().force({ rain: true }); __gift.phys().advance(3); }); c = await snap(p);
+  ok(c.place === 'gripper:carrier0' && c.job && c.job.phase === 'carry', 'rain is called while the plank is in the fingers: the robot does not drop it or walk off with it (still ' + c.place + ', phase ' + (c.job && c.job.phase) + ')');
+  await runTo(p, 'return', 300); c = await snap(p); ok(c.place === 'site:cistern:lining1' && c.stock.planks >= 0 && c.probs.length === 0, 'it carries on to the cistern and sets the plank on the bracket in the rain, then goes to shelter (place ' + c.place + ')');
+  await S(p, () => { __li.campstart.rt().force({ rain: false }); });
+  const e = await S(p, () => __custody.state().errs.concat(__gift.phys().state().errs, __gift.err())); ok(e.length === 0, 'no custody, physical or page error' + (e[0] ? ' ' + e[0] : ''));
   await p.close();
 }
 await browser.close(); console.log('\n' + (n - fails) + ' of ' + n + ' checks passed'); process.exit(fails ? 1 : 0);

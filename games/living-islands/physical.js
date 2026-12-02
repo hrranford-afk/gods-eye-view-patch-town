@@ -372,7 +372,7 @@ function abortErrand(i, why) { const o = P.err[i]; if (!o) return; SOFT(() => { 
 function errandsTick(dt) {
   const s = simR(); if (!s) return;
   Object.keys(P.err).forEach(k => { const i = +k, o = P.err[i], r = s.robots[i]; if (!r || r.state !== 'task') { if (o.carry) giveBack(o); delete P.err[i]; return; }
-    if (o.role !== 'dock' && o.busy !== 'beam' && (isShelter(r) || r.charge < .14)) { abortErrand(i); return; }
+    if (o.role !== 'dock' && o.busy !== 'beam' && !o.cargo && (isShelter(r) || r.charge < .14)) { abortErrand(i); return; }   /* o.cargo: custody, a robot that holds the marked plank in its fingers finishes the set-down first */
     if (o.held) return;   /* the pair carrying a beam sets this robot's place itself */
     const e = errandStep(o.e, dt); o.e = e; applyRobot(i, e, atHold(o) && !o.holdActive); (e.ev || []).forEach(ev => errandEvent(i, o, ev)); });
 }
@@ -440,7 +440,8 @@ function actTick(dt) {
   const a = P.act; if (!a || a.kind !== 'site') return; const w = siteWant(); if (!w || w === 'beam') { P.act = null; return; }
   const need = w === 'stake' ? HOLD.stake : HOLD.set, holding = a.auto || P.holdId === 'psite'; if (!holding) { a.t = Math.max(0, a.t - dt * 2); if (!a.t) P.act = null; return; }
   a.t += dt; a.tick -= dt; const b = ph().b, sp = siteOf(b.id); if (a.tick <= 0) { a.tick = .38; puff(sp.mark.x + Math.sin(a.t * 9) * .6, gy(sp.mark.x, sp.mark.z) + 1, sp.mark.z, 2, 'tick'); }
-  if (a.t >= need) { const r = advance(b, planFor(b.id), w); if (r.ok) { ph().b = r.b; P.act = null; P.structSig = null; puff(sp.mark.x, gy(sp.mark.x, sp.mark.z) + .8, sp.mark.z, 8, 'dust'); A.toast(BUILD_NAME[r.b.id] + ': ' + progress(r.b, planFor(r.b.id)).name.toLowerCase() + '.', 4200); if (r.b.id === 'jetty') fitPlanks(Math.ceil(P.dockOpen0 / 5)); finishCheck(); A.renderUi(); } }
+  if (a.t >= need) { if (CU() && !CU().gate(b, planFor(b.id), w)) { P.act = null; return; }   /* custody: the lining stage advances only with the plank installed in the ledger */
+    const r = advance(b, planFor(b.id), w); if (r.ok) { ph().b = r.b; P.act = null; P.structSig = null; puff(sp.mark.x, gy(sp.mark.x, sp.mark.z) + .8, sp.mark.z, 8, 'dust'); A.toast(BUILD_NAME[r.b.id] + ': ' + progress(r.b, planFor(r.b.id)).name.toLowerCase() + '.', 4200); if (r.b.id === 'jetty') fitPlanks(Math.ceil(P.dockOpen0 / 5)); finishCheck(); A.renderUi(); } }
 }
 
 /* ---- the beam: a robot holds one end, you hold the other, and it moves only while you hold ---- */

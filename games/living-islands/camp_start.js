@@ -669,10 +669,11 @@ function create(o) {
     const set = (name, t, loop) => { const trs = tracks[name]; if (!trs) return false; const dur = clips[name].duration || 1; const tc = loop ? ((t % dur) + dur) % dur : clamp(t, 0, dur);
       for (const tr of trs) { const n = r.nodes[tr.node]; if (!n) continue; const v = tr.it.evaluate(tc); if (tr.prop === 'quaternion') n.quaternion.set(v[0], v[1], v[2], v[3]); else if (tr.prop === 'scale') n.scale.set(v[0], v[1], v[2]); else if (tr.prop === 'position') n.position.set(v[0], v[1], v[2]); } return true; };
     let clip = null; const arms = !!ARMS[r.kind], since = s.since;
-    if (s.moving) { const mv = MOVE_CLIP[r.kind]; if (mv) { const dur = clips[mv] ? clips[mv].duration : 1; set(mv, T * (mv === 'roll' ? .5 : 1) + r.id * .37 * dur, true); clip = mv; } }
-    else if (s.state === ST.WORK || (s.state === ST.TASK && s.twork)) { if (arms) { set('arm_unfold', since, false); clip = 'arm_unfold'; } else if (r.kind === 'crab') { set('claw_sort', since, true); clip = 'claw_sort'; } else { set('lid_open', Math.min(since, 1.4), false); clip = 'lid_open'; } }
+    if (s.moving) { const mv = MOVE_CLIP[r.kind]; if (mv) { const dur = clips[mv] ? clips[mv].duration : 1; set(mv, T * (mv === 'roll' ? .5 : 1) + r.id * .37 * dur, true); clip = mv; } else if (arms && s.armHold) { set('arm_unfold', 99, false); clip = 'arm_unfold'; } }   /* custody (&custody=1): s.armHold is set by custody_bridge.js while this robot's arm holds the one marked plank; absent on every other page */
+    else if (s.state === ST.WORK || (s.state === ST.TASK && s.twork)) { if (arms) { set('arm_unfold', s.armHold ? 99 : since, false); clip = 'arm_unfold'; } else if (r.kind === 'crab') { set('claw_sort', since, true); clip = 'claw_sort'; } else { set('lid_open', Math.min(since, 1.4), false); clip = 'lid_open'; } }
     else if (s.state === ST.DROP) { if (arms) { if (since < 1.4) set('arm_unfold', 3.6, false); else set('arm_stow', since - 1.4, false); clip = 'arm_unfold'; } else { set('lid_open', 1.4, false); clip = 'lid_open'; } }
     else if (s.state === ST.SORT) { if (r.kind === 'crab') { set('claw_sort', since, true); clip = 'claw_sort'; } else { set('head_tilt', since % 2.4, false); clip = 'head_tilt'; } }
+    if (arms && s.grip !== undefined) { const fl = r.nodes.finger_l, fr = r.nodes.finger_r; if (fl && fr) { const th = clamp(s.grip, 0, 1) * .52, h = Math.sin(th / 2), c = Math.cos(th / 2); fl.quaternion.multiply(new THREE.Quaternion(0, 0, h, c)); fr.quaternion.multiply(new THREE.Quaternion(0, 0, -h, c)); } }   /* custody: the fingers close by s.grip (0 open, 1 the full 30 degrees); set from a measurement, never from a clip */
     r.clip = clip;
     r.lampCode = lampFor(s, T);
     if (r.lampMat && r.lampMat.emissive) {
@@ -681,6 +682,7 @@ function create(o) {
       r.lampMat.emissive.setRGB(c[0] * k, c[1] * k, c[2] * k); r.lampMat.emissiveIntensity = 2.2;
     } else if (r.lampMat && r.lampMat.color) { const c = r.lampCode === 'green' ? LAMP.green : LAMP.amber; r.lampMat.emissive && r.lampMat.emissive.setRGB(c[0], c[1], c[2]); }
   }
+  function levelY(r, x, z, yaw) { const fl = r.fl, fw = r.fw, fx = Math.sin(yaw), fz = Math.cos(yaw), lx = Math.cos(yaw), lz = -Math.sin(yaw); return Math.max(H(x, z), H(x + fx * fl, z + fz * fl), H(x - fx * fl, z - fz * fl), H(x + lx * fw, z + lz * fw), H(x - lx * fw, z - lz * fw)) - .02 + (r.gOff || 0); }   /* the height of a robot's origin standing level on its feet (custody_bridge.js predicts where the plank bench and the lining bracket must be from it) */
   function place(r, s, dt) {
     if (!r.ready) return;
     r.yawR = angLerp(r.yawR, s.yaw, dt > .5 ? 1 : Math.min(1, dt * 6));
@@ -689,6 +691,7 @@ function create(o) {
     const legged = r.kind === 'walker' || r.kind === 'spotter' || r.kind === 'crab';
     const y = legged ? Math.max(hc, hf, hb, hl, hr) - .03 : Math.max(hc, (hf + hb + hl + hr) / 4) - .02;
     n.rotation.order = 'YXZ'; n.position.set(x, y + (r.gOff || 0), z); n.rotation.set(-Math.atan2(hf - hb, 2 * fl), yaw, Math.atan2(hl - hr, 2 * fw));
+    if (s.level) { n.position.y = levelY(r, x, z, yaw); n.rotation.x = 0; n.rotation.z = 0; }   /* custody (&custody=1): stabilising feet down for stationary work with the one marked plank (the contract: parking feet deploy); s.level is set by custody_bridge.js only */
   }
   /* ---------------- frame ---------------- */
   let hudEl = null;
@@ -729,6 +732,7 @@ function create(o) {
   const api = {
     counts, hud: hudText, plan: () => pl, sim: () => sim, group, kit: () => kit.map(k => ({ kind: k.p.kind, x: k.p.x, z: k.p.z, y: k.p.y, yaw: k.p.yaw, cx: k.p.cx, cz: k.p.cz, fr: k.p.fr, lod: k.lod, simple: k.simple, vis: true })),
     robots: () => robots.map(r => { const s = sim.robots[r.id]; return { id: r.id, kind: r.kind, role: s.role, state: s.state, charge: s.charge, x: s.x, z: s.z, yaw: s.yaw, bay: s.bay, lamp: r.lampCode, clip: r.clip, ready: r.ready, simple: !!r.simple, load: s.load, delivered: s.delivered, moving: s.moving, prints: (() => { const aT = r.tread.g.attributes.aT.array; let c = 0; for (let i = 0; i < aT.length; i += 4) if (aT[i] < 1e8) c++; return c; })(), y: r.node ? r.node.position.y : null, ground: H(s.x, s.z), size: r.size || null }; }),
+    levelY: (i, x, z, yaw) => (robots[i] && robots[i].ready ? levelY(robots[i], x, z, yaw) : null), node: i => (robots[i] && robots[i].node) || null, nodes: i => (robots[i] && robots[i].nodes) || null,   /* read-only handles to a robot's Object3D and its named rig nodes (custody_bridge.js measures arm_tip and the fingers with them) */
     ready: () => kitReady && robots.every(r => r.ready), kitReady: () => kitReady, stat: () => Object.assign({}, stat), tris: triCount,
     heroStat: () => Object.assign({}, heroStat, { kinds: heroStat.kinds.slice() }),
     force: v => { if (v.night !== undefined) forced.night = v.night; if (v.rain !== undefined) forced.rain = v.rain; }, forceLod: l => { o.forceLod = l; for (const k of kit) if (k.F && l) setLod(k, l); },
