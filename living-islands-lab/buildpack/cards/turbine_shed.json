@@ -1,0 +1,95 @@
+{
+ "id": "turbine_shed",
+ "name": "Turbine shed",
+ "outcome": "power",
+ "level": 2,
+ "parts": [
+  {
+   "part": "tin_sheet",
+   "count": 4
+  },
+  {
+   "part": "metal_pipe",
+   "count": 2
+  },
+  {
+   "part": "turbine_wheel",
+   "count": 1
+  }
+ ],
+ "refine": [
+  {
+   "from": "tin_lid",
+   "to": "tin_sheet",
+   "count": 3,
+   "needs": "tow_skid"
+  }
+ ],
+ "ship_order": [
+  "metal_pipe"
+ ],
+ "lucky_find": [
+  "turbine_wheel"
+ ],
+ "stages": [
+  {
+   "name": "footing",
+   "parts": [
+    {
+     "part": "tin_sheet",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "name": "walls and roof",
+   "parts": [
+    {
+     "part": "tin_sheet",
+     "count": 3
+    }
+   ]
+  },
+  {
+   "name": "pipe to the shaft",
+   "parts": [
+    {
+     "part": "metal_pipe",
+     "count": 2
+    }
+   ]
+  },
+  {
+   "name": "wheel",
+   "parts": [
+    {
+     "part": "turbine_wheel",
+     "count": 1
+    }
+   ]
+  }
+ ],
+ "fittings": [
+  "tow_skid"
+ ],
+ "size": {
+  "footprint_m": [
+   5,
+   4
+  ],
+  "live_triangles": 2400
+ },
+ "image": "turbine_shed.jpg",
+ "clue": {
+  "colour": "rusty corrugated tin",
+  "mark": "green-bronze wheel"
+ },
+ "rails": {
+  "lettering": false,
+  "danger_shown": false
+ },
+ "story": "The swell pushes air up the shaft and spins an old wheel. The yard lamps and robot chargers keep going all night.",
+ "earns": {
+  "protects": "Keeps the yard lamps and robot chargers running through the night."
+ }
+}
