@@ -2178,9 +2178,9 @@ function rpUseHero(body,CFG){const root=RP.hero.scene.clone(true);root.traverse(
 /* ============ post ============ */
 function buildPost(){
   postCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);postScene=new THREE.Scene();
-  postMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,defines:{TAPS:QL().taps},uniforms:{tD:{value:null},uRes:{value:new THREE.Vector2(1,1)},uFocus:{value:.45},uBand:{value:.16},uBlur:{value:6},uExp:{value:LAND?.88:1.0},uTilt:{value:LAND?0:1},uVig:{value:LAND?.14:.42},uPxS:{value:1},uGr:{value:1}},
+  postMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,defines:{TAPS:QL().taps},uniforms:{tD:{value:null},uRes:{value:new THREE.Vector2(1,1)},uFocus:{value:.45},uBand:{value:.16},uBlur:{value:6},uExp:{value:LAND?.88:1.0},uTilt:{value:LAND?0:1},uVig:{value:LAND?.14:.42},uPxS:{value:1},uGr:{value:1},uPol:{value:new THREE.Vector4(0,0,0,0)}},
   vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}`,
-  fragmentShader:`precision highp float;varying vec2 vUv;uniform sampler2D tD;uniform vec2 uRes;uniform float uFocus,uBand,uBlur,uExp,uTilt,uVig;uniform float uPxS,uGr;
+  fragmentShader:`precision highp float;varying vec2 vUv;uniform sampler2D tD;uniform vec2 uRes;uniform float uFocus,uBand,uBlur,uExp,uTilt,uVig;uniform float uPxS,uGr;uniform vec4 uPol;
   vec3 aces(vec3 x){return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.0,1.0);}
   float hash(vec2 p){vec3 p3=fract(vec3(p.xyx)*0.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}   /* Hoskins hash without sin (T1a item 2): fract, dot and multiply only. The old sin hash needs a precise sin at arguments near 1e5, which mobile GPUs do not give. Interleaved gradient noise was tried and measured: strong spectral lines (peak 131 against 11 for white noise), so it is not used */
   void main(){vec2 uv=vUv;float d=abs(uv.y-uFocus);float b=smoothstep(uBand,uBand+0.34,d)*uTilt;float rad=b*uBlur;
@@ -2194,6 +2194,7 @@ function buildPost(){
     c=pow(c,vec3(1.0/2.2));
     float l2=dot(c,vec3(0.3,0.59,0.11));c=mix(vec3(l2),c,1.16);
     c*=mix(vec3(0.96,0.99,1.04),vec3(1.05,1.0,0.93),smoothstep(0.1,0.8,l2));
+    if(uPol.x>0.0){float lw=dot(c,vec3(0.3,0.59,0.11));c=mix(vec3(lw),c,1.0+uPol.z);c*=mix(vec3(1.0,1.0+0.02*uPol.x,1.0+0.05*uPol.x),vec3(1.0+0.06*uPol.x,1.0+0.01*uPol.x,1.0-0.06*uPol.x),smoothstep(0.1,0.8,lw));c.g*=1.0-uPol.y*(1.0-0.4*smoothstep(0.2,0.9,lw));c=mix(c,c*c*(3.0-2.0*c),0.22*uPol.x);}   /* &polish=1 only (polish.js): warmer grade, teal shadows, less yellow-green ground, a gentle S-curve; uPol.x = 0 (the default) skips all of it */
     vec2 q=(uv-0.5)*vec2(uRes.x/uRes.y,1.0);float v=1.0-uVig*smoothstep(0.42,1.05,length(q));c*=v;
     {vec2 gp=uPxS>1.01?floor(gl_FragCoord.xy/uPxS):floor(gl_FragCoord.xy);c+=(hash(gp)+hash(gp+vec2(37.0,91.0))-1.0)*(0.55+0.45*uGr)/255.0;}   /* T1a items 2 and 3: triangular dither of one 8-bit level (two hashes) on whole buffer pixels so the gradients in the half-float target do not band when rounded to 8 bits; its strength drops to about half (still enough to break the steps) where the browser stretches the canvas by a non-integer factor, which is where a full-strength pattern would beat (uGr) */
     gl_FragColor=vec4(c,1.0);}`});
