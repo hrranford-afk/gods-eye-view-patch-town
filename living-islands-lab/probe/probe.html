@@ -87,6 +87,9 @@ pick($('quals'),'data-q',function(v){qual=v});
 
 function sceneUrl(){
   var base='../islands_look.html', q='&q='+qual;
+  /* optional extra game switches from the probe's own address, e.g. probe.html?extra=sound%3D0 (letters, digits and = & _ . - only) */
+  var ex=(new URLSearchParams(location.search).get('extra')||'').replace(/[^A-Za-z0-9=&_.\-]/g,'').replace(/^&+/,'');
+  if(ex)q+='&'+ex;
   if(scene==='gift')return base+'?game=gift&device=ipad'+q;
   if(scene==='yard')return base+'?game=gift&device=ipad&stage=yard'+q;
   return base+'?device=ipad'+q;
