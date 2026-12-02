@@ -29,6 +29,10 @@
     /* (4) low eye-level camera: phi .20 to .32 (the page clamps below .2), fov 40, look-at height 1.2 m (clock pages only), distance at most 32 m. Applied after the page's own setView. */
     LOW: { phi: .26, phiMin: .2, phiMax: .32, fov: 40, ty: 1.2, distMax: 32 },
     lowView: function (v) { const L = CORE.LOW; return { phi: clamp(v.phi === undefined ? L.phi : (v.phi > L.phiMax ? L.phi : v.phi), L.phiMin, L.phiMax), dist: (v.dist === undefined || v.dist > L.distMax) ? 24 : v.dist }; },
+    /* (6) HUD declutter: a stylesheet string injected only while the polish is on (gift_day.js is not edited). Cards a little see-through, the left stack and the hint quieter,
+       and the destination chip ("The outer skerry, 58 m") moved to the free right edge above Bow view, so it can never sit on the barrel and stock cards (it used to float at 38 percent of the height). */
+    UI_CSS: 'body.gd-clean #gd .gd-pill{background:rgba(251,246,236,.8)}body.gd-clean #gd-left{opacity:.9}body.gd-clean #gd-hint{font-size:16px;background:rgba(251,246,236,.72)}' +
+      'body.gd-clean #gd-compass{top:auto;left:auto;right:10px;bottom:150px}@media (max-width:760px){body.gd-clean #gd-compass{bottom:262px;max-width:min(190px,48vw)}}',
     smokeKeep: i => (i % 5) === 0 || (i % 5) === 2,
     /* where point (phase a 0..1, random rr 0..1) goes: fire f, camera (cx, cz). Returns x, y, z. */
     smokePoint: function (a, rr, f, cx, cz) {
@@ -54,8 +58,12 @@
   if (GFX && Q.get('camlow') === null) { const c = lsGet('li.camlow'); if (c === '1') S.cam = 'low'; }
 
   const api = {
+    uiCss: function () {
+      let el = document.getElementById('polish-ui'); const want = S.cinema;
+      if (want && !el) { el = document.createElement('style'); el.id = 'polish-ui'; el.textContent = CORE.UI_CSS; document.head.appendChild(el); } else if (!want && el) el.remove();
+    },
     attach: function (E) {
-      S.E = E;
+      S.E = E; this.uiCss();
       /* the page's own view handle: after any setView (the opening's frameDock included) the low camera is applied on top */
       const li = E.li && E.li(); if (li && li.setView && !li.setView.__polish) { const orig = li.setView; const w = function (o) { const r = orig.apply(this, arguments); if (S.cinema && S.cam === 'low') api.lowApply(); return r; }; w.__polish = true; li.setView = w; }
       if (S.cinema && S.cam === 'low') api.lowApply();
@@ -74,6 +82,7 @@
       const was = S.cinema && S.cam === 'low';
       if (o.cinema !== undefined) { S.cinema = !!o.cinema; if (GFX) lsSet('li.cinema', S.cinema ? '1' : '0'); }
       if (o.cam !== undefined) { S.cam = o.cam === 'low' ? 'low' : 'overview'; if (GFX) lsSet('li.camlow', S.cam === 'low' ? '1' : '0'); }
+      this.uiCss();
       const now = S.cinema && S.cam === 'low';
       if (now && !was) this.lowApply(); else if (!now && was) this.lowRestore();
     },
