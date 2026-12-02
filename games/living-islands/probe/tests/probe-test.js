@@ -58,5 +58,23 @@ try {
     ok(errs.length === 0, w + ': no page errors ' + errs.join('|'));
     await ctx.close();
   }
+  /* the Ultra choice: its own button, and the run says ultra in the scene line and the page address */
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1180, height: 820 } });
+    const p = await ctx.newPage(); const errs = [];
+    p.on('pageerror', e => errs.push(e.message));
+    await p.goto(URL0);
+    ok(await p.isVisible('button[data-q=ultra]'), 'ultra: the Ultra button is on the start screen');
+    const hh = await p.$eval('button[data-q=ultra]', b => b.getBoundingClientRect().height);
+    ok(hh >= 52, 'ultra: the Ultra button is at least 52 px tall (' + Math.round(hh) + ')');
+    await p.click('button[data-q=ultra]');
+    ok((await p.getAttribute('button[data-q=ultra]', 'aria-pressed')) === 'true' && (await p.getAttribute('button[data-q=high]', 'aria-pressed')) === 'false', 'ultra: choosing Ultra turns High off');
+    await p.click('#start');
+    await p.waitForFunction(() => window.__probeResult, null, { timeout: 60000 });
+    const r = await p.evaluate(() => window.__probeResult);
+    ok(r.text.includes('Scene: Gift first day (ultra)') && r.text.includes('q=ultra'), 'ultra: the result text names ultra and the page address ends q=ultra');
+    ok(errs.length === 0, 'ultra: no page errors ' + errs.join('|'));
+    await ctx.close();
+  }
 } finally { await browser.close(); srv.kill(); }
 console.log(fails ? fails + ' FAILED' : 'ALL PASSED'); process.exit(fails ? 1 : 0);
