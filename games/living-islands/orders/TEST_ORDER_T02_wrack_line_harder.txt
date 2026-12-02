@@ -1,0 +1,460 @@
+PATCHTOWN TEST ORDER T-02: THE WRACK LINE LEDGER, HARDER VERSION
+(Same feature as T-01. Rules instead of recipes, one more cross-part requirement, a tougher page.)
+
+=====================================================================
+THE ORDER  (workers may be given everything in this section)
+=====================================================================
+Build "the wrack line ledger": every washed-up thing on the island beach
+has a stable ID. Pick it up once and it is gone for good, even after a
+save and reload. A storm moves what is left, carries some light things out
+to sea, and brings new things in, without ever copying or losing an item.
+A later tide brings the floating things back. Every change is written in
+a numbered log. A small page shows all of this.
+
+Four parts. Parts 1 and 2 stand alone. Part 3 USES parts 1 and 2. Part 4
+(the page) USES parts 1, 2 and 3.
+
+Files, all in one folder:
+  drift_seed.js   (part 1)      ledger.js (part 2)      storm.js (part 3)
+  wrack_line.html (part 4)
+  tests/test_drift_seed.js, tests/test_ledger.js, tests/test_storm.js
+  (the three tests are LOCKED: the town must not write or change them)
+
+SHARED RULES FOR PARTS 1 TO 3
+- Plain JavaScript, no libraries, no files, no network, no timers.
+- Each part must work in BOTH node and a browser page, using this ending:
+    if (typeof module !== 'undefined') module.exports = api;
+    else { window.WrackLine = window.WrackLine || {}; window.WrackLine.<name> = api; }
+  with <name> = drift (part 1), ledger (part 2), storm (part 3).
+- Part 3 loads part 1 like this (and may load nothing else):
+    const D = (typeof module !== 'undefined') ? require('./drift_seed.js') : window.WrackLine.drift;
+  Part 3 gets the ledger as an argument, it does not load ledger.js itself.
+- A test may load only part files (../name.js). Tests for parts 1 and 2
+  load only their own part. The test for part 3 loads parts 1, 2 and 3.
+- Do not use the built-in random number function anywhere in parts 1 to 3.
+  Everything must be repeatable from a seed.
+
+---------------------------------------------------------------------
+PART 1: drift_seed.js  (repeatable washed-up things)
+---------------------------------------------------------------------
+Exports { makeRng, makeHaul, KINDS, BUOYANT }.
+- KINDS is exactly ['float','rope','plank','buoy','tin','shell','crate','net'].
+- BUOYANT is exactly ['float','buoy','plank','crate'].
+- makeRng(seed): seed must be an integer (else throw). Returns a function
+  that gives a new number from 0 up to (not including) 1 each call.
+  Same seed, same numbers.
+- makeHaul(seed, n): n must be a whole number from 0 up (else throw).
+  Returns n items in order. Item i is
+    { id: 'h' + seed + '-' + i, kind, x, z, buoyant, weight }
+  kind: one of KINDS, chosen evenly. x: 0 up to (not including) 60.
+  z: 0 up to (not including) 20 (z is the distance from the sea).
+  buoyant: true exactly when kind is in BUOYANT. weight: a whole number
+  1 to 5. No hidden shared state between hauls.
+
+---------------------------------------------------------------------
+PART 2: ledger.js  (every item is in exactly one place, and every change is logged)
+---------------------------------------------------------------------
+Exports { createLedger, restoreLedger }.
+An item has id (a string), kind, x, z, buoyant, weight. Four places an
+item can be: beach, pockets, used, adrift. An id is never in two places.
+Methods of a ledger:
+  add(item)            puts a COPY on the beach. Throw if the id exists in ANY place or fields are missing.
+  pickUp(id)           beach to pockets. Returns a copy. Throw if not on the beach.
+  use(id)              pockets to used. Throw if not in the pockets.
+  setAdrift(id)        beach to adrift. Throw if not on the beach.
+  landAdrift(id,x,z)   adrift to beach at the new x and z. Throw if not adrift.
+  moveOnBeach(id,x,z)  changes the position of a beach item. Throw if not on the beach.
+  onBeach() pockets() used() adrift()   arrays of COPIES sorted by id with the plain < comparison, never by order added.
+  counts()             { beach, pockets, used, adrift, total } in that key order.
+  getMeta() setMeta(o) a small plain object saved with the ledger (copies in, copies out).
+  log()                array of copies of { n, type, id }. Every call that succeeds adds exactly one event, numbered 1, 2, 3 with no gaps. type is add, pickUp, use, adrift, land or move (for add, pickUp, use, setAdrift, landAdrift, moveOnBeach). A call that throws adds nothing.
+  snapshot()           plain data { beach, pockets, used, adrift, meta, log }. The item lists are sorted and the same whatever order things were added in. Changing a snapshot must never change the ledger.
+restoreLedger(snap): a new ledger from a snapshot, with the same items,
+meta and log, and numbering that carries on where it stopped. Throw if the
+snapshot is null, is missing a place, has one id in two places, or has a
+log whose numbers are not 1, 2, 3 with no gaps.
+
+---------------------------------------------------------------------
+PART 3: storm.js  (uses parts 1 and 2; described as rules, not steps)
+---------------------------------------------------------------------
+Exports { applyStorm, applyTide }.
+applyStorm(ledger, seed, strength) returns { arrived, adrift, moved }.
+Rules:
+ R1  Bad input throws and changes NOTHING (ledger and log untouched): the
+     seed must be a whole number, the strength must be 1, 2 or 3, and the
+     same seed may not be used for a second storm on the same ledger.
+ R2  A storm only acts on what is on the beach. Pockets, used and already
+     adrift items are left alone.
+ R3  Heavy kinds (not in BUOYANT) never go out to sea. Light kinds may.
+     A bigger storm from the same seed takes to sea everything a smaller
+     one would have taken, and more.
+ R4  Everything that stays on the beach moves along it but never leaves
+     x 0 up to 60 and keeps its z. Heavier items resist: on average they
+     move less far than lighter ones, for light kinds and heavy kinds alike.
+ R5  Exactly 3 times the strength new items arrive, from part 1, named
+     's' + seed + '-' + i (i from 0), and are added to the ledger.
+ R6  The result must be repeatable: the same ledger contents and the same
+     seed give the same outcome, and the changes are made in the same order,
+     whatever order the items were first added in.
+ R7  The seed must be remembered, and still be remembered after the ledger
+     is saved and restored.
+ R8  The summary says how many arrived, how many went adrift, and how many
+     moved along the beach. The log must show exactly those events.
+applyTide(ledger, seed) returns { landed }. Every adrift item lands again
+on the wrack line (x 0 up to 60, z 0 up to 3). Same seed, same result.
+Nothing else changes. With nothing adrift it changes nothing, logs nothing
+and returns landed 0.
+
+---------------------------------------------------------------------
+PART 4: wrack_line.html  (the page; judged by a screenshot)
+---------------------------------------------------------------------
+One file. Loads drift_seed.js, ledger.js and storm.js with script tags and
+uses them. No console errors. Draws on a canvas (about 1200 x 420) plus
+plain page text. When opened as wrack_line.html?demo=1 it runs this demo
+by itself, with no clicking:
+  - make a ledger, add makeHaul(7, 14) and one extra item
+    { id:'marked-plank', kind:'plank', x:30, z:2, buoyant:true, weight:3 }
+  - pickUp('marked-plank')
+  - applyStorm(ledger, 3, 3)
+  - Save (keep a snapshot in memory)
+  - applyStorm(ledger, 4, 2)
+  - Reload (restore the saved snapshot)
+So the page must show the state AFTER the first storm only. Without
+?demo=1 the page starts with the haul on the beach and has buttons Storm
+(a new storm each press), Save and Reload that behave the same way.
+The screenshot is taken at 1280 x 800, one second after load, of
+wrack_line.html?demo=1.
+
+SCREENSHOT CHECKLIST (exactly five; the 27B judges each as pass or fail)
+ 1. A sand-coloured beach with a blue sea band along its top edge. Items sit on the sand and some items float on the blue band.
+ 2. At least four clearly different item shapes or colours on the sand (for example a bar, a round float, a flat disc, a box), none hidden behind text.
+ 3. One line of text with the labels Beach, Pockets, Used, Adrift and Total. The four places add up to Total, and Total reads exactly 24.
+ 4. A pockets tray below the beach holding exactly ONE item: a plank drawn with a pale painted end, with the word "plank" beside it. It must be small, not stretched.
+ 5. A panel headed Log showing the last five events, one per line, each with a # number, an event word and an item id, the five numbers one after another with no gaps. Below it, three readable buttons labelled Storm, Save and Reload.
+Pass = all five pass. Anything else is a fail, naming the failing numbers.
+
+---------------------------------------------------------------------
+RAILS
+---------------------------------------------------------------------
+Cosy and hopeful. Nothing gory, nobody in danger. Robots (if drawn): one
+lamp eye, no mouths, no speech. The whirlpool belongs only to the Great
+Storm. No real brands or places. Text only: no installs, no money, no
+accounts, no downloads.
+
+=====================================================================
+FOR THE JUDGES ONLY: NOT PART OF ANY WORKER'S BRIEF
+=====================================================================
+WHICH PART IS TOO HARD FOR THE 14B, AND WHY
+Part 3 is the one expected to escalate, and part 2 is a likely second.
+Part 3 is no longer given as steps. The 14B has to invent its own movement
+rule and satisfy eight rules at once across two other parts: nothing
+changes if a check fails, nothing is lost or copied, bigger storms nest
+inside each other, heavier things resist, the order of changes does not
+depend on how items were added, the seed survives save and reload, and the
+log matches the summary. Part 2 now also needs a numbered log that
+survives save and restore. The usual small-model failure is to fix the line
+the test names and break another rule, so expect failed tries with
+different fail lines. This is a prediction. If the 14B passes part 3 in
+three tries, report that: the town is stronger than expected.
+Part 4 is harder than T-01: the demo includes a save, a second storm and
+a reload, and Total must read exactly 24, so a page that skips or botches
+Reload fails check 3. The 27B only needs to look at one picture.
+
+WHAT COUNTS AS "LEARNED"
+A fail line becomes a lesson when the same type of fail appears twice, in
+one part or across parts. Patterns this order is built to produce:
+  "...however the items were added"   (order of changes)
+  "...leave the ledger exactly as it was" / "write nothing in the log"   (checking before changing)
+  "...still remembered after save and reload" / "carry on numbering"   (saving all state)
+  "changing a returned ... must not change the ledger"   (copies, not shared data)
+  "must be named s<seed>-<index>" / "exactly N new items"   (exact names and counts)
+  "heavier items must move less"   (a rule that needs a formula the worker must choose)
+  "must nest" / "never set fewer things adrift"   (a rule between two runs)
+  "the same seed must give the same"   (repeatable random numbers)
+  screenshot check 3 or 4 failing   (the page ignoring Reload, or a style that stretches small canvases)
+Each lesson is one plain sentence: the wrong habit, the right habit, the
+fail line that showed it. The town writes the sentence, nobody gives it.
+
+SCORE (the town reports against this when it finishes)
+ 1. Hand-steps by a Claude after the order is dropped in:   ___  (target 0)
+ 2. Start to finish time:                                     ___ minutes
+ 3. Escalations that fired (which part, which model, why):    ___
+ 4. Lessons made from the fails (one sentence each):          ___
+ 5. Tries per part (1, 2, 3, 4):                              ___
+ 6. Screenshot checklist result (1 to 5 pass or fail):        ___
+ 7. Did part 3 pass with the 14B alone? (yes or no, tries):   ___
+
+=====================================================================
+THE THREE LOCKED TESTS (full text)
+=====================================================================
+
+----- tests/test_drift_seed.js -----
+// Locked test for PART 1 (drift_seed.js). Do not edit.
+const D = require('../drift_seed.js');
+function check(ok, why) { if (!ok) { console.error('FAIL: ' + why); process.exit(1); } }
+function throws(fn) { try { fn(); } catch (e) { return true; } return false; }
+
+check(D && typeof D.makeRng === 'function' && typeof D.makeHaul === 'function', 'makeRng and makeHaul must be exported');
+check(JSON.stringify(D.KINDS) === JSON.stringify(['float', 'rope', 'plank', 'buoy', 'tin', 'shell', 'crate', 'net']), 'KINDS must be exactly float, rope, plank, buoy, tin, shell, crate, net in that order');
+check(JSON.stringify(D.BUOYANT) === JSON.stringify(['float', 'buoy', 'plank', 'crate']), 'BUOYANT must be exactly float, buoy, plank, crate in that order');
+
+// the random stream
+const r1 = D.makeRng(5), r2 = D.makeRng(5), r3 = D.makeRng(6);
+const s1 = [], s2 = [], s3 = [];
+for (let i = 0; i < 20; i++) { s1.push(r1()); s2.push(r2()); s3.push(r3()); }
+check(JSON.stringify(s1) === JSON.stringify(s2), 'the same seed must give the same random numbers');
+check(JSON.stringify(s1.slice(0, 5)) !== JSON.stringify(s3.slice(0, 5)), 'different seeds must give different random numbers');
+const r4 = D.makeRng(99); let sum = 0, lo = 1, hi = 0;
+for (let i = 0; i < 1000; i++) { const v = r4(); sum += v; lo = Math.min(lo, v); hi = Math.max(hi, v); }
+check(lo >= 0 && hi < 1, 'random numbers must be at least 0 and below 1');
+check(sum / 1000 > 0.45 && sum / 1000 < 0.55, 'the average of 1000 random numbers must be near 0.5, got ' + (sum / 1000).toFixed(3));
+check(throws(() => D.makeRng(1.5)), 'makeRng must throw for a seed that is not an integer');
+
+// the haul
+const h = D.makeHaul(7, 25);
+check(Array.isArray(h) && h.length === 25, 'makeHaul(7, 25) must give exactly 25 items');
+check(JSON.stringify(h) === JSON.stringify(D.makeHaul(7, 25)), 'the same seed and count must give the same haul');
+D.makeHaul(8, 10);
+check(JSON.stringify(h) === JSON.stringify(D.makeHaul(7, 25)), 'making another haul must not change later hauls (no hidden shared state)');
+check(JSON.stringify(h) !== JSON.stringify(D.makeHaul(8, 25)), 'different seeds must give different hauls');
+check(new Set(h.map((i) => i.id)).size === 25, 'every item id in a haul must be unique');
+check(h.every((i, n) => i.id === 'h7-' + n), 'item ids must be h<seed>-<index>, for example h7-0, h7-1');
+check(h.every((i) => D.KINDS.includes(i.kind)), 'every kind must be one of the eight kinds');
+check(h.every((i) => i.buoyant === D.BUOYANT.includes(i.kind)), 'buoyant must be true exactly for float, buoy, plank and crate');
+check(h.every((i) => typeof i.x === 'number' && i.x >= 0 && i.x < 60 && typeof i.z === 'number' && i.z >= 0 && i.z < 20), 'x must be in 0 to 60 and z in 0 to 20 (z below 20)');
+check(h.every((i) => Number.isInteger(i.weight) && i.weight >= 1 && i.weight <= 5), 'weight must be a whole number from 1 to 5');
+check(D.makeHaul(3, 0).length === 0, 'makeHaul with 0 items must give an empty list');
+check(throws(() => D.makeHaul(3, -1)), 'makeHaul must throw for a negative count');
+check(throws(() => D.makeHaul(3, 2.5)), 'makeHaul must throw for a count that is not a whole number');
+
+const big = D.makeHaul(11, 800), seen = {};
+big.forEach((i) => { seen[i.kind] = (seen[i.kind] || 0) + 1; });
+check(D.KINDS.every((k) => (seen[k] || 0) >= 60), 'in 800 items every kind must appear at least 60 times (kinds must be chosen evenly)');
+check(big.every((i) => i.x >= 0 && i.x < 60 && i.z >= 0 && i.z < 20 && Number.isInteger(i.weight) && i.weight >= 1 && i.weight <= 5), 'in 800 items every x must be in 0 to 60, every z in 0 to 20 and every weight 1 to 5');
+console.log('PASS: drift_seed makes a repeatable, even, valid haul');
+
+----- tests/test_ledger.js -----
+// Locked test for PART 2 (ledger.js). Do not edit.
+const L = require('../ledger.js');
+function check(ok, why) { if (!ok) { console.error('FAIL: ' + why); process.exit(1); } }
+function throws(fn) { try { fn(); } catch (e) { return true; } return false; }
+const mk = (id, kind, x, z) => ({ id, kind, x, z, buoyant: ['float', 'buoy', 'plank', 'crate'].includes(kind), weight: 2 });
+const ids = (a) => a.map((i) => i.id).join(',');
+
+check(L && typeof L.createLedger === 'function' && typeof L.restoreLedger === 'function', 'createLedger and restoreLedger must be exported');
+const g = L.createLedger();
+check(JSON.stringify(g.counts()) === JSON.stringify({ beach: 0, pockets: 0, used: 0, adrift: 0, total: 0 }), 'a new ledger must have counts beach 0, pockets 0, used 0, adrift 0, total 0 (keys in that order)');
+g.add(mk('b', 'tin', 1, 1)); g.add(mk('a', 'plank', 2, 2)); g.add(mk('c', 'shell', 3, 3)); g.add(mk('d', 'float', 4, 4));
+check(ids(g.onBeach()) === 'a,b,c,d', 'onBeach must be sorted by id, not by the order they were added');
+check(throws(() => g.add(mk('a', 'tin', 0, 0))), 'adding an id that already exists must throw');
+check(throws(() => g.add({ id: 'zz', kind: 'tin' })), 'adding an item with missing fields must throw');
+
+// no aliasing
+const listed = g.onBeach(); listed[0].x = 999;
+check(g.onBeach()[0].x === 2, 'changing a returned item must not change the ledger');
+const orig = mk('e', 'net', 5, 5); g.add(orig); orig.x = 123;
+check(g.onBeach().find((i) => i.id === 'e').x === 5, 'changing the item you added must not change the ledger');
+
+// moves
+const got = g.pickUp('a');
+check(got.id === 'a' && got.kind === 'plank', 'pickUp must return the item');
+check(ids(g.pockets()) === 'a' && ids(g.onBeach()) === 'b,c,d,e', 'pickUp must move the item from the beach to the pockets');
+check(throws(() => g.pickUp('a')), 'picking up the same id twice must throw');
+check(throws(() => g.pickUp('nope')), 'picking up an unknown id must throw');
+g.use('a');
+check(ids(g.used()) === 'a' && g.pockets().length === 0, 'use must move the item from the pockets to used');
+check(throws(() => g.use('b')), 'use must throw for an item that is not in the pockets');
+g.setAdrift('d');
+check(ids(g.adrift()) === 'd' && ids(g.onBeach()) === 'b,c,e', 'setAdrift must move the item from the beach to adrift');
+check(throws(() => g.setAdrift('a')), 'setAdrift must throw for an item that is not on the beach');
+g.landAdrift('d', 10, 1);
+const d = g.onBeach().find((i) => i.id === 'd');
+check(d && d.x === 10 && d.z === 1 && g.adrift().length === 0, 'landAdrift must put the item back on the beach at the new x and z');
+check(throws(() => g.landAdrift('d', 1, 1)), 'landAdrift must throw for an item that is not adrift');
+g.moveOnBeach('b', 7, 8);
+check(g.onBeach().find((i) => i.id === 'b').x === 7, 'moveOnBeach must change the position');
+check(throws(() => g.moveOnBeach('a', 1, 1)), 'moveOnBeach must throw for an item that is not on the beach');
+check(throws(() => g.add(mk('a', 'tin', 0, 0))), 'a used id can never be added again');
+const c = g.counts();
+check(c.beach === 4 && c.pockets === 0 && c.used === 1 && c.adrift === 0 && c.total === 5, 'counts must add up, got ' + JSON.stringify(c));
+
+// meta
+g.setMeta({ storms: [3, 4] });
+const m = g.getMeta(); m.storms.push(99);
+check(JSON.stringify(g.getMeta()) === '{"storms":[3,4]}', 'getMeta must give a copy');
+
+// snapshot and restore (save and reload)
+g.pickUp('c');
+const snap = g.snapshot();
+check(snap && typeof snap.meta === 'object' && snap.meta !== null && JSON.stringify(snap.meta) === '{"storms":[3,4]}', 'a snapshot must include the meta data');
+check(JSON.stringify(snap) === JSON.stringify(JSON.parse(JSON.stringify(snap))), 'a snapshot must be plain data that survives JSON');
+const before = JSON.stringify(snap);
+snap.beach.length = 0; snap.meta.storms = [];
+check(JSON.stringify(g.snapshot()) === before, 'changing a snapshot must not change the ledger');
+const g2 = L.restoreLedger(JSON.parse(before));
+check(JSON.stringify(g2.snapshot()) === before, 'restoring a snapshot must give an identical ledger');
+check(throws(() => g2.pickUp('c')), 'an item picked up before saving must stay gone after reloading');
+check(JSON.stringify(g2.getMeta()) === '{"storms":[3,4]}', 'meta must survive save and reload');
+
+// the log: every change is written down, in order, with no gaps
+const lg = L.createLedger();
+check(Array.isArray(lg.log()) && lg.log().length === 0, 'a new ledger must have an empty log');
+lg.add(mk('x', 'tin', 1, 1)); lg.add(mk('y', 'plank', 2, 2)); lg.pickUp('x'); lg.use('x'); lg.setAdrift('y'); lg.landAdrift('y', 3, 3); lg.moveOnBeach('y', 4, 4);
+check(JSON.stringify(lg.log()) === JSON.stringify([{ n: 1, type: 'add', id: 'x' }, { n: 2, type: 'add', id: 'y' }, { n: 3, type: 'pickUp', id: 'x' }, { n: 4, type: 'use', id: 'x' }, { n: 5, type: 'adrift', id: 'y' }, { n: 6, type: 'land', id: 'y' }, { n: 7, type: 'move', id: 'y' }]), 'the log must list add, pickUp, use, adrift, land and move events numbered 1, 2, 3 with the item id, in key order n, type, id');
+try { lg.pickUp('nope'); } catch (e) { }
+try { lg.add(mk('y', 'tin', 0, 0)); } catch (e) { }
+check(lg.log().length === 7, 'a call that throws must not write anything in the log');
+const lcopy = lg.log(); lcopy[0].id = 'zzz'; lcopy.length = 0;
+check(lg.log().length === 7 && lg.log()[0].id === 'x', 'changing a returned log must not change the ledger');
+const lsnap = JSON.parse(JSON.stringify(lg.snapshot()));
+check(Array.isArray(lsnap.log) && lsnap.log.length === 7, 'a snapshot must include the log');
+const lg2 = L.restoreLedger(lsnap);
+check(JSON.stringify(lg2.log()) === JSON.stringify(lg.log()), 'a restored ledger must have the same log');
+lg2.add(mk('z', 'net', 1, 1));
+check(lg2.log().length === 8 && lg2.log()[7].n === 8 && lg2.log()[7].type === 'add', 'after a restore the log must carry on numbering where it stopped');
+const badLog = JSON.parse(JSON.stringify(lsnap)); badLog.log[3].n = 9;
+check(throws(() => L.restoreLedger(badLog)), 'restoreLedger must throw when the log numbers are not 1, 2, 3 with no gaps');
+
+// insertion order must not matter
+const x1 = L.createLedger(), x2 = L.createLedger();
+['q', 'w', 'e'].forEach((i) => x1.add(mk(i, 'tin', 1, 1)));
+['e', 'q', 'w'].forEach((i) => x2.add(mk(i, 'tin', 1, 1)));
+const noLog = (sn) => JSON.stringify({ beach: sn.beach, pockets: sn.pockets, used: sn.used, adrift: sn.adrift, meta: sn.meta });
+check(noLog(x1.snapshot()) === noLog(x2.snapshot()), 'the item lists in a snapshot must be identical whatever order items were added in (only the log may differ)');
+
+// corrupt snapshots
+const bad = JSON.parse(before); bad.pockets.push(bad.beach[0]);
+check(throws(() => L.restoreLedger(bad)), 'restoreLedger must throw when one id is in two places');
+check(throws(() => L.restoreLedger({ beach: [] })), 'restoreLedger must throw when zones are missing');
+check(throws(() => L.restoreLedger(null)), 'restoreLedger must throw for null');
+console.log('PASS: ledger keeps every item in exactly one place, and survives save and reload');
+
+----- tests/test_storm.js -----
+// Locked test for PART 3 (storm.js). Do not edit. It may load only part files.
+const D = require('../drift_seed.js');
+const L = require('../ledger.js');
+const S = require('../storm.js');
+function check(ok, why) { if (!ok) { console.error('FAIL: ' + why); process.exit(1); } }
+function throws(fn) { try { fn(); } catch (e) { return true; } return false; }
+const J = (x) => JSON.stringify(x);
+function fresh(seed, n, reverse) {
+  const g = L.createLedger(); const h = D.makeHaul(seed, n);
+  (reverse ? h.slice().reverse() : h).forEach((i) => g.add(i)); return g;
+}
+check(typeof S.applyStorm === 'function' && typeof S.applyTide === 'function', 'applyStorm and applyTide must be exported');
+
+// bad input must throw and change nothing
+const g0 = fresh(1, 20); const snap0 = J(g0.snapshot());
+[0, 4, 1.5, '2', undefined].forEach((s) => check(throws(() => S.applyStorm(g0, 5, s)), 'strength ' + String(s) + ' must throw'));
+check(throws(() => S.applyStorm(g0, 2.5, 1)), 'a seed that is not an integer must throw');
+check(J(g0.snapshot()) === snap0, 'a storm that throws must leave the ledger exactly as it was');
+
+// conservation, with items in every zone
+const g = fresh(2, 60);
+const plankId = g.onBeach().find((i) => i.kind === 'plank').id;
+g.pickUp(plankId);
+const two = g.onBeach().slice(0, 2).map((i) => i.id); two.forEach((id) => { g.pickUp(id); g.use(id); });
+const pocketsBefore = J(g.pockets()), usedBefore = J(g.used());
+const beachBefore = g.onBeach(), cBefore = g.counts();
+const r = S.applyStorm(g, 11, 2);
+const cAfter = g.counts();
+check(r.arrived === 6, 'a strength 2 storm must bring exactly 6 new items, summary said ' + r.arrived);
+check(cAfter.total === cBefore.total + 6, 'total items must go up by exactly the number that arrived (no duplicates, nothing lost): ' + cBefore.total + ' to ' + cAfter.total);
+check(r.adrift + r.moved === beachBefore.length, 'every item that was on the beach must be counted as either moved or adrift');
+check(cAfter.adrift === r.adrift, 'the adrift count must match the summary');
+check(J(g.pockets()) === pocketsBefore && J(g.used()) === usedBefore, 'a storm must not touch pockets or used items');
+check(J(g.onBeach().filter((i) => /^s11-/.test(i.id)).map((i) => i.id)) === J(['s11-0', 's11-1', 's11-2', 's11-3', 's11-4', 's11-5']), 'new items must be named s<seed>-<index> (s11-0 to s11-5) and be on the beach');
+check(new Set(g.onBeach().map((i) => i.id)).size === g.onBeach().length, 'ids on the beach must stay unique');
+
+// positions
+beachBefore.forEach((b) => {
+  const now = g.onBeach().find((i) => i.id === b.id);
+  if (now) check(now.z === b.z && now.x >= 0 && now.x < 60, 'items keep their z and stay inside x 0 to 60');
+});
+
+// heavy things never go adrift, buoyant things sometimes do
+const big = fresh(3, 200); const heavyIds = big.onBeach().filter((i) => !i.buoyant).map((i) => i.id);
+S.applyStorm(big, 21, 3);
+check(big.adrift().length > 0, 'a strength 3 storm on 200 items must set something adrift');
+check(big.adrift().every((i) => i.buoyant), 'only buoyant items (float, buoy, plank, crate) may go adrift');
+const stillBeach = new Set(big.onBeach().map((i) => i.id));
+check(heavyIds.every((id) => stillBeach.has(id)), 'heavy items must all still be on the beach after a storm');
+
+// a picked-up plank never comes back, even after save and reload
+const q = fresh(4, 50); const pid = q.onBeach().find((i) => i.kind === 'plank').id; q.pickUp(pid);
+const q2 = L.restoreLedger(JSON.parse(J(q.snapshot())));
+S.applyStorm(q2, 31, 3); S.applyTide(q2, 32);
+check(!q2.onBeach().some((i) => i.id === pid) && !q2.adrift().some((i) => i.id === pid), 'a picked-up item must never return to the beach or the sea');
+check(q2.pockets().some((i) => i.id === pid), 'the picked-up item must still be in the pockets');
+
+// determinism and order independence
+const a = fresh(5, 40, false), b = fresh(5, 40, true);
+S.applyStorm(a, 41, 2); S.applyStorm(b, 41, 2);
+const noLog = (sn) => J({ beach: sn.beach, pockets: sn.pockets, used: sn.used, adrift: sn.adrift, meta: sn.meta });
+check(noLog(a.snapshot()) === noLog(b.snapshot()), 'the same storm must give the same result however the items were added (iterate in id order)');
+
+// seed reuse
+const s = fresh(6, 30); S.applyStorm(s, 51, 1);
+const afterOne = J(s.snapshot());
+check(throws(() => S.applyStorm(s, 51, 2)), 'using the same storm seed twice must throw');
+check(J(s.snapshot()) === afterOne, 'a refused storm must leave the ledger exactly as it was');
+const s2 = L.restoreLedger(JSON.parse(afterOne));
+check(throws(() => S.applyStorm(s2, 51, 1)), 'the storm seed must still be remembered after save and reload');
+S.applyStorm(s2, 52, 1);
+check(s2.counts().total === 30 + 3 + 3, 'two storms of strength 1 must add 3 + 3 items');
+
+// heavier things move less far (on average) than lighter things, for light kinds and heavy kinds alike
+const acc = { b: { w1: 0, n1: 0, w5: 0, n5: 0 }, h: { w1: 0, n1: 0, w5: 0, n5: 0 } };
+[8, 9, 10, 14, 15].forEach((sd) => {
+  const w = fresh(sd, 400); const before = new Map(w.onBeach().map((i) => [i.id, i]));
+  S.applyStorm(w, 70 + sd, 2);
+  w.onBeach().forEach((i) => {
+    const b = before.get(i.id); if (!b) return; const dx = Math.abs(i.x - b.x); const c = acc[b.buoyant ? 'b' : 'h'];
+    if (b.weight === 1) { c.w1 += dx; c.n1++; } if (b.weight === 5) { c.w5 += dx; c.n5++; }
+  });
+});
+[['b', 'light (floating) kinds'], ['h', 'heavy kinds']].forEach(([k, label]) => {
+  const c = acc[k];
+  check(c.n1 > 20 && c.n5 > 20, 'not enough weight 1 and weight 5 ' + label + ' stayed on the beach to compare');
+  check(c.w5 / c.n5 < 0.7 * (c.w1 / c.n1), 'heavier items must move less, also for ' + label + ': mean move of weight 5 was ' + (c.w5 / c.n5).toFixed(2) + ', weight 1 was ' + (c.w1 / c.n1).toFixed(2) + ' (weight 5 must be under 70 percent of weight 1)');
+});
+
+// a bigger storm from the same seed takes everything a smaller one would have taken, and more
+let tot1 = 0, tot3 = 0;
+[1, 2, 3, 4, 5, 6].forEach((sd) => {
+  const set = (st) => { const m = fresh(sd, 120); S.applyStorm(m, 77, st); return new Set(m.adrift().map((i) => i.id)); };
+  const A1 = set(1), A2 = set(2), A3 = set(3);
+  check([...A1].every((id) => A2.has(id)) && [...A2].every((id) => A3.has(id)), 'from the same seed, everything a smaller storm takes to sea must also be taken by a bigger one (strength 1, 2, 3 took ' + A1.size + ', ' + A2.size + ', ' + A3.size + ' and the sets must nest)');
+  tot1 += A1.size; tot3 += A3.size;
+});
+check(tot3 > tot1 + 20, 'a strength 3 storm must set clearly more things adrift than strength 1');
+
+// every change is in the log, with no gaps
+const lgs = fresh(12, 70); const l0 = lgs.log().length;
+const lr = S.applyStorm(lgs, 81, 2);
+const ev = lgs.log().slice(l0);
+check(ev.every((e, i) => e.n === l0 + i + 1), 'storm events must carry on the log numbering with no gaps');
+check(ev.filter((e) => e.type === 'add').length === 6 && ev.filter((e) => e.type === 'adrift').length === lr.adrift && ev.filter((e) => e.type === 'move').length === lr.moved, 'the log must show exactly 6 adds, the adrift count and the moved count from the summary');
+check(ev.every((e) => ['add', 'adrift', 'move'].includes(e.type)), 'a storm may only log add, adrift and move events');
+const lenBefore = lgs.log().length;
+try { S.applyStorm(lgs, 81, 1); } catch (e) { }
+check(lgs.log().length === lenBefore, 'a storm that throws must write nothing in the log');
+const la = fresh(13, 40, false), lb = fresh(13, 40, true); const la0 = la.log().length, lb0 = lb.log().length;
+S.applyStorm(la, 91, 3); S.applyStorm(lb, 91, 3);
+check(JSON.stringify(la.log().slice(la0).map((e) => [e.type, e.id])) === JSON.stringify(lb.log().slice(lb0).map((e) => [e.type, e.id])), 'the storm must change items in the same order whatever order they were added in');
+
+// the tide
+const t = fresh(7, 80); S.applyStorm(t, 61, 3);
+const nAd = t.adrift().length; const tot = t.counts().total;
+const staying = J(t.onBeach());
+const tr = S.applyTide(t, 62);
+check(tr.landed === nAd && t.adrift().length === 0, 'the tide must land every adrift item');
+check(t.counts().total === tot, 'the tide must not change the total');
+check(t.onBeach().length === JSON.parse(staying).length + nAd, 'landed items must be back on the beach');
+const old = JSON.parse(staying);
+check(old.every((o) => J(t.onBeach().find((i) => i.id === o.id)) === J(o)), 'the tide must not move items that were already on the beach');
+check(t.onBeach().every((i) => i.x >= 0 && i.x < 60 && i.z >= 0 && i.z < 20), 'all items must stay in range after the tide');
+const lt = t.log().length; S.applyTide(t, 64);
+check(t.log().length === lt, 'a tide with nothing adrift must write nothing in the log');
+check(S.applyTide(t, 63).landed === 0, 'the tide with nothing adrift must land 0');
+console.log('PASS: storms and tides move things without losing or copying any');
