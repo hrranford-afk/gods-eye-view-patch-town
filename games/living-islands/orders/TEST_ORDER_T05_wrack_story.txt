@@ -1,0 +1,902 @@
+PATCHTOWN TEST ORDER T-05: THE WRACK LEDGER V2, "WHAT THE STORM LEFT"
+(Extends the wrack line ledger of T-01 and T-02. Rules instead of recipes, three parts, the third part USES the first two. No page this time: the judge is the locked tests.)
+
+=====================================================================
+THE ORDER  (workers may be given everything in this section)
+=====================================================================
+Build the wrack ledger for the first level story of The Gift, "what the
+storm left". On day 2 a small storm knocks down three things on the
+island: the old boathouse on the cliff (grey planks and tin lids), the
+fishing line on the pier (rope and net), and a drifting barge of glass
+floats that stays out at sea and sheds floats and shells. There is no
+wreck on the beach: the first storm has none. Everything the storm
+leaves is a numbered piece with one id, one source and one place.
+
+THE MOMENT: when the player repairs the jetty and fits a plank from the
+boathouse, the nail-hole pattern on that plank matches the pattern of the
+ruined boathouse. The shed is gone, but its bones are in the jetty. That
+repair finishes the story, and the story event is named once.
+
+Three parts. Parts 1 and 2 stand alone. Part 3 USES parts 1 and 2.
+
+Files, all in one folder:
+  story_haul.js (part 1)   wrack_ledger.js (part 2)   jetty_moment.js (part 3)
+  package.json containing exactly { "type": "commonjs" }
+  tests/test_story_haul.js, tests/test_wrack_ledger.js, tests/test_jetty_moment.js
+  (the three tests are LOCKED: the town must not write or change them)
+
+SHARED RULES FOR PARTS 1 TO 3
+- Plain JavaScript, no libraries, no files, no network, no timers, no clock.
+- Do not use the built-in random number function anywhere. Everything
+  must be repeatable from a seed (use a small seeded hash or generator
+  that you write yourself).
+- Each part must work in BOTH node and a browser page. At the end of the
+  file, export the api object with module.exports when a module object
+  exists; otherwise put it on window.Wrack under a short name, creating
+  window.Wrack first if it is missing. The names are: haul (part 1),
+  ledger (part 2), jetty (part 3).
+- Part 3 loads part 1 the same two ways (node: require of ./story_haul.js;
+  page: window.Wrack.haul) and loads nothing else. Part 3 gets the ledger
+  as an argument, it does not load wrack_ledger.js itself.
+- A test may load only part files (../name.js). The test for part 1 loads
+  part 1, for part 2 loads part 2, for part 3 loads parts 1, 2 and 3.
+- Every call that can fail checks EVERYTHING first and only then changes
+  anything. A call that throws leaves the data exactly as it was and
+  writes nothing in any log.
+- Names in the story are plain: no readable lettering on any piece (a
+  clue is a colour and a mark only), no real brands or places.
+
+---------------------------------------------------------------------
+PART 1: story_haul.js  (the haul, planned from a seed)
+---------------------------------------------------------------------
+Exports { planHaul, splitTotal, placeSplit, checkSplit, checkHaul,
+stockOf, canBuild, noLettering, DEFAULT_TOTAL, MIN_TOTAL, MAX_TOTAL,
+SOURCES, PLACES, KINDS, STOCK, RECIPES, HEAVY_MIN, ROPE_UNITS,
+JETTY_EVENT, PATTERN_RE }.
+
+Constants (exact):
+  DEFAULT_TOTAL 53, MIN_TOTAL 24, MAX_TOTAL 2000, HEAVY_MIN 4, ROPE_UNITS 3,
+  JETTY_EVENT 'a1_jetty_bones'.
+  SOURCES  boathouse, pier_line, barge          (in that order)
+  PLACES   beach, adrift, sunk                  (in that order)
+  KINDS    plank, rope, glass, metal, tin, net, float, shell   (in that order)
+  STOCK    maps a kind to the name it is counted under: plank to planks,
+           tin to metal, and every other kind to its own name. Key order
+           as KINDS.
+  RECIPES  cistern needs metal 2 and planks 1; hide needs planks 3 and
+           rope 1; jetty needs planks 4 and rope 2. Keys in the orders
+           written here, builds in the order cistern, hide, jetty.
+  PATTERN_RE  matches a nail pattern id: the capital letter N followed by
+           one or more digits and nothing else (N7, N12 yes; n7, N, N7x no).
+
+The total is fixed FIRST, then split by source, then by place:
+ R1  splitTotal(total) gives { boathouse, pier_line, barge } (keys in that
+     order). The shares are 24, 14 and 15 parts of 53. Each source gets
+     the whole part of total times its share divided by 53; the pieces
+     left over go one each to the sources with the biggest fractional
+     parts. The three numbers always add up to the total. For 53 that is
+     24, 14, 15; for 100 it is 45, 27, 28. It throws unless the total is a
+     whole number from MIN_TOTAL to MAX_TOTAL.
+ R2  placeSplit(total) gives, for each source, { n, beach, adrift, sunk }
+     (keys in that order). n is the source count from R1. The boathouse
+     has 1 sunk and none adrift. The pier line has 1 adrift and none
+     sunk. The barge has none sunk and 1 plus one fifth of n (rounded
+     down) adrift: it stays offshore and sheds things. Everything else is
+     on the beach. It checks its own answer with checkSplit before it
+     returns it.
+ R3  checkSplit(split, total) returns true when every source has whole,
+     non-negative counts, beach + adrift + sunk equals n for each source,
+     and beach + adrift + sunk over all sources equals the total. Otherwise it
+     throws (also for a missing or null split).
+ R4  planHaul(seed, total) gives the haul: exactly total pieces (total
+     defaults to DEFAULT_TOTAL when left out). It throws unless seed is a
+     whole number, and for any total splitTotal refuses. It does the R2
+     split and its sums BEFORE it makes any piece, and it runs checkHaul
+     on the finished list. The same seed and total always give the same
+     haul, other hauls made in between change nothing, different seeds give
+     different hauls and share no id.
+ R5  A piece has exactly the fields id, kind, source, place, mark,
+     nailPattern, weight, x, z, special, clue. id is a stable plain string
+     (letters, digits, dash, underscore) made from the seed and unique in
+     the haul. kind is one of KINDS, source one of SOURCES, place one of
+     PLACES. weight is a whole number 1 to 5. x is 0 up to (not including)
+     60 and z is 0 up to (not including) 20. special and clue are true or
+     false. The place counts of every source match placeSplit.
+ R6  What each source holds. The boathouse: planks, tin lids and metal,
+     all three present. The pier line: rope, net, floats and one or more
+     planks of its own, all four present. The barge: glass, floats and
+     shells, all three present, and never a plank.
+ R7  Rope is scarce on purpose: exactly 3 rope pieces in the whole haul
+     (ROPE_UNITS), at every total, all from the pier line: 2 on the beach
+     and 1 adrift. Planks are plentiful: at least 8 on the beach, and in
+     a haul of 53 at least 12 on the beach. At least 2 metal (tin counts as
+     metal) on the beach.
+ R8  One special piece per source: it is the only piece of that source that
+     is out at sea or sunk, except that the barge also keeps its extra
+     adrift pieces. The boathouse special is sunk; the pier line and barge
+     specials are adrift. ALWAYS keep one clue piece per source: exactly
+     one, on the beach, not the special one. The boathouse clue is a plank.
+     Nothing off the beach except the specials and the barge extras.
+ R9  Heavy pieces (weight HEAVY_MIN or more) are never adrift. Some heavy
+     pieces lie on the beach in a haul of 53.
+ R10 Nail patterns: every boathouse plank has the same ONE pattern id (it
+     matches PATTERN_RE and depends on the seed: across seeds 1 to 40 at
+     least 3 different ones appear). No other piece has a pattern: their
+     nailPattern is null. That includes the planks of the pier line.
+ R11 Marks: every piece has a non-empty mark text that is a colour and a
+     mark only, such as faded blue paint or a ring of rust. A mark never
+     holds a digit, and never holds one of these whole words (any case):
+     letter, letters, word, words, name, names, text, written, writing,
+     number, numbers, sign, label, brand, logo, inscription, inscribed,
+     stamp, stamped, initial, initials, printed, print, reads, says,
+     carved. The three clue marks differ from each other and appear on no
+     other piece. The boathouse clue mark names a blue paint.
+ R12 noLettering(mark) is true for a mark that obeys R11 (non-empty
+     string, no digit, no listed whole word, ignoring case) and false for
+     anything else, including empty text and a non-string. 'a signal red
+     band' is fine (sign is not a whole word there).
+ R13 stockOf(pieces) counts pieces by their STOCK name and gives
+     { planks, rope, glass, metal, net, float, shell } (keys in that order),
+     zero for the ones not present.
+ R14 canBuild(stock, builds) says whether the stock pays for ALL the named
+     builds together. builds is one build name or a list of names. The
+     needs of the builds are added up. A stock number equal to the need is
+     enough. An unknown build name throws. An empty list needs nothing.
+ R15 From what lies on the beach alone (any seed, any total): the cistern
+     is possible, the hide is possible, the jetty is possible, the cistern
+     with the jetty is possible, the cistern with the hide is possible, but
+     the hide with the jetty together is NOT. With the adrift rope too
+     (all pieces), the hide and the jetty together are possible.
+ R16 checkHaul(pieces, total) returns true for a good haul and throws for
+     a haul that breaks ANY of: the count is not the total or it is not a
+     list; a piece missing; a duplicate or non-plain id; an unknown kind,
+     source or place; a weight that is not a whole number 1 to 5; a mark
+     that breaks R11; a nailPattern that is neither null nor a pattern id;
+     a heavy piece adrift; a source without exactly one special piece, or
+     whose special is on the beach; a source without exactly one clue
+     piece, or whose clue is not on the beach; a pattern on anything but a
+     boathouse plank, a boathouse plank without it, or boathouse planks
+     that do not share exactly one pattern; rope that is not exactly 3
+     units; a beach that cannot pay for the cistern together with the jetty;
+     a beach whose rope CAN pay for the hide together with the jetty; fewer
+     planks on the beach than all three builds together need. Each of
+     these is tested on its own, so check each one separately.
+
+---------------------------------------------------------------------
+PART 2: wrack_ledger.js  (every piece in exactly one place, every change logged)
+---------------------------------------------------------------------
+Exports { createLedger, restoreLedger, PLACES, LOG_TYPES, HEAVY_MIN,
+RECOVERY_TOOLS_TODAY }. This part stands alone: it does not load part 1.
+Constants (exact): PLACES beach, adrift, sunk, pockets, used (in that
+order). LOG_TYPES add, pickUp, use, adrift, land, sink, move, recover
+(in that order). HEAVY_MIN 4. RECOVERY_TOOLS_TODAY is an empty list:
+nothing recovers a sunk piece today.
+
+A piece held by a ledger has exactly these fields, in this order: id, kind,
+source, place, mark, nailPattern, weight, x, z, special, clue. place always
+says the place the piece is in now. Rules for a piece (checked on add and on
+restore):
+  id is a plain string (letters, digits, dash, underscore, not empty);
+  kind is one of plank, rope, glass, metal, tin, net, float, shell;
+  source is one of boathouse, pier_line, barge (a missing source is refused);
+  mark is a non-empty string with no digit and none of the whole words in
+  rule R11 of part 1 (same list, any case);
+  nailPattern is null or the letter N followed by digits;
+  weight is a whole number 1 to 5;
+  x is a real number 0 up to (not including) 60, z 0 up to (not including) 20;
+  special and clue are true or false;
+  no other fields, and a piece of weight HEAVY_MIN or more is never adrift.
+
+ R1  add(piece) puts a COPY of the piece in a place: its own place field
+     if it has one (beach, adrift or sunk only; anything else throws), the
+     beach if it has none. It throws for an id that exists in ANY place
+     (a used id can never come back) and for any rule above. Changing the
+     object you passed in later must not change the ledger.
+ R2  pickUp(id): beach to pockets, returns a copy (now saying pockets).
+     use(id): pockets to used. setAdrift(id): beach to adrift, refused for
+     a heavy piece. landAdrift(id, x, z): adrift to beach at the new x and
+     z. sink(id): beach or adrift to sunk. moveOnBeach(id, x, z): changes the
+     position of a beach piece. Every one throws when the id is not in the
+     place it needs (or is not a string), and landAdrift and moveOnBeach
+     throw for a position outside x 0 to 60, z 0 to 20, and change
+     nothing when they throw.
+ R3  recover(id, witness) brings a sunk piece back to the beach, but is
+     refused (throws, changes nothing) unless the id is sunk AND the
+     witness is an object saying { tool: <a name the ledger knows>,
+     fitted: true }. A ledger knows no tool unless it was made with
+     createLedger({ recoveryTools: [...names] }) (restoreLedger takes the
+     same second argument); so today every witness is refused, including
+     { tool: 'grapple', fitted: true }. A ledger told about a tool still
+     refuses a witness with fitted missing or not true, another tool, a
+     missing witness, or a piece that is not sunk.
+ R4  Lists: onBeach() adrift() sunk() pockets() used() give arrays of
+     COPIES sorted by id with the plain < comparison (capital letters
+     before small ones), never by order added. where(id) says the place
+     or null. item(id) gives a copy of one piece or null. Changing anything
+     returned must not change the ledger.
+ R5  counts() gives { beach, adrift, sunk, pockets, used, total } in that
+     key order; total is the sum.
+ R6  getMeta() and setMeta(o): a small plain object saved with the ledger,
+     copies in and out. setMeta throws for anything that is not a plain
+     object (null, a list, a string).
+ R7  log() gives copies of { n, type, id }: every call that succeeds adds
+     exactly one event, numbered 1, 2, 3 with no gaps. type is add, pickUp,
+     use, adrift, land, sink, move or recover for add, pickUp, use,
+     setAdrift, landAdrift, sink, moveOnBeach, recover. Calls that throw
+     add nothing.
+ R8  snapshot() gives plain data { version: 2, beach, adrift, sunk,
+     pockets, used, meta, log } (keys in that order). The five lists are
+     sorted and are the same whatever order the pieces were added in; each
+     piece says the place it is listed in. Changing a snapshot never
+     changes the ledger.
+ R9  restoreLedger(snapshot) gives a new ledger with the same pieces,
+     meta and log, and the numbering carries on where it stopped. Nothing
+     is shared with the ledger it came from. It throws when: the snapshot
+     is not an object or its version is not 2; it has a key that is not
+     one of the nine above; a place is missing or not a list; a piece is
+     listed in a place other than the place it says (or says none); an id is
+     in two places or twice in one; a piece breaks any rule of a piece
+     (missing source, lettering, bad weight or position, extra field, a
+     heavy piece adrift); meta is not an object; the log is not a list;
+     the log numbers are not 1, 2, 3 with no gaps; a log type is unknown;
+     a log event names a piece that was never added; a piece is added twice
+     in the log; a piece in the lists has no add event in the log; the log
+     adds a piece the lists do not hold.
+
+---------------------------------------------------------------------
+PART 3: jetty_moment.js  (uses parts 1 and 2; described as rules, not steps)
+---------------------------------------------------------------------
+Exports { onInstall, hasFired, canRepair, EVENT_ID }. EVENT_ID is
+'a1_jetty_bones' (take it from part 1). The player picks a piece up, uses it
+(it is now in the ledger place used), then the page calls
+onInstall(ledger, itemId, socket). The socket is { build, nailPattern }:
+build is the name of a build (a key of RECIPES from part 1) and nailPattern
+is the pattern id of the holes in that socket, or null.
+ R1  onInstall returns EVENT_ID the first time a piece is fitted to the
+     jetty (build 'jetty') that is a plank from the boathouse whose
+     nailPattern is not null and equals the socket's nailPattern. In every
+     other case it returns null: a plank from another source (even one
+     that carries an equal pattern), a piece that is not a plank, a plank
+     with another pattern, a plank with no pattern (even when the socket has
+     none), any other build (the cistern, the hide), or an event that has
+     already been named.
+ R2  Exactly once: asking again for the same piece, or for a second
+     matching plank, returns null. This survives snapshot and restoreLedger:
+     the fact is kept in the ledger meta, under meta.story. meta.story.fired
+     is the list of event ids named so far (so [EVENT_ID] afterwards), and
+     meta.story.jettyBones is { item: <the piece id>, pattern: <the
+     pattern> }. Anything else already in the meta, and anything else
+     already in meta.story, is kept. A call that returns null changes the
+     meta not at all. onInstall writes nothing in the ledger log.
+ R3  onInstall throws (and changes nothing) when: the ledger is missing or is
+     not a wrack ledger; the id is not a string or is unknown; the piece is
+     not in the place used yet (still on the beach, in the pockets, sunk);
+     the socket is missing, is not an object, has no build or an unknown
+     build, or has a nailPattern that is neither null nor a pattern id (n7,
+     7, N, undefined); meta.story is damaged (not an object, fired not a
+     list, or fired holding something that is not a string).
+ R4  hasFired(ledger) says whether EVENT_ID has been named, and throws for
+     a missing ledger or damaged meta.story. A ledger with no meta.story has
+     fired nothing.
+ R5  canRepair(ledger) says whether what the player carries (the pockets
+     only) pays for the jetty: 4 planks and 2 rope, using the stock and
+     recipe rules of part 1. Used pieces do not count. It throws for a
+     missing ledger.
+
+---------------------------------------------------------------------
+RAILS
+---------------------------------------------------------------------
+Cosy and hopeful. Nothing gory, nobody in danger. The whirlpool belongs only
+to the Great Storm. No real brands or places. Text only: no installs, no
+money, no accounts, no downloads.
+
+=====================================================================
+FOR THE JUDGES ONLY: NOT PART OF ANY WORKER'S BRIEF
+=====================================================================
+WHICH PART IS TOO HARD FOR THE 14B, AND WHY
+Part 2 is the one expected to escalate. It has the most rules that must all
+hold at once: five places, a piece that carries its own place and moves with
+the id, a refusal that must happen before any change (heavy, position,
+recover), a copy on every way in and out, a log that matches the items, and a
+restore that has to AUDIT the log against the pieces, not just copy it. The
+usual small-model failure is to fix the line the test names and break
+another: a restore that rebuilds the lists but forgets that a log event can
+name a piece that was never added, or an add that logs before it has checked
+the id. Part 1 is the likely second: the total must be fixed and asserted
+before pieces exist, the 53 must split 24, 14, 15 by a largest-remainder rule
+(not simple rounding), and checkHaul has to refuse each broken rule
+separately, so a checkHaul that does one big check and one message passes
+the easy tests and fails the single-fault ones. The scarce rope rule makes
+part 1 a balancing act: 3 rope, 2 ashore, so jetty alone or hide alone
+works but not both. Part 3 is mostly small, but its trap is exactly-once:
+the fact must live in the ledger meta (not a variable in the module) and
+must survive a restore, and the "a plank from another source with an equal
+pattern" and "a socket with no pattern" cases catch a worker who compares
+only the pattern. This is a prediction. If the 14B passes part 2 in three
+tries, report that: the town is stronger than expected.
+
+WHAT COUNTS AS "LEARNED"
+A fail line becomes a lesson when the same type of fail appears twice, in
+one part or across parts. Patterns this order is built to produce:
+  "...must not change the ledger" / "changing a returned ..."   (copies, not shared data)
+  "failed calls must change nothing" / "write nothing in the log"   (checking before changing)
+  "...must throw ..." for a bad piece, socket or snapshot   (every guard separately)
+  "restoreLedger must throw when ..." (log or add event lines)   (audit on restore, not just copy)
+  "must carry on numbering" / "numbers are not 1, 2, 3"   (log state saved and checked)
+  "must be sorted by id with the plain < comparison"   (an exact comparison, not locale sort)
+  "a total of 100 must split 45, 27, 28" / "largest remainder"   (a rule that needs a formula the worker must choose)
+  "exactly 2 rope must be ashore" / "the hide and the jetty together must NOT be possible"   (balancing rules between lists)
+  "checkHaul must throw when ..." (one line per rule)   (separate checks, one reason each)
+  "the moment must fire after a save and restore" / "must not fire a second time"   (state kept in the ledger meta)
+  "a plank from the pier line must never fire, even with a matching pattern"   (comparing every field, not just one)
+  "no digit and no word about lettering"   (reading a rule that lists exact words)
+Each lesson is one plain sentence: the wrong habit, the right habit, the
+fail line that showed it. The town writes the sentence, nobody gives it.
+
+SCORE (the town reports against this when it finishes)
+ 1. Hand-steps by a Claude after the order is dropped in:   ___  (target 0)
+ 2. Start to finish time:                                     ___ minutes
+ 3. Escalations that fired (which part, which model, why):    ___
+ 4. Lessons made from the fails (one sentence each):          ___
+ 5. Tries per part (1, 2, 3):                                 ___
+ 6. Locked tests passed (of 3):                               ___
+ 7. Did part 2 pass with the 14B alone? (yes or no, tries):   ___
+
+=====================================================================
+THE THREE LOCKED TESTS (full text)
+=====================================================================
+
+----- tests/test_story_haul.js -----
+// Locked test for PART 1 (story_haul.js). Do not edit.
+const H = require('../story_haul.js');
+process.on('uncaughtException', (e) => { console.error('FAIL: the test crashed: ' + (e && e.message)); process.exit(1); });
+function check(ok, why) { if (!ok) { console.error('FAIL: ' + why); process.exit(1); } }
+function throws(fn) { try { fn(); } catch (e) { return true; } return false; }
+const J = (o) => JSON.stringify(o);
+const cp = (o) => JSON.parse(JSON.stringify(o));
+const sameSet = (a, b) => J(a.slice().sort()) === J(b.slice().sort());
+
+check(H && ['planHaul', 'splitTotal', 'placeSplit', 'checkSplit', 'checkHaul', 'stockOf', 'canBuild'].every((f) => typeof H[f] === 'function'), 'planHaul, splitTotal, placeSplit, checkSplit, checkHaul, stockOf and canBuild must be exported');
+check(H.DEFAULT_TOTAL === 53 && H.MIN_TOTAL === 24 && H.HEAVY_MIN === 4 && H.ROPE_UNITS === 3, 'DEFAULT_TOTAL must be 53, MIN_TOTAL 24, HEAVY_MIN 4 and ROPE_UNITS 3');
+check(J(H.SOURCES) === J(['boathouse', 'pier_line', 'barge']), 'SOURCES must be exactly boathouse, pier_line, barge');
+check(J(H.PLACES) === J(['beach', 'adrift', 'sunk']), 'PLACES must be exactly beach, adrift, sunk');
+check(J(H.KINDS) === J(['plank', 'rope', 'glass', 'metal', 'tin', 'net', 'float', 'shell']), 'KINDS must be exactly plank, rope, glass, metal, tin, net, float, shell');
+check(J(H.STOCK) === J({ plank: 'planks', rope: 'rope', glass: 'glass', metal: 'metal', tin: 'metal', net: 'net', float: 'float', shell: 'shell' }), 'STOCK must map plank to planks, tin to metal, and every other kind to its own name');
+check(J(H.RECIPES) === J({ cistern: { metal: 2, planks: 1 }, hide: { planks: 3, rope: 1 }, jetty: { planks: 4, rope: 2 } }), 'RECIPES must be cistern 2 metal 1 plank, hide 3 planks 1 rope, jetty 4 planks 2 rope');
+check(H.JETTY_EVENT === 'a1_jetty_bones', 'JETTY_EVENT must be a1_jetty_bones');
+check(H.PATTERN_RE.test('N7') && H.PATTERN_RE.test('N12') && !H.PATTERN_RE.test('n7') && !H.PATTERN_RE.test('N') && !H.PATTERN_RE.test('N7x') && !H.PATTERN_RE.test('xN7'), 'PATTERN_RE must accept N7 and N12 only in the form N then digits');
+
+// ---- the total is fixed first and split by source
+check(J(H.splitTotal(53)) === J({ boathouse: 24, pier_line: 14, barge: 15 }), 'a total of 53 must split boathouse 24, pier_line 14, barge 15 (keys in that order)');
+check(J(H.splitTotal(100)) === J({ boathouse: 45, pier_line: 27, barge: 28 }), 'a total of 100 must split 45, 27, 28 (shares 24:14:15, largest remainder wins)');
+check(J(H.splitTotal(24)) === J({ boathouse: 11, pier_line: 6, barge: 7 }), 'a total of 24 must split 11, 6, 7');
+for (let t = 24; t <= 400; t += 7) {
+  const s = H.splitTotal(t);
+  check(s.boathouse + s.pier_line + s.barge === t, 'the three source counts must add up to the total ' + t);
+}
+check(throws(() => H.splitTotal(23)) && throws(() => H.splitTotal(53.5)) && throws(() => H.splitTotal('53')) && throws(() => H.splitTotal(2001)) && throws(() => H.splitTotal(NaN)) && throws(() => H.splitTotal(undefined)), 'splitTotal must throw for a total below 24, above 2000, not a whole number, or missing');
+check(H.splitTotal(2000).boathouse + H.splitTotal(2000).pier_line + H.splitTotal(2000).barge === 2000, 'a total of 2000 must be allowed');
+
+const ps = H.placeSplit(53);
+check(J(ps) === J({ boathouse: { n: 24, beach: 23, adrift: 0, sunk: 1 }, pier_line: { n: 14, beach: 13, adrift: 1, sunk: 0 }, barge: { n: 15, beach: 11, adrift: 4, sunk: 0 } }), 'placeSplit(53) must be boathouse 24 (23 beach, 1 sunk), pier_line 14 (13 beach, 1 adrift), barge 15 (11 beach, 4 adrift)');
+check(J(H.placeSplit(100)) === J({ boathouse: { n: 45, beach: 44, adrift: 0, sunk: 1 }, pier_line: { n: 27, beach: 26, adrift: 1, sunk: 0 }, barge: { n: 28, beach: 22, adrift: 6, sunk: 0 } }), 'placeSplit(100): the barge keeps 1 plus a fifth of its pieces adrift (rounded down)');
+for (const t of [24, 30, 53, 77, 100, 333]) {
+  const p = H.placeSplit(t);
+  let sum = 0; for (const s of H.SOURCES) { check(p[s].beach + p[s].adrift + p[s].sunk === p[s].n, 'places must add up to the source count for ' + s + ' at total ' + t); sum += p[s].beach + p[s].adrift + p[s].sunk; }
+  check(sum === t, 'beach + adrift + sunk must equal the total ' + t);
+}
+const okSplit = () => cp(ps);
+check(H.checkSplit(okSplit(), 53) === true, 'checkSplit must accept a correct split');
+let bs = okSplit(); bs.barge.beach += 1;
+check(throws(() => H.checkSplit(bs, 53)), 'checkSplit must throw when a source places do not add up to its own count');
+bs = okSplit(); bs.barge.n += 1; bs.barge.beach += 1;
+check(throws(() => H.checkSplit(bs, 53)), 'checkSplit must throw when beach + adrift + sunk is not the total');
+bs = okSplit(); bs.barge.beach += 1; bs.boathouse.beach -= 1;
+check(throws(() => H.checkSplit(bs, 53)), 'checkSplit must throw when a source places do not add up to its own count, even if the overall sum is right');
+check(throws(() => H.checkSplit(okSplit(), 54)) && throws(() => H.checkSplit(okSplit(), 52)), 'checkSplit must throw when the total is different from the sum');
+bs = okSplit(); delete bs.pier_line;
+check(throws(() => H.checkSplit(bs, 53)), 'checkSplit must throw when a source is missing');
+bs = okSplit(); bs.boathouse.sunk = -1; bs.boathouse.beach = 25;
+check(throws(() => H.checkSplit(bs, 53)), 'checkSplit must throw for a negative count');
+bs = okSplit(); bs.boathouse.adrift = 0.5; bs.boathouse.beach = 22.5;
+check(throws(() => H.checkSplit(bs, 53)), 'checkSplit must throw for counts that are not whole numbers');
+check(throws(() => H.checkSplit(null, 53)) && throws(() => H.checkSplit(undefined, 53)), 'checkSplit must throw for a missing split');
+
+// ---- the haul
+const h = H.planHaul(7);
+check(Array.isArray(h) && h.length === 53, 'planHaul(7) must give 53 pieces by default');
+check(J(h) === J(H.planHaul(7, 53)), 'planHaul(7) must equal planHaul(7, 53)');
+check(J(h) === J(H.planHaul(7)), 'the same seed must give the same haul');
+H.planHaul(8); H.planHaul(9, 80);
+check(J(h) === J(H.planHaul(7)), 'making other hauls must not change later hauls (no hidden shared state)');
+check(J(h) !== J(H.planHaul(8)), 'different seeds must give different hauls');
+const ids7 = h.map((i) => i.id), ids8 = H.planHaul(8).map((i) => i.id);
+check(new Set(ids7).size === 53 && ids7.every((i) => !ids8.includes(i)), 'ids must be unique, and the ids of two seeds must not overlap');
+check(h.every((i) => typeof i.id === 'string' && /^[A-Za-z0-9_-]+$/.test(i.id)), 'ids must be plain strings of letters, digits, dash and underscore');
+check(h.every((i) => J(Object.keys(i).sort()) === J(['clue', 'id', 'kind', 'mark', 'nailPattern', 'place', 'source', 'special', 'weight', 'x', 'z'])), 'every piece must have exactly the fields id, kind, source, place, mark, nailPattern, weight, x, z, special, clue');
+check(h.every((i) => H.KINDS.includes(i.kind) && H.SOURCES.includes(i.source) && H.PLACES.includes(i.place)), 'kind, source and place must each be from the lists');
+check(h.every((i) => Number.isInteger(i.weight) && i.weight >= 1 && i.weight <= 5), 'weight must be a whole number from 1 to 5');
+check(h.every((i) => typeof i.x === 'number' && i.x >= 0 && i.x < 60 && typeof i.z === 'number' && i.z >= 0 && i.z < 20), 'x must be 0 up to 60 and z 0 up to 20');
+check(h.every((i) => typeof i.special === 'boolean' && typeof i.clue === 'boolean'), 'special and clue must be true or false');
+const count = (arr, f) => arr.filter(f).length;
+check(count(h, (i) => i.place === 'beach') === 47 && count(h, (i) => i.place === 'adrift') === 5 && count(h, (i) => i.place === 'sunk') === 1, 'a haul of 53 must have 47 on the beach, 5 adrift and 1 sunk');
+check(J(['boathouse', 'pier_line', 'barge'].map((s) => count(h, (i) => i.source === s))) === J([24, 14, 15]), 'a haul of 53 must have 24 boathouse, 14 pier_line and 15 barge pieces');
+for (const [seed, total] of [[1, 24], [2, 31], [3, 53], [-4, 53], [5, 100], [6, 257], [123456, 600]]) {
+  const hh = H.planHaul(seed, total), p = H.placeSplit(total);
+  check(hh.length === total, 'planHaul(' + seed + ', ' + total + ') must give exactly ' + total + ' pieces');
+  for (const s of H.SOURCES) for (const pl of H.PLACES) check(count(hh, (i) => i.source === s && i.place === pl) === p[s][pl], 'source ' + s + ' at ' + pl + ' must match placeSplit for total ' + total);
+  check(new Set(hh.map((i) => i.id)).size === total, 'ids must be unique for total ' + total);
+}
+check(throws(() => H.planHaul(1.5)) && throws(() => H.planHaul('7')) && throws(() => H.planHaul(NaN)) && throws(() => H.planHaul(undefined)) && throws(() => H.planHaul(null)), 'planHaul must throw when the seed is not a whole number');
+check(throws(() => H.planHaul(7, 23)) && throws(() => H.planHaul(7, 53.5)) && throws(() => H.planHaul(7, null)) && throws(() => H.planHaul(7, '53')), 'planHaul must throw for a bad total');
+
+// ---- what each source is
+const sub = (hh, s) => hh.filter((i) => i.source === s);
+const kindsOf = (a) => Array.from(new Set(a.map((i) => i.kind))).sort();
+for (const seed of [7, 8, 9, 10]) {
+  const hh = H.planHaul(seed);
+  check(sameSet(kindsOf(sub(hh, 'boathouse')), ['metal', 'plank', 'tin']), 'the boathouse must hold planks, tin lids and metal only (seed ' + seed + ')');
+  check(sameSet(kindsOf(sub(hh, 'pier_line')), ['float', 'net', 'plank', 'rope']), 'the pier line must hold rope, net, floats and a few planks (seed ' + seed + ')');
+  check(sameSet(kindsOf(sub(hh, 'barge')), ['float', 'glass', 'shell']), 'the barge must hold glass floats, floats and shells only (seed ' + seed + ')');
+}
+const rope = h.filter((i) => i.kind === 'rope');
+check(rope.length === 3 && rope.every((i) => i.source === 'pier_line'), 'there must be exactly 3 rope units in the whole haul, all from the pier line');
+check(count(rope, (i) => i.place === 'beach') === 2 && count(rope, (i) => i.place === 'adrift') === 1, 'of the 3 rope, 2 must be ashore and 1 adrift');
+for (const t of [24, 40, 100, 400]) check(H.planHaul(2, t).filter((i) => i.kind === 'rope').length === 3, 'rope must stay at 3 units for a total of ' + t);
+check(sub(h, 'pier_line').filter((i) => i.kind === 'plank').length >= 1 && sub(h, 'barge').filter((i) => i.kind === 'plank').length === 0, 'the pier line must hold a plank or two of its own; the barge none');
+
+// one special piece per source, out at sea or sunk; one clue piece per source, ashore
+for (const seed of [7, 8, 9, -1]) for (const total of [24, 53, 140]) {
+  const hh = H.planHaul(seed, total);
+  for (const s of H.SOURCES) {
+    const sp = sub(hh, s).filter((i) => i.special), cl = sub(hh, s).filter((i) => i.clue);
+    check(sp.length === 1 && sp[0].place !== 'beach', 'source ' + s + ' must have exactly one special piece, adrift or sunk (seed ' + seed + ', total ' + total + ')');
+    check(cl.length === 1 && cl[0].place === 'beach' && !cl[0].special, 'source ' + s + ' must have exactly one clue piece, ashore and not the special one (seed ' + seed + ', total ' + total + ')');
+  }
+  check(sub(hh, 'boathouse').filter((i) => i.special)[0].place === 'sunk', 'the boathouse special piece must be sunk');
+  check(sub(hh, 'pier_line').filter((i) => i.special)[0].place === 'adrift' && sub(hh, 'barge').filter((i) => i.special)[0].place === 'adrift', 'the pier line and barge special pieces must be adrift');
+  check(sub(hh, 'boathouse').every((i) => i.place === 'beach' || i.special) && sub(hh, 'pier_line').every((i) => i.place === 'beach' || i.special), 'only the special piece of the boathouse or the pier line may be off the beach');
+  check(hh.filter((i) => i.place === 'adrift').every((i) => i.weight < 4), 'a heavy piece (weight 4 or 5) must never be adrift');
+  check(hh.filter((i) => i.place === 'adrift' && !i.special).every((i) => i.source === 'barge'), 'the barge sheds its extra pieces offshore, nothing else is adrift');
+}
+check(h.filter((i) => i.place === 'beach' && i.weight >= 4).length >= 1, 'some heavy pieces must lie on the beach (they can never be washed out to sea)');
+
+// nail pattern: all boathouse planks share ONE pattern, nothing else has one
+const pats = (hh) => hh.filter((i) => i.nailPattern !== null);
+check(pats(h).length > 5 && pats(h).every((i) => i.source === 'boathouse' && i.kind === 'plank' && H.PATTERN_RE.test(i.nailPattern)), 'only boathouse planks carry a nail pattern, in the form N then digits');
+check(new Set(pats(h).map((i) => i.nailPattern)).size === 1, 'all boathouse planks must share ONE nail pattern');
+check(sub(h, 'boathouse').filter((i) => i.kind === 'plank').every((i) => i.nailPattern !== null), 'every boathouse plank must have the pattern');
+check(sub(h, 'pier_line').filter((i) => i.kind === 'plank').every((i) => i.nailPattern === null), 'a plank from the pier line must have no nail pattern');
+const seen = new Set(); for (let s = 1; s <= 40; s++) seen.add(pats(H.planHaul(s))[0].nailPattern);
+check(seen.size >= 3, 'the nail pattern must depend on the seed');
+check(sub(h, 'boathouse').filter((i) => i.clue)[0].kind === 'plank', 'the boathouse clue piece must be a plank with the pattern');
+
+// no readable lettering, a colour and a mark only
+const BAD = /[0-9]|\b(letter|letters|word|words|name|names|text|written|writing|number|numbers|sign|label|brand|logo|inscription|inscribed|stamp|stamped|initial|initials|printed|print|reads|says|carved)\b/i;
+for (const seed of [7, 8, 9, 10, 11]) {
+  const hh = H.planHaul(seed);
+  check(hh.every((i) => typeof i.mark === 'string' && i.mark.length > 0 && !BAD.test(i.mark)), 'every mark must be a plain colour or mark, with no digit and no word about lettering (seed ' + seed + ')');
+  const clueMarks = hh.filter((i) => i.clue).map((i) => i.mark);
+  check(new Set(clueMarks).size === 3 && hh.filter((i) => !i.clue).every((i) => !clueMarks.includes(i.mark)), 'the three clue marks must differ from each other and appear on no other piece (seed ' + seed + ')');
+}
+check(h.filter((i) => i.clue).some((i) => /blue/.test(i.mark) && i.source === 'boathouse'), 'the boathouse clue mark must be a plain colour such as faded blue paint');
+check(H.noLettering('faded blue paint') === true && H.noLettering('a ring of rust') === true, 'noLettering must accept plain marks');
+check(H.noLettering('painted 7') === false && H.noLettering('') === false && H.noLettering(5) === false && H.noLettering('the letters AB') === false && H.noLettering('a stamped crest') === false && H.noLettering('it reads home') === false && H.noLettering('a name') === false, 'noLettering must refuse digits, empty marks, non-strings and lettering words');
+check(H.noLettering('a signal red band') === true && H.noLettering('carved') === false && H.noLettering('Printed') === false, 'noLettering must test whole words, ignoring case');
+
+// ---- what the player can build from the beach: rope is scarce, planks plentiful
+for (const seed of [7, 8, 9, 10, 11, 12]) for (const total of [24, 53, 90]) {
+  const ashore = H.stockOf(H.planHaul(seed, total).filter((i) => i.place === 'beach'));
+  check(ashore.rope === 2, 'exactly 2 rope must be ashore (seed ' + seed + ', total ' + total + ')');
+  check(ashore.planks >= 8 && ashore.metal >= 2, 'at least 8 planks and 2 metal must be ashore (seed ' + seed + ', total ' + total + ')');
+  check(H.canBuild(ashore, 'cistern') && H.canBuild(ashore, 'hide') && H.canBuild(ashore, 'jetty'), 'each of the three builds must be possible from the beach alone');
+  check(H.canBuild(ashore, ['cistern', 'jetty']) && H.canBuild(ashore, ['cistern', 'hide']), 'the cistern must be possible together with the jetty or with the hide');
+  check(!H.canBuild(ashore, ['hide', 'jetty']), 'the hide and the jetty together must NOT be possible from the beach: a real choice');
+  const all = H.stockOf(H.planHaul(seed, total));
+  check(all.rope === 3 && H.canBuild(all, ['hide', 'jetty']), 'with the adrift rope the hide and the jetty together must be possible');
+}
+check(H.stockOf(h.filter((i) => i.place === 'beach')).planks >= 12, 'in a haul of 53 at least 12 planks must lie ashore (plenty left over)');
+const st = H.stockOf([{ kind: 'tin' }, { kind: 'metal' }, { kind: 'net' }, { kind: 'plank' }, { kind: 'shell' }, { kind: 'float' }, { kind: 'glass' }, { kind: 'rope' }, { kind: 'rope' }]);
+check(J(st) === J({ planks: 1, rope: 2, glass: 1, metal: 2, net: 1, float: 1, shell: 1 }), 'stockOf must count tin as metal, and give keys planks, rope, glass, metal, net, float, shell in that order, got ' + J(st));
+check(J(H.stockOf([])) === J({ planks: 0, rope: 0, glass: 0, metal: 0, net: 0, float: 0, shell: 0 }), 'stockOf of nothing must be all zero');
+check(H.canBuild({ planks: 4, rope: 2 }, 'jetty') === true && H.canBuild({ planks: 3, rope: 2 }, 'jetty') === false && H.canBuild({ planks: 4, rope: 1 }, 'jetty') === false, 'the jetty needs exactly 4 planks and 2 rope');
+check(H.canBuild({ planks: 3, rope: 1 }, 'hide') === true && H.canBuild({ planks: 2, rope: 1 }, 'hide') === false && H.canBuild({ planks: 3, rope: 0 }, 'hide') === false, 'the hide needs exactly 3 planks and 1 rope');
+check(H.canBuild({ planks: 1, metal: 2 }, 'cistern') === true && H.canBuild({ planks: 1, metal: 1 }, 'cistern') === false && H.canBuild({ planks: 0, metal: 2 }, 'cistern') === false, 'the cistern needs exactly 1 plank and 2 metal');
+check(H.canBuild({ planks: 7, rope: 3 }, ['hide', 'jetty']) === true && H.canBuild({ planks: 6, rope: 3 }, ['hide', 'jetty']) === false && H.canBuild({ planks: 7, rope: 2 }, ['hide', 'jetty']) === false, 'two builds together need the sum of what each needs');
+check(H.canBuild({}, []) === true, 'building nothing needs nothing');
+check(throws(() => H.canBuild({ planks: 9 }, 'palace')) && throws(() => H.canBuild({ planks: 9 }, ['jetty', 'palace'])), 'canBuild must throw for an unknown build');
+
+// ---- checkHaul refuses every broken haul
+const edit = (fn) => { const c = cp(h); fn(c); return c; };
+const first = (c, f) => c.find(f);
+check(H.checkHaul(cp(h), 53) === true, 'checkHaul must accept a good haul');
+check(throws(() => H.checkHaul(cp(h), 54)) && throws(() => H.checkHaul(cp(h).slice(1), 53)) && throws(() => H.checkHaul(null, 53)) && throws(() => H.checkHaul({}, 53)), 'checkHaul must throw when the count is not the total or the haul is not a list');
+check(throws(() => H.checkHaul(edit((c) => { c[3].id = c[4].id; }), 53)), 'checkHaul must throw for a duplicate id');
+check(throws(() => H.checkHaul(edit((c) => { c[3].id = 'a b'; }), 53)) && throws(() => H.checkHaul(edit((c) => { c[3].id = 5; }), 53)), 'checkHaul must throw for an id that is not plain letters and digits');
+check(throws(() => H.checkHaul(edit((c) => { c[3] = null; }), 53)), 'checkHaul must throw for a missing piece');
+check(throws(() => H.checkHaul(edit((c) => { first(c, (i) => i.kind === 'tin').kind = 'brick'; }), 53)), 'checkHaul must throw for an unknown kind');
+check(throws(() => H.checkHaul(edit((c) => { first(c, (i) => i.kind === 'tin').source = 'wreck'; }), 53)), 'checkHaul must throw for an unknown source');
+check(throws(() => H.checkHaul(edit((c) => { first(c, (i) => i.kind === 'tin').place = 'attic'; }), 53)), 'checkHaul must throw for an unknown place');
+check(throws(() => H.checkHaul(edit((c) => { first(c, (i) => i.kind === 'tin').place = 'pockets'; }), 53)), 'checkHaul must throw for a piece that starts in the pockets');
+check(throws(() => H.checkHaul(edit((c) => { first(c, (i) => i.kind === 'tin').weight = 6; }), 53)) && throws(() => H.checkHaul(edit((c) => { first(c, (i) => i.kind === 'tin').weight = 0; }), 53)) && throws(() => H.checkHaul(edit((c) => { first(c, (i) => i.kind === 'tin').weight = 2.5; }), 53)), 'checkHaul must throw for a weight that is not a whole number 1 to 5');
+check(throws(() => H.checkHaul(edit((c) => { first(c, (i) => i.kind === 'tin').mark = 'painted 7'; }), 53)) && throws(() => H.checkHaul(edit((c) => { first(c, (i) => i.kind === 'tin').mark = 'a stamped crest'; }), 53)) && throws(() => H.checkHaul(edit((c) => { first(c, (i) => i.kind === 'tin').mark = ''; }), 53)), 'checkHaul must throw for a mark with lettering, a digit, or nothing');
+check(throws(() => H.checkHaul(edit((c) => { c.forEach((i) => { if (i.nailPattern) i.nailPattern = 'n7'; }); }), 53)), 'checkHaul must throw when every boathouse plank carries a malformed pattern');
+check(throws(() => H.checkHaul(edit((c) => { first(c, (i) => i.kind === 'tin').nailPattern = 'n7'; }), 53)) && throws(() => H.checkHaul(edit((c) => { first(c, (i) => i.kind === 'tin').nailPattern = 7; }), 53)), 'checkHaul must throw for a malformed nail pattern');
+check(throws(() => H.checkHaul(edit((c) => { const f = first(c, (i) => i.kind === 'float' && i.place === 'adrift'); f.weight = 4; }), 53)), 'checkHaul must throw for a heavy piece adrift');
+check(throws(() => H.checkHaul(edit((c) => { first(c, (i) => i.source === 'barge' && i.special).special = false; }), 53)), 'checkHaul must throw when a source has no special piece');
+check(throws(() => H.checkHaul(edit((c) => { first(c, (i) => i.source === 'barge' && i.place === 'adrift' && !i.special).special = true; }), 53)), 'checkHaul must throw when a source has two special pieces');
+check(throws(() => H.checkHaul(edit((c) => { first(c, (i) => i.source === 'barge' && i.special).place = 'beach'; }), 53)), 'checkHaul must throw when the special piece lies on the beach');
+check(throws(() => H.checkHaul(edit((c) => { first(c, (i) => i.source === 'barge' && i.clue).clue = false; }), 53)), 'checkHaul must throw when a source has no clue piece');
+check(throws(() => H.checkHaul(edit((c) => { first(c, (i) => i.source === 'barge' && i.kind === 'shell').clue = true; }), 53)), 'checkHaul must throw when a source has two clue pieces');
+check(throws(() => H.checkHaul(edit((c) => { const k = first(c, (i) => i.source === 'barge' && i.clue); k.clue = false; const o = first(c, (i) => i.source === 'barge' && i.place === 'adrift' && !i.special); o.clue = true; }), 53)), 'checkHaul must throw when the clue piece is not ashore');
+check(throws(() => H.checkHaul(edit((c) => { first(c, (i) => i.source === 'boathouse' && i.kind === 'tin').nailPattern = 'N3'; }), 53)), 'checkHaul must throw for a nail pattern on a piece that is not a boathouse plank');
+check(throws(() => H.checkHaul(edit((c) => { first(c, (i) => i.source === 'pier_line' && i.kind === 'plank').nailPattern = h.find((x) => x.nailPattern).nailPattern; }), 53)), 'checkHaul must throw for a nail pattern on a plank from the pier line');
+check(throws(() => H.checkHaul(edit((c) => { first(c, (i) => i.source === 'boathouse' && i.kind === 'plank' && !i.clue).nailPattern = null; }), 53)), 'checkHaul must throw for a boathouse plank without the pattern');
+check(throws(() => H.checkHaul(edit((c) => { const p = c.filter((i) => i.nailPattern); p[2].nailPattern = p[2].nailPattern === 'N1' ? 'N2' : 'N1'; }), 53)), 'checkHaul must throw when boathouse planks do not share one pattern');
+check(throws(() => H.checkHaul(edit((c) => { first(c, (i) => i.source === 'barge' && i.place === 'adrift' && !i.special).kind = 'rope'; }), 53)), 'checkHaul must throw for 4 rope units');
+check(throws(() => H.checkHaul(edit((c) => { first(c, (i) => i.kind === 'rope' && i.place === 'adrift').kind = 'net'; }), 53)), 'checkHaul must throw for 2 rope units');
+check(throws(() => H.checkHaul(edit((c) => { const r = first(c, (i) => i.kind === 'rope' && i.place === 'adrift'); r.special = false; r.place = 'beach'; const f = first(c, (i) => i.source === 'pier_line' && i.kind === 'float'); f.place = 'adrift'; f.special = true; f.weight = 1; }), 53)), 'checkHaul must throw when the rope ashore could pay for both the hide and the jetty');
+check(throws(() => H.checkHaul(edit((c) => { first(c, (i) => i.kind === 'rope' && i.place === 'beach' && !i.clue).place = 'adrift'; }), 53)), 'checkHaul must throw when the rope ashore cannot pay for the jetty');
+check(throws(() => H.checkHaul(edit((c) => { c.forEach((i) => { if (i.kind === 'plank' && i.source === 'boathouse' && !i.clue) { i.kind = 'tin'; i.nailPattern = null; } }); }), 53)), 'checkHaul must throw when planks ashore are scarce');
+check(throws(() => H.checkHaul(edit((c) => { let n = 0; c.forEach((i) => { if (i.kind === 'plank' && i.source === 'boathouse' && !i.clue && n++ < 10) { i.kind = 'tin'; i.nailPattern = null; } }); }), 53)), 'checkHaul must throw when fewer planks are ashore than all three builds together need, even if two builds are possible');
+check(throws(() => H.checkHaul(edit((c) => { c.forEach((i) => { if (i.kind === 'plank' && i.source === 'boathouse' && !i.clue) { i.kind = 'plank'; i.place = 'sunk'; } }); }), 53)), 'checkHaul must throw when planks are sunk instead of ashore');
+check(throws(() => H.checkHaul(edit((c) => { c.forEach((i) => { if (i.kind === 'tin' || (i.kind === 'metal' && !i.special)) i.kind = 'float'; }); }), 53)), 'checkHaul must throw when not enough metal is ashore for the cistern');
+console.log('PASS: story_haul plans a repeatable haul of 53 with every rule held');
+
+----- tests/test_wrack_ledger.js -----
+// Locked test for PART 2 (wrack_ledger.js). Do not edit.
+const L = require('../wrack_ledger.js');
+process.on('uncaughtException', (e) => { console.error('FAIL: the test crashed: ' + (e && e.message)); process.exit(1); });
+function check(ok, why) { if (!ok) { console.error('FAIL: ' + why); process.exit(1); } }
+function throws(fn) { try { fn(); } catch (e) { return true; } return false; }
+const J = (o) => JSON.stringify(o);
+const cp = (o) => JSON.parse(JSON.stringify(o));
+const ids = (a) => a.map((i) => i.id).join(',');
+const mk = (id, o) => Object.assign({ id, kind: 'plank', source: 'boathouse', mark: 'faded blue paint', nailPattern: 'N7', weight: 2, x: 10, z: 5, special: false, clue: false }, o || {});
+const PL = ['beach', 'adrift', 'sunk', 'pockets', 'used'];
+const allIds = (g) => [].concat(g.onBeach(), g.adrift(), g.sunk(), g.pockets(), g.used()).map((i) => i.id).sort();
+function same(a, b) { return J(a) === J(b); }
+// state of a ledger as plain data, used to prove a failed call changed nothing
+const state = (g) => J(g.snapshot());
+
+check(L && typeof L.createLedger === 'function' && typeof L.restoreLedger === 'function', 'createLedger and restoreLedger must be exported');
+check(same(L.PLACES, ['beach', 'adrift', 'sunk', 'pockets', 'used']), 'PLACES must be beach, adrift, sunk, pockets, used');
+check(L.HEAVY_MIN === 4, 'HEAVY_MIN must be 4');
+check(same(L.RECOVERY_TOOLS_TODAY, []), 'RECOVERY_TOOLS_TODAY must be empty: nothing recovers a sunk piece today');
+check(same(L.LOG_TYPES, ['add', 'pickUp', 'use', 'adrift', 'land', 'sink', 'move', 'recover']), 'LOG_TYPES must be add, pickUp, use, adrift, land, sink, move, recover');
+
+const g = L.createLedger();
+check(same(g.counts(), { beach: 0, adrift: 0, sunk: 0, pockets: 0, used: 0, total: 0 }) && J(Object.keys(g.counts())) === J(['beach', 'adrift', 'sunk', 'pockets', 'used', 'total']), 'a new ledger must have counts beach, adrift, sunk, pockets, used, total, all 0, in that key order');
+g.add(mk('b')); g.add(mk('a')); g.add(mk('c')); g.add(mk('d', { kind: 'float', source: 'barge', nailPattern: null, weight: 1 }));
+check(ids(g.onBeach()) === 'a,b,c,d', 'onBeach must be sorted by id, not by the order added');
+check(g.onBeach().every((i) => i.place === 'beach') && g.where('a') === 'beach' && g.where('zz') === null, 'every piece must say which place it is in, and where() must say so (null for an unknown id)');
+check(J(Object.keys(g.onBeach()[0])) === J(['id', 'kind', 'source', 'place', 'mark', 'nailPattern', 'weight', 'x', 'z', 'special', 'clue']), 'a piece must hold its fields in the order id, kind, source, place, mark, nailPattern, weight, x, z, special, clue');
+check(throws(() => g.add(mk('a'))), 'adding an id that already exists must throw');
+// every field is required and checked
+const noKey = (k) => { const m = mk('n1'); delete m[k]; return m; };
+for (const k of ['id', 'kind', 'source', 'mark', 'nailPattern', 'weight', 'x', 'z', 'special', 'clue']) check(throws(() => g.add(noKey(k))), 'adding a piece with the field ' + k + ' missing must throw');
+check(throws(() => g.add(null)) && throws(() => g.add('a')) && throws(() => g.add([])), 'adding something that is not an object must throw');
+check(throws(() => g.add(mk('n2', { colour: 'red' }))), 'adding a piece with an unknown extra field must throw');
+check(throws(() => g.add(mk('n3', { kind: 'brick' }))) && throws(() => g.add(mk('n3', { source: 'wreck' }))), 'adding a piece with an unknown kind or source must throw');
+check(throws(() => g.add(mk('n3', { source: undefined }))), 'adding a piece with no source must throw');
+check(throws(() => g.add(mk('bad id'))) && throws(() => g.add(mk(''))) && throws(() => g.add(mk(7))), 'adding a piece with a bad id must throw');
+check(throws(() => g.add(mk('n4', { weight: 0 }))) && throws(() => g.add(mk('n4', { weight: 6 }))) && throws(() => g.add(mk('n4', { weight: 2.5 }))) && throws(() => g.add(mk('n4', { weight: '2' }))), 'weight must be a whole number 1 to 5');
+check(g.add(mk('w1', { weight: 1 })) === undefined && g.add(mk('w5', { weight: 5 })) === undefined, 'weights 1 and 5 must be allowed');
+check(throws(() => g.add(mk('n5', { x: 60 }))) && throws(() => g.add(mk('n5', { x: -0.1 }))) && throws(() => g.add(mk('n5', { z: 20 }))) && throws(() => g.add(mk('n5', { z: -1 }))) && throws(() => g.add(mk('n5', { x: NaN }))) && throws(() => g.add(mk('n5', { z: Infinity }))) && throws(() => g.add(mk('n5', { x: '3' }))), 'x must be 0 up to 60 and z 0 up to 20, real numbers');
+check(g.add(mk('x0', { x: 0, z: 0 })) === undefined && g.add(mk('x1', { x: 59.999, z: 19.999 })) === undefined, 'x 0 and z 0, and just below the edges, must be allowed');
+check(throws(() => g.add(mk('n6', { nailPattern: 'n7' }))) && throws(() => g.add(mk('n6', { nailPattern: 7 }))) && throws(() => g.add(mk('n6', { nailPattern: 'N' }))) && throws(() => g.add(mk('n6', { nailPattern: undefined }))), 'nailPattern must be null or N then digits');
+check(g.add(mk('np', { nailPattern: 'N12' })) === undefined, 'nailPattern N12 must be allowed');
+for (const bad of ['', 'painted 7', 'a stamped crest', 'it reads home', 'the letters', 'a name', 'a word', 'a sign', 'a label', 'a brand', 'written', 'text', 'inscription', 'a logo', 'printed', 'carved', 'initials', 'a number']) check(throws(() => g.add(mk('lt', { mark: bad }))), 'a mark with lettering or digits must be refused: "' + bad + '"');
+check(throws(() => g.add(mk('lt', { mark: 5 }))) && throws(() => g.add(mk('lt', { mark: null }))), 'a mark must be a string');
+check(g.add(mk('mk', { mark: 'a signal red band' })) === undefined, 'a plain mark that merely contains letters of a banned word must be allowed');
+check(throws(() => g.add(mk('s1', { special: 'yes' }))) && throws(() => g.add(mk('s1', { clue: 1 }))), 'special and clue must be true or false');
+const before0 = state(g);
+check(throws(() => g.add(mk('pk', { place: 'pockets' }))) && throws(() => g.add(mk('pk', { place: 'used' }))) && throws(() => g.add(mk('pk', { place: 'attic' }))), 'a new piece may start only on the beach, adrift or sunk');
+check(state(g) === before0, 'failed adds must change nothing');
+const adm = mk('ad', { kind: 'float', source: 'barge', nailPattern: null, weight: 3, place: 'adrift' });
+g.add(adm); g.add(mk('sk', { kind: 'metal', weight: 5, nailPattern: null, place: 'sunk' }));
+check(g.where('ad') === 'adrift' && g.where('sk') === 'sunk' && g.item('ad').place === 'adrift', 'a piece added with place adrift or sunk must start there');
+check(throws(() => g.add(mk('hv', { weight: 4, place: 'adrift' }))) && throws(() => g.add(mk('hv', { weight: 5, place: 'adrift' }))), 'a heavy piece (weight 4 or 5) must never be added adrift');
+check(g.add(mk('hs', { weight: 5, place: 'sunk' })) === undefined && g.add(mk('hb', { weight: 4 })) === undefined, 'a heavy piece may be sunk or lie on the beach');
+check(g.item('hv') === null && g.item('ad').id === 'ad', 'item() must give a copy of one piece, or null');
+
+// no aliasing
+const listed = g.onBeach(); listed[0].x = 33;
+check(g.onBeach()[0].x === 10, 'changing a returned piece must not change the ledger');
+const orig = mk('e'); g.add(orig); orig.x = 44; orig.mark = 'changed';
+check(g.item('e').x === 10 && g.item('e').mark === 'faded blue paint', 'changing the piece you added must not change the ledger');
+const itc = g.item('e'); itc.weight = 5;
+check(g.item('e').weight === 2, 'changing an item() result must not change the ledger');
+
+// moves
+const got = g.pickUp('a');
+check(got.id === 'a' && got.kind === 'plank' && got.place === 'pockets', 'pickUp must return the piece, now in the pockets');
+got.mark = 'changed'; got.x = 1;
+check(g.item('a').mark === 'faded blue paint' && g.item('a').x === 10, 'changing the piece pickUp returned must not change the ledger');
+check(ids(g.pockets()) === 'a' && g.where('a') === 'pockets' && g.onBeach().every((i) => i.id !== 'a'), 'pickUp must move the id from the beach to the pockets');
+check(throws(() => g.pickUp('a')) && throws(() => g.pickUp('nope')) && throws(() => g.pickUp(5)) && throws(() => g.pickUp('ad')) && throws(() => g.pickUp('sk')), 'pickUp must throw for an id in the pockets, unknown, not a string, adrift or sunk');
+g.use('a');
+check(ids(g.used()) === 'a' && g.pockets().length === 0 && g.where('a') === 'used', 'use must move the id from the pockets to used');
+check(throws(() => g.use('a')) && throws(() => g.use('b')) && throws(() => g.use('ad')) && throws(() => g.use('sk')) && throws(() => g.use('nope')), 'use must throw for an id that is not in the pockets');
+check(throws(() => g.add(mk('a'))), 'a used id can never be added again');
+g.setAdrift('d');
+check(g.where('d') === 'adrift' && g.adrift().map((i) => i.id).join() === 'ad,d' && g.onBeach().every((i) => i.id !== 'd'), 'setAdrift must move the id from the beach to adrift');
+check(throws(() => g.setAdrift('a')) && throws(() => g.setAdrift('d')) && throws(() => g.setAdrift('sk')) && throws(() => g.setAdrift('nope')), 'setAdrift must throw for an id that is not on the beach');
+check(throws(() => g.setAdrift('hb')) && g.where('hb') === 'beach', 'setAdrift must throw for a heavy piece (weight 4 or 5) and leave it on the beach');
+g.add(mk('w3', { weight: 3 }));
+check(g.setAdrift('w3') === undefined && g.where('w3') === 'adrift', 'a piece of weight 3 may go adrift');
+g.landAdrift('d', 11, 2);
+const dd = g.item('d');
+check(dd.place === 'beach' && dd.x === 11 && dd.z === 2 && g.where('d') === 'beach', 'landAdrift must put the piece back on the beach at the new x and z');
+check(throws(() => g.landAdrift('d', 1, 1)) && throws(() => g.landAdrift('b', 1, 1)) && throws(() => g.landAdrift('sk', 1, 1)), 'landAdrift must throw for an id that is not adrift');
+const b1 = state(g);
+check(throws(() => g.landAdrift('ad', 60, 1)) && throws(() => g.landAdrift('ad', 1, 20)) && throws(() => g.landAdrift('ad', -1, 1)) && throws(() => g.landAdrift('ad', NaN, 1)) && throws(() => g.landAdrift('ad', 1, undefined)), 'landAdrift must throw for a position outside x 0 to 60 and z 0 to 20');
+check(state(g) === b1 && g.where('ad') === 'adrift', 'a refused landAdrift must leave the piece adrift and change nothing');
+g.moveOnBeach('b', 7, 8);
+check(g.item('b').x === 7 && g.item('b').z === 8 && g.where('b') === 'beach', 'moveOnBeach must change the position');
+check(throws(() => g.moveOnBeach('a', 1, 1)) && throws(() => g.moveOnBeach('ad', 1, 1)) && throws(() => g.moveOnBeach('sk', 1, 1)) && throws(() => g.moveOnBeach('nope', 1, 1)), 'moveOnBeach must throw for a piece that is not on the beach');
+check(throws(() => g.moveOnBeach('b', 60, 1)) && throws(() => g.moveOnBeach('b', 1, 20)) && throws(() => g.moveOnBeach('b', 'x', 1)) && g.item('b').x === 7, 'moveOnBeach must throw for a position outside the beach and change nothing');
+g.moveOnBeach('b', 0, 0); check(g.item('b').x === 0, 'moveOnBeach to 0, 0 must be allowed');
+
+// sinking
+g.sink('c');
+check(g.where('c') === 'sunk' && ids(g.sunk()) === 'c,hs,sk', 'sink must move a piece from the beach to sunk');
+g.sink('ad');
+check(g.where('ad') === 'sunk', 'sink must also work for a piece that is adrift');
+check(throws(() => g.sink('c')) && throws(() => g.sink('a')) && throws(() => g.sink('nope')) && throws(() => g.sink(1)), 'sink must throw for a piece that is sunk, used or unknown');
+g.pickUp('e'); check(throws(() => g.sink('e')), 'sink must throw for a piece in the pockets');
+check(throws(() => g.pickUp('c')) && throws(() => g.setAdrift('c')) && throws(() => g.moveOnBeach('c', 1, 1)) && throws(() => g.landAdrift('c', 1, 1)), 'a sunk piece must not be picked up, set adrift, moved or landed');
+
+// recover: refused unless a witness says a suitable tool is fitted; nothing recovers today
+const st = state(g);
+for (const w of [undefined, null, {}, { fitted: true }, { tool: 'grapple' }, { tool: 'grapple', fitted: false }, { tool: 'grapple', fitted: 'yes' }, { tool: 'grapple', fitted: true }, { tool: 'magnet', fitted: true }, { tool: 5, fitted: true }, 'grapple', [], true]) {
+  check(throws(() => g.recover('c', w)), 'recover must be refused today for the witness ' + J(w));
+}
+check(throws(() => g.recover('b', { tool: 'grapple', fitted: true })) && throws(() => g.recover('nope', { tool: 'grapple', fitted: true })), 'recover must throw for a piece that is not sunk');
+check(state(g) === st && g.where('c') === 'sunk', 'a refused recover must change nothing and write nothing in the log');
+// a future ledger told about a recovery tool lets a fitted tool recover a sunk piece (the path is ready, nothing uses it today)
+const fut = L.createLedger({ recoveryTools: ['grapple'] });
+fut.add(mk('s9', { place: 'sunk', weight: 5, nailPattern: null }));
+check(throws(() => fut.recover('s9', { tool: 'grapple', fitted: false })) && throws(() => fut.recover('s9', { tool: 'magnet', fitted: true })) && throws(() => fut.recover('s9')) && fut.where('s9') === 'sunk', 'even a ledger that knows a tool must refuse a witness that does not say it is fitted, or names another tool');
+fut.recover('s9', { tool: 'grapple', fitted: true });
+check(fut.where('s9') === 'beach' && fut.log()[fut.log().length - 1].type === 'recover', 'a fitted, suitable tool must bring a sunk piece back to the beach and log recover');
+fut.add(mk('s7', { weight: 3 })); fut.add(mk('s6', { weight: 3, place: 'adrift' }));
+check(throws(() => fut.recover('s7', { tool: 'grapple', fitted: true })) && throws(() => fut.recover('s6', { tool: 'grapple', fitted: true })) && fut.where('s7') === 'beach' && fut.where('s6') === 'adrift', 'recover must throw for a piece that is not sunk, even with a fitted tool')
+check(fut.log().filter((e) => e.type === 'recover').length === 1 && fut.item('s9').place === 'beach', 'recover must be logged once');
+check(L.createLedger({}).counts().total === 0 && throws(() => { const q = L.createLedger(); q.add(mk('s8', { place: 'sunk' })); q.recover('s8', { tool: 'grapple', fitted: true }); }), 'the default ledger must know no recovery tool');
+
+// counts
+const c = g.counts();
+check(J(c) === J({ beach: g.onBeach().length, adrift: g.adrift().length, sunk: g.sunk().length, pockets: g.pockets().length, used: g.used().length, total: g.onBeach().length + g.adrift().length + g.sunk().length + g.pockets().length + g.used().length }), 'counts must add up, got ' + J(c));
+check(c.sunk === 4 && c.used === 1 && c.pockets === 1 && c.adrift === 1 && c.beach === 9 && c.total === 16, 'counts are beach 9, adrift 1, sunk 4, pockets 1, used 1, total 16, got ' + J(c));
+const idl = allIds(g);
+check(new Set(idl).size === idl.length && idl.length === c.total, 'every id must be in exactly one place');
+
+// meta
+g.setMeta({ storms: [3, 4] });
+const m = g.getMeta(); m.storms.push(99);
+check(J(g.getMeta()) === '{"storms":[3,4]}', 'getMeta must give a copy');
+const mi = { k: [1] }; g.setMeta(mi); mi.k.push(2);
+check(J(g.getMeta()) === '{"k":[1]}', 'setMeta must keep its own copy');
+check(throws(() => g.setMeta(null)) && throws(() => g.setMeta([1])) && throws(() => g.setMeta('x')) && J(g.getMeta()) === '{"k":[1]}', 'setMeta must throw for something that is not an object, and change nothing');
+g.setMeta({ storms: [3, 4] });
+
+// snapshot and restore
+const snap = g.snapshot();
+check(snap.version === 2 && J(Object.keys(snap)) === J(['version', 'beach', 'adrift', 'sunk', 'pockets', 'used', 'meta', 'log']), 'a snapshot must have version 2 and the keys version, beach, adrift, sunk, pockets, used, meta, log in that order');
+check(J(snap) === J(JSON.parse(J(snap))), 'a snapshot must be plain data that survives JSON');
+check(snap.beach.every((i) => i.place === 'beach') && snap.sunk.every((i) => i.place === 'sunk') && snap.used.every((i) => i.place === 'used'), 'pieces in a snapshot must say the place they are listed in');
+check(J(snap.meta) === '{"storms":[3,4]}', 'a snapshot must include the meta data');
+const before = J(snap);
+snap.beach.length = 0; snap.meta.storms = []; snap.log.length = 0;
+check(J(g.snapshot()) === before, 'changing a snapshot must not change the ledger');
+const g2 = L.restoreLedger(JSON.parse(before));
+check(J(g2.snapshot()) === before, 'restoring a snapshot must give an identical ledger');
+check(g2.where('a') === 'used' && g2.where('c') === 'sunk' && g2.where('e') === 'pockets' && g2.where('ad') === 'sunk', 'every piece must be in the same place after a reload');
+check(throws(() => g2.pickUp('a')) && throws(() => g2.pickUp('c')), 'a used or sunk piece must stay gone after reloading');
+check(J(g2.getMeta()) === '{"storms":[3,4]}', 'meta must survive save and reload');
+check(J(g2.counts()) === J(g.counts()), 'counts must survive save and reload');
+g2.add(mk('after'));
+check(g.where('after') === null, 'a restored ledger must not share data with the one it came from');
+
+// the log: every change is written down, in order, with no gaps
+const lg = L.createLedger();
+check(Array.isArray(lg.log()) && lg.log().length === 0, 'a new ledger must have an empty log');
+lg.add(mk('x')); lg.add(mk('y', { kind: 'float', weight: 1 })); lg.add(mk('z', { place: 'sunk', weight: 5 })); lg.pickUp('x'); lg.use('x'); lg.setAdrift('y'); lg.landAdrift('y', 3, 3); lg.moveOnBeach('y', 4, 4); lg.setAdrift('y'); lg.sink('y');
+check(J(lg.log()) === J([{ n: 1, type: 'add', id: 'x' }, { n: 2, type: 'add', id: 'y' }, { n: 3, type: 'add', id: 'z' }, { n: 4, type: 'pickUp', id: 'x' }, { n: 5, type: 'use', id: 'x' }, { n: 6, type: 'adrift', id: 'y' }, { n: 7, type: 'land', id: 'y' }, { n: 8, type: 'move', id: 'y' }, { n: 9, type: 'adrift', id: 'y' }, { n: 10, type: 'sink', id: 'y' }]), 'the log must list add, pickUp, use, adrift, land, move and sink events numbered from 1 with the id, in key order n, type, id, got ' + J(lg.log()));
+const failures = [() => lg.pickUp('nope'), () => lg.add(mk('y')), () => lg.add({ id: 'q' }), () => lg.sink('y'), () => lg.setAdrift('x'), () => lg.recover('y', { tool: 'grapple', fitted: true }), () => lg.recover('z', {}), () => lg.moveOnBeach('x', 1, 1), () => lg.landAdrift('x', 1, 1), () => lg.use('y'), () => lg.setMeta(5)];
+const lsnapBefore = J(lg.snapshot());
+failures.forEach((f, i) => { check(throws(f), 'failing call number ' + i + ' must throw'); });
+check(lg.log().length === 10 && J(lg.snapshot()) === lsnapBefore, 'a call that throws must not write anything in the log or change anything');
+const lcopy = lg.log(); lcopy[0].id = 'zzz'; lcopy.length = 0;
+check(lg.log().length === 10 && lg.log()[0].id === 'x', 'changing a returned log must not change the ledger');
+const lsnap = JSON.parse(J(lg.snapshot()));
+check(Array.isArray(lsnap.log) && lsnap.log.length === 10, 'a snapshot must include the log');
+const lg2 = L.restoreLedger(lsnap);
+check(J(lg2.log()) === J(lg.log()), 'a restored ledger must have the same log');
+lg2.add(mk('zz1'));
+check(lg2.log().length === 11 && lg2.log()[10].n === 11 && lg2.log()[10].type === 'add' && lg2.log()[10].id === 'zz1', 'after a restore the log must carry on numbering where it stopped');
+check(lg.log().length === 10, 'the restored ledger must not write into the one it came from');
+
+// insertion order must not matter
+const x1 = L.createLedger(), x2 = L.createLedger();
+['q', 'w', 'e'].forEach((i) => x1.add(mk(i)));
+['e', 'q', 'w'].forEach((i) => x2.add(mk(i)));
+const noLog = (sn) => J({ beach: sn.beach, adrift: sn.adrift, sunk: sn.sunk, pockets: sn.pockets, used: sn.used, meta: sn.meta });
+check(noLog(x1.snapshot()) === noLog(x2.snapshot()), 'the item lists in a snapshot must be identical whatever order pieces were added in (only the log may differ)');
+check(J(x1.onBeach().map((i) => i.id)) === J(['e', 'q', 'w']), 'lists must be sorted by id with the plain < comparison');
+const sx = L.createLedger(); ['b', 'B', 'a', 'A', 'a1', 'a-1', 'a_1', 'a10', 'a2'].forEach((i) => sx.add(mk(i)));
+check(ids(sx.onBeach()) === 'A,B,a,a-1,a1,a10,a2,a_1,b', 'lists must be sorted by id with the plain < comparison (capitals first), got ' + ids(sx.onBeach()));
+
+// corrupt snapshots are refused
+const good = JSON.parse(before);
+const mut = (fn) => { const s = JSON.parse(before); fn(s); return s; };
+check(throws(() => L.restoreLedger(mut((s) => { s.pockets.push(Object.assign(cp(s.beach[0]), { place: 'pockets' })); }))), 'restoreLedger must throw when one id is in two places');
+check(throws(() => L.restoreLedger(mut((s) => { s.beach.push(cp(s.beach[0])); }))), 'restoreLedger must throw when one id is listed twice in one place');
+check(throws(() => L.restoreLedger(mut((s) => { delete s.sunk; }))) && throws(() => L.restoreLedger(mut((s) => { s.used = {}; }))), 'restoreLedger must throw when a place is missing or not a list');
+check(throws(() => L.restoreLedger(mut((s) => { s.attic = []; }))), 'restoreLedger must throw for an unknown place');
+check(throws(() => L.restoreLedger(mut((s) => { s.beach[0].place = 'attic'; }))) && throws(() => L.restoreLedger(mut((s) => { s.beach[0].place = 'sunk'; }))) && throws(() => L.restoreLedger(mut((s) => { delete s.beach[0].place; }))), 'restoreLedger must throw when a piece names an unknown place, a different place, or none');
+check(throws(() => L.restoreLedger(mut((s) => { delete s.beach[0].source; }))) && throws(() => L.restoreLedger(mut((s) => { s.beach[0].source = 'wreck'; }))), 'restoreLedger must throw when a piece has no source or an unknown one');
+check(throws(() => L.restoreLedger(mut((s) => { s.beach[0].mark = 'painted 7'; }))) && throws(() => L.restoreLedger(mut((s) => { s.beach[0].weight = 9; }))) && throws(() => L.restoreLedger(mut((s) => { s.beach[0].x = 80; }))) && throws(() => L.restoreLedger(mut((s) => { s.beach[0].extra = 1; }))), 'restoreLedger must throw for a piece with lettering, a bad weight, a bad position or an extra field');
+check(throws(() => L.restoreLedger(mut((s) => { s.adrift[0].weight = 5; }))), 'restoreLedger must throw for a heavy piece listed as adrift');
+check(throws(() => L.restoreLedger(mut((s) => { s.version = 1; }))) && throws(() => L.restoreLedger(mut((s) => { delete s.version; }))), 'restoreLedger must throw for a wrong or missing version');
+check(throws(() => L.restoreLedger(mut((s) => { delete s.meta; }))) && throws(() => L.restoreLedger(mut((s) => { s.meta = [1]; }))) && throws(() => L.restoreLedger(mut((s) => { s.meta = null; }))), 'restoreLedger must throw when meta is missing or not an object');
+check(throws(() => L.restoreLedger(mut((s) => { delete s.log; }))) && throws(() => L.restoreLedger(mut((s) => { s.log = {}; }))), 'restoreLedger must throw when the log is missing or not a list');
+check(throws(() => L.restoreLedger(mut((s) => { s.log[3].n = 9; }))) && throws(() => L.restoreLedger(mut((s) => { s.log[0].n = 0; }))) && throws(() => L.restoreLedger(mut((s) => { s.log.splice(2, 1); }))), 'restoreLedger must throw when the log numbers are not 1, 2, 3 with no gaps');
+const nonAdd = (s) => s.log.findIndex((e) => e.type !== 'add');
+check(throws(() => L.restoreLedger(mut((s) => { s.log[nonAdd(s)].type = 'teleport'; }))) && throws(() => L.restoreLedger(mut((s) => { s.log[nonAdd(s)].id = 5; }))) && throws(() => L.restoreLedger(mut((s) => { s.log[3] = null; }))), 'restoreLedger must throw for a log event with an unknown type, a bad id, or nothing');
+check(throws(() => L.restoreLedger(mut((s) => { s.log[nonAdd(s)].id = 'ghost'; }))), 'restoreLedger must throw for a log event that names a piece never added');
+check(throws(() => L.restoreLedger(mut((s) => { s.log.find((e) => e.type === 'add' && e.id === 'x0').id = 'phantom'; }))), 'restoreLedger must throw when a piece has no add event, even if the log has as many adds as there are pieces');
+check(throws(() => L.restoreLedger(mut((s) => { s.log.push({ n: s.log.length + 1, type: 'add', id: s.log[0].id }); }))), 'restoreLedger must throw when a piece is added twice in the log');
+check(throws(() => L.restoreLedger(mut((s) => { s.log = s.log.filter((e) => e.type !== 'add' || e.id !== 'b').map((e, i) => Object.assign(e, { n: i + 1 })).filter((e) => e.id !== 'b'); }))), 'restoreLedger must throw when a piece has no add event in the log');
+check(throws(() => L.restoreLedger(mut((s) => { s.log.push({ n: s.log.length + 1, type: 'add', id: 'phantom' }); }))), 'restoreLedger must throw when the log adds a piece the lists do not hold');
+check(throws(() => L.restoreLedger(null)) && throws(() => L.restoreLedger(undefined)) && throws(() => L.restoreLedger([])) && throws(() => L.restoreLedger('x')) && throws(() => L.restoreLedger({ beach: [] })), 'restoreLedger must throw for null, a list, a string or a snapshot with places missing');
+const fresh = J(L.createLedger().snapshot());
+check(J(L.restoreLedger(JSON.parse(fresh)).snapshot()) === fresh, 'an empty ledger must save and reload');
+check(good.version === 2, 'good snapshot sanity');
+console.log('PASS: wrack ledger keeps every piece in exactly one place, and survives save and reload');
+
+----- tests/test_jetty_moment.js -----
+// Locked test for PART 3 (jetty_moment.js). Do not edit.
+const H = require('../story_haul.js');
+const L = require('../wrack_ledger.js');
+const M = require('../jetty_moment.js');
+process.on('uncaughtException', (e) => { console.error('FAIL: the test crashed: ' + (e && e.message)); process.exit(1); });
+function check(ok, why) { if (!ok) { console.error('FAIL: ' + why); process.exit(1); } }
+function throws(fn) { try { fn(); } catch (e) { return true; } return false; }
+const J = (o) => JSON.stringify(o);
+const EV = 'a1_jetty_bones';
+
+check(M && typeof M.onInstall === 'function' && typeof M.hasFired === 'function' && typeof M.canRepair === 'function', 'onInstall, hasFired and canRepair must be exported');
+check(M.EVENT_ID === EV, 'EVENT_ID must be a1_jetty_bones');
+
+// a ledger holding the real haul of seed 7
+function world(seed) { const g = L.createLedger(); H.planHaul(seed || 7).forEach((i) => g.add(i)); return g; }
+const planks = (g) => g.onBeach().filter((i) => i.kind === 'plank' && i.source === 'boathouse');
+const socketFor = (g) => ({ build: 'jetty', nailPattern: planks(g)[0].nailPattern });
+// carry a piece to the jetty: pick it up, use it, then tell the moment
+function fit(g, id, socket) { g.pickUp(id); g.use(id); return M.onInstall(g, id, socket); }
+
+const g = world(7);
+const sock = socketFor(g);
+check(/^N[0-9]+$/.test(sock.nailPattern), 'the haul must give the boathouse planks a pattern the socket can carry');
+const pierPlank = g.onBeach().find((i) => i.source === 'pier_line' && i.kind === 'plank');
+const tin = g.onBeach().find((i) => i.kind === 'tin');
+const rope = g.onBeach().find((i) => i.kind === 'rope');
+check(pierPlank && pierPlank.nailPattern === null && tin && rope, 'the haul must hold a pier plank, a tin lid and rope ashore');
+
+// never fires for the wrong piece
+check(!M.hasFired(g), 'nothing has fired at the start');
+check(fit(g, pierPlank.id, sock) === null && fit(g, tin.id, sock) === null && fit(g, rope.id, sock) === null, 'a plank from the pier line, a tin lid and rope must never fire the moment');
+check(!M.hasFired(g) && J(g.getMeta()) === '{}', 'a piece that does not match must leave the meta untouched');
+// forged pieces with a matching pattern but the wrong source or kind
+const f = L.createLedger();
+const forge = (id, o) => f.add(Object.assign({ id, kind: 'plank', source: 'boathouse', place: 'beach', mark: 'faded blue paint', nailPattern: 'N3', weight: 2, x: 5, z: 5, special: false, clue: false }, o));
+forge('pier3', { source: 'pier_line' }); forge('barge3', { source: 'barge', kind: 'float', weight: 1 }); forge('tin3', { kind: 'tin', weight: 1 }); forge('other', { nailPattern: 'N4' }); forge('nopat', { nailPattern: null }); forge('good', {}); forge('good2', {});
+const s3 = { build: 'jetty', nailPattern: 'N3' };
+check(fit(f, 'pier3', s3) === null, 'a plank from the pier line must never fire, even with a matching pattern');
+check(fit(f, 'barge3', s3) === null && fit(f, 'tin3', s3) === null, 'a piece that is not a plank must never fire, even with a matching pattern');
+check(fit(f, 'other', s3) === null, 'a boathouse plank with a different pattern must not fire');
+check(fit(f, 'nopat', s3) === null, 'a boathouse plank with no pattern must not fire');
+forge('nopat2', { nailPattern: null }); f.pickUp('nopat2'); f.use('nopat2');
+check(M.onInstall(f, 'nopat2', { build: 'jetty', nailPattern: null }) === null && !M.hasFired(f), 'a plank with no pattern must not fire for a socket with no pattern either');
+check(!M.hasFired(f), 'none of those may count as fired');
+check(fit(f, 'good', { build: 'cistern', nailPattern: 'N3' }) === null && !M.hasFired(f), 'a matching plank fitted to another build must not fire');
+forge('hidep', {}); check(fit(f, 'hidep', { build: 'hide', nailPattern: 'N3' }) === null && !M.hasFired(f), 'a matching plank fitted to the hide must not fire');
+f.setMeta({ story: { fired: [], keep: 'x' } });
+f.pickUp('good2'); f.use('good2');
+check(M.onInstall(f, 'good2', { build: 'jetty', nailPattern: null }) === null && !M.hasFired(f), 'a socket with no nail pattern must not fire');
+// the moment
+check(M.onInstall(f, 'good2', s3) === EV, 'the first matching boathouse plank in the jetty must name the story event a1_jetty_bones');
+check(M.hasFired(f) && M.hasFired(f) === true, 'hasFired must say so afterwards');
+check(f.getMeta().story.keep === 'x', 'other things already in the story meta must survive the moment');
+check(M.onInstall(f, 'good2', s3) === null, 'asking again for the same piece must return null (exactly once)');
+check(M.onInstall(f, 'good', s3) === null, 'a second matching plank must not fire again');
+
+// real haul, the full jetty repair: four boathouse planks, the first one makes the moment, once
+const rp = planks(g).slice(0, 4).map((i) => i.id);
+g.pickUp(rp[0]); g.use(rp[0]);
+check(M.onInstall(g, rp[0], sock) === EV, 'the real jetty repair must fire the moment on the first boathouse plank');
+const logLen = g.log().length;
+for (const id of rp.slice(1)) { g.pickUp(id); g.use(id); check(M.onInstall(g, id, sock) === null, 'later boathouse planks must not fire again'); }
+check(g.log().length === logLen + 6, 'onInstall itself must write nothing in the ledger log (only pickUp and use do)');
+check(M.hasFired(g), 'hasFired must stay true');
+
+// survives save and restore, through the ledger meta
+const g1 = world(7);
+const idsB = planks(g1).slice(0, 3).map((i) => i.id);
+g1.pickUp(idsB[0]); g1.use(idsB[0]);
+let r = L.restoreLedger(JSON.parse(J(g1.snapshot())));
+check(!M.hasFired(r), 'a save before the moment must not say it fired');
+check(M.onInstall(r, idsB[0], socketFor(r)) === EV, 'the moment must fire after a save and restore that came before it');
+const saved = J(r.snapshot());
+const r2 = L.restoreLedger(JSON.parse(saved));
+check(M.hasFired(r2), 'a save after the moment must remember that it fired');
+r2.pickUp(idsB[1]); r2.use(idsB[1]);
+check(M.onInstall(r2, idsB[1], socketFor(r2)) === null, 'after save and restore the moment must not fire a second time');
+check(M.onInstall(r2, idsB[0], socketFor(r2)) === null, 'after save and restore the same piece must not fire a second time');
+check(J(r2.getMeta().story.fired) === J([EV]), 'the meta must list the event exactly once');
+const r3 = L.restoreLedger(JSON.parse(J(r2.snapshot())));
+r3.pickUp(idsB[2]); r3.use(idsB[2]);
+check(M.onInstall(r3, idsB[2], socketFor(r3)) === null && J(r3.getMeta().story.fired) === J([EV]), 'two saves later the moment must still be spent');
+
+// other meta survives, and a non-matching call keeps meta as it was
+const km = world(9); km.setMeta({ storms: [2], note: { a: 1 } });
+const kp = planks(km); km.pickUp(kp[0].id); km.use(kp[0].id);
+check(M.onInstall(km, kp[0].id, { build: 'jetty', nailPattern: kp[0].nailPattern }) === EV, 'the moment must fire in another seed too');
+const kmeta = km.getMeta();
+check(J(kmeta.storms) === '[2]' && J(kmeta.note) === '{"a":1}' && kmeta.story && J(kmeta.story.fired) === J([EV]), 'other meta must survive the moment');
+check(kmeta.story.jettyBones && kmeta.story.jettyBones.item === kp[0].id && kmeta.story.jettyBones.pattern === kp[0].nailPattern, 'the meta must record which piece made the moment and which pattern');
+const kn = world(9); kn.setMeta({ storms: [2] });
+const pp = kn.onBeach().find((i) => i.source === 'pier_line' && i.kind === 'plank'); kn.pickUp(pp.id); kn.use(pp.id);
+M.onInstall(kn, pp.id, { build: 'jetty', nailPattern: 'N1' });
+check(J(kn.getMeta()) === '{"storms":[2]}', 'a call that does not fire must leave the meta exactly as it was');
+
+// failed calls change nothing and throw
+const t = world(7); const tp = planks(t)[0];
+check(throws(() => M.onInstall(t, tp.id, sock)), 'a piece still on the beach (not used yet) must throw');
+t.pickUp(tp.id);
+check(throws(() => M.onInstall(t, tp.id, { build: 'jetty', nailPattern: tp.nailPattern })), 'a piece still in the pockets (not used yet) must throw');
+t.use(tp.id);
+check(throws(() => M.onInstall(t, 'nope', sock)) && throws(() => M.onInstall(t, 5, sock)) && throws(() => M.onInstall(t, undefined, sock)), 'an unknown id or an id that is not a string must throw');
+const sk = t.sunk()[0];
+check(throws(() => M.onInstall(t, sk.id, sock)), 'a sunk piece can not be installed');
+for (const bad of [null, undefined, 'jetty', [], {}, { build: 'jetty' }, { nailPattern: 'N7' }, { build: 'palace', nailPattern: 'N7' }, { build: 7, nailPattern: 'N7' }, { build: 'jetty', nailPattern: 'n7' }, { build: 'jetty', nailPattern: 7 }, { build: 'jetty', nailPattern: 'N' }, { build: 'jetty', nailPattern: undefined }]) {
+  check(throws(() => M.onInstall(t, tp.id, bad)), 'a bad socket must throw: ' + J(bad));
+}
+check(throws(() => M.onInstall(null, tp.id, sock)) && throws(() => M.onInstall({}, tp.id, sock)) && throws(() => M.onInstall(undefined, tp.id, sock)), 'a missing or wrong ledger must throw');
+check(throws(() => M.hasFired(null)) && throws(() => M.canRepair({})), 'hasFired and canRepair must throw for a wrong ledger');
+t.setMeta({ story: 5 });
+check(throws(() => M.onInstall(t, tp.id, { build: 'jetty', nailPattern: tp.nailPattern })) && throws(() => M.hasFired(t)), 'damaged story meta must throw');
+t.setMeta({ story: { fired: 'a1_jetty_bones' } });
+check(throws(() => M.onInstall(t, tp.id, { build: 'jetty', nailPattern: tp.nailPattern })), 'damaged story meta (fired not a list) must throw');
+t.setMeta({ story: { fired: [3] } });
+check(throws(() => M.hasFired(t)), 'damaged story meta (fired holds a non-string) must throw');
+t.setMeta({});
+check(J(t.getMeta()) === '{}' && !M.hasFired(t), 'failed calls must have changed nothing');
+check(M.onInstall(t, tp.id, { build: 'jetty', nailPattern: tp.nailPattern }) === EV, 'after all those refused calls the real moment must still fire');
+
+// a clue plank is a boathouse plank like any other; a matching pattern from another seed does not fire here
+const pat7 = planks(world(7))[0].nailPattern;
+let other = null; for (let s = 8; s < 60 && !other; s++) { const w = world(s); if (planks(w)[0].nailPattern !== pat7) other = w; }
+check(other, 'sanity: another seed gives another pattern');
+const op = planks(other)[0]; other.pickUp(op.id); other.use(op.id);
+check(M.onInstall(other, op.id, { build: 'jetty', nailPattern: pat7 }) === null && !M.hasFired(other), 'a boathouse plank whose pattern differs from the socket must not fire');
+check(M.onInstall(other, op.id, { build: 'jetty', nailPattern: op.nailPattern }) === EV, 'the same plank must fire when the socket carries its pattern');
+const clue = world(7).onBeach().find((i) => i.clue && i.source === 'boathouse');
+check(clue.kind === 'plank' && clue.nailPattern === pat7, 'the boathouse clue piece must be a plank with the shared pattern');
+const wc = world(7); wc.pickUp(clue.id); wc.use(clue.id);
+check(M.onInstall(wc, clue.id, { build: 'jetty', nailPattern: pat7 }) === EV, 'the clue plank must make the moment');
+
+// canRepair: what is in the pockets must pay for the jetty (4 planks and 2 rope)
+const cr = world(7);
+check(M.canRepair(cr) === false, 'with empty pockets the jetty cannot be repaired');
+const cp4 = cr.onBeach().filter((i) => i.kind === 'plank').slice(0, 4).map((i) => i.id);
+const cr2 = cr.onBeach().filter((i) => i.kind === 'rope').map((i) => i.id);
+cp4.slice(0, 3).forEach((id) => cr.pickUp(id)); cr2.forEach((id) => cr.pickUp(id));
+check(M.canRepair(cr) === false, 'three planks and two rope cannot repair the jetty');
+cr.pickUp(cp4[3]);
+check(M.canRepair(cr) === true, 'four planks and two rope must be enough for the jetty');
+cr.use(cr2[1]);
+check(M.canRepair(cr) === false, 'rope that was already used no longer counts');
+console.log('PASS: the jetty moment fires once, for the right plank, and survives save and restore');
