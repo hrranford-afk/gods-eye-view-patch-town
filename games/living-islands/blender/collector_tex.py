@@ -442,6 +442,74 @@ def shade_glass(S, seed):
 
 SHADERS = {'body': shade_body, 'metal': shade_metal, 'glass': shade_glass, 'all': None}
 
+
+# ------------------------------------------------------------------------------------------------- the max level's extra shading (only used when the level asks for it: collector_model.LOD['max'], flag maxd)
+MAX_FEATURES = {}      # filled by collector_max.add_max: 'ropes' (list of polylines, builder frame) and 'lens' (centre of the lens); empty for every other level
+
+def _near_polyline(P, line, reach):
+    """distance from the points P to a polyline, only where the point lies inside its box grown by `reach` (9 elsewhere)"""
+    d = np.full(len(P), 9.0, np.float32); lo = line.min(0) - reach; hi = line.max(0) + reach
+    m = np.flatnonzero(np.all((P >= lo) & (P <= hi), axis=1))
+    if not len(m): return d
+    Pm = P[m]
+    for k in range(len(line) - 1): d[m] = np.minimum(d[m], seg_dist(Pm, np.broadcast_to(line[k], Pm.shape), np.broadcast_to(line[k + 1], Pm.shape)))
+    return d
+
+def shade_body_max(S, seed):
+    col, h, rough, metal = shade_body(S, seed)
+    P = S['P']; sd = seed * 13 + 101; kidx = S['kidx']; keys = S['keys']; N = S['N']
+    isk = lambda *names: np.isin(kidx, [keys.index(k) for k in names if k in keys])
+    paintish = isk(*PAINT_KEYS); we = np.maximum(np.exp(-S['ed'] / 0.0030), sstep(0.35, 1.0, S['E']))
+    # hairline scratches (a second, finer set along three work directions) and pitting from salt
+    sc = np.maximum(sstep(0.80, 0.832, fbm(P * np.array([260, 30, 30], np.float32), sd + 1, 2)), np.maximum(sstep(0.80, 0.832, fbm(P * np.array([30, 260, 30], np.float32), sd + 2, 2)), sstep(0.80, 0.832, fbm(P * np.array([30, 30, 260], np.float32), sd + 3, 2))))
+    sc = sc * (0.2 + 0.8 * we) * paintish
+    col = mixc(col, STEEL[None] * 0.75 + PRIMER[None] * 0.3, np.clip(sc, 0, 1)[:, None] * 0.5)
+    pit = sstep(0.745, 0.775, fbm(P * 380, sd + 4, 2)) * paintish * (0.4 + 0.6 * sstep(0.1, 0.5, 0.5 - np.abs(N[:, 2])))
+    col = col * (1 - 0.30 * pit)[:, None]; h = h - 0.00018 * pit - 0.00010 * sc
+    # rope chafe: where a rope lies on the paint the paint is rubbed through in a band across the rope, with dark grease from the fibres
+    for line in MAX_FEATURES.get('ropes', []):
+        d = _near_polyline(P, line, 0.03)
+        if (d < 9).any():
+            band = sstep(0.0165, 0.0075, d) * (0.55 + 0.45 * fbm(P * 150, sd + 5, 2)) * paintish
+            cross = 0.5 + 0.5 * np.sin(np.sum(P * 1.0, axis=1) * 900.0)
+            col = mixc(col, mixc(PRIMER[None] * 1.4, STEEL[None] * 0.85, 0.5 * np.clip(cross, 0, 1)[:, None]), np.clip(band * 0.75, 0, 0.8)[:, None])
+            col = mixc(col, DIRT[None] * 2.0, (sstep(0.024, 0.016, d) * (1 - band) * 0.35 * paintish)[:, None])
+            h = h - 0.0004 * band * (0.5 + 0.5 * cross); rough = np.where(band > 0.4, 0.7, rough)
+    return np.clip(col, 0, 1), h, rough, metal
+
+def shade_metal_max(S, seed):
+    col, h, rough, metal = shade_metal(S, seed)
+    P = S['P']; sd = seed * 13 + 111; kidx = S['kidx']; keys = S['keys']; N = S['N']
+    isk = lambda *names: np.isin(kidx, [keys.index(k) for k in names if k in keys])
+    rub = isk(*RUBBER_KEYS); pin = isk('guard', 'metal', 'hub')
+    # longer brush marks and dull bright wear on edges of the pins, lugs and rings
+    we = np.maximum(np.exp(-S['ed'] / 0.0022), sstep(0.35, 1.0, S['E']))
+    br = fbm(P * np.array([420, 420, 36], np.float32), sd + 1, 2) * 0.5 + fbm(P * np.array([36, 420, 420], np.float32), sd + 2, 2) * 0.5
+    col = col * np.where(pin, 0.88 + 0.26 * br, 1.0)[:, None]
+    col = mixc(col, STEEL[None] * 1.1, np.clip(we * pin * 0.5, 0, 0.6)[:, None])
+    # rubber: fine sand-scoured grain and hairline cracks
+    cr = sstep(0.70, 0.73, fbm(P * np.array([160, 160, 160], np.float32), sd + 3, 3)) * rub
+    col = col * (1 - 0.35 * cr)[:, None]; h = h - 0.0005 * cr + 0.00012 * (fbm(P * 700, sd + 4, 1) - 0.5) * rub
+    return np.clip(col, 0, 1), h, rough, metal
+
+def shade_glass_max(S, seed):
+    col, h, rough, metal = shade_glass(S, seed)
+    lc = MAX_FEATURES.get('lens')
+    if lc is not None:
+        P = S['P']; node = S['node']; kidx = S['kidx']; keys = S['keys']
+        m = (node == 'lens') & np.isin(kidx, [keys.index('lens')] if 'lens' in keys else [])
+        if m.any():
+            r = np.hypot(P[:, 1] - lc[1], P[:, 2] - lc[2]); sd = seed * 13 + 121
+            ring = 0.5 + 0.5 * np.cos(r * (2 * math.pi / 0.0072)); coat = np.stack([0.20 + 0.25 * ring, 0.10 + 0.10 * (1 - ring), 0.34 + 0.20 * ring], 1).astype(np.float32)
+            glow = np.exp(-(r / 0.0105) ** 2)[:, None] * np.array((0.52, 0.27, 0.05), np.float32)[None]
+            streak = sstep(0.55, 0.95, fbm(P * np.array([30, 140, 30], np.float32), sd + 1, 2))[:, None] * 0.07
+            lens_col = col * 0.55 + coat * 0.10 * (0.3 + 0.7 * np.clip(r / 0.03, 0, 1))[:, None] + glow * 0.85 + streak
+            col = np.where(m[:, None], lens_col, col); rough = np.where(m, 0.10 + 0.20 * sstep(0.5, 0.95, fbm(P * 140, sd + 2, 2)), rough)
+            h = np.where(m, 0.00006 * np.cos(r * (2 * math.pi / 0.0072)) * 0.4, h)
+    return np.clip(col, 0, 1), h, rough, metal
+
+SHADERS_MAX = {'body': shade_body_max, 'metal': shade_metal_max, 'glass': shade_glass_max, 'all': None}
+
 def shade_all(S, seed):
     """the single atlas of the live level: each texel by the shader of its group"""
     K = len(S['P']); col = np.zeros((K, 3), np.float32); h = np.zeros(K, np.float32); rough = np.zeros(K, np.float32); metal = np.zeros(K, np.float32)

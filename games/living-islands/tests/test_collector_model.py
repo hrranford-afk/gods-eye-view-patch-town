@@ -220,7 +220,7 @@ def test_arm_ik():
 def test_committed_assets():
     if not os.path.isdir(ASSET_DIR):
         check(True, 'no committed GLBs yet (assets/collector missing), skipped'); return
-    files = [f for f in os.listdir(ASSET_DIR) if f.endswith('.glb')]; tot = sum(os.path.getsize(os.path.join(ASSET_DIR, f)) for f in files)
+    files = [f for f in os.listdir(ASSET_DIR) if f.endswith('.glb') and not f.endswith('_max.glb')]; tot = sum(os.path.getsize(os.path.join(ASSET_DIR, f)) for f in files)     # the opt-in max level has its own budget (tests/test_collector_max.py)
     check(tot < 4 * 1024 * 1024, 'committed GLBs total %.2f MB, under 4 MB' % (tot / 1048576.0))
     for lod in CM.LODS:
         p = os.path.join(ASSET_DIR, CM.out_name(lod, 'rest'))

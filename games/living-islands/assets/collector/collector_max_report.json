@@ -1,0 +1,59 @@
+{
+ "collector_max.glb": {
+  "triangles": 50254,
+  "vertices": 62776,
+  "per_node": {
+   "chassis": 3838,
+   "track_l": 8540,
+   "track_r": 8552,
+   "shell_l": 4700,
+   "shell_r": 6036,
+   "head": 1622,
+   "lamp": 908,
+   "lamp_dome": 100,
+   "arm_base": 3280,
+   "arm_mid": 2890,
+   "arm_tip": 504,
+   "finger_l": 948,
+   "finger_r": 948,
+   "hopper": 3372,
+   "hopper_lid": 1056,
+   "quirk_patch": 192,
+   "quirk_mirror": 72,
+   "quirk_trinket": 148,
+   "quirk_panel": 48,
+   "lens": 2500
+  },
+  "bytes": 3769528,
+  "textures": {
+   "body": {
+    "charts": 704,
+    "swatch_tris": 1604,
+    "visible_tris": 6488,
+    "scale": 0.678,
+    "texels": 1980168,
+    "fill": 0.472,
+    "dens": 1018
+   },
+   "glass": {
+    "charts": 550,
+    "swatch_tris": 385,
+    "visible_tris": 3963,
+    "scale": 1.0,
+    "texels": 432090,
+    "fill": 0.412,
+    "dens": 1100
+   },
+   "metal": {
+    "charts": 3266,
+    "swatch_tris": 28274,
+    "visible_tris": 9424,
+    "scale": 0.791,
+    "texels": 1690472,
+    "fill": 0.403,
+    "dens": 910
+   }
+  },
+  "image_bytes": 1648339
+ }
+}

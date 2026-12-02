@@ -16,6 +16,7 @@ LODS = ('hero', 'live', 'far')
 POSES = ('rest', 'sun', 'grab', 'park')
 BUDGET = {'hero': (15000, 26000), 'live': (3000, 5200), 'far': (500, 1100)}          # triangles, (min, max)
 SIZE_KB = {'hero': 1500, 'live': 400, 'far': 100}
+LODS_ALL = LODS + ('max',)          # 'max' is the opt-in top level (collector_max.py); LODS (and `--lod all`) stay the three committed levels
 LEN_M, TALL_M = 1.0, 0.58
 
 # ------------------------------------------------------------------------------------------------- level of detail settings
@@ -24,6 +25,10 @@ LEN_M, TALL_M = 1.0, 0.58
 LOD = {
     'hero': dict(pitch=0.034, links=True, guide=True, hub_bolts=8, dome=(28, 15), dome_in=(8, 4), cells=(0, 0, 2), rim_bolts=13, litter=12, tex=True, seg=12, wear_decals=True, rods=8, fingers=True, fine=True, circ=40, simple=False,
                  atlas={'body': dict(n=1024, nrm=512, orm=512, q=(70, 76, 52), dens=700, bump=5.0), 'metal': dict(n=1024, nrm=512, orm=512, q=(70, 76, 52), dens=560, bump=5.0), 'glass': dict(n=512, nrm=512, orm=256, q=(74, 78, 55), dens=560, bump=3.5)}),
+    # max: the opt-in level above hero (see ROBOT_MAX.md). Same settings as hero, a 2048 atlas and the extra parts of collector_max.py (flag maxd). Nothing else reads this entry unless a build asks for lod 'max'.
+    'max': dict(pitch=0.034, links=True, guide=True, hub_bolts=8, dome=(28, 15), dome_in=(8, 4), cells=(0, 0, 2), rim_bolts=13, litter=12, tex=True, seg=16, wear_decals=True, rods=10, fingers=True, fine=True, circ=48, simple=False, maxd=True,
+                 mats={'paint': (0.40, 0.31, 0.105), 'paint2': (0.30, 0.225, 0.075), 'arm': (0.60, 0.38, 0.055), 'patch': (0.115, 0.17, 0.215), 'mark': (0.62, 0.58, 0.46)},
+                 atlas={'body': dict(n=2048, nrm=1024, orm=1024, q=(64, 68, 44), dens=1500, bump=5.0), 'metal': dict(n=2048, nrm=1024, orm=1024, q=(64, 68, 44), dens=1150, bump=5.0), 'glass': dict(n=1024, nrm=1024, orm=512, q=(72, 76, 52), dens=1100, bump=3.5)}),
     'live': dict(pitch=0.075, links=False, guide=False, hub_bolts=0, dome=(16, 10), dome_in=(0, 0), cells=(0, 0, 1), rim_bolts=0, litter=0, tex=True, seg=8, wear_decals=False, rods=5, fingers=True, fine=False, circ=16, simple=False,
                  atlas={'all': dict(n=512, nrm=512, orm=256, q=(68, 74, 50), dens=420, bump=6.0, hidden=0.16)}),
     'far': dict(pitch=0.0, links=False, guide=False, hub_bolts=0, dome=(9, 5), dome_in=(0, 0), cells=(0, 0, 0), rim_bolts=0, litter=0, tex=False, seg=6, wear_decals=False, rods=4, fingers=False, fine=False, circ=8, simple=True, atlas=None),
@@ -625,6 +630,7 @@ AXES = {
     'lamp_dome': dict(axis='scale', rest=1.0, range=[0.88, 1.0], note='the emissive dome (material Lamp): scale 1.0 = lit, 0.88 = hidden inside the cap = off; the lamp_blink clip does this with STEP keys'),
 }
 for _q, _d in QUIRKS.items(): AXES[_q] = dict(axis=None, quirk=True, category=_d['category'], slot=_q, optional=True, default_visible=True, note=_d['note'] + '; hide or delete the node to take the quirk off')
+AXES['lens'] = dict(axis=None, max_level_only=True, note='the one round lens of the max level: housing, bezel ring, glass and iris, a child of the head (it tips with the head); present only in the max GLB')
 
 # the status lamp code: one colour at a time on the lamp (the dome); the visor glow strip follows it at a small fraction. The page sets material Lamp emissiveFactor and KHR emissive strength (Glow: the same colour, ratio).
 LAMP_CODE = {
@@ -672,6 +678,8 @@ def build(lod='hero', pose='rest', seed=SEED):
     qp = {'quirk_patch': (HOP['x0'] + 0.085, -0.1935, 0.255), 'quirk_mirror': (0.455, 0.078, 0.368), 'quirk_trinket': (HOP['x0'] + 0.085, -0.075, HOP['z1'] + 0.0345), 'quirk_panel': (HOP['x0'] + 0.085, 0.1985, 0.30)}
     for q, d in QUIRKS.items(): N(q, d['parent'], qp[q])
     part_quirk_patch(nodes['quirk_patch'], L, seed); part_quirk_mirror(nodes['quirk_mirror'], L, seed); part_quirk_trinket(nodes['quirk_trinket'], L, seed); part_quirk_panel(nodes['quirk_panel'], L, seed)
+    if L.get('maxd'):                                  # the opt-in max level: more parts on top of the hero ones (collector_max.py); nothing here runs for hero, live or far
+        import collector_max as MX; MX.add_max(nodes, L, seed)
     for k, seq in pose_rotations(pose).items(): nodes[k].q = rot_seq(seq)
     return nodes
 
@@ -814,12 +822,17 @@ def vertex_ao(P, N, occ, strength=0.62, reach=(0.016, 0.03, 0.05, 0.08, 0.12)):
 
 # ------------------------------------------------------------------------------------------------- the baked textures of the textured levels
 STATIC_NODES = ('chassis', 'track_l', 'track_r', 'hopper')
+EXTRA_NODES = ('lens',)      # nodes that only the max level has (collector_max.py); appended after NODES, so the committed levels are unchanged
+
+def node_order(nodes):
+    """the nodes of a build in file order: the NODES list first (as always), then the extra max-level nodes"""
+    return [n for n in NODES if n in nodes] + [n for n in EXTRA_NODES if n in nodes and n not in NODES]
 
 def bake_textures(nodes, geoms, lod, seed):
     """unwrap and bake the atlas of every texture group of this level. Returns (uv per (node, geometry index) as (ntri, 3, 2) float32, {group: {'color', 'normal', 'orm': float images}}, stats)"""
     import collector_tex as TX
     L = LOD[lod]; keys = list(MATS.keys()); kgroup = np.array([('body', 'metal', 'glass').index(KEYGROUP[k]) if k in KEYGROUP else 0 for k in keys])
-    base = [MATS[k][1] for k in keys]
+    ov = L.get('mats', {}); base = [ov.get(k, MATS[k][1]) for k in keys]         # the max level may repaint (an ochre set); hero, live and far have no override
     allpts = np.concatenate([occ_points(g) for g in geoms.values()]); lo = allpts.min(0) - 0.15; hi = allpts.max(0) + 0.15; dims = np.ceil((hi - lo) / AO_CELL).astype(int) + 1
     g_all = voxelise(allpts, lo, dims)
     g_static = voxelise(np.concatenate([occ_points(geoms[n]) for n in STATIC_NODES if n in geoms]), lo, dims); cache = {}
@@ -832,7 +845,7 @@ def bake_textures(nodes, geoms, lod, seed):
     voxel = {'all': (g_all, lo, AO_CELL), 'node': node_grid, 'fixgrid': fg}
     # collect the triangles per atlas group
     groups = {}
-    for ni, name in enumerate(NODES):
+    for ni, name in enumerate(node_order(nodes)):
         if name not in geoms: continue
         for gi, (mat, Pv, Nv, Ev, Mv, Tv) in enumerate(geoms[name]):
             if mat in UNTEXTURED: continue
@@ -845,7 +858,7 @@ def bake_textures(nodes, geoms, lod, seed):
                    kidx=np.concatenate([np.full(len(it[4]), keys.index(it[3])) for it in items]), node=np.concatenate([np.full(len(it[4]), it[0]) for it in items]),
                    piece=np.concatenate([np.full(len(it[4]), j) for j, it in enumerate(items)]))
         spec['swatch_keys'] = SWATCH_KEYS; spec['hidden_below'] = spec.get('hidden', 0.08); spec['fixed_keys'] = ('link',)
-        shader = TX.shade_all if gname == 'all' else TX.SHADERS[gname]
+        shader = TX.shade_all if gname == 'all' else (TX.SHADERS_MAX if L.get('maxd') else TX.SHADERS)[gname]
         uv, imgs, st = TX.bake_group(tri, spec['n'], spec, keys, base, kgroup, seed, voxel, fixes, cracks, shader)
         for j, it in enumerate(items): uvs[(it[0], it[1])] = uv[off[j]:off[j + 1]]
         images[gname] = imgs; stats[gname] = st
@@ -949,7 +962,7 @@ def weld(P, N, uv, C, T, tol=1e-5):
 def write_glb(path, nodes, lod, pose, seed=SEED):
     L = LOD[lod]; textured = bool(L['atlas'])
     smooth_keys = SMOOTH_KEYS if textured else ()
-    geoms = {n: _geometry(nodes[n], smooth_keys) for n in NODES if n in nodes and nodes[n].b.buckets}
+    geoms = {n: _geometry(nodes[n], smooth_keys) for n in node_order(nodes) if nodes[n].b.buckets}
     binbuf = bytearray(); views = []; accs = []; images = []; textures = []; samplers = [{'magFilter': 9729, 'minFilter': 9987, 'wrapS': 33071, 'wrapT': 33071}]
     def add_view(data, target=None):
         while len(binbuf) % 4: binbuf.append(0)
@@ -990,7 +1003,7 @@ def write_glb(path, nodes, lod, pose, seed=SEED):
     if not textured:
         occ = occupancy(list(geoms.values()))
     gnodes = []; name_idx = {}; meshes = []
-    order = [n for n in NODES if n in nodes]
+    order = node_order(nodes)
     for name in order: name_idx[name] = len(gnodes); gnodes.append({'name': name})
     for name in order:
         nd = nodes[name]; gn = gnodes[name_idx[name]]
@@ -1062,20 +1075,20 @@ def parse_args(argv=None):
     if argv is None: argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
     ap = argparse.ArgumentParser(description='Beach collector hero model: GLB per level of detail and pose.')
     ap.add_argument('--out', required=True, help='output directory (made if missing)')
-    ap.add_argument('--lod', default='all', help='hero, live, far or all')
+    ap.add_argument('--lod', default='all', help='hero, live, far or all (the three committed levels); max builds the opt-in top level, collector_max.glb')
     ap.add_argument('--pose', default='rest', help='rest, sun, grab or park (or all)')
     ap.add_argument('--seed', type=int, default=SEED)
     a = ap.parse_args(argv)
-    a.lods = list(LODS) if a.lod == 'all' else [a.lod]
+    a.lods = list(LODS) if a.lod == 'all' else [a.lod]      # 'max' is only built when asked for by name
     a.poses = list(POSES) if a.pose == 'all' else [a.pose]
-    if any(l not in LODS for l in a.lods): ap.error('--lod must be one of hero, live, far, all')
+    if any(l not in LODS_ALL for l in a.lods): ap.error('--lod must be one of hero, live, far, max, all (max is opt-in and not part of all)')
     if any(p not in POSES for p in a.poses): ap.error('--pose must be one of rest, sun, grab, park, all')
     return a
 
 def out_name(lod, pose): return 'collector_%s%s.glb' % (lod, '' if pose == 'rest' else '_' + pose)
 
 def main():
-    a = parse_args(); os.makedirs(a.out, exist_ok=True); rep = {}; rp = os.path.join(a.out, 'collector_report.json')
+    a = parse_args(); os.makedirs(a.out, exist_ok=True); rep = {}; rp = os.path.join(a.out, 'collector_max_report.json' if a.lods == ['max'] else 'collector_report.json')
     if os.path.exists(rp):
         try: rep = json.load(open(rp))
         except Exception: rep = {}
