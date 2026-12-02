@@ -13,6 +13,7 @@ sys.path.insert(0, HERE)
 import boat_tex as BT
 
 LODS = ('hero', 'live', 'far')
+MAX_LOD = 'max'          # the opt-in top level (BOAT_MAX.md): not in LODS, so the default commands and tests never build it
 BOATS = ('dinghy', 'sailer', 'work', 'wreck')
 POSES = ('rest', 'sailing', 'rowing', 'beached')
 BUDGET = {'hero': (15000, 25000), 'live': (2600, 5800), 'far': (480, 1000)}
@@ -25,6 +26,7 @@ QL = {
     'hero': dict(nu=70, rows=2, seg=10, ribs=1.0, detail=3, tex=1.0, rope_pts=22, rail_nu=40, keel_nu=30),
     'live': dict(nu=16, rows=1, seg=6, ribs=0.3, detail=1, tex=0.5, rope_pts=0, rail_nu=9, keel_nu=9),
     'far': dict(nu=7, rows=1, seg=4, ribs=0.0, detail=0, tex=0.0, rope_pts=0, rail_nu=6, keel_nu=5),
+    'max': dict(nu=110, rows=3, seg=14, ribs=1.0, detail=3, tex=1.0, rope_pts=40, rail_nu=70, keel_nu=50, mx=True),     # the max level: hero settings, finer tessellation, and the gated extras of boat_max.py
 }
 
 # one entry per boat: hull parameters, strakes, palette, thwart stations (fraction of length), crew seats
@@ -322,6 +324,8 @@ def _shell_piece(H, part, Q, brk, side, k, t0, t1, u0, u1, us):
             for inner in ((False, True) if Q['detail'] else (False,)):
                 off = TH_LAP * (1 - S) - (TH_PLANK if inner else 0.0)
                 if brk is not None and (side, k) in brk.get('sag', {}): off = off + 0.0
+                if Q.get('mx'):
+                    import boat_max as BX; off = off + BX.wavy_off(U, k, side) * (0.4 if inner else 1.0)
                 PP = P + N * off[..., None]
                 if brk is not None and (side, k) in brk.get('push', {}):                  # a sprung plank: bowed outwards in the middle
                     amp = brk['push'][(side, k)]; PP = PP + N * (amp * np.sin(np.pi * np.clip((U - u0) / max(u1 - u0, 1e-6), 0, 1)) ** 2)[..., None]
@@ -458,7 +462,9 @@ def add_thwarts(H, part, spec, Q, nodes, brk=None):
     for i, f in enumerate(spec['thw']):
         x = f * L; ztop = H.sheer_z(x) - 0.17
         half = min(H.y_inner(x - 0.13, ztop - 0.03, 0.0), H.y_inner(x + 0.13, ztop - 0.03, 0.0)) - 0.002
-        add_box(part, 'Boat', (x, 0, ztop - 0.014), (0.25, 2 * half, 0.028), None, 'thwart', 1)
+        if Q.get('mx'):
+            import boat_max as BX; BX.bev_thwart(part, x, half, ztop)
+        else: add_box(part, 'Boat', (x, 0, ztop - 0.014), (0.25, 2 * half, 0.028), None, 'thwart', 1)
         # riser cleats under the ends and a pair of knees
         for sg in (1, -1):
             yy = sg * (half - 0.025)
@@ -490,6 +496,8 @@ def add_floor(H, part, spec, Q):
         xa, xb = xs[ok].min(), xs[ok].max()
         if xb - xa < 0.2: continue
         add_box(part, 'Boat', ((xa + xb) / 2, y, zf), (xb - xa, bw, 0.02), rot_z(0.0), 'floor', 0)
+        if Q.get('mx'):
+            import boat_max as BX; BX.floor_nails(part, xa, xb, y, bw, zf)
     # bearers under the boards
     for xb in np.linspace(x0 + 0.1, x1 - 0.1, 4):
         w = H.y_inner(xb, zf - 0.03, 0.02)
@@ -503,6 +511,8 @@ def coil_path(c, r0, r1, turns, per, z0, dz):
 
 
 def add_painter_and_bailer(H, part, spec, Q, rng):
+    if Q.get('mx'):
+        import boat_max as BX; return BX.painter_and_bailer(H, part, spec, Q, rng)
     L = H.L; zf = floor_z(spec)
     if Q['rope_pts']:
         c = np.array([L - 0.62, 0.02, zf + 0.012]); path = coil_path(c, 0.115, 0.08, 3.0, Q['rope_pts'], c[2] + 0.009, 0.0135)
@@ -543,20 +553,28 @@ def add_rowlock_blocks(H, part, spec, Q, x_r):
 
 
 # ------------------------------------------------------------------------------------------------- oars
-def build_oar(part, Q, length=2.5, inboard=0.78, sgn=1):
+def build_oar(part, Q, length=2.5, inboard=0.78, sgn=1, snap=False):
     """oar for the port (sgn +1) or starboard (sgn -1) side, built in the rowing position about the pivot at the origin (the rowlock): the loom runs out along +-Y, a little swept aft, the blade end at the far end."""
     n = 12 if Q['detail'] else 3; out = length - inboard
+    mx = bool(Q.get('mx')); ow = 'oarmax' if mx else 'oar'
+    if mx:
+        import boat_max as BX; n = 26
+        if snap: out = 1.30
     # handle end at -inboard (towards the boat's centre), blade at +out
     s = np.linspace(-inboard, out, n)
     axis = np.array([-0.16, 1.0, 0.0]); axis = unit(axis)
     path = np.array([axis * v for v in s]) * np.array([1.0, sgn, 1.0])
     rr = np.interp(s, [-inboard, -inboard + 0.2, 0.3, out - 0.6, out - 0.55, out], [0.017, 0.021, 0.022, 0.017, 0.016, 0.007])
-    add_tube(part, 'Boat', path, rr, Q['seg'], 'oar', (True, False), ref=(0, 0, 1))
+    if mx and snap: rr = np.interp(s, [-inboard, -inboard + 0.2, 0.3, out], [0.017, 0.021, 0.022, 0.0195])
+    add_tube(part, 'Boat', path, rr, Q['seg'], ow, (True, snap), ref=(0, 0, 1))
+    if mx and snap:
+        BX.oar_extras(part, axis, sgn, inboard, out, True); BX.splinters(part, path[-1], axis * np.array([1.0, sgn, 1.0]), 0.012, 6, np.random.default_rng(5), (0.03, 0.12), 'oar', 0.017); return
     # blade: a flattened spoon, 0.58 m long, 0.115 wide
     bl = np.linspace(out - 0.6, out, 8 if Q['detail'] else 3); pb = np.array([axis * v for v in bl]) * np.array([1.0, sgn, 1.0])
     wid = np.interp(bl, [out - 0.6, out - 0.45, out - 0.05, out], [0.02, 0.075, 0.072, 0.045]); thk = np.interp(bl, [out - 0.6, out - 0.5, out], [0.017, 0.012, 0.005])
     rad = np.stack([wid, thk], 1)
-    add_tube(part, 'Boat', pb, rad, Q['seg'], 'oar', (False, True), ref=(0, 0, 1), uoff=0.8, uspan=0.2)
+    add_tube(part, 'Boat', pb, rad, Q['seg'], ow, (False, True), ref=(0, 0, 1), uoff=0.8, uspan=0.2)
+    if mx: BX.oar_extras(part, axis, sgn, inboard, out)
     # leather collar and a rope button
     cpos = 0.0
     p0 = np.array([axis * (-0.09), axis * (0.09)]) * np.array([1.0, sgn, 1.0])
@@ -631,6 +649,7 @@ def add_crate(part, c, size, Q, yaw=0.0):
 
 # ------------------------------------------------------------------------------------------------- nodes
 class Node:
+    hide = False                 # the max level's motor is hidden by a scale of 0.001 until a page shows it
     def __init__(s, name, parent, pivot, note='', axes=None):
         s.name = name; s.parent = parent; s.pivot = np.array(pivot, float); s.part = Part(); s.note = note; s.axes = axes or {}
 
@@ -678,7 +697,7 @@ def build_dinghy_gear(H, nodes, spec, Q, rng, wreck=False):
     for sg, name in ((1, 'oar_l'), (-1, 'oar_r')):
         zs = H.sheer_z(x_r); y = sg * (H.y_inner(x_r, zs - 0.01, -0.025) + 0.012)
         piv = np.array([x_r, y, zs + 0.075]); nd = Node(name, 'boat', piv, 'oar, pivot at the rowlock (+Y port); built in the rowing position, rest pose ships it along the thwarts')
-        pt = Part(); build_oar(pt, Q, 2.5 if spec['L'] < 5 else 2.9, 0.78 if spec['L'] < 5 else 0.86, sg)
+        pt = Part(); build_oar(pt, Q, 2.5 if spec['L'] < 5 else 2.9, 0.78 if spec['L'] < 5 else 0.86, sg, snap=bool(wreck and sg == -1 and Q.get('mx')))
         for c in pt.ch: nd.part.add(c[0], c[1] + piv, c[2], c[3], c[4], c[5])
         if wreck and sg == -1:                                  # the starboard oar is half gone: cut the blade off by trimming vertices beyond
             pass
@@ -787,6 +806,8 @@ def build_dinghy(boat, lod):
     extra = dict(x_r=x_r, oar_in=0.36, oar_dz=(ztop + 0.05) - (zs + 0.075))
     add_seats(nodes, H, spec, seats)
     add_hullmask_waterline(H, nodes, spec, Q, none=wreck)
+    if Q.get('mx'):
+        import boat_max as BX; BX.add_max_dinghy(nodes, H, spec, Q, rng, x_r, wreck, brk, SEED)
     return nodes, H, extra
 
 
@@ -979,6 +1000,13 @@ def build_work(boat, lod):
 
 
 def build(boat, lod):
+    if lod == MAX_LOD:                      # the UV helpers use the taller max atlas while the max parts are built
+        import boat_tex_max as BTX
+        with BTX.max_layout(): return _build(boat, lod)
+    return _build(boat, lod)
+
+
+def _build(boat, lod):
     if boat in ('dinghy', 'wreck'): nodes, H, extra = build_dinghy(boat, lod)
     elif boat == 'sailer': nodes, H, extra = build_sailer(boat, lod)
     else: nodes, H, extra = build_work(boat, lod)
@@ -1034,7 +1062,9 @@ def write_glb(path, boat, lod, pose='rest', nodes_H=None, seed=SEED):
     def add_mat(name, m): mat_index[name] = len(mats); mats.append(m)
     if textured:
         pal = BT.PALETTES[spec['pal']]; sp = dict(ns=spec['ns'], pal=pal, L=spec['L'], wear=spec.get('wearf', 1.0)); zf = lambda U, T: H.surf(U, T)[..., 2]
-        maps = BT.bake(sp, Q['tex'], seed, zf); jc, jn, jo = BT.encode(maps, Q['tex'])
+        if lod == MAX_LOD:
+            import boat_tex_max as BTX; maps = BTX.bake_max(sp, seed, zf); jc, jn, jo = BTX.encode_max(maps)
+        else: maps = BT.bake(sp, Q['tex'], seed, zf); jc, jn, jo = BT.encode(maps, Q['tex'])
         ids = []
         for kind, data in zip(('color', 'normal', 'orm'), (jc, jn, jo)):
             vi = add_view(data); images.append({'bufferView': vi, 'mimeType': 'image/jpeg', 'name': 'boat_%s_%s' % (boat, kind)}); textures.append({'sampler': 0, 'source': len(images) - 1}); ids.append(len(textures) - 1)
@@ -1051,7 +1081,7 @@ def write_glb(path, boat, lod, pose='rest', nodes_H=None, seed=SEED):
     add_mat('Waterline', {'name': 'Waterline', 'pbrMetallicRoughness': {'baseColorFactor': [0.86, 0.9, 0.9, 0.55], 'metallicFactor': 0.0, 'roughnessFactor': 0.4}, 'alphaMode': 'BLEND', 'doubleSided': True,
                           'extras': {'note': 'flat band at z = 0 outside the hull: foam or contact ring; the page may replace the material'}})
     gnodes = []; name_idx = {}; meshes = []
-    order = [n for n in NODE_ORDER if n in nodes] + sorted(n for n in nodes if n not in NODE_ORDER)
+    order = [n for n in NODE_ORDER if n in nodes] + sorted(n for n in nodes if n not in NODE_ORDER and n != 'motor') + (['motor'] if 'motor' in nodes else [])
     rest = poses['rest'] if pose == 'rest' else poses.get(pose, {})
     for name in order: name_idx[name] = len(gnodes); gnodes.append({'name': name})
     stats = {'triangles': 0, 'vertices': 0, 'per_node': {}}
@@ -1062,6 +1092,7 @@ def write_glb(path, boat, lod, pose='rest', nodes_H=None, seed=SEED):
         t = np.array(pz.get('t', (0, 0, 0)), float); gn['translation'] = [float(v) for v in to_gltf_xyz(rel + t)]
         q = rot_seq(pz.get('r', [])); gn['rotation'] = [float(q[1]), float(q[2]), float(q[0]), float(q[3])]
         if 's' in pz: gn['scale'] = [float(pz['s'])] * 3
+        if nd.hide: gn['scale'] = [0.001] * 3
         ex = {'note': nd.note} if nd.note else {}
         if nd.parent: gnodes[name_idx[nd.parent]].setdefault('children', []).append(name_idx[name])
         gn['extras'] = ex
@@ -1141,11 +1172,12 @@ def parse_args(argv=None):
     ap = argparse.ArgumentParser(description='Boat kit GLB files.')
     ap.add_argument('--out', required=True); ap.add_argument('--boat', default='all'); ap.add_argument('--lod', default='all'); ap.add_argument('--pose', default='rest')
     a = ap.parse_args(argv); a.boats = list(BOATS) if a.boat == 'all' else [a.boat]; a.lods = list(LODS) if a.lod == 'all' else [a.lod]
+    if a.lods == [MAX_LOD] and a.boat == 'all': a.boats = ['dinghy', 'wreck']          # the max level exists for the dinghy and the wreck only
     return a
 
 
 def main():
-    a = parse_args(); os.makedirs(a.out, exist_ok=True); rp = os.path.join(a.out, 'boat_report.json'); rep = {}
+    a = parse_args(); os.makedirs(a.out, exist_ok=True); rp = os.path.join(a.out, 'boat_max_report.json' if a.lods == [MAX_LOD] else 'boat_report.json'); rep = {}
     if os.path.exists(rp):
         try: rep = json.load(open(rp))
         except Exception: rep = {}

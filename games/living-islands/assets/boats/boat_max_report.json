@@ -1,0 +1,57 @@
+{
+ "boat_dinghy_max.glb": {
+  "triangles": 59470,
+  "vertices": 43796,
+  "per_node": {
+   "hull": 52048,
+   "hullmask": 34,
+   "waterline": 116,
+   "oar_l": 2416,
+   "oar_r": 2416,
+   "motor": 2590
+  },
+  "bytes": 3043064,
+  "textures": {
+   "colour_px": [
+    2048,
+    2048
+   ],
+   "bytes": [
+    368426,
+    1034061,
+    380579
+   ]
+  },
+  "hero_tris_masks": {
+   "hullmask": 34,
+   "waterline": 116
+  }
+ },
+ "boat_wreck_max.glb": {
+  "triangles": 67155,
+  "vertices": 48209,
+  "per_node": {
+   "hull": 62547,
+   "hullmask": 1,
+   "waterline": 116,
+   "oar_l": 2416,
+   "oar_r": 2192
+  },
+  "bytes": 3142880,
+  "textures": {
+   "colour_px": [
+    2048,
+    2048
+   ],
+   "bytes": [
+    351982,
+    1056161,
+    341596
+   ]
+  },
+  "hero_tris_masks": {
+   "hullmask": 1,
+   "waterline": 116
+  }
+ }
+}
