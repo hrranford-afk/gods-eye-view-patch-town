@@ -73,6 +73,24 @@ if (want(2)) {
   const x = await open(GIFT + '&gfx=1&q=low'); const xs = await S(x.p, () => ({ g: LI_GFXMENU.state(), t: __li.ultra.tier() })); ok(xs.t === 'low' && xs.g.mode === 'manual', 'an explicit &q=low beats the remembered choice (and is manual)'); await x.p.close();
 }
 
+/* ================= 3. the look polish, one step at a time ================= */
+const frames = (p, k) => S(p, k => new Promise(r => { const f0 = window.__liFrames; const w = () => (window.__liFrames - f0 >= k ? r(true) : requestAnimationFrame(w)); w(); }), k || 3);
+const view = async (p, v) => { await S(p, v => __li.setView(v), v); await frames(p, 4); };
+if (want(3)) {
+  /* step 1: no tilt-shift blur for low cameras */
+  const { p, errs } = await open(GIFT + '&polish=1');
+  ok(await S(p, () => LI_POLISH.get().cinema === true && typeof LI_GFXMENU === 'undefined'), 'step 1: &polish=1 alone switches the look polish on (no Graphics entry without &gfx=1)');
+  await S(p, () => LI_POLISH.set({ cinema: false })); await view(p, { phi: .93, dist: 60 }); const off = await S(p, () => LI_POLISH.uni());
+  await S(p, () => LI_POLISH.set({ cinema: true })); await frames(p, 3); const hi = await S(p, () => LI_POLISH.uni());
+  await view(p, { phi: .25, dist: 25 }); const lo = await S(p, () => LI_POLISH.uni());
+  ok(off.uTilt === 1 && off.uBlur > 2, 'step 1: with the polish off the page keeps its own blur (tilt ' + off.uTilt + ', radius ' + off.uBlur.toFixed(1) + ' px)');
+  ok(hi.uBlur > 0 && Math.abs(hi.uBlur / off.uBlur - .35 * 1) < .12 && hi.uBand > .2, 'step 1: a high camera keeps a mild blur (' + (hi.uBlur / off.uBlur).toFixed(2) + ' of the old radius)');
+  ok(lo.uTilt === 0 && lo.uBlur === 0, 'step 1: a low camera has no tilt-shift blur at all (tilt ' + lo.uTilt + ', radius ' + lo.uBlur + ')');
+  await S(p, () => LI_POLISH.set({ cinema: false })); await frames(p, 3); const back = await S(p, () => LI_POLISH.uni());
+  ok(back.uTilt > 0 && back.uBlur > 2, 'step 1: switching it off again hands the page back its own tilt and blur ' + JSON.stringify(back));
+  ok(errs.length === 0, 'step 1: zero console errors' + (errs[0] ? ' ' + errs[0] : '')); await p.close();
+}
+
 await browser.close();
 console.log(fails ? fails + ' of ' + n + ' FAILED' : n + ' of ' + n + ' checks passed');
 process.exit(fails ? 1 : 0);
