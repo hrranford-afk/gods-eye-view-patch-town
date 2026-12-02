@@ -51,7 +51,7 @@
   function css() {
     if (document.getElementById('gfx-css')) return;
     const s = document.createElement('style'); s.id = 'gfx-css';
-    s.textContent = '#gfx-panel{display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow-y:auto;-webkit-overflow-scrolling:touch}' +
+    s.textContent = '#gfx-panel{display:flex;flex-direction:column;gap:8px}#gd-menu{max-height:calc(100vh - 250px);max-height:calc(100dvh - 250px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;box-sizing:border-box}#gd-menu>*{flex:none}#gd-menu .gd-btn,#gd-menu select,#gd-menu #gd-skip{min-height:52px;height:auto}@media (max-width:760px){#gd-menu{max-height:calc(100vh - 350px);max-height:calc(100dvh - 350px)}}' +
       '#gfx-panel .gfx-row{display:flex;gap:8px}#gfx-panel .gfx-row>.gd-btn:first-child{flex:1;text-align:left}' +
       '#gfx-panel .gfx-opt{display:block;width:100%;text-align:left;min-height:56px}#gfx-panel .gfx-opt small{display:block;font-weight:600;font-size:12px;opacity:.75;white-space:normal;line-height:1.25;margin-top:2px}' +
       '#gfx-panel .gfx-opt.on{background:#2f6fe6;border-color:#2f6fe6;color:#fff}#gfx-panel .gfx-opt.on small{opacity:.9}' +

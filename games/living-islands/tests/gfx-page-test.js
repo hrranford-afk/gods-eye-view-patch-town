@@ -98,6 +98,38 @@ if (want(3)) {
   await view(q.p, { tx: 30, tz: 20, dist: 30, phi: .5, theta: 2.6 }); const s2 = await S(q.p, () => LI_POLISH.smokeInfo()); ok(s2.awayDot > .9, 'step 2: and from the other side too (' + s2.awayDot.toFixed(2) + ')');
   await S(q.p, () => LI_POLISH.set({ cinema: false })); await frames(q.p, 4); const s3 = await S(q.p, () => LI_POLISH.smokeInfo()); ok(s3.visible === 40, 'step 2: off again, the page\'s own 40 points are back');
   ok(q.errs.length === 0, 'step 2: zero console errors'); await q.p.close();
+  /* step 3: warmer grade, less yellow-green ground (measured on real pixels of a grass patch, software GL) */
+  const g = await open(GIFT + '&polish=1&stage=yard&q=high', { w: 500, h: 400 }); await S(g.p, () => { const d = document.getElementById('gd'); if (d) d.style.display = 'none'; });
+  await S(g.p, () => LI_POLISH.set({ cinema: false })); await S(g.p, () => { const c = __li.camp(); __gift.focus(c.x - 6, c.z + 6, 16, 0.9, 1.1); }); await g.p.waitForTimeout(3500);
+  const px = async () => { const buf = await g.p.screenshot({ clip: { x: 150, y: 120, width: 200, height: 160 } }); return S(g.p, b64 => new Promise(r => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data; let R = 0, G = 0, B = 0, n = 0; for (let i = 0; i < d.length; i += 4) { R += d[i]; G += d[i + 1]; B += d[i + 2]; n++; } r({ R: R / n, G: G / n, B: B / n }); }; im.src = 'data:image/png;base64,' + b64; }), buf.toString('base64')); };
+  const c0 = await px(); const u0 = await S(g.p, () => LI_POLISH.uni()); await S(g.p, () => LI_POLISH.set({ cinema: true })); await g.p.waitForTimeout(2500); const c1 = await px(); const u1 = await S(g.p, () => LI_POLISH.uni());
+  ok(u0.uPol.every(v => v === 0) && u1.uPol[0] === 1 && u1.uPol[1] > 0, 'step 3: the grade uniform is 0 with the polish off and set with it on (' + u1.uPol.map(v => +v.toFixed(2)).join(', ') + ')');
+  ok(c1.G / c1.R < (c0.G / c0.R) * .97 && c1.R / c1.B > c0.R / c0.B, 'step 3: on real pixels the ground has less green against red (G/R ' + (c0.G / c0.R).toFixed(3) + ' to ' + (c1.G / c1.R).toFixed(3) + ') and is warmer (R/B ' + (c0.R / c0.B).toFixed(2) + ' to ' + (c1.R / c1.B).toFixed(2) + ')');
+  await g.p.screenshot({ path: process.env.GFX_SHOT_DIR ? process.env.GFX_SHOT_DIR + '/b3_grade_on.png' : '/tmp/b3_grade_on.png' });
+  ok(g.errs.length === 0, 'step 3: zero console errors' + (g.errs[0] ? ' ' + g.errs[0] : '')); await g.p.close();
+}
+
+/* ================= 4. the Menu keeps every row reachable (portrait, landscape, phone) ================= */
+if (want(4)) {
+  for (const [w, h, name] of [[834, 1194, 'ipad portrait'], [1194, 834, 'ipad landscape'], [390, 844, 'phone']]) {
+    const { p, errs } = await open(GIFT + '&gfx=1', { w, h }); await openMenu(p); await S(p, () => LI_GFXMENU.open(true)); await p.waitForTimeout(300);
+    const geo = async () => S(p, () => {
+      const R = e => { if (!e) return null; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); if (cs.display === 'none' || !r.width) return null; return { l: r.left, t: r.top, r: r.right, b: r.bottom }; };
+      const m = document.getElementById('gd-menu'), kids = [...m.children].filter(k => getComputedStyle(k).display !== 'none'), last = kids[kids.length - 1];
+      const others = ['bd-cam', 'bd-main', 'gd-compass', 'bd-info', 'bd-stick'].map(id => [id, R(document.getElementById(id))]).filter(x => x[1]);
+      const small = [...m.querySelectorAll('button,select')].filter(b => { const r = b.getBoundingClientRect(); return r.width && (r.height < 51.5 || r.width < 51.5); }).map(b => b.id || b.textContent.slice(0, 20));
+      return { menu: R(m), last: R(last), lastId: last && (last.id || last.className), others, vw: innerWidth, vh: innerHeight, scrollable: m.scrollHeight > m.clientHeight, small };
+    });
+    let g = await geo(); await p.screenshot({ path: (process.env.GFX_SHOT_DIR || '/tmp') + '/menu_' + w + 'x' + h + '_top.png' });
+    await S(p, () => { const m = document.getElementById('gd-menu'); m.scrollTop = m.scrollHeight; }); await p.waitForTimeout(200); g = await geo(); await p.screenshot({ path: (process.env.GFX_SHOT_DIR || '/tmp') + '/menu_' + w + 'x' + h + '_bottom.png' });
+    const inter = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+    ok(g.menu.l >= 0 && g.menu.t >= 0 && g.menu.r <= g.vw && g.menu.b <= g.vh, name + ': the Menu box lies inside the screen (' + Math.round(g.menu.t) + ' to ' + Math.round(g.menu.b) + ' of ' + g.vh + ')');
+    ok(g.last.t >= g.menu.t - 1 && g.last.b <= g.menu.b + 1, name + ': scrolled to the end, the last Menu row (' + g.lastId + ') is fully visible inside the box');
+    const hit = g.others.filter(o => inter(g.menu, o[1])).map(o => o[0]);
+    ok(hit.length === 0, name + ': the Menu box overlaps none of the compass, Bow view and Dock buttons (checked: ' + g.others.map(o => o[0]).join(', ') + (hit.length ? '; OVERLAP ' + hit : '') + ')');
+    ok(g.small.length === 0, name + ': every Menu target is at least 52 px' + (g.small.length ? ' (small: ' + g.small + ')' : ''));
+    ok(errs.length === 0, name + ': zero console errors'); await p.close();
+  }
 }
 
 await browser.close();
