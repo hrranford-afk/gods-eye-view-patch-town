@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Sound check</title>
+<style>
+:root{--bg:#f6f1e6;--fg:#2b2118;--mut:#6a5d4c;--card:#fffdf8;--line:#d9ccb2;--ac:#b4571f;--acfg:#fff;--on:#2f7d4f;--onfg:#fff;--btn:#efe5cf;--warn:#a3341f;--good:#2f7d4f;--weird:#8a5a00;--loud:#a3341f;--focus:#1b5fb0}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171b20;--fg:#f0e8d6;--mut:#b2a78f;--card:#222830;--line:#3b4551;--ac:#e0a458;--acfg:#1a1208;--on:#5fc08a;--onfg:#07170e;--btn:#2d3641;--warn:#ff9a85;--good:#5fc08a;--weird:#ecc05a;--loud:#ff9a85;--focus:#7db4ff}}
+:root[data-theme="dark"]{--bg:#171b20;--fg:#f0e8d6;--mut:#b2a78f;--card:#222830;--line:#3b4551;--ac:#e0a458;--acfg:#1a1208;--on:#5fc08a;--onfg:#07170e;--btn:#2d3641;--warn:#ff9a85;--good:#5fc08a;--weird:#ecc05a;--loud:#ff9a85;--focus:#7db4ff}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:manipulation;overflow-x:hidden;
+ padding:0 max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.wrap{max-width:1100px;margin:0 auto}
+h1{font-size:26px;margin:max(16px,env(safe-area-inset-top)) 0 4px}
+h2{font-size:21px;margin:0}
+p{margin:6px 0}
+.mut{color:var(--mut);font-size:15px}
+button,input,select,textarea{font:inherit;color:var(--fg)}
+.btn{min-height:56px;min-width:56px;padding:10px 18px;border-radius:14px;border:2px solid var(--line);background:var(--btn);font-weight:650;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.btn:active{filter:brightness(.92)}
+.btn:focus-visible,input:focus-visible,summary:focus-visible,textarea:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.btn.big{min-height:68px;font-size:21px;width:100%}
+.btn.go{background:var(--ac);color:var(--acfg);border-color:var(--ac)}
+.btn.stop{border-color:var(--warn)}
+.btn[aria-pressed="true"]{background:var(--ac);color:var(--acfg);border-color:var(--ac)}
+.btn.on{background:var(--on);color:var(--onfg);border-color:var(--on)}
+.steps{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:14px 16px;margin:12px 0}
+.steps ol{margin:6px 0 0;padding-left:22px}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);padding:max(6px,env(safe-area-inset-top)) 0 6px;border-bottom:2px solid var(--line);margin-top:8px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.bar .row{flex-wrap:nowrap}.bar .btn{padding:10px 14px}.panel2{margin:12px 0}.sl span{min-width:0}
+.sl{display:flex;align-items:center;gap:10px;flex:1 1 200px;min-width:0}
+.sl span{flex:none;font-weight:650}
+.sl input[type=range]{flex:1;min-width:0;min-height:44px;accent-color:var(--ac)}
+.sl output{flex:none;width:3.4em;text-align:right;color:var(--mut)}
+#status{font-weight:650;margin:6px 0 0;min-height:1.4em}
+.nav{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.nav a{display:inline-flex;align-items:center;min-height:52px;padding:8px 14px;border-radius:26px;border:2px solid var(--line);background:var(--card);color:var(--fg);text-decoration:none;font-weight:650}
+details.grp{margin:14px 0;background:var(--card);border:2px solid var(--line);border-radius:18px}
+details.grp>summary{list-style:none;cursor:pointer;min-height:60px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px}
+details.grp>summary::-webkit-details-marker{display:none}
+details.grp>summary::after{content:"+";font-size:28px;color:var(--mut)}
+details.grp[open]>summary::after{content:"\2212"}
+.cues{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:12px;padding:0 12px 14px}
+.cue{border:2px solid var(--line);border-radius:14px;padding:12px;background:var(--bg);min-width:0}
+.cue.playing{border-color:var(--on);box-shadow:0 0 0 3px color-mix(in srgb,var(--on) 30%,transparent)}
+.cue h3{font-size:18px;margin:0 0 2px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pill{font-size:13px;font-weight:700;padding:2px 10px;border-radius:12px;border:2px solid var(--line);color:var(--mut)}
+.pill.playing{background:var(--on);color:var(--onfg);border-color:var(--on)}
+.pill.noplay{background:var(--warn);color:var(--bg);border-color:var(--warn)}
+.cue .say{font-size:14px;color:var(--mut);margin:2px 0 8px}
+.cue .info{font-size:13px;color:var(--mut);min-height:1.2em;margin:4px 0 0}
+.pp{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.param{margin:0 0 8px}
+.param .lab{font-size:14px;font-weight:650}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.seg .btn{min-height:52px;padding:6px 12px;flex:1 1 auto}
+.tags{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
+.tags .btn{min-height:52px;padding:6px 4px;font-size:15px}
+.tags .btn[data-tag="good"][aria-pressed="true"]{background:var(--good);border-color:var(--good);color:var(--onfg)}
+.tags .btn[data-tag="weird"][aria-pressed="true"]{background:var(--weird);border-color:var(--weird);color:var(--bg)}
+.tags .btn[data-tag="loud"][aria-pressed="true"]{background:var(--loud);border-color:var(--loud);color:var(--bg)}
+.note{width:100%;min-height:52px;margin-top:8px;padding:8px 12px;border-radius:12px;border:2px solid var(--line);background:var(--card)}
+.panel{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:14px 16px;margin:14px 0}
+.panel textarea{width:100%;min-height:200px;margin-top:10px;padding:10px;border:2px solid var(--line);border-radius:12px;background:var(--bg);font:14px/1.4 ui-monospace,Menlo,monospace}
+#hear li{margin:0 0 8px}
+#hear ul{padding-left:20px;margin:8px 0 0}
+.warnbox{border:2px solid var(--warn);border-radius:14px;padding:10px 14px;margin:12px 0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Sound check</h1>
+<p class="mut">Listen to every sound the Gift can make, one at a time, and say what is weird. Nothing here is a recording: all of it is made live by the game's own sound code.</p>
+
+<div id="missing" class="warnbox" hidden></div>
+
+<div class="steps">
+ <b>Before you start</b>
+ <ol>
+  <li>Turn the iPad volume up (about half way).</li>
+  <li>Switch the silent switch off (no orange showing), or turn off silent mode in Control Centre.</li>
+  <li>Tap the big Start sound button once.</li>
+ </ol>
+</div>
+<button id="start" class="btn big go" type="button">Start sound</button>
+
+<div class="panel2">
+ <div class="row">
+  <label class="sl"><span>Music level</span><input id="music" type="range" min="0" max="100" step="1" value="35" aria-label="Music level, used by the song"><output id="musicv">35%</output></label>
+  <button id="keep" class="btn" type="button" aria-pressed="false">Keep other sounds on: no</button>
+ </div>
+ <div id="status" role="status" aria-live="polite">Sound is off. Tap Start sound.</div>
+</div>
+
+<div class="bar" id="bar">
+ <div class="row">
+  <button id="stopall" class="btn stop" type="button">Stop all</button>
+  <label class="sl"><span>Volume</span><input id="master" type="range" min="0" max="100" step="1" value="70" aria-label="Master volume"><output id="masterv">70%</output></label>
+ </div>
+</div>
+
+<nav class="nav" id="nav" aria-label="Sound groups"></nav>
+<div id="groups"></div>
+
+<details class="grp" id="hear" open>
+ <summary><h2>What am I hearing?</h2></summary>
+ <div style="padding:0 16px 16px">
+  <p class="mut">One plain line for each sound, taken from the game's sound notes and the code. Nobody has listened to any of these yet: that is what you are for.</p>
+  <ul id="hearlist"></ul>
+  <h3>What is not in this page</h3>
+  <ul id="notlist"></ul>
+ </div>
+</details>
+
+<div class="panel">
+ <h2>Your notes</h2>
+ <p class="mut">Your tags and notes are kept on this iPad. When you are done, press the big button, then paste the text into a message and send it back.</p>
+ <button id="copy" class="btn big go" type="button">Copy my notes</button>
+ <div id="copymsg" class="mut" role="status" aria-live="polite"></div>
+ <textarea id="out" readonly hidden aria-label="Your notes as text"></textarea>
+ <div class="row" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+  <button id="clear" class="btn" type="button">Clear all my notes</button>
+  <button id="theme" class="btn" type="button">Look: auto</button>
+ </div>
+</div>
+</div>
+
+<script src="../audio.js"></script>
+<script src="../audio_song.js"></script>
+<script src="../gift_sound.js"></script>
+<script>
+(function () {
+'use strict';
+var A = window.LI_AUDIO, S = window.LI_SONG, G = window.LI_GSOUND;
+var KEY = 'li.soundcheck.v1';
+var $ = function (id) { return document.getElementById(id); };
+function h(tag, attrs, kids) {
+  var e = document.createElement(tag), k;
+  if (attrs) for (k in attrs) { if (k === 'text') e.textContent = attrs[k]; else if (k === 'class') e.className = attrs[k]; else e.setAttribute(k, attrs[k]); }
+  (kids || []).forEach(function (c) { if (c) e.appendChild(c); });
+  return e;
+}
+
+/* ---------- remembered state ---------- */
+var saved = { master: 70, music: 35, notes: {}, theme: 'auto', seed: 'isle-one' };
+try { var j = JSON.parse(localStorage.getItem(KEY) || 'null'); if (j && typeof j === 'object') { ['master', 'music'].forEach(function (k) { if (typeof j[k] === 'number') saved[k] = Math.max(0, Math.min(100, j[k])); }); if (j.notes && typeof j.notes === 'object') saved.notes = j.notes; if (typeof j.theme === 'string') saved.theme = j.theme; } } catch (e) { /* no storage */ }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) { /* no storage */ } }
+function noteOf(id) { return saved.notes[id] || (saved.notes[id] = { t: [], n: '' }); }
+
+/* ---------- audio helpers ---------- */
+var keep = false, cutTimer = 0, scene = null, loopTimers = [], playing = {}, shotTimers = {}, lastInfo = {};
+function running() { try { return !!(A && A.isRunning()); } catch (e) { return false; } }
+function say(msg) { $('status').textContent = msg; }
+function applyVols(musicOn) {
+  if (!A) return;
+  try { A.setMasterVolume(+$('master').value / 100); A.setEffectsVolume(1); A.setMusicVolume(musicOn ? +$('music').value / 100 : 0); } catch (e) { /* none */ }
+}
+var musicOn = false;
+function beds(sea, wind, rain, night) { A.setSeaEnergy(sea || 0); A.setWind(wind || 0); A.setRain(rain || 0); A.setNight(night || 0); }
+function robotsOff() { for (var i = 0; i < 16; i++) { try { A.robotStop('sc' + i); } catch (e) { /* none */ } } }
+function quiet() {
+  if (scene) { clearInterval(scene.timer); scene = null; for (var i = 0; i < 16; i++) { try { A.robotStop(String(i)); } catch (e) { /* none */ } } }
+  loopTimers.forEach(function (t) { clearInterval(t); clearTimeout(t); }); loopTimers = [];
+  robotsOff();
+  try { if (S) S.stop(); } catch (e) { /* none */ }
+  try { A.ambient(false); beds(0, 0, 0, 0); } catch (e) { /* none */ }
+  musicOn = false; applyVols(false);
+}
+function cut(sec) {
+  if (!A || !sec) return;
+  A.mute(true); var until = Date.now() + sec * 1000; cut.until = until; clearTimeout(cutTimer);
+  say('Letting the last of the sound die away (' + Math.ceil(sec) + ' s).');
+  cutTimer = setTimeout(function () { if (cut.until === until) { A.mute(false); cut.until = 0; refreshStatus(); } }, sec * 1000);
+}
+function uncut() { clearTimeout(cutTimer); cut.until = 0; try { A.mute(false); } catch (e) { /* none */ } }
+function startSound(cb) {
+  if (!A) { say('The sound code did not load, so there is nothing to play.'); return; }
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* older Safari */ }
+  try { A.unlock(); A.ambient(false); } catch (e) { /* none */ }
+  applyVols(musicOn);
+  var tries = 0, iv = setInterval(function () {
+    tries++;
+    if (running()) { clearInterval(iv); refreshStatus(); if (cb) cb(); }
+    else if (tries > 30) { clearInterval(iv); say('Sound did not start. Tap Start sound again, and check the volume and the silent switch.'); }
+  }, 100);
+}
+function ensure(cb) { if (running()) cb(); else startSound(cb); }
+function refreshStatus() {
+  if (cut.until && Date.now() < cut.until) return;
+  var b = $('start');
+  if (!A) { b.textContent = 'Sound code missing'; return; }
+  if (running()) {
+    var st = A.stats();
+    b.textContent = 'Sound is on (tap to start again if it goes quiet)'; b.classList.remove('go'); b.classList.add('on');
+    say('Sound is on. ' + (st.sampleRate || '') + ' Hz. Sounds playing now: ' + st.voices + '.');
+  } else {
+    b.textContent = 'Start sound'; b.classList.add('go'); b.classList.remove('on');
+    say(A.stats().state === 'none' ? 'Sound is off. Tap Start sound.' : 'Sound is paused (' + A.stats().state + '). Tap Start sound.');
+  }
+}
+
+/* ---------- scenes: the Gift's own sound logic fed with pretend game state ---------- */
+function baseSnap() { return { t: 0, hidden: false, muted: false, day: 1, seed: saved.seed, tide: 0.5, sea: 0.12, windMs: 3, rain: 0, night: 0, storm: 0, stormPhase: 'none', stormPre: 0, stock: 0, bStage: -1, bId: '', holding: false, plank: 0, key: 0, dlv: '', boat: 'docked', boatSpeed: 0, robots: [] }; }
+var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
+function seaRaw(n, s) { return G && G.seaRaw ? G.seaRaw(n, s) : 0.12; }
+function runScene(def) {
+  var core = G.create({ A: A, S: S, seed: 7 }), t0 = performance.now();
+  A.ambient(true); musicOn = true; applyVols(true);
+  scene = { timer: 0 };
+  var step = function () {
+    var t = (performance.now() - t0) / 1000;
+    if (t > def.len) { quiet(); endCue(def.cue); return; }
+    var s = baseSnap(); s.t = t; def.snap(s, t); try { core.step(s, 0.2); } catch (e) { /* the core never throws in the game */ }
+  };
+  step(); scene.timer = setInterval(step, 200);
+  return true;
+}
+var ROB = function (kind, state, battery, moving) { return { kind: kind, work: true, moving: !!moving, battery: battery, state: state || 'work', ground: 'sand' }; };
+var SCENES = {
+  day: { len: 50, snap: function (s, t) { s.sea = seaRaw('calm', 1); s.windMs = 4; } },
+  night: { len: 45, snap: function (s) { s.night = 1; s.sea = seaRaw('calm', 1); } },
+  storm: { len: 72, snap: function (s, t) {
+    if (t < 44) { var k = t / 44; s.stormPhase = 'run'; s.stormPre = k; s.storm = clamp((k - 0.25) / 0.45, 0, 1); }
+    else if (t < 54) { s.stormPhase = 'run'; s.stormPre = 1; s.storm = 1; }
+    else { s.stormPhase = 'haul'; s.storm = clamp(1 - (t - 54) / 14, 0, 1); }
+    s.sea = seaRaw('thunder', Math.max(0.2, s.storm)); s.windMs = 3 + 17 * s.storm; s.rain = s.storm * 0.8; } },
+  ship: { len: 26, snap: function (s, t) { s.dlv = t > 2 && t < 9 ? 'ship' : t >= 9 && t < 16 ? 'drop' : ''; } },
+  rowing: { len: 28, snap: function (s, t) { s.boat = t > 2 && t < 24 ? 'drive' : 'docked'; s.boatSpeed = s.boat === 'drive' ? 1 : 0; } },
+  work: { len: 60, snap: function (s, t) {
+    s.sea = seaRaw('calm', 1); s.stock = Math.floor(t / 4); s.bId = 'cottage'; s.bStage = t < 12 ? 0 : t < 24 ? 1 : t < 36 ? 3 : 5; s.plank = t < 18 ? 0 : t < 40 ? 1 : 2; s.holding = t > 44 && t < 48; s.key = t > 52 ? 1 : 0;
+    s.robots = [ROB('hauler', 'work', 0.9, true), ROB('sorter', 'work', 0.8, false), ROB('stacker', 'work', 0.7, false)]; } }
+};
+
+/* ---------- the cue list ---------- */
+var SEEDS = { bright: 'harbour', open: 'reef', tender: 'isle-one', dusk: 'isle-two', deep: 'kelp' };
+function songOn(o) {
+  o = o || {};
+  S.setIsland(o.seed || saved.seed); S.setWeekBeat(o.week || 'tender'); S.setNight(!!o.night); S.setStorm(o.storm || 0); S.setTide(0.5);
+  musicOn = true; applyVols(true);
+  var ok = S.start();
+  (o.robots || []).forEach(function (r, i) { S.robotBeat('sc' + i, r[0], r[1]); });
+  var st = S.stats(); return { ok: ok, info: 'Island sound: ' + st.mood + ', ' + st.bpm + ' beats a minute.' };
+}
+function robotLoop(kind, state, bat) { A.robotWork('sc0', kind, state, bat, 0); }
+function shot(name, o) { return A.playEvent(name, o || {}); }
+var GROUPS = [
+  { id: 'ambience', name: 'Ambience' }, { id: 'song', name: 'The song' }, { id: 'sea', name: 'Sea and weather' }, { id: 'boat', name: 'Boat' },
+  { id: 'robots', name: 'Robots and building' }, { id: 'storm', name: 'Storm' }, { id: 'ui', name: 'Interface' }
+];
+var CUES = [
+  /* ---- Ambience ---- */
+  { id: 'amb-floor', g: 'ambience', name: 'The quiet floor', say: 'The quietest the island gets: a very faint, low sea rumble that is always there under everything.', type: 'loop', go: function () { beds(0, 0, 0, 0); } },
+  { id: 'amb-day', g: 'ambience', name: 'A calm bay by day', say: 'Soft sea, and now and then (every 8 to 25 seconds) a gull. Wait a while to hear one.', type: 'loop', go: function () { A.ambient(true); beds(0.14, 0.05, 0, 0); } },
+  { id: 'amb-night', g: 'ambience', name: 'Night', say: 'The lighthouse lamp hum, very low, and little groups of cricket chirps. No gulls.', type: 'loop', go: function () { A.ambient(true); beds(0.14, 0.05, 0, 1); } },
+  { id: 'amb-hum', g: 'ambience', name: 'Lighthouse hum alone', say: 'Two very low tones (55 and 110 Hz) rubbing together. Very quiet: turn the volume up. Small speakers may not play it at all.', type: 'loop', go: function () { beds(0, 0, 0, 1); } },
+  { id: 'amb-gull', g: 'ambience', name: 'One gull', say: 'One gull call: two short whistles that slide up, then down.', type: 'shot', dur: 0.8, go: function () { return shot('gull'); } },
+  { id: 'amb-cricket', g: 'ambience', name: 'One cricket chirp group', say: 'Three to five tiny high chirps in a row (a 4200 Hz tone).', type: 'shot', dur: 0.6, go: function () { return shot('cricket'); } },
+
+  /* ---- The song ---- */
+  { id: 'song-calm-day', g: 'song', name: 'A calm day as the Gift plays it', say: 'What the player hears when nothing is happening: the sea, gulls, and the island song at the Gift\'s own music level (35%). About 50 seconds.', type: 'scene', scene: 'day', music: true, tail: 7 },
+  { id: 'song-plain', g: 'song', name: 'Song alone, quiet day', say: 'The song with nothing else: a slow low pad (three soft tones that follow the tide) and a short tune of about six notes that repeats every 17 seconds or so. Wait for the tune.', type: 'loop', music: true, go: function () { return songOn({ week: 'tender' }); } },
+  { id: 'song-robots', g: 'song', name: 'Song with three robots working', say: 'The same song, and each working robot adds its own soft note every few seconds (hauler low, sorter middle, stacker high).', type: 'loop', music: true, go: function () { return songOn({ robots: [['hauler', 1], ['sorter', 1], ['stacker', 1]] }); } },
+  { id: 'song-tired', g: 'song', name: 'Song with tired robots', say: 'The robots have low batteries: their notes come further apart and softer.', type: 'loop', music: true, go: function () { return songOn({ robots: [['hauler', 0.25], ['sorter', 0.25], ['stacker', 0.25]] }); } },
+  { id: 'song-week-low', g: 'song', name: 'Song, low-tide day', say: 'The quiet middle of the game week: only the first three notes of the tune, on every other round, and softer.', type: 'loop', music: true, go: function () { return songOn({ week: 'lowtide' }); } },
+  { id: 'song-week-light', g: 'song', name: 'Song, lighthouse day', say: 'The end of the game week: the tune comes back changed, with its notes swapped around and lifted a little.', type: 'loop', music: true, go: function () { return songOn({ week: 'lighthouse' }); } },
+  { id: 'song-night', g: 'song', name: 'Song at night with the lighthouse note', say: 'At night the tune stops and only the pad is left. Every 12 seconds the lighthouse lamp sounds one long soft note.', type: 'loop', music: true, go: function () {
+    var r = songOn({ night: true }); S.lighthouse(); loopTimers.push(setInterval(function () { S.lighthouse(); }, 12000)); return r; } },
+  { id: 'song-storm', g: 'song', name: 'Song in a storm', say: 'The song goes darker (the tune drops and the pad swells) and the robot notes fade. Move the slider to change how stormy.', type: 'loop', music: true, param: { type: 'range', label: 'How stormy', min: 0, max: 1, step: 0.05, def: 0.8 }, go: function (v) { return songOn({ storm: v, robots: [['hauler', 1]] }); }, upd: function (v) { S.setStorm(v); } },
+  { id: 'song-clears', g: 'song', name: 'Storm passes: the small brightening', say: 'A storm for 6 seconds, then it clears. Three small bright notes answer as the song goes back to normal.', type: 'loop', music: true, go: function () {
+    var r = songOn({ storm: 0.9 }); loopTimers.push(setTimeout(function () { S.setStorm(0.1); }, 6000)); return r; } },
+  { id: 'song-island-bright', g: 'song', name: 'Island sound: bright', say: 'One of five island flavours. This one is the major-sounding, open one. Each island picks its flavour from its name.', type: 'loop', music: true, go: function () { return songOn({ seed: SEEDS.bright }); } },
+  { id: 'song-island-open', g: 'song', name: 'Island sound: open', say: 'Island flavour two: a scale with a wide, airy feel.', type: 'loop', music: true, go: function () { return songOn({ seed: SEEDS.open }); } },
+  { id: 'song-island-tender', g: 'song', name: 'Island sound: tender', say: 'Island flavour three: a minor-leaning, gentle scale.', type: 'loop', music: true, go: function () { return songOn({ seed: SEEDS.tender }); } },
+  { id: 'song-island-dusk', g: 'song', name: 'Island sound: dusk', say: 'Island flavour four: a softly sad scale.', type: 'loop', music: true, go: function () { return songOn({ seed: SEEDS.dusk }); } },
+  { id: 'song-island-deep', g: 'song', name: 'Island sound: deep', say: 'Island flavour five: the darkest scale of the five.', type: 'loop', music: true, go: function () { return songOn({ seed: SEEDS.deep }); } },
+  { id: 'song-note-winch', g: 'song', name: 'Song note: winch', say: 'The two-note answer the song plays when something is lifted. Plays over the quiet pad.', type: 'shot', dur: 4, music: true, tail: 4, go: function () { var r = songOn({ week: 'none' }); return S.cue('winch') && r.ok; } },
+  { id: 'song-note-key', g: 'song', name: 'Song note: brass key', say: 'Three rising bell notes, played when the brass key is turned.', type: 'shot', dur: 4, music: true, tail: 4, go: function () { var r = songOn({ week: 'none' }); return S.cue('key') && r.ok; } },
+  { id: 'song-note-gull', g: 'song', name: 'Song note: gull', say: 'A high short note that bends up a little, the song\'s own gull.', type: 'shot', dur: 3, music: true, tail: 3, go: function () { var r = songOn({ week: 'none' }); return S.cue('gull') && r.ok; } },
+  { id: 'song-note-thunder', g: 'song', name: 'Song note: thunder', say: 'One very low soft note that swells for 5 seconds. Low: small speakers may not carry it.', type: 'shot', dur: 6, music: true, tail: 6, go: function () { var r = songOn({ week: 'none' }); return S.cue('thunder') && r.ok; } },
+  { id: 'song-note-delivery', g: 'song', name: 'Song note: delivery', say: 'Two low notes, played when the supply ship arrives.', type: 'shot', dur: 5, music: true, tail: 5, go: function () { var r = songOn({ week: 'none' }); return S.cue('delivery') && r.ok; } },
+  { id: 'song-chord-pad', g: 'song', name: 'The plain chord pad (older music)', say: 'A slow four-note chord from soft tones that changes every 12 seconds. It plays only when the song is not running. Listen for several chords.', type: 'loop', music: true, tail: 14, go: function () { S.stop(); musicOn = true; applyVols(true); return true; } },
+
+  /* ---- Sea and weather ---- */
+  { id: 'sea-bay', g: 'sea', name: 'Sea in the calm bay', say: 'A slow, low breathing swell with a light wash on the shore. Takes a few seconds to fade in.', type: 'loop', go: function () { beds(G ? G.seaBay(seaRaw('calm', 1), 0) : 0.14, 0, 0, 0); } },
+  { id: 'sea-swell', g: 'sea', name: 'Sea with a swell', say: 'The open sea in a long swell: deeper and louder than the bay.', type: 'loop', go: function () { beds(G ? G.seaBay(seaRaw('swell', 1), 1) : 0.45, 0, 0, 0); } },
+  { id: 'sea-gale', g: 'sea', name: 'Sea in a gale', say: 'The sea at 70% energy: a big low roar with the filter opened up.', type: 'loop', go: function () { beds(G ? G.seaBay(seaRaw('gale', 1), 1) : 0.7, 0, 0, 0); } },
+  { id: 'sea-wash', g: 'sea', name: 'Sea at full wash', say: 'The strongest sea the game can ask for (energy 100%).', type: 'loop', go: function () { beds(1, 0, 0, 0); } },
+  { id: 'sea-wind', g: 'sea', name: 'Wind', say: 'Filtered noise that gets higher, thinner and whistlier as the wind rises. Move the slider while it plays.', type: 'loop', param: { type: 'range', label: 'Wind strength', min: 0, max: 1, step: 0.05, def: 0.5 }, go: function (v) { beds(0, v, 0, 0); }, upd: function (v) { A.setWind(v); } },
+  { id: 'sea-rain', g: 'sea', name: 'Rain', say: 'A steady bright hiss of noise. It is built to rise quickly in the upper half of the slider.', type: 'loop', param: { type: 'range', label: 'Rain strength', min: 0, max: 1, step: 0.05, def: 0.6 }, go: function (v) { beds(0, 0, v, 0); }, upd: function (v) { A.setRain(v); } },
+  { id: 'sea-squall', g: 'sea', name: 'Sea, wind and rain together', say: 'A squall: all three beds at medium strength at once.', type: 'loop', go: function () { beds(0.5, 0.6, 0.5, 0); } },
+
+  /* ---- Boat ---- */
+  { id: 'boat-horn', g: 'boat', name: 'Delivery horn', say: 'The supply ship\'s horn: two low, buzzy notes (98 Hz then 147 Hz), the second a fifth higher.', type: 'shot', dur: 1.6, go: function () { return shot('horn'); } },
+  { id: 'boat-creak', g: 'boat', name: 'Boat creak', say: 'A slow wooden groan, like a hull leaning on a jetty.', type: 'shot', dur: 1.2, go: function () { return shot('boatCreak'); } },
+  { id: 'boat-wake', g: 'boat', name: 'Boat wake', say: 'A soft wash of water that swells and fades over about two seconds, as the rowing boat moves.', type: 'shot', dur: 2, go: function () { return shot('wake'); } },
+  { id: 'boat-ship', g: 'boat', name: 'Delivery, start to finish', say: 'The Gift\'s own sound code run with a pretend ship: horn and song note as it arrives, then the creak as the little boat comes alongside. About 26 seconds.', type: 'scene', scene: 'ship', music: true, tail: 6 },
+  { id: 'boat-row', g: 'boat', name: 'Rowing the boat', say: 'The Gift\'s own sound code run with a pretend rowing trip: a creak as you board, then a wake every 3 seconds. About 28 seconds.', type: 'scene', scene: 'rowing', music: true, tail: 6 },
+
+  /* ---- Robots and building ---- */
+  { id: 'rob-hauler', g: 'robots', name: 'Hauler robot', say: 'A low groan, a click, a scrape on pebbles and a heavy settle, over and over. Pick how the robot feels.', type: 'loop', param: { type: 'choice', label: 'Robot state', opts: [['work', 'Working'], ['tired', 'Tired'], ['wet', 'Wet'], ['new', 'New']], def: 'work' },
+    go: function (v) { robotLoop('hauler', v, v === 'tired' ? 0.3 : 1); }, upd: function (v) { robotLoop('hauler', v, v === 'tired' ? 0.3 : 1); } },
+  { id: 'rob-sorter', g: 'robots', name: 'Sorter robot', say: 'A quick soft rattle, a tick and a small thunk, about twice a second.', type: 'loop', go: function () { robotLoop('sorter', 'work', 1); } },
+  { id: 'rob-stacker', g: 'robots', name: 'Stacker robot', say: 'Almost silent: a low shifting of a load, one slow push at a time.', type: 'loop', go: function () { robotLoop('stacker', 'work', 1); } },
+  { id: 'rob-three', g: 'robots', name: 'Three robots together', say: 'A hauler, a sorter and a stacker all working, each on its own beat.', type: 'loop', go: function () { A.robotWork('sc0', 'hauler', 'work', 1, 0); A.robotWork('sc1', 'sorter', 'work', 1, 0); A.robotWork('sc2', 'stacker', 'work', 1, 0); } },
+  { id: 'rob-scrape', g: 'robots', name: 'Robot feet scraping', say: 'The sound of a robot walking over different ground. Pick the ground.', type: 'shot', dur: 1, param: { type: 'choice', label: 'Ground', opts: [['pebble', 'Pebble'], ['sand', 'Sand'], ['grass', 'Grass'], ['plank', 'Plank'], ['stone', 'Stone']], def: 'pebble' }, go: function (v) { return shot('scrape', { ground: v }); } },
+  { id: 'rob-crate', g: 'robots', name: 'Crate thud', say: 'A short low thump with a puff of brown noise: a crate set down.', type: 'shot', dur: 0.5, go: function () { return shot('crateThud'); } },
+  { id: 'rob-plank', g: 'robots', name: 'Plank fits', say: 'Two quick wooden knocks, the second a little higher.', type: 'shot', dur: 0.4, go: function () { return shot('plankFit'); } },
+  { id: 'rob-winch', g: 'robots', name: 'Winch', say: 'Two soft notes with a ratchet click in each, as something is lifted into place.', type: 'shot', dur: 1.1, go: function () { return shot('winch'); } },
+  { id: 'rob-hold', g: 'robots', name: 'Hold and build', say: 'A soft rising scrape that plays while a finger is held down on a job. The game plays it one second at a time.', type: 'shot', dur: 2, param: { type: 'range', label: 'Seconds', min: 1, max: 4, step: 0.5, def: 1.5 }, go: function (v) { this.dur = v + 0.2; return shot('holdLoop', { duration: v }); } },
+  { id: 'rob-day', g: 'robots', name: 'A busy minute, start to finish', say: 'The Gift\'s own sound code run with pretend game state: three robots working, crates arriving, planks fitting, the winch, a held build and the key. A minute long.', type: 'scene', scene: 'work', music: true, tail: 7 },
+
+  /* ---- Storm ---- */
+  { id: 'storm-thunder', g: 'storm', name: 'Thunder', say: 'A low rumble that starts with a boom and trails off for two to four seconds.', type: 'shot', dur: 5, param: { type: 'range', label: 'How big', min: 0, max: 1, step: 0.05, def: 0.6 }, go: function (v) { this.dur = 2.8 + 2 * v; return shot('thunder', { level: v }); } },
+  { id: 'storm-roar', g: 'storm', name: 'Storm roar', say: 'A wide, low rush of wind and sea that swells over about 8 seconds.', type: 'shot', dur: 8.2, param: { type: 'range', label: 'How big', min: 0, max: 1, step: 0.05, def: 0.6 }, go: function (v) { return shot('stormRoar', { level: v, duration: 8 }); } },
+  { id: 'storm-hum', g: 'storm', name: 'Rock hum before the storm', say: 'A low, steady hum from the rocks (two tones just apart). In the game it rises in pitch as the storm gets close.', type: 'shot', dur: 3.7, param: { type: 'range', label: 'How close', min: 0, max: 1, step: 0.05, def: 0.3 }, go: function (v) { return shot('rockHum', { pitch: v, duration: 3.5 }); } },
+  { id: 'storm-weather', g: 'storm', name: 'Storm weather only', say: 'Sea, wind and rain at the strengths the game uses at full storm, with no thunder or roar.', type: 'loop', go: function () { beds(G ? G.seaBay(seaRaw('thunder', 1), 1) : 0.8, 0.9, 0.7, 0); } },
+  { id: 'storm-all', g: 'storm', name: 'A whole storm, start to finish', say: 'The Gift\'s own sound code run with a pretend storm: hum rises, the weather builds, roar and thunder, then it passes and the song brightens. About 72 seconds.', type: 'scene', scene: 'storm', music: true, tail: 9 },
+
+  /* ---- Interface ---- */
+  { id: 'ui-tick', g: 'ui', name: 'Button tick', say: 'A tiny, quiet tick for each button press in the game.', type: 'shot', dur: 0.2, go: function () { return shot('uiTick'); } },
+  { id: 'ui-tick-fast', g: 'ui', name: 'Five ticks fast', say: 'Five ticks in under a second, to hear if quick tapping gets harsh. The game allows at most 8 a second.', type: 'shot', dur: 1.2, go: function () { var ok = false; for (var i = 0; i < 5; i++) loopTimers.push(setTimeout(function () { A.playEvent('uiTick'); }, i * 160)); ok = true; return ok; } },
+  { id: 'ui-key', g: 'ui', name: 'Brass key', say: 'A bright brass ring from four bell tones that fade over two seconds, when the key is taken or turned.', type: 'shot', dur: 2.2, go: function () { return shot('key'); } },
+  { id: 'ui-lamp', g: 'ui', name: 'Lamp note', say: 'The long soft lighthouse note on its own. The same sound as in the song group, over the quiet pad.', type: 'shot', dur: 7, music: true, tail: 7, go: function () { var r = songOn({ week: 'none', night: true }); return S.lighthouse() && r.ok; } }
+];
+var BYID = {}; CUES.forEach(function (c) { BYID[c.id] = c; });
+var NOT = [
+  'When the Gift fires each sound (the crate thud when stock rises, the plank when a stage finishes, and so on). The three "start to finish" cues use the real sound code with pretend game state, so they show the sounds and their timing, not the real game.',
+  'A robot that is idle or broken: the sound plan mentions them, but the Gift never asks for them, and the code has no separate "broken" sound.',
+  'The opening film sound (opening_sound.js): a different file, not part of this check.',
+  'Anything about the real iPad speakers is up to you: this page cannot tell how loud or clear a sound is.'
+];
+
+/* ---------- UI ---------- */
+var cards = {};
+function setPlaying(c, on) {
+  var el = cards[c.id]; if (!el) return;
+  if (on) playing[c.id] = true; else delete playing[c.id];
+  el.root.classList.toggle('playing', !!on); el.pill.textContent = on ? 'Playing' : 'Ready'; el.pill.className = 'pill' + (on ? ' playing' : '');
+  el.stop.setAttribute('aria-pressed', on ? 'true' : 'false');
+}
+function endCue(c) { clearTimeout(shotTimers[c.id]); setPlaying(c, false); }
+function paramVal(c) { var p = c.param; if (!p) return undefined; var el = cards[c.id].pv; return p.type === 'range' ? +el.value : el.getAttribute('data-v'); }
+function note(c, msg) { cards[c.id].info.textContent = msg || ''; }
+function playCue(c) {
+  ensure(function () {
+    uncut();
+    var others = Object.keys(playing);
+    if (!keep) { quiet(); others.forEach(function (id) { if (id !== c.id) endCue(BYID[id]); }); } else if (playing[c.id]) { quiet(); }
+    if (c.music) { musicOn = true; applyVols(true); } else if (!keep) { musicOn = false; applyVols(false); }
+    var ok = true, r;
+    try {
+      if (c.type === 'scene') { if (!G || !G.create) { ok = false; note(c, 'The Gift sound file did not load.'); } else { var sd = SCENES[c.scene]; sd.cue = c; ok = runScene(sd); } }
+      else { r = c.go.call(c, paramVal(c)); ok = r !== false; if (r && typeof r === 'object' && r.info) note(c, r.info); }
+    } catch (e) { ok = false; note(c, 'Error: ' + e.message); }
+    if (S && c.music && c.type !== 'scene') { var st = S.stats(); if (st && st.mood && S.isRunning && S.isRunning()) note(c, 'Island sound: ' + st.mood + ', ' + st.bpm + ' beats a minute.'); }
+    if (!ok) { var el = cards[c.id]; el.pill.textContent = 'Did not play'; el.pill.className = 'pill noplay'; if (!el.info.textContent) note(c, 'The sound code refused it (not running, or its own limit on voices at once). Tap Play again.'); return; }
+    setPlaying(c, true); lastInfo[c.id] = Date.now();
+    if (c.type === 'shot') { clearTimeout(shotTimers[c.id]); shotTimers[c.id] = setTimeout(function () { setPlaying(c, false); }, (c.dur || 1) * 1000); }
+    refreshStatus();
+  });
+}
+function stopCue(c) {
+  var was = !!playing[c.id], left = c.type === 'shot' ? Math.max(0.3, (c.dur || 1) - (Date.now() - (lastInfo[c.id] || 0)) / 1000) : (c.tail || 0);
+  quiet();
+  Object.keys(playing).forEach(function (id) { var o = BYID[id]; if (o.type !== 'shot' || id === c.id) endCue(o); });
+  if (was && left > 0.3) cut(Math.min(left, 14));
+  refreshStatus();
+}
+function stopAll() {
+  var tail = 0.6; Object.keys(playing).forEach(function (id) { var c = BYID[id]; tail = Math.max(tail, c.type === 'shot' ? c.dur || 1 : (c.tail || 1)); endCue(c); });
+  quiet(); cut(Math.min(tail, 10));
+}
+function buildCard(c) {
+  var el = {}, n = noteOf(c.id);
+  el.pill = h('span', { class: 'pill', text: 'Ready' });
+  el.info = h('div', { class: 'info' });
+  el.play = h('button', { class: 'btn go', type: 'button', text: 'Play', 'data-act': 'play' }); el.stop = h('button', { class: 'btn stop', type: 'button', text: 'Stop', 'data-act': 'stop', 'aria-pressed': 'false' });
+  var kids = [h('h3', null, [h('span', { text: c.name }), el.pill]), h('div', { class: 'say', text: c.say })];
+  if (c.type === 'scene') kids.push(h('div', { class: 'info', text: 'Uses the Gift\'s sound code with pretend game state. Stops by itself.' }));
+  if (c.param) {
+    var p = c.param, box = h('div', { class: 'param' }); box.appendChild(h('div', { class: 'lab', text: p.label }));
+    if (p.type === 'range') {
+      el.pv = h('input', { type: 'range', min: p.min, max: p.max, step: p.step, value: p.def, 'aria-label': c.name + ' ' + p.label }); box.appendChild(el.pv);
+      el.pv.addEventListener('input', function () { if (playing[c.id] && c.upd) c.upd(+el.pv.value); });
+    } else {
+      el.pv = h('div', { class: 'seg', 'data-v': p.def }); p.opts.forEach(function (o) {
+        var b = h('button', { class: 'btn', type: 'button', text: o[1], 'aria-pressed': o[0] === p.def ? 'true' : 'false', 'data-opt': o[0] });
+        b.addEventListener('click', function () { el.pv.setAttribute('data-v', o[0]); [].forEach.call(el.pv.children, function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); if (playing[c.id] && c.upd) c.upd(o[0]); else if (c.type === 'shot') playCue(c); });
+        el.pv.appendChild(b);
+      }); box.appendChild(el.pv);
+    }
+    kids.push(box);
+  }
+  kids.push(h('div', { class: 'pp' }, [el.play, el.stop]), el.info);
+  var tags = h('div', { class: 'tags' }); el.tags = {};
+  [['good', 'Good'], ['weird', 'Weird'], ['loud', 'Too loud']].forEach(function (t) {
+    var b = h('button', { class: 'btn', type: 'button', text: t[1], 'data-tag': t[0], 'aria-pressed': n.t.indexOf(t[0]) >= 0 ? 'true' : 'false' });
+    b.addEventListener('click', function () { var m = noteOf(c.id), i = m.t.indexOf(t[0]); if (i >= 0) m.t.splice(i, 1); else m.t.push(t[0]); b.setAttribute('aria-pressed', i >= 0 ? 'false' : 'true'); save(); });
+    el.tags[t[0]] = b; tags.appendChild(b);
+  });
+  el.note = h('input', { class: 'note', type: 'text', placeholder: 'One line note (optional)', value: n.n || '', maxlength: 200, 'aria-label': 'Note for ' + c.name });
+  el.note.addEventListener('input', function () { noteOf(c.id).n = el.note.value; save(); });
+  kids.push(tags, el.note);
+  el.root = h('div', { class: 'cue', id: 'cue-' + c.id }, kids);
+  el.play.addEventListener('click', function () { playCue(c); }); el.stop.addEventListener('click', function () { stopCue(c); });
+  cards[c.id] = el; return el.root;
+}
+function buildPage() {
+  var nav = $('nav'), gr = $('groups');
+  GROUPS.forEach(function (g, gi) {
+    var list = CUES.filter(function (c) { return c.g === g.id; });
+    var box = h('div', { class: 'cues' }); list.forEach(function (c) { box.appendChild(buildCard(c)); });
+    var d = h('details', { class: 'grp', id: 'grp-' + g.id }, [h('summary', null, [h('h2', { text: g.name + ' (' + list.length + ')' })]), box]); if (gi === 0) d.open = true;
+    gr.appendChild(d);
+    var a = h('a', { href: '#grp-' + g.id, text: g.name }); a.addEventListener('click', function () { d.open = true; }); nav.appendChild(a);
+  });
+  var hl = $('hearlist'); CUES.forEach(function (c) { hl.appendChild(h('li', null, [h('b', { text: c.name }), h('span', { class: 'mut', text: ' (' + c.id + '): ' }), h('span', { text: c.say })])); });
+  var nl = $('notlist'); NOT.forEach(function (t) { nl.appendChild(h('li', { text: t })); });
+  var an = h('a', { href: '#hear', text: 'What am I hearing?' }); an.addEventListener('click', function () { $('hear').open = true; }); nav.appendChild(an);
+}
+var TAGNAME = { good: 'Good', weird: 'Weird', loud: 'Too loud' };
+function buildNotes() {
+  var lines = ['SOUND CHECK NOTES', 'Date: ' + new Date().toISOString().slice(0, 10), 'Volume ' + $('master').value + '%, music level ' + $('music').value + '%, island name ' + saved.seed, 'Format: cue id | tags | note', '---'], n = 0;
+  CUES.forEach(function (c) {
+    var m = saved.notes[c.id]; if (!m || (!m.t.length && !(m.n || '').trim())) return; n++;
+    var tg = ['good', 'weird', 'loud'].filter(function (t) { return m.t.indexOf(t) >= 0; }).map(function (t) { return TAGNAME[t]; }).join(', ');
+    lines.push(c.id + ' | ' + (tg || '-') + ' | ' + (m.n || '').replace(/[\r\n|]+/g, ' ').trim());
+  });
+  if (!n) lines.push('(no tags or notes yet)');
+  lines.push('---', n + ' of ' + CUES.length + ' sounds marked.');
+  return lines.join('\n');
+}
+function copyNotes() {
+  var t = buildNotes(), ta = $('out'), msg = $('copymsg'); ta.hidden = false; ta.value = t;
+  function fallback() { ta.focus(); ta.select(); try { ta.setSelectionRange(0, t.length); } catch (e) { /* none */ } var ok = false; try { ok = document.execCommand('copy'); } catch (e) { /* none */ } msg.textContent = ok ? 'Copied. Paste it into a message.' : 'Could not copy by itself. The text is selected below: press and hold it, choose Copy, then paste it into a message.'; }
+  try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { msg.textContent = 'Copied. Paste it into a message. (The text is also shown below.)'; }, fallback); else fallback(); } catch (e) { fallback(); }
+}
+var clearArmed = 0;
+function clearNotes() {
+  var b = $('clear');
+  if (!clearArmed) { clearArmed = setTimeout(function () { clearArmed = 0; b.textContent = 'Clear all my notes'; }, 4000); b.textContent = 'Tap again to really clear'; return; }
+  clearTimeout(clearArmed); clearArmed = 0; b.textContent = 'Clear all my notes'; saved.notes = {}; save();
+  CUES.forEach(function (c) { var el = cards[c.id]; el.note.value = ''; Object.keys(el.tags).forEach(function (k) { el.tags[k].setAttribute('aria-pressed', 'false'); }); });
+  $('copymsg').textContent = 'Notes cleared.'; $('out').hidden = true;
+}
+function setTheme(t) {
+  saved.theme = t; var r = document.documentElement; if (t === 'auto') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', t);
+  $('theme').textContent = 'Look: ' + t; save();
+}
+
+/* ---------- start ---------- */
+if (!A) { var m = $('missing'); m.hidden = false; m.textContent = 'audio.js did not load. This page must be served next to audio.js, audio_song.js and gift_sound.js (one folder up). Nothing can be played.'; }
+else if (!S) { var m2 = $('missing'); m2.hidden = false; m2.textContent = 'audio_song.js did not load, so the song cues cannot play.'; }
+buildPage(); setTheme(saved.theme);
+$('master').value = saved.master; $('music').value = saved.music; $('masterv').textContent = saved.master + '%'; $('musicv').textContent = saved.music + '%';
+$('start').addEventListener('click', function () { startSound(); });
+$('stopall').addEventListener('click', stopAll);
+$('master').addEventListener('input', function () { saved.master = +this.value; $('masterv').textContent = this.value + '%'; save(); if (A) A.setMasterVolume(this.value / 100); });
+$('music').addEventListener('input', function () { saved.music = +this.value; $('musicv').textContent = this.value + '%'; save(); if (A && musicOn) A.setMusicVolume(this.value / 100); });
+$('keep').addEventListener('click', function () { keep = !keep; this.setAttribute('aria-pressed', keep ? 'true' : 'false'); this.textContent = 'Keep other sounds on: ' + (keep ? 'yes' : 'no'); });
+$('copy').addEventListener('click', copyNotes); $('clear').addEventListener('click', clearNotes);
+$('theme').addEventListener('click', function () { setTheme({ auto: 'light', light: 'dark', dark: 'auto' }[saved.theme] || 'auto'); });
+if (A) { try { A.ambient(false); A.setMasterVolume(saved.master / 100); } catch (e) { /* none */ } }
+setInterval(refreshStatus, 1000); refreshStatus();
+window.__sc = { cues: CUES, groups: GROUPS, notes: buildNotes, playing: function () { return Object.keys(playing); } };
+})();
+</script>
+</body>
+</html>
