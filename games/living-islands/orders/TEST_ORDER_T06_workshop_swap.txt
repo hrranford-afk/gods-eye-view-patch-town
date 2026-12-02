@@ -1,0 +1,1874 @@
+PATCHTOWN TEST ORDER T-06: THE WORKSHOP TOOL SWAP (CHANGE ONE TOOL ON ONE ROBOT, SAFELY)
+(Rules instead of recipes, three parts that build on each other, tests that are checked against an oracle, a seeded random run and hundreds of broken versions. No page: pure logic. Gate G2 groundwork.)
+
+=====================================================================
+THE ORDER  (workers may be given everything in this section)
+=====================================================================
+Build "the swap ledger": the books behind one workshop rack. A robot is a
+frame (small S or mule M) with named mounts. A tool is a PART: it has a
+unique id, a class, a mass, a condition, and it is in exactly ONE place at
+every moment: in a crate, in a rack slot, on a robot's mount, or in transit.
+Parts are added once and are never deleted: they only move. A tool swap is a
+job with phases, in this order: reserve (a robot, a rack slot, the old tool
+and the new tool; a reservation is NOT possession, nothing moves), park (the
+robot is stationary, on the workshop ground, unloaded and powered off), support
+(the rack takes the weight of the old tool BEFORE the latch unlocks), unlock,
+withdraw the old tool (it goes onto the reserved rack slot: the old tool is
+KEPT, never deleted), seat the new tool, lock (latch confirmed), test (an
+unloaded power-on test) and release. The new tool must already exist in the rack
+or in a crate that has been delivered. A tool that does not fit the mount is
+refused with a plain reason (wrong mount class, a W1 tool into a W2 wrist only
+with the reducer installed, wrong frame class, too heavy for the frame). Nothing
+is swapped while the robot moves, carries a load or is powered. Every physical
+fact (parked, unloaded, power off, rack supports the tool, latch unlocked,
+latch confirmed, test passed) arrives as an explicit witness; a missing,
+unknown or non-true fact is refused and nothing is ever inferred from a timer.
+Two jobs may never claim the same tool, slot or robot. An interrupted job can
+be aborted from any phase and ends in a stable state: the old tool back on its
+robot and the new tool back where it came from, with no tool lost or doubled.
+The robot keeps its serial and its wear history across every swap. Every change
+is written in a numbered log, every refusal changes nothing, and the whole
+ledger can be saved and restored at every phase boundary.
+
+Three parts. Part 1 stands alone. Part 2 USES part 1. Part 3 USES parts 1 and 2.
+
+Files, all in one folder:
+  mounts.js   (part 1)      rack.js (part 2)      swap.js (part 3)
+  tests/test_mounts.js, tests/test_rack.js, tests/test_swap.js
+  (the three tests are LOCKED: the town must not write or change them)
+
+SHARED RULES FOR PARTS 1 TO 3
+- Plain JavaScript, no libraries, no files, no network, no timers.
+- Do not use the built-in random number function. Nothing may depend on the
+  clock. Nothing happens by itself: there is no tick, update, step or timer
+  function anywhere. Every physical fact arrives as an explicit witness
+  argument; a missing, unknown or non-true fact is refused.
+- Each part must work in BOTH node and a browser page. Wrap the file in one
+  function that runs at once, build an api object, and finish by exporting it:
+  when a node-style module object exists, set module.exports to the api;
+  otherwise make sure window.Workshop exists and set window.Workshop.<name> to
+  the api, with <name> = mounts (part 1), rack (part 2), swap (part 3).
+- Part 2 loads part 1 and may load nothing else: in node with require of
+  './mounts.js', in a browser from window.Workshop.mounts. Part 3 loads parts 1
+  and 2 and may load nothing else: require of './mounts.js' and './rack.js', or
+  window.Workshop.mounts and window.Workshop.rack.
+- A test may load only part files (../name.js). The test for part 1 loads only
+  mounts.js, the test for part 2 loads mounts.js and rack.js, the test for part
+  3 loads mounts.js, rack.js and swap.js.
+- Every refusal and every bad argument must throw a PLAIN Error: new
+  Error('<a plain reason in words>'). Never let a TypeError or any other
+  error type escape (for example from reading a field of null), and never
+  throw a bare string. A message is at least a short sentence, never empty.
+  (Exception: fits in part 1 returns an object with a plain reason when a
+  tool "does not fit"; it throws only for arguments of the wrong type.)
+- Nothing a part is given may be changed (the tests pass frozen data), and
+  nothing a part returns may share data with what it holds: a caller who
+  changes a returned list or object must not change the next answer, and a
+  caller who changes an argument after the call must not change the ledger.
+- Whole numbers only: a "whole number" is a JavaScript number with no
+  fraction (text such as '3', true, null, NaN and Infinity are not numbers).
+- A "plain name" is a text of letters, digits, _ and - only (at least one).
+- A call that is refused CHANGES NOTHING and writes nothing in any log (build
+  the new state aside, validate everything, then replace the old state).
+- The refusal reasons must be plain and useful. Where this order says a reason
+  "mentions" a word, the lower-case reason must contain that word.
+
+---------------------------------------------------------------------
+PART 1: mounts.js  (mount and tool vocabulary, and the fit question; pure)
+---------------------------------------------------------------------
+Exports { fits, wristPayload, massOf, mountOf, mountsOf, grossBudget,
+MOUNT_CLASSES, TOOL_MOUNTS, TOOL_CLASSES, FRAME_IDS, REDUCER, REDUCER_MASS }.
+- MOUNT_CLASSES is exactly ['W1','W2','F1','F2','D1','D2','H1','B1','B2'] in
+  that order. TOOL_MOUNTS is the first seven of them (B1 and B2 are drive bays,
+  not tool mounts). FRAME_IDS is ['S','M']. REDUCER is the class name 'reducer'
+  and REDUCER_MASS is 1. The exported lists are the lists themselves; the
+  functions below return fresh lists.
+- THE TOOLS: 22 tool classes, listed here in this order (TOOL_CLASSES is
+  exactly this list of names, in this order, without the reducer), each with
+  its mount class and its mass (abstract game load units):
+    jaw W1 1, grapple W1 1, suction W1 1, magnet W1 1, hook W1 1, planter W1 1,
+    watering W1 1, inspect W1 1; blade F1 2, scoop F1 2, tamper F1 2;
+    heavy_blade F2 3, heavy_scoop F2 3, heavy_tamper F2 3;
+    fork D2 2, gantry D2 3, winch D2 2; basket D1 1, tank D1 1, cradle D1 1,
+    saddle D1 1; trailer H1 0.
+  The reducer is a 23rd class of its own: mount class W2, mass REDUCER_MASS.
+- THE FRAMES: S has the mounts W1, F1, D1, H1 (in that order), a gross load
+  budget of 4 and a wrist payload of 3. M has the mounts W2, F2, D2, H1 (in
+  that order), a gross load budget of 9 and a wrist payload of 7.
+- massOf(cls) and mountOf(cls) return the number or the mount class of any of
+  the 23 classes and throw a plain Error for anything else (an unknown name,
+  null, a number, an object, and also names such as 'constructor' that an
+  object happens to inherit). mountsOf(frame) returns a fresh copy of the
+  frame's mount list and grossBudget(frame) its budget; both throw for an
+  unknown frame (including null and non-texts).
+- fits(frame, mount, tool, installed) answers: may this class sit on this
+  mount of this frame, given the classes already installed on the frame? The
+  installed list does NOT include whatever the new part would replace. It
+  returns EXACTLY { ok, reason } with reason '' when ok. It throws a plain
+  Error if frame, mount or tool is not a text, if installed is not a list, or
+  if installed holds anything that is not one of the 23 classes. Otherwise it
+  never throws. The checks run in this order and the first problem wins, with
+  exactly these reasons (X, Y, ... are the actual names, N and B numbers):
+    1  frame not S or M:           'unknown frame class X'
+    2  mount not in MOUNT_CLASSES: 'unknown mount class X'
+    3  tool not one of the 23:     'unknown tool class X'
+    4  mount is B1 or B2:          'mount X is a drive bay, not a tool mount'
+    5  the frame lacks the mount:  'wrong frame class: frame F has no X mount'
+    6  tool is the reducer and a reducer is already installed:
+                                    'a reducer is already installed'
+    7  the tool's own mount class is not the mount: it is allowed ONLY when the
+       mount is W2 and the tool is a W1 tool AND the installed list holds a
+       reducer; otherwise
+         W1 tool into W2 with no reducer installed:
+                                    'W1 tool T into W2 needs the reducer installed'
+         any other difference:      'mount class mismatch: T fits Y, not X'
+       (Y is the tool's own mount class, X the mount asked for.)
+    8  load: the mass of the new tool plus the mass of every class in the
+       installed list (the reducer counts as a part of mass 1) may reach the
+       frame's gross budget but not pass it; if it does:
+                                    'tool too heavy for the frame: N of B load units'
+       (N the total, B the budget).
+- wristPayload(frame, mount, tool) is the payload a wrist may lift: null if the
+  mount is not W1 or W2. Otherwise the frame's wrist payload, EXCEPT that a tool
+  whose own mount class is W1 on the W2 wrist never gets more than the small
+  frame's wrist payload (3): the reducer never increases the wrist payload.
+  It throws for an unknown frame or class.
+
+---------------------------------------------------------------------
+PART 2: rack.js  (tool inventory and rack-slot ledger; uses part 1)
+---------------------------------------------------------------------
+Exports { createRack, restoreRack, audit, counts, MAX_SLOTS, CONDITIONS,
+CLASSES }. MAX_SLOTS is 12. CONDITIONS is ['good','worn','broken']. CLASSES is
+the 22 tool classes followed by 'reducer'. Every call below that takes an
+argument object needs a plain `cause` in it (a text that is not blank); a
+missing, blank or non-text cause is refused. A call that is not given an
+object is refused with a plain Error.
+
+PLACES. A place is an object with EXACTLY these keys (extra or missing keys,
+other kinds, non-objects: refused):
+    { kind:'crate', crate }      { kind:'rack', slot }      { kind:'transit' }
+    { kind:'robot', robot, mount, role }   role is 'tool' or 'adapter'; mount is
+                                  one of the seven TOOL_MOUNTS.
+A robot place must name a robot that exists and a mount its frame has; the
+role 'adapter' exists only on the W2 mount (and only the reducer goes there).
+A crate, rack slot or robot named in a place must exist.
+
+createRack({ slots, cause }) makes a ledger. slots is a list (it may be empty)
+of at most MAX_SLOTS different plain names, kept as a copy, in the order given.
+The log gets entry #1: type 'create'.
+
+THE LEDGER KEEPS: the slots, the crates { id, delivered }, the robots { id,
+frame, serial, wear }, the parts { id, class, mass, condition, place } and
+the claims (below), and the log. Every call that succeeds adds exactly ONE log
+entry { n, type, cause, ... } numbered 1, 2, 3 with no gaps.
+
+CALLS (each takes one argument object with `cause`):
+  addCrate({id, delivered})   id a new plain name, delivered true or false
+                              (exactly those). Log type 'crate'.
+  deliverCrate({crate, witness})  the crate must exist and not be delivered
+                              yet; witness { crateAtWorkshop: true }. Log
+                              type 'deliver'. Sets delivered to true.
+  addRobot({id, frame, serial})   a new plain id, frame 'S' or 'M', a plain
+                              serial that no other robot has. wear starts 0.
+                              Log type 'robot'.
+  wearRobot({robot, points})  points a whole number of at least 1; wear goes up
+                              by points. Log type 'wear'. Returns { ok:true,
+                              robot, wear }.
+  addPart({id, class, condition, at})   id a new plain name, class one of
+                              CLASSES, condition one of CONDITIONS, at a place
+                              that is free (see below). mass is the mass of the
+                              class. This is the ONLY way a part comes into
+                              being. Log type 'add' (with part, class, at).
+  setCondition({part, condition})   a different condition from the present one.
+                              Log type 'condition'.
+  remove({part})              a part that is in a delivered crate or in a rack
+                              slot goes to transit ({kind:'transit'}); nothing
+                              is deleted. Refused for a part on a robot (reason
+                              mentions 'swap job'), a part already in transit
+                              (mentions 'transit'), a part in a crate that has
+                              not been delivered (mentions 'delivered') and a
+                              claimed part (mentions 'claimed'). Log type
+                              'remove'. Returns { ok:true, part, from }.
+  place({part, to, by})       moves one part to a place. `by` is optional (see
+                              THE JOB RULE). Log type 'place' with part, from,
+                              to and by (null when no job). Returns { ok:true,
+                              part, from, to }.
+  placeAll({moves, by})       moves: a list of at least one { part, to } (exactly
+                              those two keys), by REQUIRED. All the moves are
+                              done one after the other under the job rule, or
+                              none of them. ONE log entry: type 'placeAll' with
+                              moves (a list of { part, from, to }) and by.
+                              Returns { ok:true, moves }.
+  reserve({job, robot, mount, slot, oldTool, newTool})   see CLAIMS.
+  release({job})              ends a claim; nothing moves. Log type 'release'.
+
+FREE PLACE (addPart and place). A crate and transit hold any number of parts. A
+rack slot or a robot place is free only if no part is in it. A part may not go to the place it is already in (mentions
+'already'). A crate that has not been delivered cannot be used as the source or
+the target of place (mentions 'delivered'); addPart may put a part in any
+existing crate. A full slot or robot place: mentions 'not empty' for a slot and
+'holds' for a robot place.
+
+PUTTING A PART ON A ROBOT (every way of doing it). The class must fit: use
+part 1 fits with the robot's frame, the mount, the part's class and the list of
+the classes of every OTHER part on that robot (not the one in this very place);
+if it does not fit the refusal reason is the fits reason (so it mentions
+'reducer', 'mismatch' and so on). A tool goes in the role 'tool' (the reducer
+is refused there; mentions 'adapter'); only the reducer goes in the role
+'adapter'. So a robot of frame M can have a W1 tool on its W2 wrist only if its
+reducer is installed. A robot may not get a part by addPart while a claim is
+held on it (mentions 'reserved').
+
+CLAIMS (reservations) AND THE JOB RULE.
+reserve({job, robot, mount, slot, oldTool, newTool}) records a claim of the
+job on: the robot, the rack slot, the old tool and the new tool. A reservation
+is NOT possession: nothing moves. job is a plain name that is not already the
+name of a claim (the refusal mentions the job name). In this order the refusals
+are (the reason mentions the word in brackets): robot unknown [robot]; the
+robot's frame has no such mount [mount] (including the drive bays); slot
+unknown [slot]; old tool unknown [old tool]; old tool not on that mount of that
+robot in the role tool [not on]; new tool unknown [new tool]; new tool and old
+tool the same part [different]; the robot already claimed by another job
+[reserved]; the old or the new tool already claimed by another job [claimed]; the slot already claimed
+by another job, either as that job's slot or as the slot its new tool waits in
+[reserved]; the new tool is the reducer [reducer]; the new tool is on a robot
+[robot]; in transit [transit]; in a crate that is not delivered [delivered];
+the new tool is broken [broken]; the slot is not empty [not empty]; the new
+class does not fit that mount of that robot, tested as for putting a part on a
+robot but ignoring the old tool that will leave (the fits reason).
+A claim is { job, robot, mount, slot, oldTool, newTool, newFrom } in this key
+order; newFrom is a copy of the new tool's place when it was reserved (a rack
+slot or a delivered crate). Log type 'reserve' with job, robot, mount, slot,
+oldTool, newTool. Returns { ok:true, job }. While a claim exists, the robot,
+the slot, the slot the new tool waits in (when it waits in a rack slot) and both
+tools belong to the job.
+THE JOB RULE for place and placeAll:
+ - Without `by`: a claimed part cannot be moved (mentions 'claimed'); nothing
+   can be put on or taken off a robot at all (mentions 'swap job'); a plain
+   part cannot be put into a slot that a claim holds (mentions 'reserved').
+   addPart cannot fill a slot that a claim holds (mentions 'reserved').
+ - With `by` (a plain name; it must be the name of a claim, mentions 'job'
+   otherwise) the ONLY four moves allowed are:
+     withdraw: the old tool, from its robot mount (role tool) to the claim's slot
+     seat:     the new tool, from newFrom to that robot mount
+     unseat:   the new tool, from that robot mount back to newFrom exactly
+     refit:    the old tool, from the claim's slot back to that robot mount
+   anything else mentions 'may not'. Seat and refit follow the rules for
+   putting a part on a robot. A BROKEN tool may never be SEATED as the new tool
+   (mentions 'broken'), but a broken old tool may be withdrawn and refitted.
+ Taking a tool off a robot and putting one on is therefore always the work of a
+ job. A robot keeps its serial and its wear whatever is moved.
+
+VIEWS (all return fresh copies; an unknown name gives null):
+  where(part)  the place. part(id)  { id, class, mass, condition, place,
+  claimedBy } (claimedBy the job or null). parts()  every part in the order added.
+  slot(id)  { slot, part, reservedBy } (part id or null; reservedBy the job that
+  holds the slot, as its slot or as the slot its new tool waits in, or null).
+  slots()  in the order given. crate(id)  { id, delivered, parts } (part ids in
+  the order added). crates().
+  robot(id)  { id, frame, serial, wear, mass, budget, mounts, reservedBy } where
+  mass is the total mass of every part on the robot (the reducer counts), budget
+  is the frame's gross budget, and mounts lists the frame's mounts in frame
+  order as { mount, tool, adapter } (the part id or null; adapter is always null
+  except on the W2 mount). robots().
+  claim(job)  one claim or null. claims()  in the order made.
+  counts()  { parts, crate, rack, robot, transit, slots, freeSlots, claims,
+  classes } in this key order: the number of parts and of parts in each kind of
+  place, the number of slots and of empty slots, the number of claims, and
+  classes = an object of how many parts there are of each class that has at
+  least one, with its keys in sorted order. counts(ledger) in the export
+  equals ledger.counts().
+  log()  snapshot()
+SNAPSHOT: plain data with EXACTLY these keys in this order: version (1), slots,
+crates, robots, parts, claims, log. restoreRack(snap) makes an identical
+ledger that carries on numbering where it stopped and behaves exactly like the
+original; changing a snapshot never changes a ledger and restoring never
+changes the snapshot it is given. audit(ledger) returns true or throws if the
+ledger's own snapshot breaks any rule (it also throws a plain Error if it is
+not given a ledger).
+RESTORE must REJECT (throw a plain Error) a snapshot that is null, a text, a
+number or a list, and any snapshot that breaks a rule, including: a wrong or
+missing version, missing or extra fields anywhere; slots that are not at most
+12 different plain names; crates with a repeated id, a delivered that is not
+true or false, or an extra or missing field; robots with a repeated id or
+serial, an unknown frame, a wear that is negative, fractional or not a number;
+parts with a repeated id, an unknown class, a mass that is not the class mass,
+an unknown condition, a place that is malformed (extra or missing keys, unknown
+kind, missing role) or names an unknown slot, crate, robot or a mount the robot
+lacks; two parts in one rack slot or one robot place; a reducer in a tool place
+or any other class in an adapter place; a part on a robot that does not fit
+there (use fits with the other parts of that robot, so a W1 tool on a W2 wrist
+without the reducer is rejected, and so is a second reducer); claims with extra
+or missing fields, a repeated job, an unknown robot, a mount the robot lacks,
+an unknown slot, unknown or equal tools, a reducer as a tool, a newFrom that is
+not a rack slot or crate place, that names an unknown slot or crate, that is
+an undelivered crate, or that is the claim's own slot; two claims on one robot,
+one slot (counting the slot a new tool waits in), or one tool; an old tool that
+is neither on the claimed mount nor in the claimed slot; a new tool that is
+neither at newFrom nor on the claimed mount; the claimed slot or the slot the
+new tool came from held by some other part; a log that is not a list, is not
+numbered 1, 2, 3 with no gaps, has an unknown type (the types are create, crate,
+deliver, robot, wear, add, condition, remove, place, placeAll, reserve,
+release) or has a blank or missing cause.
+Refusal reasons mention these words (lower-case): 'unknown' for an unknown
+name; 'cause' for a missing cause; 'reducer' when a W1 tool is put on a wrist
+without a reducer; 'mismatch' for a wrong mount class; 'mount' when a robot has
+no such mount; 'adapter' for a reducer in a tool place; 'witness' or the key
+name for a bad witness; the job name for a repeated job; and the words given in
+the rules above.
+
+---------------------------------------------------------------------
+PART 3: swap.js  (the swap job state machine; uses parts 1 and 2)
+---------------------------------------------------------------------
+Exports { createSwaps, restoreSwaps, audit, PHASES, STATES, WITNESS,
+ABORT_WITNESS }. PHASES is ['reserved','parked','supported','unlocked',
+'withdrawn','seated','locked','tested','released']. STATES is PHASES plus
+'aborted'. Every call below that takes an argument object needs a plain
+`cause`. A call that is refused CHANGES NOTHING, in this ledger AND in the
+rack, and writes nothing in either log.
+
+createSwaps({ rack, cause }) makes a swap ledger that USES the rack ledger it is
+given (the same object, not a copy; it is the ledger's `rack` field). The rack
+must be a rack ledger that passes audit and holds no claims; otherwise refused.
+Log entry #1: type 'create'.
+
+THE JOB: a swap is one job with a plain name that has never been used before
+(not even by a finished or aborted job). Its states are PHASES in order, or
+'aborted'. A job view is { job, robot, serial, mount, slot, oldTool, newTool,
+newFrom, state, phases } in this key order: serial is the serial of the robot
+when it was reserved, newFrom the place the new tool came from, phases the
+list of the states the job has been in, so far (an aborted job's list is the
+phases it passed followed by 'aborted'). Reserved to tested jobs are ACTIVE and
+hold a claim in the rack; released and aborted jobs hold none.
+
+CALLS, each { job, witness, cause } unless stated; each moves the job to the
+next state and writes one log entry { n, type, cause, job, state } with the
+type being the name of the call:
+  reserve({job, robot, mount, slot, oldTool, newTool, witness, cause})  makes the
+      job and its claim in the rack (all the refusals of rack reserve apply,
+      the reason is the rack's); state reserved; witness replacementAtWorkshop.
+      Its log entry has the type 'reserve' and the keys job, robot, mount, slot,
+      oldTool, newTool (no state).
+  park       reserved to parked      witness robotStationary, onWorkshopGround,
+                                     unloaded, powerOff
+  support    parked to supported     robotParked, powerOff, rackSupportsOldTool
+  unlock     supported to unlocked   robotParked, powerOff, latchUnlocked
+  withdraw   unlocked to withdrawn   robotParked, powerOff, oldToolOnRack
+             (the old tool moves from the robot's mount onto the reserved slot)
+  seat       withdrawn to seated     robotParked, powerOff, newToolSeated
+             (the new tool moves from where it came from onto the mount; a broken
+             new tool is refused, reason mentions 'broken')
+  lock       seated to locked        robotParked, powerOff, latchConfirmed
+  test       locked to tested        unloaded, powerOnTestPassed
+  release    tested to released      workshopClear
+             (the claim is ended; the robot, the slots and both tools are free)
+  abort({job, witness, cause})  from ANY state reserved to tested. The witness
+      keys depend on the state the job is in: reserved, parked, supported:
+      jobStopped. unlocked: jobStopped, latchConfirmed. withdrawn: jobStopped,
+      oldToolRefitted, latchConfirmed. seated, locked, tested: jobStopped,
+      newToolRemoved, oldToolRefitted, latchConfirmed. Effect: the old tool is
+      back on the robot's mount and the new tool is back at newFrom (nothing
+      moves if the job had not got that far; from withdrawn only the old tool
+      goes back; from seated or later both tools go back in ONE rack call, the new
+      tool out first), the claim is ended, the state is 'aborted'. The log entry
+      is { n, type:'abort', cause, job, from } with from the state it left. Returns
+      { ok:true, job, state:'aborted', from }.
+  The other calls return { ok:true, job, state }.
+WITNESS and EXPORTS: WITNESS is an object of the key lists above for reserve,
+park, support, unlock, withdraw, seat, lock, test, release (keys in that order,
+each list in the order written above); ABORT_WITNESS is an object of the key
+lists for abort for each of the eight states reserved to tested.
+A witness is an object; every listed key must be present and exactly true (the
+text 'true', 1, 0, null, an object, a list, false, a missing key are all
+refused; extra keys are ignored). A missing or non-object witness is refused.
+The refusal reason mentions the name of the key (or 'witness' when there is no
+witness at all). A witness is never changed and never kept by the ledger.
+ORDER. In every call the checks run in this order: arguments and cause, then
+the job (an unknown job mentions 'unknown job'; for reserve the job name must be
+a plain unused name and the reason mentions 'job'), then the phase order, then the
+witness, then the rack. Phase order refusals: a job that is aborted: the reason
+mentions 'aborted'; a step the job has already passed or is in: mentions
+'already <state>' (for example 'already parked'); a step that skips ahead:
+mentions the state that must come first and the word 'first'. abort of an
+aborted job mentions 'aborted'; of a released job mentions 'released'. A job
+name that was used before (finished or not) is refused by reserve and the reason
+mentions the name.
+THE RACK CALLS. reserve calls rack reserve with the same cause; withdraw and seat
+each make ONE rack place call (with by set to the job and the cause of the
+step); release makes ONE rack release call; park, support, unlock, lock and
+test make no rack call at all. abort makes: from reserved to unlocked only a rack
+release; from withdrawn one rack place (the refit) and then a release; from
+seated, locked or tested one rack placeAll (new tool out to newFrom first, then the
+old tool onto the mount) and then a release. So the rack log shows exactly those
+entries and no others.
+THE RACK MUST AGREE. Before every step and abort the swap ledger checks that the
+rack still holds the job's claim and that the tools are where the job's state
+needs them: reserved to unlocked: the old tool on the robot's mount (role tool)
+and the new tool at newFrom; withdrawn: the old tool in the job's slot and the
+new tool at newFrom; seated to tested: the old tool in the slot and the new tool
+on the mount. If the claim is gone the refusal mentions 'reservation'; if the
+tools are elsewhere it mentions 'not where'. The swap ledger moves tools only
+through rack place, placeAll and release called with by set to the job name
+(withdraw, seat, abort), and never touches serial, wear or conditions.
+VIEWS (fresh copies): job(id) or null, jobs() in the order reserved, active()
+the names of the active jobs in that order, toolOn(robot, mount) the id of the
+part in the tool place of that mount, or null (also null for an unknown robot or
+mount), log(), snapshot(), and the field rack.
+SNAPSHOT: { version:1, rack: <the rack snapshot>, jobs: [job views], log } with
+exactly these keys in this order. restoreSwaps(snap) restores its own rack and
+makes an identical ledger (the restored rack is a different object from the
+original) that carries on numbering and behaves like the original. audit(ledger)
+returns true or throws (plain Error, also when not given a swap ledger) when the swap ledger and its rack disagree,
+including when the rack holds a claim that no active job owns, an active job
+whose claim is gone, or tools in the wrong places for the job's state.
+RESTORE must REJECT: a null, text, number or list snapshot; a wrong version;
+missing or extra fields; a corrupt rack (anything rack restore rejects); jobs
+that are not a list, are not objects, have extra or missing fields, a repeated or
+non-plain name, an unknown or non-text state, phases that are not exactly the
+states from reserved up to the job's state (for an aborted job: some prefix of
+at least one and at most eight of the states, then 'aborted'), a robot that
+does not exist or a serial that is not the robot's serial; an active job
+without a matching claim in the rack (the claim's robot, mount, slot, tools and
+newFrom must equal the job's); a claim in the rack that no active job owns; an
+active job whose tools are not where its state needs them; and a log that is not
+numbered 1, 2, 3 with no gaps, has an unknown type (create, reserve, park,
+support, unlock, withdraw, seat, lock, test, release, abort) or a blank or
+missing cause.
+
+---------------------------------------------------------------------
+RAILS
+---------------------------------------------------------------------
+Cosy and hopeful. Nothing gory, nobody in danger. Robots (if mentioned): one
+lamp eye, no mouths, no speech. No real brands or places. Text only: no
+installs, no money, no accounts, no downloads. No page, no 3D: this is the
+ledger behind a tool swap, nothing more.
+
+=====================================================================
+FOR THE JUDGES ONLY: NOT PART OF ANY WORKER'S BRIEF
+=====================================================================
+WHICH PART IS TOO HARD FOR THE 14B, AND WHY
+Part 3 is the one expected to escalate and part 2 the likely second. Part 3 has
+two books that must stay true together (the swap ledger and the rack it shares),
+nine phases each with its own witness keys (a table the test attacks with every
+wrong value for every key), an abort whose work depends on the phase (nothing,
+one move, or two moves in one call, new tool out first), and a refusal rule that
+spans both ledgers: a refused call must change neither. The usual slip is to move
+the tool BEFORE checking the witness (a half-done withdraw, "old tool is on the
+rack but the job still says unlocked"), or to fix the failing phase and break
+the repeat, skip or aborted message of another. The test also demands PLAIN
+Errors, so a stray TypeError (a null witness, an unknown job) shows up as "the
+refusal must be a plain Error".
+Part 2 looks like bookkeeping but has the rule that is easy to miss: a part on a
+robot may move only through a job that holds the claim, and only by one of four
+exact moves; and the claim must keep the slot the new tool came from reserved so
+an abort always has somewhere to go. Expect "a reservation is not possession"
+(the model moves the tool at reserve), "two parts in one place" and restore
+rejections that nobody thought of (claim consistency, a reducer in the wrong
+role, a W1 tool on W2 without the reducer).
+Part 1 is expected to pass in one or two tries; the usual slips are the ORDER of
+the reasons in fits (frame class before mount class mismatch, a second reducer
+before the mismatch), counting the reducer's mass in the load, letting a
+a W2-class part into W1 through the W2 rule, and the exact wording.
+This is a prediction. If the 14B passes part 3 in three tries, report that: the
+town is stronger than expected.
+The tests themselves hold one honest limit: no legal combination of the real
+tool table ever reaches the frame load budget (the biggest fully fitted S carries
+4 of 4, the biggest M 8 of 9), so "too heavy for the frame" is proven only
+inside part 1 with made-up installed lists, not through the ledger.
+
+WHAT COUNTS AS "LEARNED"
+A fail line becomes a lesson when the same type of fail appears twice, in one
+part or across parts. Patterns this order is built to produce:
+  "a refused call must change nothing" / "write nothing in the log" / "not even in the rack"  (validate first, then change; one state at a time)
+  "a reservation is not possession" / "no part may move when a job reserves"  (reserve claims, it never moves)
+  "every part must be in exactly one place" / "no tool may be lost or made" / "two tools in one place"  (conservation)
+  "the old tool is kept" / "never deleted" / "back on the robot"  (the old tool goes to the rack, abort puts it back)
+  "must be exactly true" / "witness ... must" / "refuses a missing, false, text, number, null"  (a witness is a fact, never a guess or a timer)
+  "already <state>" / "must say what must come first" / "stays aborted"  (a repeat, a skip and a dead job are each refused in their own words)
+  "a refused call must be a plain Error" / "the test crashed"  (plain Errors, no TypeError)
+  "changing anything a view returned must never change the ledger" / "keep its own copy"  (copies, not shared data)
+  "restore must reject" / "carry on numbering" / "a restore must give an identical ledger"  (save and check all state)
+  "the reducer" / "needs the reducer installed" / "never increases the wrist payload"  (the one adapter rule)
+  "only a swap job may change what is on a robot" / "claimed"  (two jobs may not claim the same thing)
+  "must not write to the swap log" / "robot must keep its serial and wear history"  (identity survives swaps)
+Each lesson is one plain sentence: the wrong habit, the right habit, the fail
+line that showed it. The town writes the sentence, nobody gives it.
+
+SCORE (the town reports against this when it finishes)
+ 1. Hand-steps by a Claude after the order is dropped in:   ___  (target 0)
+ 2. Start to finish time:                                     ___ minutes
+ 3. Escalations that fired (which part, which model, why):    ___
+ 4. Lessons made from the fails (one sentence each):          ___
+ 5. Tries per part (1, 2, 3):                                 ___
+ 6. Did part 1 pass its exhaustive oracle group with the 14B alone? (yes or no, tries): ___
+ 7. Did part 2 pass with the 14B alone? (yes or no, tries):   ___
+ 8. Did part 3 pass with the 14B alone? (yes or no, tries):   ___
+
+=====================================================================
+THE THREE LOCKED TESTS (full text)
+=====================================================================
+
+----- tests/test_mounts.js -----
+// Locked test for PART 1 (mounts.js): mount and tool compatibility. Do not edit to make a broken version pass.
+// Pure: no files, no network, no timers, no built-in random (a seeded generator lives inside this file).
+const M = require('../mounts.js');
+process.on('uncaughtException', (e) => { console.error('FAIL: the test crashed: ' + (e && e.message)); process.exit(1); });
+function check(ok, why) { if (!ok) { console.error('FAIL: ' + why); process.exit(1); } }
+const J = (o) => JSON.stringify(o);
+function throws(fn) { try { fn(); } catch (e) { return e instanceof Error && e.name === 'Error' && typeof e.message === 'string' && e.message.length > 6; } return false; }
+let groups = 0;
+function pass(msg) { groups++; console.log('PASS: ' + msg); }
+
+check(M && ['fits', 'wristPayload', 'massOf', 'mountOf', 'mountsOf', 'grossBudget'].every((k) => typeof M[k] === 'function'), 'fits, wristPayload, massOf, mountOf, mountsOf and grossBudget must be exported');
+check(J(M.MOUNT_CLASSES) === J(['W1', 'W2', 'F1', 'F2', 'D1', 'D2', 'H1', 'B1', 'B2']), 'MOUNT_CLASSES must be W1, W2, F1, F2, D1, D2, H1, B1, B2 in that order');
+check(J(M.TOOL_MOUNTS) === J(['W1', 'W2', 'F1', 'F2', 'D1', 'D2', 'H1']), 'TOOL_MOUNTS must be W1, W2, F1, F2, D1, D2, H1 in that order (the two drive bays are not tool mounts)');
+check(J(M.FRAME_IDS) === J(['S', 'M']), 'FRAME_IDS must be S then M');
+check(M.REDUCER === 'reducer' && M.REDUCER_MASS === 1, 'REDUCER must be the class "reducer" with mass 1');
+
+// the vocabulary: [class, mount class, mass]
+const TABLE = [
+  ['jaw', 'W1', 1], ['grapple', 'W1', 1], ['suction', 'W1', 1], ['magnet', 'W1', 1], ['hook', 'W1', 1], ['planter', 'W1', 1], ['watering', 'W1', 1], ['inspect', 'W1', 1],
+  ['blade', 'F1', 2], ['scoop', 'F1', 2], ['tamper', 'F1', 2],
+  ['heavy_blade', 'F2', 3], ['heavy_scoop', 'F2', 3], ['heavy_tamper', 'F2', 3],
+  ['fork', 'D2', 2], ['gantry', 'D2', 3], ['winch', 'D2', 2],
+  ['basket', 'D1', 1], ['tank', 'D1', 1], ['cradle', 'D1', 1], ['saddle', 'D1', 1],
+  ['trailer', 'H1', 0]
+];
+const FR = { S: { mounts: ['W1', 'F1', 'D1', 'H1'], budget: 4, wrist: 3 }, M: { mounts: ['W2', 'F2', 'D2', 'H1'], budget: 9, wrist: 7 } };
+const ALL = TABLE.map((t) => t[0]).concat(['reducer']);
+const CL = {}; TABLE.forEach(([c, m, k]) => { CL[c] = { mount: m, mass: k }; }); CL.reducer = { mount: 'W2', mass: 1 };
+
+// ---------------------------------------------------------------- the vocabulary
+{
+  check(J(M.TOOL_CLASSES) === J(TABLE.map((t) => t[0])), 'TOOL_CLASSES must list the 22 tools in the table order and not the reducer');
+  for (const [c, m, k] of TABLE) {
+    check(M.mountOf(c) === m, 'the mount class of ' + c + ' must be ' + m + ', got ' + M.mountOf(c));
+    check(M.massOf(c) === k, 'the mass of ' + c + ' must be ' + k + ', got ' + M.massOf(c));
+  }
+  check(M.mountOf('reducer') === 'W2' && M.massOf('reducer') === 1, 'the reducer must be a part of class W2 with mass 1');
+  for (const bad of ['mud', '', 'JAW', 'constructor', 'toString', '__proto__', null, undefined, 5, {}, []]) {
+    check(throws(() => M.massOf(bad)) && throws(() => M.mountOf(bad)), 'massOf and mountOf must throw a plain Error for ' + J(bad));
+  }
+  check(J(M.mountsOf('S')) === J(['W1', 'F1', 'D1', 'H1']) && J(M.mountsOf('M')) === J(['W2', 'F2', 'D2', 'H1']), 'frame S must have W1, F1, D1, H1 and frame M must have W2, F2, D2, H1');
+  check(M.grossBudget('S') === 4 && M.grossBudget('M') === 9, 'the gross load budget must be 4 for S and 9 for M');
+  for (const bad of ['X', 's', '', 'constructor', null, 3, undefined]) check(throws(() => M.mountsOf(bad)) && throws(() => M.grossBudget(bad)), 'mountsOf and grossBudget must throw for ' + J(bad));
+  const a = M.mountsOf('S'); a.push('XX'); a[0] = 'Q';
+  check(J(M.mountsOf('S')) === J(['W1', 'F1', 'D1', 'H1']), 'a list returned by mountsOf must be a copy');
+  pass('the vocabulary: 22 tools with their mount class and mass, the reducer, frames S and M');
+}
+
+// ---------------------------------------------------------------- an independent oracle for fits
+function oracle(frame, mount, tool, installed) {
+  if (!FR[frame]) return { ok: false, reason: 'unknown frame class ' + frame };
+  if (['W1', 'W2', 'F1', 'F2', 'D1', 'D2', 'H1', 'B1', 'B2'].indexOf(mount) < 0) return { ok: false, reason: 'unknown mount class ' + mount };
+  if (!CL[tool]) return { ok: false, reason: 'unknown tool class ' + tool };
+  if (mount === 'B1' || mount === 'B2') return { ok: false, reason: 'mount ' + mount + ' is a drive bay, not a tool mount' };
+  if (FR[frame].mounts.indexOf(mount) < 0) return { ok: false, reason: 'wrong frame class: frame ' + frame + ' has no ' + mount + ' mount' };
+  if (tool === 'reducer' && installed.indexOf('reducer') >= 0) return { ok: false, reason: 'a reducer is already installed' };
+  if (CL[tool].mount !== mount) {
+    if (mount === 'W2' && CL[tool].mount === 'W1') { if (installed.indexOf('reducer') < 0) return { ok: false, reason: 'W1 tool ' + tool + ' into W2 needs the reducer installed' }; }
+    else return { ok: false, reason: 'mount class mismatch: ' + tool + ' fits ' + CL[tool].mount + ', not ' + mount };
+  }
+  const total = installed.reduce((t, c) => t + CL[c].mass, CL[tool].mass);
+  if (total > FR[frame].budget) return { ok: false, reason: 'tool too heavy for the frame: ' + total + ' of ' + FR[frame].budget + ' load units' };
+  return { ok: true, reason: '' };
+}
+
+// ---------------------------------------------------------------- fits against the oracle, exhaustively
+{
+  let n = 0, oks = 0;
+  const lists = [[], ['reducer'], ['jaw'], ['gantry'], ['reducer', 'heavy_blade', 'gantry'], ['blade', 'basket'], ['blade', 'scoop'], ['reducer', 'reducer']];
+  for (const f of ['S', 'M']) for (const m of M.MOUNT_CLASSES) for (const c of ALL) for (const inst of lists) {
+    const got = M.fits(f, m, c, inst), exp = oracle(f, m, c, inst);
+    check(J(Object.keys(got).sort()) === J(['ok', 'reason']), 'fits must return exactly ok and reason');
+    check(got.ok === exp.ok && got.reason === exp.reason, 'fits(' + f + ', ' + m + ', ' + c + ', ' + J(inst) + ') must be ' + J(exp) + ', got ' + J(got));
+    n++; if (got.ok) oks++;
+  }
+  check(n === 2 * 9 * 23 * 8, 'the table must cover every combination');
+  check(oks > 40 && oks < 400, 'the table must hold both good and bad fits');
+  pass('fits equals the oracle for every frame, mount, class and ' + lists.length + ' installed lists (' + n + ' cases)');
+}
+
+// ---------------------------------------------------------------- named cases with their plain reasons
+{
+  const f = (fr, m, t, i) => M.fits(fr, m, t, i || []);
+  check(J(f('S', 'W1', 'jaw')) === J({ ok: true, reason: '' }), 'a jaw fits W1 on frame S');
+  check(J(f('M', 'W2', 'jaw', ['reducer'])) === J({ ok: true, reason: '' }), 'a W1 jaw fits W2 on frame M when the reducer is installed');
+  check(f('M', 'W2', 'jaw', []).reason === 'W1 tool jaw into W2 needs the reducer installed', 'a W1 tool into W2 without the reducer must say so, got ' + f('M', 'W2', 'jaw', []).reason);
+  check(f('M', 'W2', 'jaw', ['basket']).ok === false, 'another installed part is not a reducer');
+  check(f('S', 'W1', 'blade').reason === 'mount class mismatch: blade fits F1, not W1', 'a blade on W1 is a mount class mismatch, got ' + f('S', 'W1', 'blade').reason);
+  check(f('S', 'F1', 'heavy_blade').reason === 'mount class mismatch: heavy_blade fits F2, not F1', 'a heavy blade on F1 is a mount class mismatch');
+  check(f('M', 'F2', 'blade').reason === 'mount class mismatch: blade fits F1, not F2', 'a small blade on F2 is a mount class mismatch');
+  check(f('S', 'W2', 'jaw', ['reducer']).reason === 'wrong frame class: frame S has no W2 mount', 'frame S has no W2 mount even with a reducer, got ' + f('S', 'W2', 'jaw', ['reducer']).reason);
+  check(f('M', 'W1', 'jaw').reason === 'wrong frame class: frame M has no W1 mount', 'frame M has no W1 mount');
+  check(f('S', 'F2', 'heavy_blade').reason === 'wrong frame class: frame S has no F2 mount', 'the wrong frame is reported before the mount class mismatch');
+  check(f('S', 'B1', 'jaw').reason === 'mount B1 is a drive bay, not a tool mount' && f('M', 'B2', 'trailer').reason === 'mount B2 is a drive bay, not a tool mount', 'a drive bay is not a tool mount');
+  check(f('Q', 'Z9', 'nothing').reason === 'unknown frame class Q', 'the frame is looked at first');
+  check(f('S', 'Z9', 'nothing').reason === 'unknown mount class Z9', 'the mount is looked at second');
+  check(f('S', 'W1', 'nothing').reason === 'unknown tool class nothing', 'the tool is looked at third');
+  check(f('M', 'W2', 'reducer').ok === true && f('S', 'W2', 'reducer').ok === false, 'a reducer fits W2 of frame M only');
+  check(f('M', 'W2', 'reducer', ['reducer']).reason === 'a reducer is already installed', 'a second reducer is refused');
+  check(f('M', 'F2', 'reducer', ['reducer']).reason === 'a reducer is already installed', 'the second reducer is reported before the mount class mismatch');
+  check(f('M', 'F2', 'reducer').reason === 'mount class mismatch: reducer fits W2, not F2', 'a reducer on F2 is a mount class mismatch');
+  check(f('S', 'H1', 'trailer').ok && f('M', 'H1', 'trailer').ok, 'a trailer fits the hitch of both frames');
+  check(f('M', 'D2', 'winch').ok && f('M', 'D2', 'gantry').ok && f('M', 'D2', 'fork').ok && f('M', 'D1', 'basket').reason === 'wrong frame class: frame M has no D1 mount', 'D2 tools fit the mule, D1 is not on the mule');
+  // heaviness: the load already installed plus the new tool may reach the budget but not pass it
+  check(f('S', 'W1', 'jaw', ['blade', 'basket']).ok === true, 'a load of exactly 4 on frame S is allowed');
+  check(f('S', 'W1', 'jaw', ['blade', 'scoop']).reason === 'tool too heavy for the frame: 5 of 4 load units', 'a load of 5 on frame S must be too heavy and say 5 of 4, got ' + f('S', 'W1', 'jaw', ['blade', 'scoop']).reason);
+  check(f('S', 'H1', 'trailer', ['blade', 'scoop']).ok === true && f('S', 'H1', 'trailer', ['blade', 'scoop', 'basket']).ok === false, 'a trailer has no mass but a load already over the budget is still refused');
+  check(f('M', 'D2', 'gantry', ['reducer', 'jaw', 'heavy_blade']).ok === true && f('M', 'D2', 'gantry', ['reducer', 'jaw', 'heavy_blade', 'trailer']).ok === true, 'a load of exactly 9 on frame M is allowed');
+  check(f('M', 'D2', 'gantry', ['reducer', 'jaw', 'heavy_blade', 'heavy_scoop']).reason === 'tool too heavy for the frame: 11 of 9 load units', 'a load of 11 on frame M must be too heavy, got ' + f('M', 'D2', 'gantry', ['reducer', 'jaw', 'heavy_blade', 'heavy_scoop']).reason);
+  check(f('M', 'W2', 'jaw', ['reducer', 'heavy_blade', 'gantry', 'fork']).reason === 'tool too heavy for the frame: 10 of 9 load units', 'the reducer counts as a part of mass 1 in the load');
+  check(f('M', 'W2', 'jaw', ['reducer', 'heavy_blade', 'gantry']).ok === true, 'the same load without the fork is allowed (8 of 9)');
+  check(f('S', 'F1', 'blade', ['jaw', 'basket', 'trailer']).ok === true && f('S', 'F1', 'blade', ['jaw', 'basket', 'tank']).ok === false, 'a mismatch is reported before heaviness, a heavy load after the mount is right');
+  check(f('S', 'F2', 'heavy_blade', ['blade', 'scoop']).reason === 'wrong frame class: frame S has no F2 mount', 'the wrong frame is reported before heaviness');
+  check(f('S', 'F1', 'heavy_blade', ['blade', 'scoop']).reason === 'mount class mismatch: heavy_blade fits F2, not F1', 'a mismatch is reported before heaviness');
+  pass('plain reasons in a fixed order: frame, mount, tool, drive bay, wrong frame, second reducer, mismatch or reducer, weight');
+}
+
+// ---------------------------------------------------------------- seeded random installed lists against the oracle
+{
+  let s = 20260702;
+  const rnd = (n) => { s = (s * 1103515245 + 12345) % 2147483648; return Math.floor((s / 2147483648) * n); };
+  let heavy = 0, good = 0;
+  for (let k = 0; k < 4000; k++) {
+    const fr = ['S', 'M'][rnd(2)], mt = M.MOUNT_CLASSES[rnd(9)], c = ALL[rnd(23)];
+    const inst = []; const len = rnd(6); for (let i = 0; i < len; i++) inst.push(ALL[rnd(23)]);
+    const frozen = Object.freeze(inst.slice());
+    const got = M.fits(fr, mt, c, frozen), exp = oracle(fr, mt, c, inst);
+    check(got.ok === exp.ok && got.reason === exp.reason, 'random fits(' + fr + ', ' + mt + ', ' + c + ', ' + J(inst) + ') must be ' + J(exp) + ', got ' + J(got));
+    if (/too heavy/.test(exp.reason)) heavy++; if (exp.ok) good++;
+  }
+  check(heavy > 50 && good > 50, 'the random run must reach both heavy refusals and good fits');
+  pass('4000 seeded random fits equal the oracle, frozen inputs accepted');
+}
+
+// ---------------------------------------------------------------- bad arguments throw, nothing is changed
+{
+  for (const bad of [[null, 'W1', 'jaw', []], ['S', null, 'jaw', []], ['S', 'W1', null, []], [5, 'W1', 'jaw', []], ['S', 5, 'jaw', []], ['S', 'W1', 5, []], ['S', 'W1', 'jaw', null], ['S', 'W1', 'jaw'], ['S', 'W1', 'jaw', 'reducer'], ['S', 'W1', 'jaw', {}], ['S', 'W1', 'jaw', ['nothing']], ['S', 'W1', 'jaw', [5]], ['S', 'W1', 'jaw', [null]], ['S', 'W1', 'jaw', ['constructor']]]) {
+    check(throws(() => M.fits(...bad)), 'fits must throw a plain Error for ' + J(bad));
+  }
+  check(throws(() => M.fits()), 'fits must throw for no arguments');
+  const inst = ['reducer', 'basket']; const before = J(inst);
+  M.fits('M', 'W2', 'jaw', inst);
+  check(J(inst) === before, 'fits must not change the installed list');
+  const r1 = M.fits('S', 'W1', 'blade', []); r1.reason = 'changed'; r1.ok = true;
+  check(M.fits('S', 'W1', 'blade', []).ok === false && M.fits('S', 'W1', 'blade', []).reason.indexOf('mismatch') > 0, 'every answer must be a fresh object');
+  pass('bad argument types throw a plain Error; the installed list is never changed');
+}
+
+// ---------------------------------------------------------------- wrist payload
+{
+  for (const t of TABLE.filter((x) => x[1] === 'W1')) {
+    check(M.wristPayload('S', 'W1', t[0]) === 3, 'a W1 tool on the small wrist lifts 3, got ' + M.wristPayload('S', 'W1', t[0]));
+    check(M.wristPayload('M', 'W2', t[0]) === 3, 'a W1 tool on the large wrist through the reducer must never lift more than 3, got ' + M.wristPayload('M', 'W2', t[0]));
+  }
+  check(M.wristPayload('M', 'W2', 'reducer') === 7, 'any other class on the large wrist keeps the frame payload 7');
+  for (const f of ['S', 'M']) for (const m of ['F1', 'F2', 'D1', 'D2', 'H1', 'B1', 'B2']) for (const c of ['jaw', 'blade', 'trailer', 'reducer']) check(M.wristPayload(f, m, c) === null, 'a mount that is not a wrist has no wrist payload: ' + f + ' ' + m + ' ' + c);
+  check(throws(() => M.wristPayload('Q', 'W1', 'jaw')) && throws(() => M.wristPayload('S', 'W1', 'nothing')) && throws(() => M.wristPayload(null, 'W1', 'jaw')) && throws(() => M.wristPayload('S', 'W1', null)), 'wristPayload must throw for an unknown frame or class');
+  pass('wristPayload: the reducer never increases the wrist payload');
+}
+
+console.log('ALL PASS: ' + groups + ' groups');
+
+----- tests/test_rack.js -----
+// Locked test for PART 2 (rack.js): the tool inventory and rack-slot ledger. Do not edit to make a broken version pass.
+// Loads only mounts.js and rack.js. Pure: no files, no network, no timers, no built-in random
+// (a seeded generator lives inside this file).
+const M = require('../mounts.js');
+const R = require('../rack.js');
+process.on('uncaughtException', (e) => { console.error('FAIL: the test crashed: ' + (e && e.message)); process.exit(1); });
+function check(ok, why) { if (!ok) { console.error('FAIL: ' + why); process.exit(1); } }
+const J = (o) => JSON.stringify(o);
+const cp = (o) => JSON.parse(JSON.stringify(o));
+let groups = 0;
+function pass(msg) { groups++; console.log('PASS: ' + msg); }
+function deepFreeze(o) { if (o && typeof o === 'object') { Object.freeze(o); Object.values(o).forEach(deepFreeze); } return o; }
+
+check(R && ['createRack', 'restoreRack', 'audit', 'counts'].every((k) => typeof R[k] === 'function'), 'createRack, restoreRack, audit and counts must be exported');
+check(R.MAX_SLOTS === 12 && J(R.CONDITIONS) === J(['good', 'worn', 'broken']), 'MAX_SLOTS must be 12 and CONDITIONS good, worn, broken');
+check(J(R.CLASSES) === J(M.TOOL_CLASSES.concat(['reducer'])), 'CLASSES must be the 22 tool classes then the reducer');
+
+// ---------- places and helpers ----------
+const cr = (c) => ({ kind: 'crate', crate: c });
+const rk = (s) => ({ kind: 'rack', slot: s });
+const on = (r, m, role) => ({ kind: 'robot', robot: r, mount: m, role: role || 'tool' });
+const TR = { kind: 'transit' };
+const W = { crateAtWorkshop: true };
+
+// fixture: 4 slots, crates c1 (delivered) and c2 (not delivered), robots rS (frame S) and rM (frame M)
+function mk() {
+  const L = R.createRack({ slots: ['s1', 's2', 's3', 's4'], cause: 'test rack' });
+  const o = (fn, a) => { L[fn](Object.assign({ cause: 'set up' }, a)); };
+  o('addCrate', { id: 'c1', delivered: true }); o('addCrate', { id: 'c2', delivered: false });
+  o('addRobot', { id: 'rS', frame: 'S', serial: 'SN-001' }); o('addRobot', { id: 'rM', frame: 'M', serial: 'SN-002' });
+  const part = (id, cls, at, condition) => o('addPart', { id, class: cls, condition: condition || 'good', at });
+  part('jaw1', 'jaw', on('rS', 'W1')); part('blade1', 'blade', on('rS', 'F1')); part('basket1', 'basket', on('rS', 'D1'));
+  part('red1', 'reducer', on('rM', 'W2', 'adapter')); part('jaw2', 'jaw', on('rM', 'W2'), 'worn'); part('hblade1', 'heavy_blade', on('rM', 'F2'));
+  part('grap1', 'grapple', rk('s1')); part('scoop1', 'scoop', rk('s3'));
+  part('hook1', 'hook', cr('c1')); part('tamp1', 'tamper', cr('c1')); part('gant1', 'gantry', cr('c1')); part('trl1', 'trailer', cr('c1'));
+  part('plant1', 'planter', cr('c2'));
+  return L;
+}
+function snapOf(L) { return J(L.snapshot()); }
+function inv(L, label) {
+  R.audit(L);
+  const s = L.snapshot(), c = L.counts();
+  const ids = new Set(s.parts.map((p) => p.id));
+  check(ids.size === s.parts.length, label + ': a part id must never be listed twice');
+  const used = new Set(); const by = { crate: 0, rack: 0, robot: 0, transit: 0 };
+  for (const p of s.parts) {
+    by[p.place.kind]++;
+    check(by[p.place.kind] !== undefined && p.mass === M.massOf(p.class), label + ': a part must keep the mass of its class');
+    if (p.place.kind === 'rack' || p.place.kind === 'robot') { const k = J(p.place); check(!used.has(k), label + ': two parts must never share one place ' + k); used.add(k); }
+  }
+  check(c.parts === s.parts.length && c.crate === by.crate && c.rack === by.rack && c.robot === by.robot && c.transit === by.transit && c.crate + c.rack + c.robot + c.transit === c.parts, label + ': every part must be in exactly one place and the counts must add up, got ' + J(c));
+  check(c.slots === s.slots.length && c.freeSlots === s.slots.length - by.rack && c.claims === s.claims.length, label + ': slots, free slots and claims must be counted');
+  check(s.log.every((e, i) => e.n === i + 1 && typeof e.cause === 'string' && e.cause.trim() && typeof e.type === 'string'), label + ': the log must be numbered 1, 2, 3 with no gaps and every entry needs a cause');
+}
+function plain(e) { return e instanceof Error && e.name === 'Error' && typeof e.message === 'string' && e.message.length > 6; }
+function refuse(L, fn, why, word) {
+  const before = snapOf(L), n = L.log().length;
+  let err = null;
+  try { fn(); } catch (e) { err = e; }
+  check(err !== null, 'must refuse: ' + why);
+  check(plain(err), 'the refusal must be a plain Error with a plain reason (' + why + '), got ' + (err && err.name) + ': ' + (err && err.message));
+  check(snapOf(L) === before, 'a refused call must change nothing (' + why + ')');
+  check(L.log().length === n, 'a refused call must write nothing in the log (' + why + ')');
+  if (word) check(err.message.toLowerCase().indexOf(word) >= 0, 'the reason for (' + why + ') must mention "' + word + '", got: ' + err.message);
+  return err.message;
+}
+function ok(L, fn, label) {
+  const n = L.log().length;
+  const r = fn();
+  check(L.log().length === n + 1, (label || 'call') + ': one successful call must add exactly one log entry');
+  inv(L, label || 'call');
+  return r;
+}
+const C = (a) => Object.assign({ cause: 'test' }, a);
+function reserveArgs(o) { return Object.assign({ job: 'j1', robot: 'rS', mount: 'W1', slot: 's2', oldTool: 'jaw1', newTool: 'grap1' }, o || {}); }
+
+// ===================================================================== creation
+{
+  const L = R.createRack({ slots: ['a', 'b'], cause: 'first' });
+  check(L.log().length === 1 && L.log()[0].n === 1 && L.log()[0].type === 'create' && L.log()[0].cause === 'first', 'a new rack must have one log entry: #1 create with its cause');
+  check(J(L.counts()) === J({ parts: 0, crate: 0, rack: 0, robot: 0, transit: 0, slots: 2, freeSlots: 2, claims: 0, classes: {} }), 'a new rack has no parts, got ' + J(L.counts()));
+  check(J(L.slots()) === J([{ slot: 'a', part: null, reservedBy: null }, { slot: 'b', part: null, reservedBy: null }]), 'slots must be listed in the order given, empty and unreserved');
+  check(L.robots().length === 0 && L.parts().length === 0 && L.crates().length === 0 && L.claims().length === 0, 'a new rack has no robots, parts, crates or claims');
+  check(R.counts(L) === undefined || J(R.counts(L)) === J(L.counts()), 'counts(ledger) must equal ledger.counts()');
+  const names = (n) => Array.from({ length: n }, (_, i) => 's' + i);
+  check(R.createRack({ slots: names(12), cause: 'x' }).slots().length === 12 && R.createRack({ slots: [], cause: 'x' }).slots().length === 0, 'a rack may have 0 to 12 slots');
+  for (const [name, a] of [['no arguments', undefined], ['null', null], ['no cause', { slots: ['a'] }], ['a blank cause', { slots: ['a'], cause: ' ' }], ['a number cause', { slots: ['a'], cause: 4 }], ['no slots', { cause: 'x' }], ['slots not a list', { slots: 'a', cause: 'x' }], ['13 slots', { slots: names(13), cause: 'x' }], ['a duplicate slot', { slots: ['a', 'a'], cause: 'x' }], ['a bad slot name', { slots: ['a b'], cause: 'x' }], ['a number slot', { slots: [3], cause: 'x' }], ['an empty slot name', { slots: [''], cause: 'x' }]]) {
+    let e = null; try { R.createRack(a); } catch (x) { e = x; }
+    check(plain(e), 'createRack must refuse with a plain reason: ' + name + (e ? '' : ' (it did not refuse)'));
+  }
+  const slots = ['a', 'b']; const L2 = R.createRack({ slots, cause: 'copy' }); slots.push('c'); slots[0] = 'z';
+  check(J(L2.slots().map((s) => s.slot)) === J(['a', 'b']), 'the rack must keep its own copy of the slots it was given');
+  const fz = deepFreeze({ slots: ['a'], cause: 'frozen' });
+  check(R.createRack(fz).slots().length === 1, 'createRack must accept frozen arguments');
+  pass('createRack: 0 to 12 plain-named slots, a named cause, own copies');
+}
+
+// ===================================================================== setup views
+{
+  const L = mk();
+  inv(L, 'fixture');
+  check(J(L.robot('rS')) === J({ id: 'rS', frame: 'S', serial: 'SN-001', wear: 0, mass: 4, budget: 4, mounts: [{ mount: 'W1', tool: 'jaw1', adapter: null }, { mount: 'F1', tool: 'blade1', adapter: null }, { mount: 'D1', tool: 'basket1', adapter: null }, { mount: 'H1', tool: null, adapter: null }], reservedBy: null }), 'the robot view of rS is wrong: ' + J(L.robot('rS')));
+  check(J(L.robot('rM')) === J({ id: 'rM', frame: 'M', serial: 'SN-002', wear: 0, mass: 5, budget: 9, mounts: [{ mount: 'W2', tool: 'jaw2', adapter: 'red1' }, { mount: 'F2', tool: 'hblade1', adapter: null }, { mount: 'D2', tool: null, adapter: null }, { mount: 'H1', tool: null, adapter: null }], reservedBy: null }), 'the robot view of rM is wrong (the reducer counts in the mass): ' + J(L.robot('rM')));
+  check(J(L.part('jaw2')) === J({ id: 'jaw2', class: 'jaw', mass: 1, condition: 'worn', place: on('rM', 'W2'), claimedBy: null }), 'the part view is wrong: ' + J(L.part('jaw2')));
+  check(J(L.part('red1').place) === J(on('rM', 'W2', 'adapter')) && L.part('red1').mass === 1, 'the reducer is a part of mass 1 in the adapter place');
+  check(J(L.where('grap1')) === J(rk('s1')) && J(L.where('hook1')) === J(cr('c1')) && L.where('nobody') === null && L.part('nobody') === null && L.robot('nobody') === null && L.slot('nobody') === null && L.crate('nobody') === null && L.claim('nobody') === null, 'where and the views must give null for an unknown name');
+  check(J(L.slots()) === J([{ slot: 's1', part: 'grap1', reservedBy: null }, { slot: 's2', part: null, reservedBy: null }, { slot: 's3', part: 'scoop1', reservedBy: null }, { slot: 's4', part: null, reservedBy: null }]), 'the slot views are wrong: ' + J(L.slots()));
+  check(J(L.crates()) === J([{ id: 'c1', delivered: true, parts: ['hook1', 'tamp1', 'gant1', 'trl1'] }, { id: 'c2', delivered: false, parts: ['plant1'] }]), 'the crate views are wrong: ' + J(L.crates()));
+  check(J(L.counts()) === J({ parts: 13, crate: 5, rack: 2, robot: 6, transit: 0, slots: 4, freeSlots: 2, claims: 0, classes: { basket: 1, blade: 1, gantry: 1, grapple: 1, heavy_blade: 1, hook: 1, jaw: 2, planter: 1, reducer: 1, scoop: 1, tamper: 1, trailer: 1 } }), 'the counts are wrong: ' + J(L.counts()));
+  check(J(Object.keys(L.counts().classes)) === J(Object.keys(L.counts().classes).sort()), 'the class counts must be listed in sorted order');
+  check(L.parts().length === 13 && L.parts()[0].id === 'jaw1' && L.parts()[12].id === 'plant1', 'parts must be listed in the order they were added');
+  check(L.robots().map((r) => r.id).join() === 'rS,rM', 'robots must be listed in the order they were added');
+  check(L.log().length === 1 + 2 + 2 + 13 && L.log().map((e) => e.type).slice(0, 6).join() === 'create,crate,crate,robot,robot,add', 'the fixture must log create, crate, robot and add entries in order');
+  check(R.audit(L) === true, 'audit must return true for a good ledger');
+  // views are copies
+  const rv = L.robot('rS'); rv.wear = 99; rv.mounts[0].tool = 'x';
+  const pv = L.part('jaw1'); pv.place.robot = 'x'; pv.condition = 'broken';
+  L.slots()[0].part = 'x'; L.crates()[0].parts.pop(); L.parts().pop(); L.log().pop(); L.counts().classes.jaw = 99; L.snapshot().parts.pop(); L.where('grap1').slot = 'zz';
+  check(L.robot('rS').wear === 0 && L.robot('rS').mounts[0].tool === 'jaw1' && L.part('jaw1').condition === 'good' && L.part('jaw1').place.robot === 'rS' && L.slots()[0].part === 'grap1' && L.crates()[0].parts.length === 4 && L.parts().length === 13 && L.counts().classes.jaw === 2 && L.snapshot().parts.length === 13 && J(L.where('grap1')) === J(rk('s1')), 'changing anything a view returned must never change the ledger');
+  pass('setup and views: robots with mass and budget, parts, slots, crates, sorted class counts, copies only');
+}
+
+// ===================================================================== setup refusals
+{
+  const L = mk();
+  const cases = [
+    ['addCrate without a cause', () => L.addCrate({ id: 'c3', delivered: true })], ['addCrate blank cause', () => L.addCrate({ id: 'c3', delivered: true, cause: '  ' })],
+    ['addCrate no argument', () => L.addCrate()], ['addCrate null', () => L.addCrate(null)], ['addCrate bad name', () => L.addCrate(C({ id: 'a b', delivered: true }))], ['addCrate twice', () => L.addCrate(C({ id: 'c1', delivered: true }))],
+    ['addCrate text delivered', () => L.addCrate(C({ id: 'c3', delivered: 'yes' }))], ['addCrate missing delivered', () => L.addCrate(C({ id: 'c3' }))],
+    ['deliverCrate unknown', () => L.deliverCrate(C({ crate: 'zz', witness: W }))], ['deliverCrate already delivered', () => L.deliverCrate(C({ crate: 'c1', witness: W }))],
+    ['deliverCrate no witness', () => L.deliverCrate(C({ crate: 'c2' }))], ['deliverCrate false witness', () => L.deliverCrate(C({ crate: 'c2', witness: { crateAtWorkshop: false } }))],
+    ['deliverCrate text witness', () => L.deliverCrate(C({ crate: 'c2', witness: { crateAtWorkshop: 'true' } }))], ['deliverCrate number witness', () => L.deliverCrate(C({ crate: 'c2', witness: { crateAtWorkshop: 1 } }))],
+    ['deliverCrate null witness', () => L.deliverCrate(C({ crate: 'c2', witness: null }))], ['deliverCrate array witness', () => L.deliverCrate(C({ crate: 'c2', witness: [true] }))], ['deliverCrate other key', () => L.deliverCrate(C({ crate: 'c2', witness: { delivered: true } }))],
+    ['addRobot bad name', () => L.addRobot(C({ id: '', frame: 'S', serial: 'q' }))], ['addRobot twice', () => L.addRobot(C({ id: 'rS', frame: 'S', serial: 'q' }))], ['addRobot unknown frame', () => L.addRobot(C({ id: 'rX', frame: 'L', serial: 'q' }))],
+    ['addRobot no serial', () => L.addRobot(C({ id: 'rX', frame: 'S' }))], ['addRobot bad serial', () => L.addRobot(C({ id: 'rX', frame: 'S', serial: 'a b' }))], ['addRobot duplicate serial', () => L.addRobot(C({ id: 'rX', frame: 'S', serial: 'SN-001' }))],
+    ['wearRobot unknown', () => L.wearRobot(C({ robot: 'zz', points: 1 }))], ['wearRobot zero', () => L.wearRobot(C({ robot: 'rS', points: 0 }))], ['wearRobot negative', () => L.wearRobot(C({ robot: 'rS', points: -2 }))],
+    ['wearRobot fractional', () => L.wearRobot(C({ robot: 'rS', points: 1.5 }))], ['wearRobot text', () => L.wearRobot(C({ robot: 'rS', points: '2' }))],
+    ['addPart no cause', () => L.addPart({ id: 'p1', class: 'jaw', condition: 'good', at: rk('s2') })], ['addPart bad id', () => L.addPart(C({ id: 'p 1', class: 'jaw', condition: 'good', at: rk('s2') }))], ['addPart duplicate id', () => L.addPart(C({ id: 'jaw1', class: 'jaw', condition: 'good', at: rk('s2') }))],
+    ['addPart unknown class', () => L.addPart(C({ id: 'p1', class: 'laser', condition: 'good', at: rk('s2') }))], ['addPart bad condition', () => L.addPart(C({ id: 'p1', class: 'jaw', condition: 'shiny', at: rk('s2') }))], ['addPart no place', () => L.addPart(C({ id: 'p1', class: 'jaw', condition: 'good' }))],
+    ['addPart unknown crate', () => L.addPart(C({ id: 'p1', class: 'jaw', condition: 'good', at: cr('zz') }))], ['addPart unknown slot', () => L.addPart(C({ id: 'p1', class: 'jaw', condition: 'good', at: rk('zz') }))],
+    ['addPart occupied slot', () => L.addPart(C({ id: 'p1', class: 'jaw', condition: 'good', at: rk('s1') }))], ['addPart unknown robot', () => L.addPart(C({ id: 'p1', class: 'jaw', condition: 'good', at: on('zz', 'W1') }))],
+    ['addPart robot without that mount', () => L.addPart(C({ id: 'p1', class: 'jaw', condition: 'good', at: on('rS', 'W2') }))], ['addPart adapter on a non-W2 mount', () => L.addPart(C({ id: 'p1', class: 'reducer', condition: 'good', at: on('rM', 'F2', 'adapter') }))],
+    ['addPart occupied robot mount', () => L.addPart(C({ id: 'p1', class: 'grapple', condition: 'good', at: on('rS', 'W1') }))], ['addPart reducer as a tool', () => L.addPart(C({ id: 'p1', class: 'reducer', condition: 'good', at: on('rM', 'D2') }))],
+    ['addPart jaw in an adapter place', () => L.addPart(C({ id: 'p1', class: 'jaw', condition: 'good', at: on('rM', 'W2', 'adapter') }))], ['addPart second reducer', () => L.addPart(C({ id: 'p1', class: 'reducer', condition: 'good', at: on('rM', 'W2', 'adapter') }))],
+    ['addPart wrong mount class', () => L.addPart(C({ id: 'p1', class: 'blade', condition: 'good', at: on('rS', 'H1') }))], ['addPart place with an extra key', () => L.addPart(C({ id: 'p1', class: 'jaw', condition: 'good', at: { kind: 'rack', slot: 's2', x: 1 } }))],
+    ['addPart crate place with an extra key', () => L.addPart(C({ id: 'p1', class: 'jaw', condition: 'good', at: { kind: 'crate', crate: 'c1', x: 1 } }))],
+    ['addPart robot place with an unknown role', () => L.addPart(C({ id: 'p1', class: 'trailer', condition: 'good', at: { kind: 'robot', robot: 'rS', mount: 'H1', role: 'boss' } }))],
+    ['addPart place as text', () => L.addPart(C({ id: 'p1', class: 'jaw', condition: 'good', at: 's2' }))], ['addPart place unknown kind', () => L.addPart(C({ id: 'p1', class: 'jaw', condition: 'good', at: { kind: 'shed' } }))],
+    ['addPart robot place without a role', () => L.addPart(C({ id: 'p1', class: 'trailer', condition: 'good', at: { kind: 'robot', robot: 'rS', mount: 'H1' } }))], ['addPart robot place with a drive bay', () => L.addPart(C({ id: 'p1', class: 'trailer', condition: 'good', at: { kind: 'robot', robot: 'rS', mount: 'B1', role: 'tool' } }))],
+    ['setCondition unknown part', () => L.setCondition(C({ part: 'zz', condition: 'worn' }))], ['setCondition bad condition', () => L.setCondition(C({ part: 'jaw1', condition: 'shiny' }))], ['setCondition unchanged', () => L.setCondition(C({ part: 'jaw1', condition: 'good' }))],
+    ['release unknown job', () => L.release(C({ job: 'zz' }))]
+  ];
+  for (const [name, fn] of cases) refuse(L, fn, name);
+  // a robot of frame M without a reducer cannot take a W1 tool on its wrist; with the reducer it can
+  ok(L, () => L.addRobot(C({ id: 'rM2', frame: 'M', serial: 'SN-003' })), 'addRobot rM2');
+  refuse(L, () => L.addPart(C({ id: 'p9', class: 'jaw', condition: 'good', at: on('rM2', 'W2') })), 'a W1 tool on W2 without the reducer', 'reducer');
+  ok(L, () => L.addRobot(C({ id: 'rM3', frame: 'M', serial: 'SN-004' })), 'addRobot rM3');
+  refuse(L, () => L.addPart(C({ id: 'red9', class: 'reducer', condition: 'good', at: on('rM3', 'W2') })), 'a reducer in a tool place', 'adapter');
+  refuse(L, () => L.addPart(C({ id: 'jaw9', class: 'jaw', condition: 'good', at: on('rM3', 'W2', 'adapter') })), 'a tool in an adapter place');
+  ok(L, () => L.addPart(C({ id: 'red2', class: 'reducer', condition: 'good', at: on('rM2', 'W2', 'adapter') })), 'addPart red2');
+  ok(L, () => L.addPart(C({ id: 'p9', class: 'jaw', condition: 'good', at: on('rM2', 'W2') })), 'addPart p9 with the reducer');
+  check(L.robot('rM2').mass === 2, 'the reducer and the jaw both count in the robot mass');
+  check(/mismatch/.test(refuse(L, () => L.addPart(C({ id: 'p10', class: 'blade', condition: 'good', at: on('rM2', 'F2') })), 'a small blade on F2')), 'a mount class mismatch must be named in the reason');
+  refuse(L, () => L.addPart(C({ id: 'p10', class: 'jaw', condition: 'good', at: on('rM2', 'W1') })), 'a W1 mount on frame M', 'mount');
+  // success cases of the setup calls
+  ok(L, () => L.deliverCrate(C({ crate: 'c2', witness: W })), 'deliver c2');
+  check(L.crate('c2').delivered === true && L.log()[L.log().length - 1].type === 'deliver', 'a crate must be delivered after deliverCrate');
+  refuse(L, () => L.deliverCrate(C({ crate: 'c2', witness: W })), 'delivering twice');
+  ok(L, () => L.wearRobot(C({ robot: 'rS', points: 3 })), 'wear');
+  ok(L, () => L.wearRobot(C({ robot: 'rS', points: 2 })), 'wear again');
+  check(L.robot('rS').wear === 5, 'wear must add up, got ' + L.robot('rS').wear);
+  ok(L, () => L.setCondition(C({ part: 'jaw1', condition: 'broken' })), 'condition');
+  check(L.part('jaw1').condition === 'broken', 'the condition must change');
+  ok(L, () => L.addPart(C({ id: 'q1', class: 'saddle', condition: 'worn', at: TR })), 'a part may be added in transit');
+  check(L.counts().transit === 1, 'a part added in transit must be counted in transit');
+  const fz = deepFreeze({ id: 'q2', class: 'cradle', condition: 'good', at: rk('s2'), cause: 'frozen' });
+  ok(L, () => L.addPart(fz), 'frozen arguments');
+  pass('setup calls: every bad argument refused with a plain reason and no change, the reducer rule, wear and condition');
+}
+
+// ===================================================================== place and remove
+{
+  const L = mk();
+  refuse(L, () => L.place({ part: 'grap1', to: rk('s2') }), 'place without a cause');
+  refuse(L, () => L.place(C({ part: 'zz', to: rk('s2') })), 'an unknown part');
+  refuse(L, () => L.place(C({ part: 'grap1', to: rk('zz') })), 'an unknown slot');
+  refuse(L, () => L.place(C({ part: 'grap1', to: cr('zz') })), 'an unknown crate');
+  refuse(L, () => L.place(C({ part: 'grap1', to: 's2' })), 'a text place');
+  refuse(L, () => L.place(C({ part: 'grap1', to: rk('s1') })), 'the same place', 'already');
+  refuse(L, () => L.place(C({ part: 'grap1', to: rk('s3') })), 'an occupied slot', 'not empty');
+  refuse(L, () => L.place(C({ part: 'plant1', to: rk('s2') })), 'a part in a crate that has not been delivered', 'delivered');
+  refuse(L, () => L.place(C({ part: 'grap1', to: cr('c2') })), 'a part into a crate that has not been delivered', 'delivered');
+  refuse(L, () => L.place(C({ part: 'jaw1', to: rk('s2') })), 'a tool taken off a robot without a job', 'swap job');
+  refuse(L, () => L.place(C({ part: 'grap1', to: on('rS', 'H1') })), 'a tool put on a robot without a job', 'swap job');
+  refuse(L, () => L.place(C({ part: 'hook1', to: on('rS', 'H1') })), 'a tool from a crate put on a robot without a job', 'swap job');
+  refuse(L, () => L.place(C({ part: 'grap1', to: rk('s2'), by: 'nope' })), 'a job that does not exist', 'job');
+  refuse(L, () => L.place(C({ part: 'grap1', to: rk('s2'), by: 7 })), 'a job that is not a name');
+  refuse(L, () => L.place(C({ part: 'grap1', to: rk('s2'), by: null })), 'a null job');
+  // plain moves that are allowed
+  const r = ok(L, () => L.place(C({ part: 'grap1', to: rk('s2') })), 'rack to rack');
+  check(r.ok === true && J(r.from) === J(rk('s1')) && J(r.to) === J(rk('s2')), 'place must return ok, from and to');
+  check(J(L.where('grap1')) === J(rk('s2')) && L.slot('s1').part === null && L.slot('s2').part === 'grap1', 'a part must leave its old slot and fill the new one');
+  ok(L, () => L.place(C({ part: 'hook1', to: rk('s1') })), 'crate to rack');
+  ok(L, () => L.place(C({ part: 'scoop1', to: cr('c1') })), 'rack to crate');
+  ok(L, () => L.place(C({ part: 'grap1', to: TR })), 'rack to transit');
+  check(L.counts().transit === 1 && L.slot('s2').part === null, 'a part in transit has left its slot');
+  refuse(L, () => L.place(C({ part: 'grap1', to: TR })), 'transit to transit', 'already');
+  ok(L, () => L.place(C({ part: 'grap1', to: rk('s3') })), 'transit to rack');
+  const lg = L.log()[L.log().length - 1];
+  check(lg.type === 'place' && lg.part === 'grap1' && J(lg.from) === J(TR) && J(lg.to) === J(rk('s3')) && lg.by === null, 'the place log entry must record the part, from, to and by null');
+  // remove
+  refuse(L, () => L.remove({ part: 'hook1' }), 'remove without a cause');
+  refuse(L, () => L.remove(C({ part: 'zz' })), 'remove an unknown part');
+  refuse(L, () => L.remove(C({ part: 'jaw1' })), 'remove a tool from a robot', 'swap job');
+  refuse(L, () => L.remove(C({ part: 'plant1' })), 'remove from an undelivered crate', 'delivered');
+  const rm = ok(L, () => L.remove(C({ part: 'hook1' })), 'remove from a slot');
+  check(rm.ok === true && J(rm.from) === J(rk('s1')) && J(L.where('hook1')) === J(TR) && L.slot('s1').part === null, 'remove must take a part to transit and free its slot');
+  refuse(L, () => L.remove(C({ part: 'hook1' })), 'remove a part already in transit', 'transit');
+  ok(L, () => L.remove(C({ part: 'tamp1' })), 'remove from a delivered crate');
+  check(L.counts().transit === 2 && L.counts().parts === 13, 'removing must never delete a part, got ' + J(L.counts()));
+  ok(L, () => L.place(C({ part: 'hook1', to: cr('c1') })), 'transit to crate');
+  pass('place and remove: one place at a time, crates must be delivered, a robot only changes by a swap job');
+}
+
+// ===================================================================== reserve and release
+{
+  const L = mk();
+  const base = reserveArgs();
+  refuse(L, () => L.reserve(C({ job: 'a b', robot: 'rS', mount: 'W1', slot: 's2', oldTool: 'jaw1', newTool: 'grap1' })), 'a bad job name');
+  refuse(L, () => L.reserve(Object.assign({}, base)), 'reserve without a cause');
+  const bad = [
+    ['an unknown robot', { robot: 'zz' }, 'robot'], ['a mount the robot does not have', { mount: 'W2' }, 'mount'], ['a drive bay', { mount: 'B1' }, 'mount'], ['an unknown slot', { slot: 'zz' }, 'slot'],
+    ['an unknown old tool', { oldTool: 'zz' }, 'old tool'], ['an old tool that is not on that mount', { oldTool: 'blade1' }, 'not on'], ['an old tool in a rack slot', { oldTool: 'scoop1' }, 'not on'],
+    ['an unknown new tool', { newTool: 'zz' }, 'new tool'], ['the same tool twice', { newTool: 'jaw1' }, 'different'],
+    ['a new tool already on a robot', { newTool: 'basket1' }, 'robot'], ['a reducer as the new tool', { newTool: 'red1' }, 'reducer'],
+    ['a new tool in a crate that has not been delivered', { newTool: 'plant1' }, 'delivered'], ['a full slot', { slot: 's1' }, 'not empty'], ['a full slot with another tool', { slot: 's3' }, 'not empty'],
+    ['a new tool of the wrong mount class', { newTool: 'scoop1' }, 'mismatch'], ['a new tool of the wrong mount class from a crate', { newTool: 'tamp1' }, 'mismatch'], ['a heavy tool on the small frame', { newTool: 'gant1' }, 'mismatch']
+  ];
+  for (const [name, o, word] of bad) refuse(L, () => L.reserve(C(reserveArgs(o))), name, word);
+  // the reservation is not possession
+  const before = J(L.snapshot().parts);
+  const r = ok(L, () => L.reserve(C(base)), 'reserve');
+  check(r.ok === true && r.job === 'j1', 'reserve must return ok and the job');
+  check(J(L.snapshot().parts) === before, 'a reservation is not possession: no part may move when a job reserves');
+  check(J(L.claim('j1')) === J({ job: 'j1', robot: 'rS', mount: 'W1', slot: 's2', oldTool: 'jaw1', newTool: 'grap1', newFrom: rk('s1') }) && L.claims().length === 1, 'the claim must record the job, robot, mount, slot, tools and where the new tool came from, got ' + J(L.claim('j1')));
+  check(L.robot('rS').reservedBy === 'j1' && L.slot('s2').reservedBy === 'j1' && L.slot('s1').reservedBy === 'j1' && L.slot('s3').reservedBy === null && L.part('jaw1').claimedBy === 'j1' && L.part('grap1').claimedBy === 'j1' && L.part('blade1').claimedBy === null, 'the robot, both slots and both tools must show the job');
+  const lg = L.log()[L.log().length - 1];
+  check(lg.type === 'reserve' && lg.job === 'j1' && lg.robot === 'rS' && lg.mount === 'W1' && lg.slot === 's2' && lg.oldTool === 'jaw1' && lg.newTool === 'grap1', 'the reserve log entry must record the job and what it claims');
+  // two jobs may not claim the same robot, slot, tool or the slot a new tool comes from
+  refuse(L, () => L.reserve(C({ job: 'j1', robot: 'rM', mount: 'F2', slot: 's4', oldTool: 'hblade1', newTool: 'gant1' })), 'a job name used twice', 'j1');
+  refuse(L, () => L.reserve(C({ job: 'j2', robot: 'rS', mount: 'F1', slot: 's4', oldTool: 'blade1', newTool: 'scoop1' })), 'a robot that is already reserved', 'reserved');
+  refuse(L, () => L.reserve(C({ job: 'j2', robot: 'rM', mount: 'W2', slot: 's2', oldTool: 'jaw2', newTool: 'hook1' })), 'a slot that is already reserved', 'reserved');
+  refuse(L, () => L.reserve(C({ job: 'j2', robot: 'rM', mount: 'W2', slot: 's4', oldTool: 'jaw2', newTool: 'grap1' })), 'a new tool that is already claimed', 'claimed');
+  refuse(L, () => L.reserve(C({ job: 'j2', robot: 'rM', mount: 'F2', slot: 's1', oldTool: 'hblade1', newTool: 'gant1' })), 'the slot the other new tool is waiting in', 'reserved');
+  refuse(L, () => L.reserve(C({ job: 'j2', robot: 'rM', mount: 'W2', slot: 's4', oldTool: 'jaw2', newTool: 'jaw1' })), 'a tool that is the old tool of another job', 'claimed');
+  refuse(L, () => L.place(C({ part: 'hook1', to: rk('s2') })), 'a plain move into a reserved slot', 'reserved');
+  refuse(L, () => L.place(C({ part: 'scoop1', to: rk('s1') })), 'a plain move into the slot the new tool waits in', 'reserved');
+  refuse(L, () => L.place(C({ part: 'grap1', to: rk('s4') })), 'a plain move of a claimed tool', 'claimed');
+  refuse(L, () => L.remove(C({ part: 'grap1' })), 'remove a claimed tool', 'claimed');
+  refuse(L, () => L.addPart(C({ id: 'p1', class: 'jaw', condition: 'good', at: rk('s2') })), 'a new part into a reserved slot', 'reserved');
+  refuse(L, () => L.addPart(C({ id: 'p1', class: 'trailer', condition: 'good', at: on('rS', 'H1') })), 'a new part onto a reserved robot', 'reserved');
+  // a second job on other things works at the same time, and the new tool may come from a delivered crate
+  ok(L, () => L.reserve(C({ job: 'j2', robot: 'rM', mount: 'W2', slot: 's4', oldTool: 'jaw2', newTool: 'hook1' })), 'second job');
+  check(J(L.claim('j2').newFrom) === J(cr('c1')) && L.robot('rM').reservedBy === 'j2' && L.slot('s4').reservedBy === 'j2', 'a new tool may be taken from a delivered crate');
+  check(L.claims().map((c) => c.job).join() === 'j1,j2', 'claims must be listed in the order made');
+  // a W1 tool on the W2 wrist of the mule is fine because the reducer is installed
+  // release
+  refuse(L, () => L.release({ job: 'j1' }), 'release without a cause');
+  ok(L, () => L.release(C({ job: 'j1' })), 'release j1');
+  check(L.claim('j1') === null && L.robot('rS').reservedBy === null && L.slot('s2').reservedBy === null && L.slot('s1').reservedBy === null && L.part('jaw1').claimedBy === null && L.claims().length === 1, 'a released job must free its robot, slots and tools');
+  check(J(L.snapshot().parts) === before, 'releasing must not move a part');
+  refuse(L, () => L.release(C({ job: 'j1' })), 'releasing twice');
+  ok(L, () => L.reserve(C(reserveArgs({ job: 'j3' }))), 'the freed robot may be reserved again');
+  // broken new tool, undelivered then delivered crate
+  ok(L, () => L.release(C({ job: 'j3' })), 'release j3');
+  ok(L, () => L.setCondition(C({ part: 'grap1', condition: 'broken' })), 'break grap1');
+  refuse(L, () => L.reserve(C(reserveArgs({ job: 'j4' }))), 'a broken new tool', 'broken');
+  ok(L, () => L.setCondition(C({ part: 'grap1', condition: 'worn' })), 'mend grap1');
+  ok(L, () => L.release(C({ job: 'j2' })), 'release j2');
+  refuse(L, () => L.reserve(C({ job: 'j5', robot: 'rS', mount: 'W1', slot: 's2', oldTool: 'jaw1', newTool: 'plant1' })), 'a tool in a crate that is not delivered', 'delivered');
+  ok(L, () => L.deliverCrate(C({ crate: 'c2', witness: W })), 'deliver');
+  ok(L, () => L.reserve(C({ job: 'j5', robot: 'rS', mount: 'W1', slot: 's2', oldTool: 'jaw1', newTool: 'plant1' })), 'now the crate is delivered');
+  // a broken OLD tool may be swapped out (that is the point)
+  ok(L, () => L.release(C({ job: 'j5' })), 'release j5');
+  ok(L, () => L.setCondition(C({ part: 'jaw1', condition: 'broken' })), 'break jaw1');
+  ok(L, () => L.reserve(C(reserveArgs({ job: 'j6' }))), 'a broken old tool may be swapped out');
+  { // a replacement in transit is not in the rack or a delivered crate
+    const T = mk();
+    ok(T, () => T.remove(C({ part: 'hook1' })), 'hook1 into transit');
+    refuse(T, () => T.reserve(C(reserveArgs({ newTool: 'hook1' }))), 'a replacement in transit', 'transit');
+    ok(T, () => T.place(C({ part: 'hook1', to: rk('s4') })), 'hook1 to the rack');
+    ok(T, () => T.reserve(C(reserveArgs({ newTool: 'hook1', slot: 's2' }))), 'a replacement in the rack');
+  }
+  pass('reserve and release: a reservation is not possession, nothing is claimed twice, only the rack or a delivered crate can supply the new tool');
+}
+
+// ===================================================================== moves by a job, placeAll
+{
+  const L = mk();
+  ok(L, () => L.reserve(C(reserveArgs())), 'reserve');
+  const tool = on('rS', 'W1');
+  refuse(L, () => L.place(C({ part: 'jaw1', to: rk('s2') })), 'a claimed tool moved without the job', 'claimed');
+  refuse(L, () => L.place(C({ part: 'grap1', to: tool, by: 'j1' })), 'the new tool seated before the old one is withdrawn', 'holds');
+  refuse(L, () => L.place(C({ part: 'jaw1', to: rk('s4'), by: 'j1' })), 'the old tool to another slot than the reserved one', 'may not');
+  refuse(L, () => L.place(C({ part: 'jaw1', to: cr('c1'), by: 'j1' })), 'the old tool to a crate', 'may not');
+  refuse(L, () => L.place(C({ part: 'jaw1', to: TR, by: 'j1' })), 'the old tool to transit', 'may not');
+  refuse(L, () => L.place(C({ part: 'blade1', to: rk('s2'), by: 'j1' })), 'a tool that is not part of the job', 'may not');
+  refuse(L, () => L.place(C({ part: 'grap1', to: rk('s2'), by: 'j1' })), 'the new tool to the reserved slot', 'may not');
+  const w = ok(L, () => L.place(C({ part: 'jaw1', to: rk('s2'), by: 'j1' })), 'withdraw');
+  check(w.ok === true && J(w.from) === J(tool) && J(w.to) === J(rk('s2')), 'the withdraw must report from and to');
+  check(L.robot('rS').mounts[0].tool === null && L.slot('s2').part === 'jaw1' && L.counts().parts === 13 && L.robot('rS').mass === 3, 'the old tool is kept on the rack and the mount is empty');
+  check(L.log()[L.log().length - 1].by === 'j1', 'the log entry must record the job in by');
+  refuse(L, () => L.place(C({ part: 'jaw1', to: tool })) , 'a plain move back onto the robot', 'claimed');
+  refuse(L, () => L.place(C({ part: 'grap1', to: on('rS', 'F1'), by: 'j1' })), 'the new tool on another mount', 'may not');
+  ok(L, () => L.setCondition(C({ part: 'grap1', condition: 'broken' })), 'break the new tool');
+  refuse(L, () => L.place(C({ part: 'grap1', to: tool, by: 'j1' })), 'a broken new tool seated', 'broken');
+  ok(L, () => L.setCondition(C({ part: 'grap1', condition: 'good' })), 'mend the new tool');
+  const s = ok(L, () => L.place(C({ part: 'grap1', to: tool, by: 'j1' })), 'seat');
+  check(J(s.to) === J(tool) && L.robot('rS').mounts[0].tool === 'grap1' && L.slot('s1').part === null && L.slot('s2').part === 'jaw1', 'the new tool is seated and its old slot is free');
+  refuse(L, () => L.place(C({ part: 'jaw1', to: tool, by: 'j1' })), 'the old tool refitted while the new one sits there', 'holds');
+  // the new tool's old slot stays reserved for the way back
+  refuse(L, () => L.place(C({ part: 'scoop1', to: rk('s1') })), 'a plain move into the slot the new tool came from', 'reserved');
+  refuse(L, () => L.place(C({ part: 'grap1', to: rk('s4'), by: 'j1' })), 'the new tool taken off the robot to another slot than it came from', 'may not');
+  refuse(L, () => L.place(C({ part: 'grap1', to: cr('c1'), by: 'j1' })), 'the new tool taken off the robot to another place than it came from', 'may not');
+  ok(L, () => L.place(C({ part: 'grap1', to: rk('s1'), by: 'j1' })), 'unseat');
+  ok(L, () => L.place(C({ part: 'jaw1', to: tool, by: 'j1' })), 'refit');
+  check(L.robot('rS').mounts[0].tool === 'jaw1' && L.slot('s1').part === 'grap1' && L.slot('s2').part === null, 'unseat and refit give everything back');
+  // a broken OLD tool may be withdrawn and refitted: only the NEW tool must be sound
+  ok(L, () => L.place(C({ part: 'jaw1', to: rk('s2'), by: 'j1' })), 'withdraw the old tool');
+  ok(L, () => L.setCondition(C({ part: 'jaw1', condition: 'broken' })), 'the old tool breaks');
+  ok(L, () => L.place(C({ part: 'jaw1', to: tool, by: 'j1' })), 'refit a broken old tool');
+  ok(L, () => L.setCondition(C({ part: 'jaw1', condition: 'good' })), 'mend the old tool');
+  // placeAll: all or nothing, one log entry
+  ok(L, () => L.place(C({ part: 'jaw1', to: rk('s2'), by: 'j1' })), 'withdraw again');
+  ok(L, () => L.place(C({ part: 'grap1', to: tool, by: 'j1' })), 'seat again');
+  refuse(L, () => L.placeAll({ moves: [{ part: 'grap1', to: rk('s1') }, { part: 'jaw1', to: tool }], by: 'j1' }), 'placeAll without a cause');
+  refuse(L, () => L.placeAll(C({ moves: [{ part: 'grap1', to: rk('s1') }, { part: 'jaw1', to: tool }] })), 'placeAll without a job', 'job');
+  refuse(L, () => L.placeAll(C({ moves: [{ part: 'hook1', to: rk('s4') }, { part: 'tamp1', to: TR }] })), 'placeAll for plain parts without a job', 'job');
+  refuse(L, () => L.placeAll(C({ moves: [], by: 'j1' })), 'placeAll with no moves');
+  refuse(L, () => L.placeAll(C({ moves: 'x', by: 'j1' })), 'placeAll with moves that are not a list');
+  refuse(L, () => L.placeAll(C({ moves: [{ part: 'grap1' }], by: 'j1' })), 'a move without a place');
+  refuse(L, () => L.placeAll(C({ moves: [{ part: 'grap1', to: rk('s1'), x: 1 }], by: 'j1' })), 'a move with an extra key');
+  refuse(L, () => L.placeAll(C({ moves: [{ part: 'grap1', to: rk('s1') }, { part: 'jaw1', to: rk('s3') }], by: 'j1' })), 'a second move that is not allowed leaves the first undone', 'may not');
+  refuse(L, () => L.placeAll(C({ moves: [{ part: 'jaw1', to: tool }, { part: 'grap1', to: rk('s1') }], by: 'j1' })), 'moves in the wrong order', 'holds');
+  refuse(L, () => L.placeAll(C({ moves: [{ part: 'grap1', to: rk('s1') }], by: 'nope' })), 'placeAll for an unknown job', 'job');
+  const pa = ok(L, () => L.placeAll(C({ moves: [{ part: 'grap1', to: rk('s1') }, { part: 'jaw1', to: tool }], by: 'j1' })), 'placeAll');
+  check(pa.ok === true && pa.moves.length === 2 && pa.moves[0].part === 'grap1' && J(pa.moves[1].to) === J(tool), 'placeAll must report the moves');
+  const lg = L.log()[L.log().length - 1];
+  check(lg.type === 'placeAll' && lg.by === 'j1' && lg.moves.length === 2 && lg.moves[0].part === 'grap1' && J(lg.moves[0].from) === J(tool) && J(lg.moves[1].to) === J(tool), 'placeAll must write ONE log entry with every move');
+  check(L.robot('rS').mounts[0].tool === 'jaw1' && L.slot('s1').part === 'grap1' && L.slot('s2').part === null, 'placeAll must give everything back');
+  // a release in the middle of a swap keeps every part in one place
+  ok(L, () => L.place(C({ part: 'jaw1', to: rk('s2'), by: 'j1' })), 'withdraw once more');
+  ok(L, () => L.release(C({ job: 'j1' })), 'release mid-swap');
+  check(L.counts().parts === 13 && L.robot('rS').mounts[0].tool === null && L.slot('s2').part === 'jaw1', 'a release in the middle must not lose or duplicate a tool');
+  refuse(L, () => L.place(C({ part: 'jaw1', to: tool })), 'a free move onto a robot after the job is gone', 'swap job');
+  // a swap that takes the new tool from a crate and returns it there
+  const M2 = mk();
+  ok(M2, () => M2.reserve(C({ job: 'k', robot: 'rM', mount: 'W2', slot: 's2', oldTool: 'jaw2', newTool: 'hook1' })), 'crate job');
+  ok(M2, () => M2.place(C({ part: 'jaw2', to: rk('s2'), by: 'k' })), 'withdraw jaw2');
+  ok(M2, () => M2.place(C({ part: 'hook1', to: on('rM', 'W2'), by: 'k' })), 'seat hook1 through the reducer');
+  check(M2.robot('rM').mounts[0].tool === 'hook1' && M2.robot('rM').mounts[0].adapter === 'red1' && M2.crate('c1').parts.indexOf('hook1') < 0, 'the new tool leaves the crate for the robot');
+  ok(M2, () => M2.placeAll(C({ moves: [{ part: 'hook1', to: cr('c1') }, { part: 'jaw2', to: on('rM', 'W2') }], by: 'k' })), 'back to the crate');
+  check(M2.crate('c1').parts.indexOf('hook1') >= 0 && M2.robot('rM').mounts[0].tool === 'jaw2', 'the new tool goes back to its crate');
+  pass('moves by the job: only withdraw, seat, unseat and refit, a broken new tool is never seated, placeAll is all or nothing');
+}
+
+// ===================================================================== snapshot and restore
+function richState() {
+  const L = mk();
+  L.reserve(C(reserveArgs()));
+  L.reserve(C({ job: 'j2', robot: 'rM', mount: 'W2', slot: 's4', oldTool: 'jaw2', newTool: 'hook1' }));
+  L.place(C({ part: 'jaw2', to: rk('s4'), by: 'j2' }));
+  L.wearRobot(C({ robot: 'rM', points: 4 }));
+  L.remove(C({ part: 'tamp1' }));
+  return L;
+}
+{
+  const L = richState();
+  const snap = L.snapshot();
+  check(J(Object.keys(snap)) === J(['version', 'slots', 'crates', 'robots', 'parts', 'claims', 'log']) && snap.version === 1, 'a snapshot must have exactly version, slots, crates, robots, parts, claims and log in that order');
+  const sj = J(snap);
+  const back = R.restoreRack(deepFreeze(cp(snap)));
+  check(J(back.snapshot()) === sj, 'a restore must give an identical ledger');
+  check(sj === snapOf(L), 'snapshotting must change nothing');
+  // the restored ledger carries on numbering and behaves like the original
+  const n = L.log().length;
+  const a = L.place(C({ part: 'hook1', to: on('rM', 'W2'), by: 'j2' })), b = back.place(C({ part: 'hook1', to: on('rM', 'W2'), by: 'j2' }));
+  check(J(a) === J(b) && J(L.snapshot()) === J(back.snapshot()) && back.log().length === n + 1 && back.log()[n].n === n + 1, 'a restored ledger must carry on numbering and behave exactly like the original');
+  const s2 = L.snapshot(); s2.parts[0].place.robot = 'x'; s2.log.pop(); s2.claims.pop();
+  check(J(L.snapshot().claims.length) === '2' && L.part('jaw1').place.robot === 'rS', 'changing a snapshot must never change the ledger');
+  const given = cp(snap); const gj = J(given); R.restoreRack(given).place(C({ part: 'tamp1', to: cr('c1') }));
+  check(J(given) === gj, 'restoring must not change the snapshot it was given');
+  // every state on the way restores to itself
+  const W2 = mk();
+  const steps = [() => W2.reserve(C(reserveArgs())), () => W2.place(C({ part: 'jaw1', to: rk('s2'), by: 'j1' })), () => W2.place(C({ part: 'grap1', to: on('rS', 'W1'), by: 'j1' })), () => W2.release(C({ job: 'j1' })), () => W2.setCondition(C({ part: 'blade1', condition: 'worn' })), () => W2.deliverCrate(C({ crate: 'c2', witness: W })), () => W2.remove(C({ part: 'plant1' }))];
+  for (const st of steps) { st(); const s = W2.snapshot(); check(J(R.restoreRack(cp(s)).snapshot()) === J(s), 'a restore after every call must give the same ledger'); }
+
+  const bad = [];
+  const add = (name, fn) => bad.push([name, fn]);
+  add('wrong version', (s) => { s.version = 2; });
+  add('no version', (s) => { delete s.version; });
+  for (const k of ['slots', 'crates', 'robots', 'parts', 'claims', 'log']) add('missing ' + k, (s) => { delete s[k]; });
+  add('an extra top-level field', (s) => { s.extra = 1; });
+  add('slots not a list', (s) => { s.slots = 'abc'; });
+  add('13 slots', (s) => { s.slots = Array.from({ length: 13 }, (_, i) => 's' + i); });
+  add('a duplicate slot', (s) => { s.slots[1] = 's1'; });
+  add('a bad slot name', (s) => { s.slots[0] = 'a b'; });
+  add('a duplicate crate', (s) => { s.crates[1].id = 'c1'; });
+  add('a crate delivered as text', (s) => { s.crates[0].delivered = 'yes'; });
+  add('a crate with an extra field', (s) => { s.crates[0].x = 1; });
+  add('a crate without an id', (s) => { delete s.crates[0].id; });
+  add('crates not a list', (s) => { s.crates = {}; });
+  add('a duplicate robot', (s) => { s.robots[1].id = 'rS'; });
+  add('a duplicate serial', (s) => { s.robots[1].serial = 'SN-001'; });
+  add('an unknown frame', (s) => { s.robots[0].frame = 'L'; });
+  add('negative wear', (s) => { s.robots[0].wear = -1; });
+  add('fractional wear', (s) => { s.robots[0].wear = 1.5; });
+  add('wear as text', (s) => { s.robots[0].wear = '2'; });
+  add('a robot with an extra field', (s) => { s.robots[0].x = 1; });
+  add('robots not a list', (s) => { s.robots = null; });
+  add('a duplicate part', (s) => { s.parts[1].id = 'jaw1'; });
+  add('an unknown class', (s) => { s.parts[0].class = 'laser'; });
+  add('a wrong mass', (s) => { s.parts[0].mass = 2; });
+  add('a mass as text', (s) => { s.parts[0].mass = '1'; });
+  add('an unknown condition', (s) => { s.parts[0].condition = 'shiny'; });
+  add('a part with an extra field', (s) => { s.parts[0].x = 1; });
+  add('a part without a place', (s) => { delete s.parts[0].place; });
+  add('a place in an unknown slot', (s) => { s.parts.find((p) => p.id === 'grap1').place.slot = 'zz'; });
+  add('a place in an unknown crate', (s) => { s.parts.find((p) => p.id === 'gant1').place.crate = 'zz'; });
+  add('a place on an unknown robot', (s) => { s.parts.find((p) => p.id === 'blade1').place.robot = 'zz'; });
+  add('a place on a mount the robot does not have', (s) => { s.parts.find((p) => p.id === 'basket1').place.mount = 'D2'; });
+  add('an adapter place on a non-wrist', (s) => { const p = s.parts.find((x) => x.id === 'red1'); p.place.mount = 'F2'; });
+  add('a place with an unknown kind', (s) => { s.parts[0].place = { kind: 'shed' }; });
+  add('a place with an extra key', (s) => { s.parts.find((p) => p.id === 'grap1').place.x = 1; });
+  add('a robot place without a role', (s) => { delete s.parts[0].place.role; });
+  add('two parts in one slot', (s) => { s.parts.find((p) => p.id === 'scoop1').place = { kind: 'rack', slot: 's1' }; });
+  add('two parts on one mount', (s) => { s.parts.find((p) => p.id === 'basket1').place = { kind: 'robot', robot: 'rS', mount: 'W1', role: 'tool' }; });
+  add('a tool of the wrong mount class on a mount', (s) => { const p = s.parts.find((x) => x.id === 'hook1'); p.place = { kind: 'robot', robot: 'rS', mount: 'H1', role: 'tool' }; });
+  add('a W1 tool on W2 without the reducer', (s) => { s.parts = s.parts.filter((p) => p.id !== 'red1'); s.parts.push({ id: 'jx', class: 'jaw', mass: 1, condition: 'good', place: { kind: 'robot', robot: 'rM', mount: 'W2', role: 'tool' } }); });
+  add('a W1 tool on W2 with a second tool in the way of a reducer (reducer taken away)', (s) => { s.parts.find((p) => p.id === 'red1').place = { kind: 'transit' }; s.parts.push({ id: 'jx', class: 'jaw', mass: 1, condition: 'good', place: { kind: 'robot', robot: 'rM', mount: 'W2', role: 'tool' } }); });
+  add('a reducer in a tool place', (s) => { s.parts.find((p) => p.id === 'red1').place.role = 'tool'; });
+  add('a tool in an adapter place', (s) => { s.parts.find((p) => p.id === 'blade1').place = { kind: 'robot', robot: 'rM', mount: 'W2', role: 'adapter' }; });
+  add('two reducers on one robot', (s) => { s.parts.push({ id: 'red9', class: 'reducer', mass: 1, condition: 'good', place: { kind: 'robot', robot: 'rM', mount: 'W2', role: 'adapter' } }); });
+  add('parts not a list', (s) => { s.parts = 'x'; });
+  add('a claim with an extra field', (s) => { s.claims[0].x = 1; });
+  add('a claim without newFrom', (s) => { delete s.claims[0].newFrom; });
+  add('a duplicate job', (s) => { s.claims[1].job = 'j1'; });
+  add('a bad job name', (s) => { s.claims[0].job = 'a b'; });
+  add('a claim on an unknown robot', (s) => { s.claims[0].robot = 'zz'; });
+  add('a claim on a mount the robot does not have', (s) => { s.claims[0].mount = 'W2'; });
+  add('a claim on an unknown slot', (s) => { s.claims[0].slot = 'zz'; });
+  add('a claim with unknown tools', (s) => { s.claims[0].newTool = 'zz'; });
+  add('a claim with the same tool twice', (s) => { s.claims[0].newTool = 'jaw1'; });
+  add('a claim on a reducer', (s) => { s.claims[0].newTool = 'red1'; });
+  add('an old tool that is neither on the robot nor in the slot', (s) => { s.parts.find((p) => p.id === 'jaw1').place = { kind: 'crate', crate: 'c1' }; });
+  add('a new tool that is neither where it came from nor on the robot', (s) => { s.parts.find((p) => p.id === 'grap1').place = { kind: 'transit' }; });
+  add('the reserved slot held by another part', (s) => { s.parts.find((p) => p.id === 'scoop1').place = { kind: 'rack', slot: 's2' }; });
+  add('the slot of a new tool held by another part while the tool is away', (s) => { const p = s.parts.find((x) => x.id === 'hook1'); p.place = { kind: 'crate', crate: 'c1' }; s.claims[0].newFrom = { kind: 'rack', slot: 's3' }; });
+  add('two claims on one robot', (s) => { s.claims[1].robot = 'rS'; s.claims[1].mount = 'W1'; });
+  add('two claims on one slot', (s) => { s.claims[1].slot = 's2'; });
+  add('two claims on one tool', (s) => { s.claims[1].newTool = 'grap1'; });
+  add('a new-tool slot claimed by two jobs', (s) => { s.claims[1].slot = 's1'; });
+  add('a new tool that came from the reserved slot', (s) => { s.claims[0].newFrom = { kind: 'rack', slot: 's2' }; });
+  add('a new tool that came from an undelivered crate', (s) => { s.claims[1].newFrom = { kind: 'crate', crate: 'c2' }; });
+  add('a new tool that came from a robot', (s) => { s.claims[0].newFrom = { kind: 'robot', robot: 'rM', mount: 'F2', role: 'tool' }; });
+  add('a new tool that came from nowhere', (s) => { s.claims[0].newFrom = { kind: 'rack', slot: 'zz' }; });
+  add('claims not a list', (s) => { s.claims = {}; });
+  add('a log gap', (s) => { s.log[3].n = 99; });
+  add('a log starting at 0', (s) => { s.log.forEach((e, i) => { e.n = i; }); });
+  add('a log that repeats a number', (s) => { s.log[2].n = 2; });
+  add('an unknown log type', (s) => { s.log[1].type = 'steal'; });
+  add('a blank log cause', (s) => { s.log[1].cause = '  '; });
+  add('a missing log cause', (s) => { delete s.log[1].cause; });
+  add('a log entry that is not an object', (s) => { s.log[1] = 'x'; });
+  add('the log not a list', (s) => { s.log = {}; });
+  for (const [name, fn] of bad) {
+    const s = cp(snap); fn(s);
+    let e = null; try { R.restoreRack(s); } catch (x) { e = x; }
+    check(plain(e), 'restore must reject: ' + name + (e ? '' : ' (it did not)'));
+  }
+  for (const v of [null, 'abc', 7, [], undefined, true]) {
+    let e = null; try { R.restoreRack(v); } catch (x) { e = x; }
+    check(plain(e), 'restore must reject a snapshot that is ' + J(v));
+  }
+  check(bad.length >= 70, 'the corruption table must hold at least 70 cases, has ' + bad.length);
+  {
+    const B = mk(); B.reserve(C(reserveArgs({ job: 'j1', newTool: 'hook1' })));
+    const base = B.snapshot();
+    const j2 = (o) => Object.assign({ job: 'j2', robot: 'rM', mount: 'W2', slot: 's4', oldTool: 'jaw2', newTool: 'grap1', newFrom: rk('s1') }, o);
+    const withClaim = (c) => { const s = cp(base); s.claims.push(c); return s; };
+    check(R.restoreRack(withClaim(j2())).claims().length === 2, 'the crafted second claim must be a good one');
+    const crafted = [
+      ['two claims on one slot only', withClaim(j2({ slot: 's2' }))],
+      ['two claims on one tool only', withClaim(j2({ newTool: 'hook1', newFrom: cr('c1') }))],
+      ['a claim whose new tool comes from an undelivered crate', (() => { const s = cp(base); s.claims[0].newTool = 'plant1'; s.claims[0].newFrom = cr('c2'); return s; })()],
+      ['a claim whose slot is also the slot the new tool waits in', withClaim(j2({ slot: 's4', newFrom: rk('s4') }))]
+    ];
+    for (const [name, s] of crafted) { let e = null; try { R.restoreRack(s); } catch (x) { e = x; } check(plain(e), 'restore must reject: ' + name + (e ? '' : ' (it did not)')); }
+    let e = null; try { R.audit({ snapshot: () => { const s = cp(base); s.version = 5; return s; } }); } catch (x) { e = x; }
+    check(plain(e), 'audit must throw for a ledger whose snapshot breaks a rule');
+    check(R.audit({ snapshot: () => cp(base) }) === true, 'audit must accept a ledger whose snapshot is good');
+  }
+  // audit
+  check(R.audit(L) === true && R.audit(back) === true, 'audit must return true for a good ledger');
+  for (const v of [null, {}, 'x']) { let e = null; try { R.audit(v); } catch (x) { e = x; } check(plain(e), 'audit must throw for ' + J(v)); }
+  pass('snapshot and restore: identical, carries on numbering, copies, and ' + bad.length + ' kinds of corrupt snapshot rejected');
+}
+
+// ===================================================================== a long seeded random run
+{
+  let s = 424242;
+  const rnd = (n) => { s = (s * 1103515245 + 12345) % 2147483648; return Math.floor((s / 2147483648) * n); };
+  const pick = (a) => a[rnd(a.length)];
+  const L = mk();
+  const places = () => [cr('c1'), cr('c2'), cr('zz'), rk('s1'), rk('s2'), rk('s3'), rk('s4'), rk('s9'), on('rS', 'W1'), on('rS', 'F1'), on('rS', 'D1'), on('rS', 'H1'), on('rM', 'W2'), on('rM', 'W2', 'adapter'), on('rM', 'F2'), on('rM', 'D2'), on('rM', 'H1'), TR];
+  const CLS = R.CLASSES, wear = { rS: 0, rM: 0 };
+  let added = 13, k = 0;
+  const wins = { addPart: 0, place: 0, placeBy: 0, remove: 0, reserve: 0, release: 0, condition: 0, deliver: 0, wear: 0, placeAll: 0 };
+  const tracked = (id) => L.part(id) !== null;
+  for (let i = 0; i < 4000; i++) {
+    const before = snapOf(L), n = L.log().length;
+    const ids = L.parts().map((p) => p.id), claims = L.claims();
+    const op = rnd(11);
+    let fn, key;
+    if (op === 0) { key = 'addPart'; fn = () => L.addPart(C({ id: 'p' + (k++), class: pick(CLS), condition: pick(R.CONDITIONS), at: pick(places()) })); }
+    else if (op === 1 || op === 2) { key = 'place'; fn = () => L.place(C({ part: pick(ids), to: pick(places()) })); }
+    else if (op === 3) { key = 'remove'; fn = () => L.remove(C({ part: pick(ids) })); }
+    else if (op === 4 || op === 5) {
+      key = 'reserve';
+      const robot = pick(['rS', 'rM']), mount = pick(L.robot(robot).mounts).mount, tl = L.robot(robot).mounts.find((m) => m.mount === mount).tool;
+      const want = mount === 'W2' ? 'W1' : mount;
+      const cand = L.parts().filter((p) => (p.place.kind === 'rack' || p.place.kind === 'crate') && M.mountOf(p.class) === want && p.condition !== 'broken').map((p) => p.id);
+      const free = L.slots().filter((x) => x.part === null).map((x) => x.slot);
+      const smart = rnd(5) > 0 && tl && cand.length && free.length;
+      fn = () => L.reserve(C({ job: 'j' + (k++), robot, mount, slot: smart ? pick(free) : pick(['s1', 's2', 's3', 's4']), oldTool: tl || pick(ids), newTool: smart ? pick(cand) : pick(ids) }));
+    } else if (op === 6) { key = 'release'; fn = () => L.release(C({ job: claims.length && rnd(8) ? pick(claims).job : 'zz' })); }
+    else if (op === 7) { key = 'condition'; fn = () => L.setCondition(C({ part: pick(ids), condition: pick(['good', 'good', 'worn', 'broken']) })); }
+    else if (op === 8 && rnd(6) === 0) { key = 'deliver'; fn = () => L.deliverCrate(C({ crate: 'c2', witness: rnd(2) ? W : { crateAtWorkshop: false } })); }
+    else if (op === 9) { key = 'wear'; const r = pick(['rS', 'rM']), p = 1 + rnd(3); fn = () => { const x = L.wearRobot(C({ robot: r, points: p })); wear[r] += p; return x; }; }
+    else if (claims.length) {
+      const c = pick(claims), tool = on(c.robot, c.mount);
+      const all = [[c.oldTool, tool, rk(c.slot)], [c.newTool, c.newFrom, tool], [c.newTool, tool, c.newFrom], [c.oldTool, rk(c.slot), tool]];
+      const live = all.filter((m) => J(L.where(m[0])) === J(m[1]));
+      const m = rnd(6) && live.length ? pick(live) : null;
+      const mv = m ? [m[0], m[2]] : [pick(ids), pick(places())];
+      if (rnd(3) === 0) { key = 'placeAll'; fn = () => L.placeAll(C({ moves: [{ part: mv[0], to: mv[1] }, { part: pick([c.oldTool, c.newTool]), to: pick([tool, c.newFrom, rk(c.slot)]) }], by: c.job })); }
+      else { key = 'placeBy'; fn = () => L.place(C({ part: mv[0], to: mv[1], by: c.job })); }
+    } else { key = 'place'; fn = () => L.place(C({ part: pick(ids), to: pick(places()) })); }
+    let err = null;
+    try { fn(); } catch (e) { err = e; }
+    if (err) {
+      check(plain(err), 'random run ' + i + ' ' + key + ': a refusal must be a plain Error, got ' + (err && err.name) + ': ' + (err && err.message));
+      check(snapOf(L) === before && L.log().length === n, 'random run ' + i + ' ' + key + ': a refused call must change nothing and log nothing');
+    } else {
+      wins[key]++;
+      if (key === 'addPart') added++;
+      check(L.log().length === n + 1, 'random run ' + i + ' ' + key + ': a successful call must add exactly one log entry');
+      inv(L, 'random run ' + i + ' ' + key);
+    }
+    check(L.counts().parts === added, 'random run ' + i + ': parts must never be lost or made, expected ' + added + ', got ' + L.counts().parts);
+    check(L.robot('rS').serial === 'SN-001' && L.robot('rM').serial === 'SN-002' && L.robot('rS').wear === wear.rS && L.robot('rM').wear === wear.rM, 'random run ' + i + ': a robot must keep its serial and its wear history');
+    if (i % 97 === 0) check(J(R.restoreRack(L.snapshot()).snapshot()) === snapOf(L), 'random run ' + i + ': a restore must be identical');
+  }
+  for (const [kind, min] of [['addPart', 20], ['place', 50], ['placeBy', 20], ['remove', 20], ['placeAll', 2], ['reserve', 10], ['release', 10], ['condition', 50], ['wear', 20]]) check(wins[kind] >= min, 'the random run must reach every kind of call: ' + kind + ' succeeded only ' + wins[kind] + ' times (need ' + min + ') ' + J(wins));
+  check(tracked('jaw1') && L.counts().parts >= 13, 'the original parts must still be there');
+  pass('4000 seeded random calls (' + J(wins) + '): one place per part, no part lost or made, refusals change nothing, serial and wear kept');
+}
+
+console.log('ALL PASS: ' + groups + ' groups');
+
+----- tests/test_swap.js -----
+// Locked test for PART 3 (swap.js): the tool swap job state machine. Do not edit to make a broken version pass.
+// Loads only mounts.js, rack.js and swap.js. Pure: no files, no network, no timers, no built-in random
+// (a seeded generator lives inside this file).
+const M = require('../mounts.js');
+const R = require('../rack.js');
+const S = require('../swap.js');
+process.on('uncaughtException', (e) => { console.error('FAIL: the test crashed: ' + (e && e.message)); process.exit(1); });
+function check(ok, why) { if (!ok) { console.error('FAIL: ' + why); process.exit(1); } }
+const J = (o) => JSON.stringify(o);
+const cp = (o) => JSON.parse(JSON.stringify(o));
+let groups = 0;
+function pass(msg) { groups++; console.log('PASS: ' + msg); }
+function deepFreeze(o) { if (o && typeof o === 'object') { Object.freeze(o); Object.values(o).forEach(deepFreeze); } return o; }
+function plain(e) { return e instanceof Error && e.name === 'Error' && typeof e.message === 'string' && e.message.length > 6; }
+
+check(S && ['createSwaps', 'restoreSwaps', 'audit'].every((k) => typeof S[k] === 'function'), 'createSwaps, restoreSwaps and audit must be exported');
+const PH = ['reserved', 'parked', 'supported', 'unlocked', 'withdrawn', 'seated', 'locked', 'tested', 'released'];
+check(J(S.PHASES) === J(PH) && J(S.STATES) === J(PH.concat(['aborted'])), 'PHASES must be reserved, parked, supported, unlocked, withdrawn, seated, locked, tested, released and STATES the same plus aborted');
+const WK = {
+  reserve: ['replacementAtWorkshop'],
+  park: ['robotStationary', 'onWorkshopGround', 'unloaded', 'powerOff'],
+  support: ['robotParked', 'powerOff', 'rackSupportsOldTool'],
+  unlock: ['robotParked', 'powerOff', 'latchUnlocked'],
+  withdraw: ['robotParked', 'powerOff', 'oldToolOnRack'],
+  seat: ['robotParked', 'powerOff', 'newToolSeated'],
+  lock: ['robotParked', 'powerOff', 'latchConfirmed'],
+  test: ['unloaded', 'powerOnTestPassed'],
+  release: ['workshopClear']
+};
+const AW = {
+  reserved: ['jobStopped'], parked: ['jobStopped'], supported: ['jobStopped'], unlocked: ['jobStopped', 'latchConfirmed'],
+  withdrawn: ['jobStopped', 'oldToolRefitted', 'latchConfirmed'],
+  seated: ['jobStopped', 'newToolRemoved', 'oldToolRefitted', 'latchConfirmed'], locked: ['jobStopped', 'newToolRemoved', 'oldToolRefitted', 'latchConfirmed'], tested: ['jobStopped', 'newToolRemoved', 'oldToolRefitted', 'latchConfirmed']
+};
+check(J(S.WITNESS) === J(WK), 'WITNESS must list the facts every step needs: ' + J(WK));
+check(J(S.ABORT_WITNESS) === J(AW), 'ABORT_WITNESS must list the facts an abort needs in each phase: ' + J(AW));
+
+const STEPS = ['park', 'support', 'unlock', 'withdraw', 'seat', 'lock', 'test', 'release'];
+const wit = (keys) => { const o = {}; keys.forEach((k) => { o[k] = true; }); return Object.freeze(o); };
+const WIT = {}; Object.keys(WK).forEach((k) => { WIT[k] = wit(WK[k]); });
+const AWIT = {}; Object.keys(AW).forEach((k) => { AWIT[k] = wit(AW[k]); });
+const cr = (c) => ({ kind: 'crate', crate: c });
+const rk = (s) => ({ kind: 'rack', slot: s });
+const on = (r, m, role) => ({ kind: 'robot', robot: r, mount: m, role: role || 'tool' });
+
+function mkRack() {
+  const L = R.createRack({ slots: ['s1', 's2', 's3', 's4'], cause: 'test rack' });
+  const o = (fn, a) => { L[fn](Object.assign({ cause: 'set up' }, a)); };
+  o('addCrate', { id: 'c1', delivered: true }); o('addCrate', { id: 'c2', delivered: false });
+  o('addRobot', { id: 'rS', frame: 'S', serial: 'SN-001' }); o('addRobot', { id: 'rM', frame: 'M', serial: 'SN-002' });
+  const part = (id, cls, at, condition) => o('addPart', { id, class: cls, condition: condition || 'good', at });
+  part('jaw1', 'jaw', on('rS', 'W1')); part('blade1', 'blade', on('rS', 'F1')); part('basket1', 'basket', on('rS', 'D1'));
+  part('red1', 'reducer', on('rM', 'W2', 'adapter')); part('jaw2', 'jaw', on('rM', 'W2'), 'worn'); part('hblade1', 'heavy_blade', on('rM', 'F2'));
+  part('grap1', 'grapple', rk('s1')); part('scoop1', 'scoop', rk('s3'));
+  part('hook1', 'hook', cr('c1')); part('tamp1', 'tamper', cr('c1')); part('gant1', 'gantry', cr('c1')); part('trl1', 'trailer', cr('c1'));
+  part('plant1', 'planter', cr('c2'));
+  return L;
+}
+function mk() { return S.createSwaps({ rack: mkRack(), cause: 'test workshop' }); }
+const RES = (o) => Object.assign({ job: 'j1', robot: 'rS', mount: 'W1', slot: 's2', oldTool: 'jaw1', newTool: 'grap1', witness: WIT.reserve, cause: 'test reserve' }, o || {});
+const SPEC = (o) => { const r = RES(o); delete r.witness; delete r.cause; return r; };
+function snapOf(L) { return J(L.snapshot()); }
+function call(L, op, job, w, cause) {
+  return L[op]({ job: job || 'j1', witness: w === undefined ? WIT[op] : w, cause: cause === undefined ? 'test ' + op : cause });
+}
+function refuse(L, fn, why, word) {
+  const before = snapOf(L), n = L.log().length, rn = L.rack.log().length;
+  let err = null;
+  try { fn(); } catch (e) { err = e; }
+  check(err !== null, 'must refuse: ' + why);
+  check(plain(err), 'the refusal must be a plain Error with a plain reason (' + why + '), got ' + (err && err.name) + ': ' + (err && err.message));
+  check(snapOf(L) === before, 'a refused call must change nothing, not even in the rack (' + why + ')');
+  check(L.log().length === n && L.rack.log().length === rn, 'a refused call must write nothing in either log (' + why + ')');
+  if (word) check(err.message.toLowerCase().indexOf(word.toLowerCase()) >= 0, 'the reason for (' + why + ') must mention "' + word + '", got: ' + err.message);
+  return err.message;
+}
+// the number of tools never changes and each one is in exactly one place; the log is gapless
+function inv(L, label) {
+  S.audit(L);
+  R.audit(L.rack);
+  const parts = L.rack.parts();
+  check(parts.length === 13, label + ': no tool may be lost or made: 13 parts expected, got ' + parts.length);
+  const used = new Set();
+  for (const p of parts) { const k = J(p.place); if (p.place.kind === 'rack' || p.place.kind === 'robot') { check(!used.has(k), label + ': two tools in one place ' + k); used.add(k); } }
+  const c = L.rack.counts();
+  check(c.crate + c.rack + c.robot + c.transit === 13, label + ': every tool must be in exactly one place');
+  check(c.transit === 0, label + ': a swap job must never leave a tool in transit');
+  for (const lg of [L.log(), L.rack.log()]) check(lg.every((e, i) => e.n === i + 1 && typeof e.cause === 'string' && e.cause.trim() && typeof e.type === 'string'), label + ': the logs must be numbered 1, 2, 3 with no gaps and every entry needs a cause');
+}
+function ok(L, fn, label) {
+  const n = L.log().length;
+  const r = fn();
+  check(L.log().length === n + 1, (label || 'call') + ': one successful call must add exactly one entry to the swap log');
+  inv(L, label || 'call');
+  return r;
+}
+function rackOk(L, fn) { const n = L.log().length; fn(); check(L.log().length === n, 'a call on the rack must not write to the swap log'); inv(L, 'rack call'); }
+function advance(L, to, job) {
+  const upto = PH.indexOf(to);
+  for (let i = PH.indexOf(L.job(job || 'j1').state) + 1; i <= upto; i++) ok(L, () => call(L, STEPS[i - 1], job), 'advance ' + STEPS[i - 1]);
+}
+function jobAt(state) {
+  const L = mk();
+  ok(L, () => L.reserve(RES()), 'reserve');
+  if (state === 'aborted') { advance(L, 'supported'); ok(L, () => L.abort({ job: 'j1', witness: AWIT.supported, cause: 'stop' }), 'abort'); }
+  else advance(L, state);
+  return L;
+}
+// where must the tools of the standard job be in each state? [jaw1, grap1]
+function expectTools(L, state, label) {
+  const at = PH.indexOf(state);
+  let exp;
+  if (state === 'aborted' || at <= 3) exp = [on('rS', 'W1'), rk('s1')];
+  else if (at === 4) exp = [rk('s2'), rk('s1')];
+  else exp = [rk('s2'), on('rS', 'W1')];
+  check(J(L.rack.where('jaw1')) === J(exp[0]) && J(L.rack.where('grap1')) === J(exp[1]), label + ': in state ' + state + ' the old tool must be at ' + J(exp[0]) + ' and the new tool at ' + J(exp[1]) + ', got ' + J(L.rack.where('jaw1')) + ' and ' + J(L.rack.where('grap1')));
+  const tool = (state === 'aborted' || at <= 3) ? 'jaw1' : at === 4 ? null : 'grap1';
+  check(L.toolOn('rS', 'W1') === tool, label + ': in state ' + state + ' the W1 mount must hold ' + tool + ', holds ' + L.toolOn('rS', 'W1'));
+}
+
+// ===================================================================== creation
+{
+  const L = mk();
+  check(L.log().length === 1 && J(L.log()[0]) === J({ n: 1, type: 'create', cause: 'test workshop' }), 'a new swap ledger must have one log entry: #1 create with its cause, got ' + J(L.log()));
+  check(L.jobs().length === 0 && L.active().length === 0 && L.job('j1') === null && L.toolOn('zz', 'W1') === null && L.toolOn('rS', 'W2') === null, 'a new swap ledger has no jobs');
+  check(L.toolOn('rS', 'W1') === 'jaw1' && L.toolOn('rM', 'W2') === 'jaw2' && L.toolOn('rS', 'H1') === null, 'toolOn must name the tool on a mount, or null');
+  check(typeof L.rack.snapshot === 'function' && L.rack.parts().length === 13, 'the ledger must expose its rack');
+  const rack = mkRack();
+  const L2 = S.createSwaps({ rack, cause: 'shared' });
+  check(L2.rack === rack, 'the swap ledger must use the rack it is given');
+  for (const [name, a] of [['no arguments', undefined], ['null', null], ['no cause', { rack: mkRack() }], ['a blank cause', { rack: mkRack(), cause: ' ' }], ['no rack', { cause: 'x' }], ['a rack that is not a ledger', { rack: { slots: [] }, cause: 'x' }], ['a null rack', { rack: null, cause: 'x' }]]) {
+    let e = null; try { S.createSwaps(a); } catch (x) { e = x; }
+    check(plain(e), 'createSwaps must refuse with a plain reason: ' + name + (e ? '' : ' (it did not refuse)'));
+  }
+  const busy = mkRack(); busy.reserve({ job: 'old', robot: 'rS', mount: 'W1', slot: 's2', oldTool: 'jaw1', newTool: 'grap1', cause: 'x' });
+  let e = null; try { S.createSwaps({ rack: busy, cause: 'x' }); } catch (x) { e = x; }
+  check(plain(e), 'createSwaps must refuse a rack that already holds reservations');
+  for (const v of [null, {}, 'x', { snapshot() {}, rack: null }]) { let e2 = null; try { S.audit(v); } catch (x) { e2 = x; } check(plain(e2), 'audit must throw a plain Error for ' + J(v)); }
+  pass('createSwaps: uses the rack it is given, needs a cause, refuses a busy rack');
+}
+
+// ===================================================================== the full story
+{
+  const L = mk();
+  check(J(L.rack.robot('rS')) === J(mkRack().robot('rS')), 'the fixture must start the same each time');
+  const robot0 = J(L.rack.robot('rS')), other0 = J(L.rack.robot('rM'));
+  const r = ok(L, () => L.reserve(RES()), 'reserve');
+  check(J(r) === J({ ok: true, job: 'j1', state: 'reserved' }), 'reserve must return ok, job and state, got ' + J(r));
+  expectTools(L, 'reserved', 'story');
+  check(J(L.job('j1')) === J({ job: 'j1', robot: 'rS', serial: 'SN-001', mount: 'W1', slot: 's2', oldTool: 'jaw1', newTool: 'grap1', newFrom: rk('s1'), state: 'reserved', phases: ['reserved'] }), 'the job view is wrong: ' + J(L.job('j1')));
+  check(J(L.active()) === J(['j1']) && L.rack.claim('j1') !== null && L.rack.robot('rS').reservedBy === 'j1', 'a reserved job is active and holds a claim in the rack');
+  check(J(L.log()[1]) === J({ n: 2, type: 'reserve', cause: 'test reserve', job: 'j1', robot: 'rS', mount: 'W1', slot: 's2', oldTool: 'jaw1', newTool: 'grap1' }), 'the reserve log entry is wrong: ' + J(L.log()[1]));
+  let state = 'reserved';
+  const snaps = [snapOf(L)];
+  STEPS.forEach((op, i) => {
+    const n = L.log().length, rn = L.rack.log().length;
+    const res = ok(L, () => call(L, op, 'j1', undefined, 'cause of ' + op), op);
+    state = PH[i + 1];
+    check(J(res) === J({ ok: true, job: 'j1', state }), op + ' must return ok, job and state ' + state + ', got ' + J(res));
+    check(L.job('j1').state === state && J(L.job('j1').phases) === J(PH.slice(0, i + 2)), op + ': the job must be ' + state + ' with its phases so far, got ' + J(L.job('j1')));
+    expectTools(L, state, op);
+    check(J(L.log()[n]) === J({ n: n + 1, type: op, cause: 'cause of ' + op, job: 'j1', state }), op + ' log entry wrong: ' + J(L.log()[n]));
+    const moved = op === 'withdraw' || op === 'seat' || op === 'release';
+    check(L.rack.log().length === rn + (moved ? 1 : 0), op + ': the rack log must grow only when a tool or the reservation moves, grew by ' + (L.rack.log().length - rn));
+    check(L.rack.claims().length === (op === 'release' ? 0 : 1) && J(L.active()) === J(op === 'release' ? [] : ['j1']), op + ': the job must hold its claim until it is released');
+    // a save and restore at every phase boundary gives the same ledger and the same single tool in one place
+    const saved = L.snapshot();
+    const back = S.restoreSwaps(deepFreeze(cp(saved)));
+    check(J(back.snapshot()) === J(saved), op + ': a restore must give an identical ledger');
+    expectTools(back, state, 'restored ' + op);
+    inv(back, 'restored ' + op);
+    snaps.push(J(saved));
+    // doing the same step again is always refused, and changes nothing
+    refuse(L, () => call(L, op), 'the same step again: ' + op, 'already');
+  });
+  check(L.toolOn('rS', 'W1') === 'grap1' && J(L.rack.where('jaw1')) === J(rk('s2')) && L.rack.slot('s2').part === 'jaw1', 'at the end the new tool is on the robot and the old tool is kept on the rack');
+  check(L.rack.robot('rS').reservedBy === null && L.rack.slot('s1').reservedBy === null && L.rack.slot('s2').reservedBy === null && L.active().length === 0, 'a released job frees the robot and both slots');
+  check(J(L.rack.robot('rM')) === other0, 'the other robot must be untouched');
+  const after = L.rack.robot('rS');
+  check(after.serial === 'SN-001' && after.wear === 0 && after.id === 'rS' && after.frame === 'S' && after.mass === 4, 'the robot keeps its serial, wear and frame across the swap');
+  check(J(Object.assign({}, after, { mounts: null })) === J(Object.assign({}, JSON.parse(robot0), { mounts: null })), 'nothing about the robot may change except its tools');
+  check(L.log().map((e) => e.type).join() === 'create,reserve,park,support,unlock,withdraw,seat,lock,test,release', 'the swap log must hold one entry per step in order');
+  check(L.rack.log().filter((e) => e.type === 'place').length === 2 && L.rack.log().filter((e) => e.type === 'reserve').length === 1 && L.rack.log().filter((e) => e.type === 'release').length === 1, 'the rack log must show one reserve, two moves and one release');
+  const placeLog = L.rack.log().filter((e) => e.type === 'place');
+  check(placeLog.every((e) => e.by === 'j1' && e.cause.indexOf('cause') >= 0), 'the moves must be logged with the job and the cause of the step');
+  // every restore from the middle, continued, ends exactly like the straight run
+  const end = snapOf(L);
+  for (let i = 0; i < snaps.length - 1; i++) {
+    const R2 = S.restoreSwaps(cp(JSON.parse(snaps[i])));
+    for (let j = i; j < STEPS.length; j++) call(R2, STEPS[j], 'j1', undefined, 'cause of ' + STEPS[j]);
+    check(snapOf(R2) === end, 'a restore from phase ' + PH[i] + ' followed by the rest must end exactly like the straight run');
+  }
+  pass('the full story: nine phases, the old tool kept on the rack, restore at every boundary, every repeat refused');
+}
+
+// ===================================================================== witnesses
+{
+  const BADV = [['missing', undefined, true], ['false', false], ['the text true', 'true'], ['the number 1', 1], ['zero', 0], ['null', null], ['an object', {}], ['an array', [true]], ['the text yes', 'yes']];
+  function check1(L, op, w, key, label) {
+    const m = refuse(L, () => (op === 'abort' ? L.abort({ job: 'j1', witness: w, cause: 'x' }) : L[op]({ job: 'j1', witness: w, cause: 'x' })), op + ' with ' + label, key);
+    return m;
+  }
+  const states = STEPS.map((op, i) => [op, PH[i]]);
+  for (const [op, st] of states) {
+    const L = jobAt(st);
+    for (const key of WK[op]) {
+      for (const [name, v, omit] of BADV) {
+        const w = Object.assign({}, WIT[op]);
+        if (omit) delete w[key]; else w[key] = v;
+        check1(L, op, w, key, key + ' ' + name);
+      }
+    }
+    for (const [name, w] of [['no witness', undefined], ['a null witness', null], ['a text witness', 'true'], ['a number witness', 1], ['an array witness', [true, true]], ['an empty witness', {}], ['the witness true', true]]) {
+      refuse(L, () => L[op]({ job: 'j1', witness: w, cause: 'x' }), op + ' with ' + name);
+    }
+    refuse(L, () => L[op]({ job: 'j1', witness: WIT[op] }), op + ' without a cause');
+    refuse(L, () => L[op]({ job: 'j1', witness: WIT[op], cause: '   ' }), op + ' with a blank cause');
+    refuse(L, () => L[op]({ job: 'j1', witness: WIT[op], cause: 5 }), op + ' with a number cause');
+    refuse(L, () => L[op]({ job: 'zz', witness: WIT[op], cause: 'x' }), op + ' for an unknown job', 'unknown job');
+    refuse(L, () => L[op]({ witness: WIT[op], cause: 'x' }), op + ' with no job');
+    refuse(L, () => L[op](), op + ' with no arguments');
+    refuse(L, () => L[op](null), op + ' with a null argument');
+    // a witness with other extra true facts is fine, and a witness is never changed
+    const extra = Object.freeze(Object.assign({ extraFact: true }, WIT[op]));
+    ok(L, () => L[op]({ job: 'j1', witness: extra, cause: 'ok' }), op + ' with extra facts');
+  }
+  for (const st of PH.slice(0, 8)) {
+    const L = jobAt(st);
+    for (const key of AW[st]) for (const [name, v, omit] of BADV) {
+      const w = Object.assign({}, AWIT[st]); if (omit) delete w[key]; else w[key] = v;
+      check1(L, 'abort', w, key, 'abort in ' + st + ' with ' + key + ' ' + name);
+    }
+    for (const w of [undefined, null, 'x', 7, [], {}]) refuse(L, () => L.abort({ job: 'j1', witness: w, cause: 'x' }), 'abort in ' + st + ' with a bad witness ' + J(w));
+    refuse(L, () => L.abort({ job: 'j1', witness: AWIT[st] }), 'abort in ' + st + ' without a cause');
+    // the step's own witness is not enough for an abort, and the abort witness of an earlier phase may not be enough later
+    if (AW[st].length > 1) refuse(L, () => L.abort({ job: 'j1', witness: wit(['jobStopped']), cause: 'x' }), 'abort in ' + st + ' with only jobStopped');
+  }
+  for (const key of WK.reserve) for (const [name, v, omit] of BADV) {
+    const L = mk(); const w = Object.assign({}, WIT.reserve); if (omit) delete w[key]; else w[key] = v;
+    refuse(L, () => L.reserve(RES({ witness: w })), 'reserve with ' + key + ' ' + name, key);
+  }
+  for (const w of [undefined, null, 'x', 1, [], {}, true]) { const L = mk(); refuse(L, () => L.reserve(RES({ witness: w })), 'reserve with the witness ' + J(w), 'witness'); }
+  pass('every step and abort refuses a missing, false, text, number, null or non-object witness, naming the fact, and changes nothing');
+}
+
+// ===================================================================== the park witness names what is wrong
+{
+  const L = jobAt('reserved');
+  const msg = (k) => refuse(L, () => L.park({ job: 'j1', witness: Object.assign({}, WIT.park, { [k]: false }), cause: 'x' }), 'park with ' + k + ' false', k);
+  for (const k of WK.park) msg(k);
+  const L2 = jobAt('parked');
+  refuse(L2, () => L2.support({ job: 'j1', witness: Object.assign({}, WIT.support, { powerOff: false }), cause: 'x' }), 'support while powered', 'powerOff');
+  refuse(L2, () => L2.support({ job: 'j1', witness: Object.assign({}, WIT.support, { robotParked: false }), cause: 'x' }), 'support while not parked', 'robotParked');
+  const L3 = jobAt('unlocked');
+  refuse(L3, () => L3.withdraw({ job: 'j1', witness: Object.assign({}, WIT.withdraw, { robotParked: false }), cause: 'x' }), 'withdraw while the robot moved', 'robotParked');
+  const L4 = jobAt('withdrawn');
+  refuse(L4, () => L4.seat({ job: 'j1', witness: Object.assign({}, WIT.seat, { powerOff: false }), cause: 'x' }), 'seat while powered', 'powerOff');
+  const L5 = jobAt('locked');
+  refuse(L5, () => L5.test({ job: 'j1', witness: Object.assign({}, WIT.test, { unloaded: false }), cause: 'x' }), 'a power-on test while loaded', 'unloaded');
+  refuse(L5, () => L5.test({ job: 'j1', witness: Object.assign({}, WIT.test, { powerOnTestPassed: false }), cause: 'x' }), 'a failed power-on test', 'powerOnTestPassed');
+  check(L5.job('j1').state === 'locked', 'a failed test leaves the job locked');
+  // the failed test is recoverable: abort and the old tool is back
+  ok(L5, () => L5.abort({ job: 'j1', witness: AWIT.locked, cause: 'test failed, put the old tool back' }), 'abort after a failed test');
+  expectTools(L5, 'aborted', 'failed test');
+  pass('the park and later witnesses: moving, loaded, powered and failed tests are refused by name and recoverable');
+}
+
+// ===================================================================== order: repeat, skip, aborted
+{
+  const NEED = { park: 1, support: 2, unlock: 3, withdraw: 4, seat: 5, lock: 6, test: 7, release: 8 };
+  const all = PH.concat(['aborted']);
+  for (const st of all) {
+    for (const op of STEPS) {
+      const L = jobAt(st);
+      const t = NEED[op], cur = PH.indexOf(st);
+      if (st === 'aborted') refuse(L, () => call(L, op), op + ' on an aborted job', 'aborted');
+      else if (cur >= t) refuse(L, () => call(L, op), op + ' when the job is already ' + st, 'already ' + st);
+      else if (cur < t - 1) { const m = refuse(L, () => call(L, op), op + ' when the job is ' + st + ' and must be ' + PH[t - 1] + ' first', PH[t - 1]); check(/first/.test(m), op + ' skipping ahead must say what must come first, got: ' + m); }
+      else ok(L, () => call(L, op), op + ' in the right order from ' + st);
+    }
+  }
+  const L = jobAt('released');
+  refuse(L, () => L.abort({ job: 'j1', witness: AWIT.tested, cause: 'x' }), 'abort of a released job', 'released');
+  const A = jobAt('aborted');
+  refuse(A, () => A.abort({ job: 'j1', witness: AWIT.supported, cause: 'x' }), 'abort twice', 'aborted');
+  refuse(A, () => A.reserve(RES({ witness: WIT.reserve })), 'a job name used again after it was aborted', 'j1');
+  refuse(L, () => L.reserve(RES()), 'a job name used again after it was released', 'j1');
+  { const X = mk(); refuse(X, () => X.abort({ job: 'zz', witness: AWIT.reserved, cause: 'x' }), 'abort of an unknown job', 'unknown job'); }
+  pass('order: a repeat says already, a skip says what comes first, an aborted job stays aborted, a finished job name is never reused');
+}
+
+// ===================================================================== reserve through the swap ledger: compatibility and conflicts
+{
+  const L = mk();
+  const bad = [
+    ['an unknown robot', { robot: 'zz' }, 'robot'], ['a mount the robot does not have (frame S has no W2)', { mount: 'W2' }, 'mount'], ['a drive bay', { mount: 'B1' }, 'mount'],
+    ['an unknown slot', { slot: 'zz' }, 'slot'], ['an old tool that is not on that mount', { oldTool: 'blade1' }, 'not on'], ['an unknown old tool', { oldTool: 'zz' }, 'old tool'],
+    ['an unknown new tool', { newTool: 'zz' }, 'new tool'], ['the same tool for old and new', { newTool: 'jaw1' }, 'different'], ['a new tool that is already on a robot', { newTool: 'basket1' }, 'robot'],
+    ['a new tool in a crate that has not been delivered', { newTool: 'plant1' }, 'delivered'], ['a reducer as the new tool', { newTool: 'red1' }, 'reducer'], ['a slot that is not empty', { slot: 's3' }, 'not empty'],
+    ['a scoop (F1) on the W1 mount', { newTool: 'scoop1' }, 'mismatch'], ['a gantry (D2) on the small frame wrist', { newTool: 'gant1' }, 'mismatch'], ['a tamper from a crate on the wrist', { newTool: 'tamp1' }, 'mismatch'],
+    ['a job name that is not plain', { job: 'a b' }, 'job'], ['no job name', { job: undefined }, 'job'], ['no cause', { cause: undefined }, 'cause'], ['a blank cause', { cause: ' ' }, 'cause']
+  ];
+  for (const [name, o, word] of bad) refuse(L, () => L.reserve(RES(o)), name, word);
+  refuse(L, () => L.reserve(RES({ robot: 'rM', mount: 'F2', oldTool: 'hblade1', newTool: 'scoop1', slot: 's2' })), 'a small scoop (F1) on the heavy front rail F2', 'mismatch');
+  refuse(L, () => L.reserve(RES({ robot: 'rM', mount: 'W2', oldTool: 'jaw2', newTool: 'tamp1', slot: 's2' })), 'a tamper (F1) on the large wrist', 'mismatch');
+  refuse(L, () => L.reserve(RES({ robot: 'rM', mount: 'W1', oldTool: 'jaw2', newTool: 'hook1', slot: 's2' })), 'the mule has no W1 mount', 'mount');
+  ok(L, () => L.reserve(RES({ robot: 'rM', mount: 'W2', oldTool: 'jaw2', newTool: 'hook1', slot: 's2' })), 'a W1 tool through the reducer on the large wrist');
+  ok(L, () => L.abort({ job: 'j1', witness: AWIT.reserved, cause: 'x' }), 'abort that one');
+  // conflicts
+  ok(L, () => L.reserve(RES({ job: 'a1' })), 'first job');
+  refuse(L, () => L.reserve(RES({ job: 'a2', mount: 'F1', oldTool: 'blade1', newTool: 'scoop1', slot: 's4' })), 'a robot that is already in a job', 'reserved');
+  refuse(L, () => L.reserve(RES({ job: 'a2', robot: 'rM', mount: 'W2', oldTool: 'jaw2', newTool: 'hook1', slot: 's2' })), 'a slot that is already reserved', 'reserved');
+  refuse(L, () => L.reserve(RES({ job: 'a2', robot: 'rM', mount: 'W2', oldTool: 'jaw2', newTool: 'grap1', slot: 's4' })), 'a tool that is already claimed', 'claimed');
+  refuse(L, () => L.reserve(RES({ job: 'a2', robot: 'rM', mount: 'W2', oldTool: 'jaw2', newTool: 'hook1', slot: 's1' })), 'the slot the other new tool waits in', 'reserved');
+  refuse(L, () => L.reserve(RES({ job: 'a1' })), 'the same job again', 'a1');
+  // two jobs on different robots, slots and tools run side by side, interleaved, and end right
+  ok(L, () => L.reserve(RES({ job: 'a2', robot: 'rM', mount: 'W2', oldTool: 'jaw2', newTool: 'hook1', slot: 's4' })), 'second job');
+  check(J(L.active()) === J(['a1', 'a2']), 'both jobs are active');
+  const order = [['a1', 'park'], ['a2', 'park'], ['a2', 'support'], ['a1', 'support'], ['a1', 'unlock'], ['a2', 'unlock'], ['a2', 'withdraw'], ['a1', 'withdraw'], ['a1', 'seat'], ['a2', 'seat'], ['a2', 'lock'], ['a1', 'lock'], ['a1', 'test'], ['a2', 'test'], ['a2', 'release'], ['a1', 'release']];
+  for (const [j, op] of order) { ok(L, () => call(L, op, j), j + ' ' + op); }
+  check(L.toolOn('rS', 'W1') === 'grap1' && L.toolOn('rM', 'W2') === 'hook1' && J(L.rack.where('jaw1')) === J(rk('s2')) && J(L.rack.where('jaw2')) === J(rk('s4')) && L.rack.robot('rM').mounts[0].adapter === 'red1' && L.rack.claims().length === 0, 'two interleaved jobs must both end right: new tools on the robots, old tools kept on the rack');
+  check(L.rack.crate('c1').parts.indexOf('hook1') < 0 && L.rack.counts().crate === 4, 'the new tool taken from the delivered crate has left it');
+  pass('reserve through the ledger: incompatible mounts refused with a plain reason, no robot, slot or tool claimed twice, two jobs side by side');
+}
+
+// ===================================================================== abort from every phase
+{
+  for (const st of PH.slice(0, 8)) {
+    const L = jobAt(st);
+    const rl = L.rack.log().length, at = PH.indexOf(st);
+    const r = ok(L, () => L.abort({ job: 'j1', witness: AWIT[st], cause: 'stop at ' + st }), 'abort from ' + st);
+    check(J(r) === J({ ok: true, job: 'j1', state: 'aborted', from: st }), 'abort must return ok, job, state aborted and the phase it left, got ' + J(r));
+    check(L.job('j1').state === 'aborted' && J(L.job('j1').phases) === J(PH.slice(0, at + 1).concat(['aborted'])), 'the aborted job must keep the phases it passed, got ' + J(L.job('j1').phases));
+    expectTools(L, 'aborted', 'abort from ' + st);
+    check(L.rack.claims().length === 0 && L.active().length === 0 && L.rack.robot('rS').reservedBy === null && L.rack.slot('s1').reservedBy === null && L.rack.slot('s2').reservedBy === null, 'an abort must release the robot, the slots and the tools');
+    check(J(L.log()[L.log().length - 1]) === J({ n: L.log().length, type: 'abort', cause: 'stop at ' + st, job: 'j1', from: st }), 'the abort log entry is wrong: ' + J(L.log()[L.log().length - 1]));
+    const added = L.rack.log().slice(rl).map((e) => e.type).join();
+    check(added === (at <= 3 ? 'release' : at === 4 ? 'place,release' : 'placeAll,release'), 'abort from ' + st + ' must move tools only when it must, rack log gained: ' + added);
+    refuse(L, () => call(L, 'park'), 'a step after an abort', 'aborted');
+    refuse(L, () => L.abort({ job: 'j1', witness: AWIT[st], cause: 'again' }), 'a second abort', 'aborted');
+    // the robot is free again: a new job runs through
+    ok(L, () => L.reserve(RES({ job: 'j2' })), 'a new job on the same robot');
+    advance(L, 'released', 'j2');
+    expectTools(L, 'released', 'after abort and a new job');
+    check(L.job('j1').state === 'aborted' && L.job('j2').state === 'released', 'the aborted job stays aborted');
+  }
+  // the old tool never needs to be good to be put back
+  const B = jobAt('seated');
+  B.rack.setCondition({ part: 'jaw1', condition: 'broken', cause: 'it cracked' });
+  ok(B, () => B.abort({ job: 'j1', witness: AWIT.seated, cause: 'put the cracked jaw back' }), 'abort with a broken old tool');
+  check(B.toolOn('rS', 'W1') === 'jaw1' && B.rack.part('jaw1').condition === 'broken', 'the broken old tool is put back, never deleted');
+  pass('abort from every phase: the old tool is back on the robot, the new tool where it came from, nothing lost, the robot free again');
+}
+
+// ===================================================================== an interrupted swap recovers from every boundary
+{
+  for (const st of PH.slice(0, 8)) {
+    const L = jobAt(st);
+    const snap = cp(L.snapshot());
+    const a = S.restoreSwaps(cp(snap)), b = S.restoreSwaps(cp(snap));
+    check(a.rack !== b.rack && a.rack !== L.rack, 'a restored ledger must have its own rack');
+    expectTools(a, st, 'restored in ' + st); inv(a, 'restored in ' + st);
+    ok(a, () => a.abort({ job: 'j1', witness: AWIT[st], cause: 'recover' }), 'recover ' + st);
+    expectTools(a, 'aborted', 'recovered from ' + st);
+    check(a.rack.counts().robot === 6 && a.rack.counts().rack === 2, 'a recovered swap must leave 6 tools on robots and 2 in the rack');
+    advance(b, 'released', 'j1');
+    expectTools(b, 'released', 'carried on from ' + st);
+    check(snapOf(L) === J(snap), 'working on a restored ledger must never change the one it came from');
+  }
+  pass('an interrupted swap recovers from a restore at every phase: abort puts the old tool back, carrying on finishes it, no tool lost or duplicated');
+}
+
+// ===================================================================== crates, the reducer and swapping back
+{
+  const L = mk();
+  refuse(L, () => L.reserve(RES({ newTool: 'plant1' })), 'a replacement still in an undelivered crate', 'delivered');
+  rackOk(L, () => L.rack.deliverCrate({ crate: 'c2', witness: { crateAtWorkshop: true }, cause: 'the tender arrived' }));
+  ok(L, () => L.reserve(RES({ newTool: 'plant1' })), 'now the crate is delivered');
+  advance(L, 'seated');
+  check(L.toolOn('rS', 'W1') === 'plant1' && L.rack.crate('c2').parts.length === 0 && J(L.rack.claim('j1').newFrom) === J(cr('c2')), 'the new tool came out of the crate');
+  ok(L, () => L.abort({ job: 'j1', witness: AWIT.seated, cause: 'wrong tool' }), 'abort');
+  check(J(L.rack.where('plant1')) === J(cr('c2')) && L.toolOn('rS', 'W1') === 'jaw1', 'an abort puts the new tool back in its crate');
+  // a W1 tool on the large wrist goes through the reducer, and the reducer stays
+  const M2 = mk();
+  ok(M2, () => M2.reserve(RES({ job: 'm1', robot: 'rM', mount: 'W2', oldTool: 'jaw2', newTool: 'hook1', slot: 's2' })), 'mule reserve');
+  advance(M2, 'released', 'm1');
+  check(M2.toolOn('rM', 'W2') === 'hook1' && M2.rack.robot('rM').mounts[0].adapter === 'red1' && M2.rack.robot('rM').mass === 5, 'the reducer stays on the wrist and the load stays 5');
+  check(M2.rack.part('jaw2').condition === 'worn' && J(M2.rack.where('jaw2')) === J(rk('s2')), 'the old tool is kept with its condition');
+  // the heavy front rail
+  rackOk(M2, () => M2.rack.place({ part: 'scoop1', to: cr('c1'), cause: 'make room' }));
+  refuse(M2, () => M2.reserve(RES({ job: 'm2', robot: 'rM', mount: 'F2', oldTool: 'hblade1', newTool: 'scoop1', slot: 's3' })), 'a small scoop on the heavy rail', 'mismatch');
+  // swap back: the same robot, the old tool back again, the same single tool in one place
+  const B = mk();
+  ok(B, () => B.reserve(RES()), 'first swap');
+  advance(B, 'released');
+  ok(B, () => B.reserve(RES({ job: 'j2', oldTool: 'grap1', newTool: 'jaw1', slot: 's1' })), 'swap back');
+  advance(B, 'released', 'j2');
+  expectTools(B, 'aborted', 'swapped back');
+  check(B.rack.counts().parts === 13 && B.rack.slot('s1').part === 'grap1' && B.rack.slot('s2').part === null, 'swapping back puts everything where it started');
+  check(B.jobs().length === 2 && B.job('j1').state === 'released' && B.job('j2').state === 'released', 'both jobs are kept in the record');
+  pass('crates, the reducer and swapping back: the old tool is always kept and each tool is in one place');
+}
+
+// ===================================================================== broken tools, wear and identity
+{
+  const L = jobAt('withdrawn');
+  L.rack.setCondition({ part: 'grap1', condition: 'broken', cause: 'dropped on the floor' });
+  refuse(L, () => call(L, 'seat'), 'seating a new tool that broke after the reservation', 'broken');
+  check(L.job('j1').state === 'withdrawn' && L.rack.counts().robot === 5, 'a refused seat leaves the job withdrawn with the mount empty');
+  ok(L, () => L.abort({ job: 'j1', witness: AWIT.withdrawn, cause: 'new tool is broken' }), 'abort');
+  expectTools(L, 'aborted', 'broken new tool');
+  // a broken OLD tool is exactly what a swap is for, and it is kept
+  const K = mk();
+  K.rack.setCondition({ part: 'jaw1', condition: 'broken', cause: 'cracked' });
+  ok(K, () => K.reserve(RES()), 'reserve with a broken old tool');
+  advance(K, 'released');
+  check(J(K.rack.where('jaw1')) === J(rk('s2')) && K.rack.part('jaw1').condition === 'broken' && K.rack.counts().parts === 13, 'a broken old tool is kept on the rack, not deleted');
+  // identity and wear history
+  const W = mk();
+  const rob0 = W.rack.robot('rS');
+  ok(W, () => W.reserve(RES()), 'reserve');
+  advance(W, 'parked');
+  W.rack.wearRobot({ robot: 'rS', points: 2, cause: 'scuffed while parked' });
+  advance(W, 'released', 'j1');
+  const rob1 = W.rack.robot('rS');
+  check(rob1.serial === rob0.serial && rob1.id === rob0.id && rob1.frame === rob0.frame && rob1.wear === 2, 'the robot keeps its serial and its wear history across a swap, got ' + J(rob1));
+  check(W.job('j1').serial === 'SN-001', 'the job records the serial of the robot');
+  const back = S.restoreSwaps(cp(W.snapshot()));
+  check(back.rack.robot('rS').wear === 2 && back.rack.robot('rS').serial === 'SN-001', 'a restore keeps serial and wear');
+  const noJob = mk(); const w0 = noJob.rack.robots().map((r) => J({ id: r.id, frame: r.frame, serial: r.serial, wear: r.wear }));
+  ok(noJob, () => noJob.reserve(RES({ robot: 'rM', mount: 'W2', oldTool: 'jaw2', newTool: 'hook1', slot: 's2' })), 'mule job');
+  advance(noJob, 'tested');
+  check(J(noJob.rack.robots().map((r) => J({ id: r.id, frame: r.frame, serial: r.serial, wear: r.wear }))) === J(w0), 'a swap must not change any robot identity or wear');
+  pass('broken tools are never seated but always kept; the robot keeps its serial and wear history across swaps');
+}
+
+// ===================================================================== going round the job through the rack
+{
+  const L = jobAt('reserved');
+  refuse(L, () => L.rack.place({ part: 'jaw1', to: rk('s2'), cause: 'sneak' }), 'moving the old tool without the job', 'claimed');
+  refuse(L, () => L.rack.remove({ part: 'jaw1', cause: 'sneak' }), 'removing the old tool', 'claimed');
+  refuse(L, () => L.rack.place({ part: 'grap1', to: rk('s4'), cause: 'sneak' }), 'moving the new tool', 'claimed');
+  // the rack lets the job's own holder move the tool, but the swap ledger notices
+  L.rack.place({ part: 'jaw1', to: rk('s2'), by: 'j1', cause: 'behind the back of the swap ledger' });
+  refuse(L, () => call(L, 'park'), 'a step when the tools are not where the phase needs them', 'not where');
+  refuse(L, () => L.abort({ job: 'j1', witness: AWIT.reserved, cause: 'x' }), 'an abort when the tools are not where the phase needs them', 'not where');
+  let e = null; try { S.audit(L); } catch (x) { e = x; }
+  check(plain(e), 'audit must throw when the swap ledger and the rack disagree');
+  L.rack.place({ part: 'jaw1', to: on('rS', 'W1'), by: 'j1', cause: 'put it back' });
+  check(S.audit(L) === true, 'audit passes again when the tools are back');
+  ok(L, () => call(L, 'park'), 'the job carries on');
+  // a reservation dropped behind the back
+  L.rack.release({ job: 'j1', cause: 'oops' });
+  refuse(L, () => call(L, 'support'), 'a step after the rack dropped the reservation', 'reservation');
+  e = null; try { S.audit(L); } catch (x) { e = x; }
+  check(plain(e), 'audit must throw when the rack lost a reservation');
+  // a reservation made in the rack with no job
+  const L2 = mk();
+  L2.rack.reserve({ job: 'ghost', robot: 'rS', mount: 'W1', slot: 's2', oldTool: 'jaw1', newTool: 'grap1', cause: 'direct' });
+  e = null; try { S.audit(L2); } catch (x) { e = x; }
+  check(plain(e), 'audit must throw for a reservation that has no job');
+  refuse(L2, () => L2.reserve(RES()), 'a job on a robot the rack has reserved elsewhere', 'reserved');
+  pass('going round the swap ledger through the rack is noticed: the next step and audit refuse');
+}
+
+// ===================================================================== arguments and witnesses are never changed or kept
+{
+  const L = mk();
+  const args = deepFreeze(RES());
+  ok(L, () => L.reserve(args), 'frozen reserve arguments');
+  for (const op of STEPS) { const a = deepFreeze({ job: 'j1', witness: cp(WIT[op]), cause: 'frozen ' + op }); ok(L, () => L[op](a), 'frozen ' + op); }
+  const M2 = mk();
+  const w = cp(WIT.reserve); const a = { job: 'j1', robot: 'rS', mount: 'W1', slot: 's2', oldTool: 'jaw1', newTool: 'grap1', witness: w, cause: 'keep' };
+  M2.reserve(a);
+  a.job = 'zz'; a.cause = 'changed'; w.replacementAtWorkshop = false; a.robot = 'rM';
+  check(M2.job('j1') !== null && M2.job('zz') === null && M2.log()[1].cause === 'keep' && M2.job('j1').robot === 'rS', 'the ledger must keep its own copy of what it was given');
+  const v = M2.job('j1'); v.state = 'released'; v.phases.push('x'); v.newFrom.slot = 'zz';
+  M2.jobs()[0].oldTool = 'zz'; M2.log().pop(); M2.active().pop(); M2.snapshot().jobs.pop(); M2.snapshot().rack.parts.pop();
+  check(M2.job('j1').state === 'reserved' && J(M2.job('j1').phases) === J(['reserved']) && M2.job('j1').newFrom.slot === 's1' && M2.job('j1').oldTool === 'jaw1' && M2.log().length === 2 && M2.active().length === 1 && M2.snapshot().jobs.length === 1 && M2.rack.parts().length === 13, 'changing anything a view returned must never change the ledger');
+  const q = M2.snapshot();
+  check(J(Object.keys(q)) === J(['version', 'rack', 'jobs', 'log']) && q.version === 1, 'a snapshot must have exactly version, rack, jobs and log in that order');
+  check(J(Object.keys(q.jobs[0])) === J(['job', 'robot', 'serial', 'mount', 'slot', 'oldTool', 'newTool', 'newFrom', 'state', 'phases']), 'a job in a snapshot must have its keys in this order: job, robot, serial, mount, slot, oldTool, newTool, newFrom, state, phases');
+  pass('arguments and witnesses are never changed, never kept, and every view is a copy');
+}
+
+// ===================================================================== restore rejects corrupt snapshots
+function baseState() {
+  const L = mk();
+  L.reserve(RES({ job: 'j0' })); advance(L, 'released', 'j0');
+  L.reserve(RES({ job: 'j3', robot: 'rM', mount: 'W2', oldTool: 'jaw2', newTool: 'hook1', slot: 's4' })); advance(L, 'parked', 'j3');
+  L.abort({ job: 'j3', witness: AWIT.parked, cause: 'changed my mind' });
+  L.reserve(RES({ job: 'j1', oldTool: 'grap1', newTool: 'jaw1', slot: 's1' })); advance(L, 'locked', 'j1');
+  L.reserve(RES({ job: 'j2', robot: 'rM', mount: 'W2', oldTool: 'jaw2', newTool: 'hook1', slot: 's4' })); advance(L, 'withdrawn', 'j2');
+  return L;
+}
+{
+  const L = baseState();
+  inv(L, 'base');
+  check(J(L.jobs().map((j) => j.job + ':' + j.state)) === J(['j0:released', 'j3:aborted', 'j1:locked', 'j2:withdrawn']), 'the base state must have a released, an aborted, a locked and a withdrawn job, got ' + J(L.jobs().map((j) => j.job + ':' + j.state)));
+  const snap = L.snapshot(), sj = J(snap);
+  const back = S.restoreSwaps(deepFreeze(cp(snap)));
+  check(J(back.snapshot()) === sj, 'a restore must give an identical ledger');
+  // it carries on numbering and behaves like the original
+  const n = L.log().length;
+  call(L, 'seat', 'j2'); call(back, 'seat', 'j2');
+  check(J(L.snapshot()) === J(back.snapshot()) && back.log().length === n + 1 && back.log()[n].n === n + 1, 'a restored ledger must carry on numbering and behave exactly like the original');
+  const given = cp(snap); const gj = J(given); S.restoreSwaps(given).abort({ job: 'j1', witness: AWIT.locked, cause: 'x' });
+  check(J(given) === gj, 'restoring must not change the snapshot it was given');
+  const bad = [];
+  const add = (name, fn) => bad.push([name, fn]);
+  const job = (s, id) => s.jobs.find((j) => j.job === id);
+  add('wrong version', (s) => { s.version = 2; });
+  for (const k of ['version', 'rack', 'jobs', 'log']) add('missing ' + k, (s) => { delete s[k]; });
+  add('an extra top-level field', (s) => { s.extra = 1; });
+  add('a corrupt rack (version)', (s) => { s.rack.version = 9; });
+  add('a corrupt rack (a tool in two places)', (s) => { s.rack.parts.find((p) => p.id === 'scoop1').place = { kind: 'rack', slot: 's2' }; });
+  add('jobs not a list', (s) => { s.jobs = {}; });
+  add('a job that is not an object', (s) => { s.jobs[0] = 'x'; });
+  add('a job with an extra field', (s) => { s.jobs[0].x = 1; });
+  for (const k of ['job', 'robot', 'serial', 'mount', 'slot', 'oldTool', 'newTool', 'newFrom', 'state', 'phases']) add('a job without ' + k, (s) => { delete s.jobs[0][k]; });
+  add('a duplicate job name', (s) => { s.jobs[1].job = 'j0'; });
+  add('a job name that is not plain', (s) => { s.jobs[0].job = 'a b'; });
+  add('an unknown state', (s) => { job(s, 'j1').state = 'half'; });
+  add('a state that is a number', (s) => { job(s, 'j1').state = 4; });
+  add('phases that do not lead to the state', (s) => { job(s, 'j1').phases = ['reserved', 'parked']; });
+  add('phases out of order', (s) => { job(s, 'j1').phases = ['parked', 'reserved', 'supported', 'unlocked', 'withdrawn', 'seated', 'locked']; });
+  add('phases not a list', (s) => { job(s, 'j1').phases = 'reserved'; });
+  add('an aborted job whose phases do not end in aborted', (s) => { job(s, 'j3').phases = ['reserved', 'parked']; });
+  add('an aborted job with only aborted in its phases', (s) => { job(s, 'j3').phases = ['aborted']; });
+  add('an aborted job with skipped phases', (s) => { job(s, 'j3').phases = ['reserved', 'supported', 'aborted']; });
+  add('a released job with short phases', (s) => { job(s, 'j0').phases = ['reserved', 'released']; });
+  add('an unknown robot', (s) => { job(s, 'j0').robot = 'zz'; });
+  add('a serial that is not the robot serial', (s) => { job(s, 'j0').serial = 'SN-999'; });
+  add('an active job turned into a released job (the rack still holds its claim)', (s) => { const j = job(s, 'j1'); j.state = 'released'; j.phases = PH.slice(); });
+  add('a claim in the rack with no job', (s) => { s.jobs = s.jobs.filter((j) => j.job !== 'j2'); });
+  add('a job with a different mount from its claim', (s) => { job(s, 'j2').mount = 'F2'; });
+  add('a job with a different old tool from its claim', (s) => { job(s, 'j2').oldTool = 'hblade1'; });
+  add('a job with a different new tool from its claim', (s) => { job(s, 'j2').newTool = 'tamp1'; });
+  add('a job with a different slot from its claim', (s) => { job(s, 'j2').slot = 's3'; });
+  add('a job with a different place for the new tool to come from', (s) => { job(s, 'j1').newFrom = { kind: 'rack', slot: 's3' }; });
+  add('a withdrawn job whose tools are where a reserved job needs them', (s) => { const j = job(s, 'j2'); j.state = 'reserved'; j.phases = ['reserved']; });
+  add('a locked job whose tools are where a withdrawn job needs them', (s) => { const j = job(s, 'j1'); j.state = 'withdrawn'; j.phases = PH.slice(0, 5); });
+  add('a withdrawn job whose tools are where a seated job needs them', (s) => { const j = job(s, 'j2'); j.state = 'seated'; j.phases = PH.slice(0, 6); });
+  add('phases that hold an unknown name', (s) => { job(s, 'j1').phases = ['reserved', 'parked', 'supported', 'unlocked', 'withdrawn', 'seated', 'plugged']; });
+  add('an aborted job that went past every phase', (s) => { job(s, 'j3').phases = PH.concat(['aborted']); });
+  add('a new-tool origin that is not a place', (s) => { job(s, 'j2').newFrom = 'the crate'; });
+  add('a robot that is a number', (s) => { job(s, 'j0').robot = 7; });
+  add('a rack with an extra field', (s) => { s.rack.extra = 1; });
+  add('a log gap', (s) => { s.log[3].n = 99; });
+  add('a log starting at 0', (s) => { s.log.forEach((e, i) => { e.n = i; }); });
+  add('a repeated log number', (s) => { s.log[2].n = 2; });
+  add('an unknown log type', (s) => { s.log[1].type = 'steal'; });
+  add('a blank log cause', (s) => { s.log[1].cause = ' '; });
+  add('a missing log cause', (s) => { delete s.log[1].cause; });
+  add('a log entry that is not an object', (s) => { s.log[1] = 4; });
+  add('the log not a list', (s) => { s.log = {}; });
+  for (const [name, fn] of bad) {
+    const s = cp(snap); fn(s);
+    let e = null; try { S.restoreSwaps(s); } catch (x) { e = x; }
+    check(plain(e), 'restore must reject: ' + name + (e ? '' : ' (it did not)'));
+  }
+  for (const v of [null, 'abc', 7, [], undefined, true]) { let e = null; try { S.restoreSwaps(v); } catch (x) { e = x; } check(plain(e), 'restore must reject a snapshot that is ' + J(v)); }
+  check(bad.length >= 55, 'the corruption table must hold at least 55 cases, has ' + bad.length);
+  pass('snapshot and restore: identical, carries on numbering, copies, and ' + bad.length + ' kinds of corrupt snapshot rejected');
+}
+
+// ===================================================================== a long seeded random run, with restores in the middle
+{
+  let seed = 777001;
+  const rnd = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * n); };
+  const pick = (a) => a[rnd(a.length)];
+  let L = mk();
+  const wear = { rS: 0, rM: 0 }, wins = { reserve: 0, step: 0, abort: 0, release: 0, restore: 0, rack: 0 };
+  let k = 0;
+  const withBad = (w) => { const ks = Object.keys(w); if (!ks.length) return w; const o = Object.assign({}, w); const key = pick(ks); const v = pick([false, 'true', 1, null, undefined]); if (v === undefined) delete o[key]; else o[key] = v; return o; };
+  for (let i = 0; i < 3000; i++) {
+    const before = snapOf(L), n = L.log().length;
+    const act = L.active();
+    const kind = rnd(12);
+    let fn, key = 'step';
+    if (kind <= 2) {
+      key = 'reserve';
+      const robot = pick(['rS', 'rM']), r = L.rack.robot(robot), m = pick(r.mounts), want = m.mount === 'W2' ? 'W1' : m.mount;
+      const cand = L.rack.parts().filter((p) => (p.place.kind === 'rack' || p.place.kind === 'crate') && M.mountOf(p.class) === want).map((p) => p.id);
+      const free = L.rack.slots().filter((x) => x.part === null).map((x) => x.slot);
+      const good = m.tool && cand.length && free.length && rnd(6);
+      fn = () => L.reserve({ job: 'j' + (k++), robot, mount: m.mount, slot: good ? pick(free) : pick(['s1', 's2', 's3', 's4']), oldTool: m.tool || 'jaw1', newTool: good ? pick(cand) : pick(L.rack.parts().map((p) => p.id)), witness: rnd(9) ? WIT.reserve : withBad(WIT.reserve), cause: 'random' });
+    } else if (kind <= 8 && act.length) {
+      const j = L.job(pick(act)), idx = PH.indexOf(j.state);
+      const op = rnd(8) ? STEPS[idx] : pick(STEPS);
+      key = op === 'release' ? 'release' : 'step';
+      fn = () => L[op]({ job: j.job, witness: rnd(8) ? WIT[op] : withBad(WIT[op]), cause: 'random ' + op });
+    } else if (kind === 9 && act.length) {
+      key = 'abort';
+      const j = L.job(pick(act));
+      fn = () => L.abort({ job: j.job, witness: rnd(6) ? AWIT[j.state] : withBad(AWIT[j.state]), cause: 'random abort' });
+    } else if (kind === 10) {
+      key = 'rack';
+      const pickPart = pick(L.rack.parts()).id, r = pick(['rS', 'rM']);
+      fn = () => { const c = pick([0, 1, 2]); if (c === 0) { L.rack.wearRobot({ robot: r, points: 1, cause: 'random' }); wear[r]++; } else if (c === 1) L.rack.setCondition({ part: pickPart, condition: pick(['good', 'worn', 'broken']), cause: 'random' }); else L.rack.place({ part: pickPart, to: pick([rk('s1'), rk('s2'), rk('s3'), rk('s4'), cr('c1'), cr('c2')]), cause: 'random' }); };
+    } else if (kind === 11) {
+      key = 'restore';
+      const snap = cp(L.snapshot());
+      L = S.restoreSwaps(snap);
+      wins.restore++;
+      check(snapOf(L) === J(snap), 'random run ' + i + ': a restore must be identical');
+      inv(L, 'random run ' + i + ' restore');
+      continue;
+    } else { fn = () => L.park({ job: 'zz', witness: WIT.park, cause: 'random' }); }
+    let err = null;
+    try { fn(); } catch (e) { err = e; }
+    if (err) {
+      check(plain(err), 'random run ' + i + ' ' + key + ': a refused call must be a plain Error, got ' + (err && err.name) + ': ' + (err && err.message));
+      if (key === 'rack') check(L.log().length === n, 'random run ' + i + ': a rack call must not touch the swap log');
+      else check(snapOf(L) === before && L.log().length === n, 'random run ' + i + ' ' + key + ': a refused call must change nothing and log nothing');
+    } else if (key !== 'rack') {
+      wins[key]++;
+      check(L.log().length === n + 1, 'random run ' + i + ' ' + key + ': a successful call must add exactly one swap log entry');
+    } else wins.rack++;
+    inv(L, 'random run ' + i + ' ' + key);
+    for (const id of L.active()) check(L.rack.claim(id) !== null, 'random run ' + i + ': an active job must hold its claim');
+    check(L.rack.robot('rS').serial === 'SN-001' && L.rack.robot('rM').serial === 'SN-002' && L.rack.robot('rS').wear === wear.rS && L.rack.robot('rM').wear === wear.rM, 'random run ' + i + ': a robot must keep its serial and wear history');
+    check(L.jobs().filter((j) => j.state === 'released' || j.state === 'aborted').every((j) => L.rack.claim(j.job) === null), 'random run ' + i + ': a finished job must hold no claim');
+  }
+  for (const [kind, min] of [['reserve', 20], ['step', 50], ['abort', 10], ['release', 10], ['restore', 100]]) check(wins[kind] >= min, 'the random run must reach every kind of call: ' + kind + ' succeeded only ' + wins[kind] + ' times (need ' + min + ') ' + J(wins));
+  pass('3000 seeded random calls with restores (' + J(wins) + '): each tool in one place, refusals change nothing, logs gapless, serial and wear kept');
+}
+
+console.log('ALL PASS: ' + groups + ' groups');

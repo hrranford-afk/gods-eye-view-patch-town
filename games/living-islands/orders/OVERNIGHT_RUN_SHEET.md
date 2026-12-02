@@ -12,6 +12,8 @@ WORK LOOP. Keep working in rounds until every DONE CHECK passes, or after 6 roun
 4. ORDER 1, island outcomes and the blowhole (design). File: ORDER_1_outcomes_and_blowhole_design.md. DONE CHECKS: four outcomes each with parts, three stages, earnings or protection, weather risk; the blowhole section covers day one and all listed uses with believable or fantasy marked; rival versions from at least two models; questions for the owner listed.
 5. TEST ORDER T-04 (path making, three parts). File: TEST_ORDER_T04_paths.txt. It is large: give each worker only its own part's rules and its own locked test. Predicted hard part: part 3 (the job ledger). DONE CHECKS: the three locked tests pass; score block filled in. 6. TEST ORDER T-03 (plant growth, three parts). File: TEST_ORDER_T03_grow.txt. Predicted hard part: part 2 (the growth ledger). 7. TEST ORDER T-05 (the level 1 story ledger: haul by source, a sunk place, the jetty moment). File: TEST_ORDER_T05_wrack_story.txt. Predicted hard part: part 2 (the ledger), part 1 second. Give each worker only its own part's rules and its own locked test; the score block is the report. DONE CHECKS for both: the three locked tests pass; score block filled in.
 
+8. TEST ORDER T-06 (workshop tool swap). File: TEST_ORDER_T06_workshop_swap.txt. 9. TEST ORDER T-07 (catalogue order and crate). File: TEST_ORDER_T07_catalogue_order.txt. Predicted hard part for both: part 2 (T-06 the rack ledger or the swap job, T-07 the order ledger). Same rules: only the worker's own part rules and own locked test; the score block is the report.
+
 ## What to bring back in the morning
 The score block from T-02; the three design results with WHO made each part; any order that failed and its first failing line; the disk free figure at the end.
 

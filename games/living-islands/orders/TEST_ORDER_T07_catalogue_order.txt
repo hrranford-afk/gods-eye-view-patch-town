@@ -1,0 +1,1704 @@
+PATCHTOWN TEST ORDER T-07: THE CATALOGUE ORDER LEDGER (ONE REAL ORDER, PAID ONCE, DELIVERED IN A CRATE, UNLOADED, OPENED, A PART USED)
+(Rules instead of recipes, three parts that build on each other, tests that are checked against hundreds of broken versions. No page: pure logic. Groundwork for gate G1.6 of The Gift: one real order, debit once, a delivered crate on the tender and the dock, unload and use a physical part, no instant appearance.)
+
+=====================================================================
+THE ORDER  (workers may be given everything in this section)
+=====================================================================
+Build "the catalogue order ledger" for a small island game. The owner of an
+island can order small things from a fixed catalogue (a rope, a tool roll,
+a hand pump, a cottage). Each thing has a price shown in the catalogue.
+Money is made-up in-game pounds in two purses, cash and delivery credit.
+An order is placed from ONE catalogue entry at its displayed price and the
+money is taken EXACTLY ONCE, even if the same order is sent again, or the
+game is saved and restored, or the page is reloaded: the order's id is the
+key that makes a repeat harmless. You cannot order what you cannot afford:
+you get a plain reason and nothing changes.
+
+A boat (the tender) brings the order on its own schedule: next morning at
+seven, plus extra hours for heavy things. Bad weather can make the boat
+late, but only twice. The order goes through the states placed, in transit,
+delayed, arrived at the dock, unloaded, opened. The thing arrives as ONE
+physical crate with an id and a label, and the parts inside exist ONLY
+inside the closed crate until it has been carried to the yard and opened
+with the lid seen open. Then the parts become items in the yard bay, and
+not one moment before. A part from an order can be used exactly once. An
+order cancelled before it ships gives back exactly what it cost, never
+more; one cancelled after it ships is refused. A small weekly paper only
+LISTS what the ledger allows; it can not make stock or money. Every
+physical fact (the tender is loaded, the tender is at the dock, the crate
+is on the dock, the lid is open, the part is fitted) arrives as an explicit
+witness and is never guessed from a clock. Every change is written in a
+numbered log, every refusal changes nothing, and the whole thing can be
+saved and restored at any moment.
+
+Three parts. Part 1 stands alone. Part 2 USES part 1. Part 3 USES parts 1
+and 2.
+
+Files, all in one folder:
+  prices.js   (part 1)      order_ledger.js (part 2)      crate.js (part 3)
+  tests/test_prices.js, tests/test_order_ledger.js, tests/test_crate.js
+  (the three tests are LOCKED: the town must not write or change them)
+
+SHARED RULES FOR PARTS 1 TO 3
+- Plain JavaScript, no libraries, no files, no network, no timers.
+- Do not use the built-in random number function. Nothing may depend on
+  the clock. Nothing happens by itself: there is no tick, update, step or
+  timer function anywhere. Time is only ever an argument called hour (game
+  hours as a number, zero or more, fractions allowed); every physical fact
+  arrives as an explicit witness argument; a missing, unknown or non-true
+  fact is refused.
+- Each part must work in BOTH node and a browser page, using this ending:
+    if (typeof module !== 'undefined') module.exports = api;
+    else { window.Parcel = window.Parcel || {}; window.Parcel.<name> = api; }
+  with <name> = prices (part 1), ledger (part 2), crate (part 3).
+- Part 2 loads part 1 like this (and may load nothing else):
+    const P = (typeof module !== 'undefined') ? require('./prices.js') : window.Parcel.prices;
+  Part 3 loads parts 1 and 2 like this (and may load nothing else):
+    const P = (typeof module !== 'undefined') ? require('./prices.js') : window.Parcel.prices;
+    const O = (typeof module !== 'undefined') ? require('./order_ledger.js') : window.Parcel.ledger;
+- A test may load only part files (../name.js). The test for part 1 loads
+  only prices.js, the test for part 2 loads prices.js and order_ledger.js,
+  the test for part 3 loads prices.js, order_ledger.js and crate.js.
+- Every refusal and every bad argument must throw a PLAIN Error:
+  new Error('<a plain reason in words>'). Never let a TypeError or any other
+  error type escape (for example from reading a field of null), and never
+  throw a bare string. A message is a short sentence, at least 8 characters,
+  never empty. (Part 1 "not enough money" is the one thing that returns an
+  object with a plain reason instead of throwing, see affordable.)
+- Nothing a part is given may be changed (the tests pass frozen data, also
+  frozen witnesses), and nothing a part returns may share data with what it
+  holds: a caller who changes a returned list or object must not change the
+  next answer.
+- A call that is refused CHANGES NOTHING and writes NOTHING in any log.
+  Check everything first, then change.
+- Money is whole pounds. "Whole number" means a JavaScript number with no
+  fraction (text such as '3', true, null, NaN and Infinity are not
+  numbers). An id (order id, use id) is a plain name: letters, digits, _
+  and - only, 1 to 40 characters.
+- Every call that takes an argument object needs a plain `cause` (a text
+  that is not blank) in it, except in part 1 (pure functions). A missing,
+  blank or non-text cause is refused.
+
+---------------------------------------------------------------------
+PART 1: prices.js  (the catalogue table and the pure money maths)
+---------------------------------------------------------------------
+Exports { catalogue, entry, cost, split, affordable, refund, etaFor,
+weatherDelay, contents, crateId, partIds, crateLabel, clockText, pound,
+isId, isWhole, START_CASH, START_CREDIT, CREDIT_PERCENT, CASH_PERCENT,
+MAX_WEATHER_DELAYS, DAY_HOURS, ARRIVAL_HOUR, WEEK_HOURS, WEATHER_DELAY }.
+No function in part 1 may be named like a timer, a clock reader, a random
+thing, or a way to make money (set, add, give, grant, mint).
+Constants: START_CASH 60000, START_CREDIT 940000, CREDIT_PERCENT 80,
+CASH_PERCENT 20, MAX_WEATHER_DELAYS 2, DAY_HOURS 24, ARRIVAL_HOUR 7,
+WEEK_HOURS 168. WEATHER_DELAY is exactly, in this key order,
+{ storm: 24, fog: 5, rain: 3, showers: 1, overcast: 0, fair: 0, clear: 0,
+goldenhour: 0 } (hours added when the boat can not land); the exported one
+is a COPY (changing it does not change weatherDelay).
+- THE CATALOGUE. catalogue() returns a fresh list of 17 entries, in this
+  order, each exactly { id, name, kind, price, extra } (extra = hours added
+  to the usual next-morning arrival):
+    rope  'Rope, 30 m' item 38 0        tools 'Tool roll' item 420 0
+    seeds 'Seed tin' item 65 0          oil 'Lamp oil' item 54 0
+    tarp 'Tarp' item 120 0              pump 'Hand pump' item 560 24
+    nails 'Nails, a tin' item 28 0      paint 'Tin of paint' item 46 0
+    line 'Fishing line' item 24 0       blanket 'Wool blanket' item 80 0
+    battery 'Bigger battery' kit 180 0  solar 'Solar panel' kit 140 0
+    jetty 'Jetty (finish the repair)' build 18000 0
+    cottage 'Cottage' build 85000 24    cistern 'Rain cistern' build 6000 0
+    hide 'Wildlife hide' build 9000 0   kiosk 'Kiosk' build 42000 24
+  entry(id) returns a COPY of the entry, or null for anything that is not
+  an id in the table (unknown text, '', 'ROPE', 'constructor', null,
+  numbers, objects). Changing a returned entry or list never changes the
+  catalogue.
+- split(total): total a whole number (else throws). Returns
+  { credit, cash } with credit = total * 80 percent ROUNDED to the nearest
+  whole pound (Math.round) and cash = total - credit. They always add back
+  to the total. Example: 18000 gives credit 14400 and cash 3600; 3 gives
+  credit 2 and cash 1; 7 gives credit 6 and cash 1.
+- cost(entry): the entry must be EXACTLY a catalogue entry at its displayed
+  price: the same id, the same set of keys and every value equal. A forged
+  entry (a different price, name, kind or extra, an extra or missing field,
+  an unknown id, null, a text, a list) throws. An item or a kit costs
+  { credit: price, cash: 0 }; a build costs split(price). The result is a
+  fresh { credit, cash }.
+- affordable(funds, entry): funds must be { cash, credit } of whole numbers
+  zero or more (anything else throws); the entry is checked like cost
+  (a forged one throws). Returns { ok, why, cost }: cost is cost(entry).
+  CASH IS CHECKED BEFORE CREDIT. If cost.cash is more than funds.cash:
+  ok false, why 'Not enough cash. You have £5.' If cost.credit is more than
+  funds.credit: ok false, why 'Not enough delivery credit. You have £1,234.'
+  (money written with pound(), below). Exactly enough money is enough.
+  Otherwise ok true, why ''.
+- refund(paid, already): paid is { cash, credit } whole numbers zero or
+  more (else throws); already (optional, default zero for both) the same.
+  Returns a NEW object { cash: paid.cash - already.cash, credit:
+  paid.credit - already.credit }. It throws if already is more than paid in
+  either purse: you can never give back more than was paid.
+- etaFor(hour, extra): hour a number, zero or more, finite; extra a whole
+  number zero or more (else throws). Returns (the whole days gone by in
+  hour, rounded down, plus one) * 24 + 7 + extra. So hour 5 gives 31, hour
+  23.9 gives 31, hour 24 gives 55, hour 5 with extra 24 gives 55.
+- weatherDelay(name): the hours in WEATHER_DELAY; throws for any name that
+  is not a key of it (case matters; 'hail', '', 'constructor', null).
+- contents(entryId) returns a fresh list of the names of the parts that sit
+  in the crate of that entry (throws for an unknown entry):
+    rope ['rope coil']  tools ['saw','hammer','plane','knife']
+    seeds ['seed tin']  oil ['lamp oil tin']  tarp ['tarp']
+    pump ['hand pump']  nails ['nail tin']  paint ['paint tin']
+    line ['fishing line','hooks','floats']  blanket ['wool blanket']
+    battery ['battery pack']  solar ['solar panel']
+    jetty ['jetty planks','jetty rope']  cottage ['cottage frame']
+    cistern ['cistern tank']  hide ['hide boards']  kiosk ['kiosk frame']
+- partIds(orderId, entryId): one id per part, <orderId>-p1, <orderId>-p2
+  ... (counting from 1) in the order of contents. crateId(orderId) is
+  <orderId>-crate. crateLabel(orderId, entryId) is 'Order <orderId>:
+  <entry name>' (for example 'Order o7: Rope, 30 m'). All three throw for a
+  bad order id (not a plain id) and partIds and crateLabel for an unknown
+  entry.
+- clockText(hour) reads game hours as 'day D, HH:MM' with D = whole days
+  gone by plus one and two-digit hours and minutes: 31 gives 'day 2,
+  07:00', 31.5 gives 'day 2, 07:30', 0 gives 'day 1, 00:00'. Bad hour
+  throws. pound(n) writes whole pounds with a £ and commas: '£1,234,567',
+  '£0', '-£5'.
+- isId(s) is true only for a plain id (1 to 40 letters, digits, _ or -).
+  isWhole(n) is true only for a whole number zero or more.
+
+---------------------------------------------------------------------
+PART 2: order_ledger.js  (the money ledger and the life of every order; uses part 1)
+---------------------------------------------------------------------
+Exports { createLedger, restoreLedger, audit, STATES, TYPES }.
+STATES is exactly ['placed','in_transit','delayed','arrived','unloaded',
+'opened','cancelled']. TYPES is exactly ['start','order','cancel','ship',
+'delay','arrive','unload','opened'].
+createLedger(args) makes a ledger. args may be left out (or be an object
+with optional cash, credit, cause). Opening funds default to START_CASH and
+START_CREDIT; if given they must be whole numbers zero or more (zero is
+allowed and means zero). cause defaults to a plain sentence of your own;
+a given cause must not be blank. Anything else (null, a text, a number, a
+negative or fractional amount) throws.
+restoreLedger(snapshot) makes a ledger from a snapshot or throws if it is
+not a valid, consistent one. audit(ledger) returns true or throws if the
+ledger's own snapshot breaks any rule.
+
+THE LOG IS THE TRUTH. Everything (the two purses and every order) comes
+from the log, and a restore replays the saved log with exactly the same
+rules as live use. Each log entry has an n (1, 2, 3, no gaps), a type, a
+plain cause, and the money it moved as whole numbers cash and credit (0 when
+none). The entries have EXACTLY these fields and no others:
+  start    { n, type, cash, credit, cause }          the opening funds, entry 1 only
+  order    { n, type, order, entry, hour, cash, credit, cause }   cash and credit are minus the cost
+  cancel   { n, type, order, hour, cash, credit, cause }          cash and credit are plus the refund
+  ship     { n, type, order, hour, cash: 0, credit: 0, cause }
+  delay    { n, type, order, hour, weather, by, cash: 0, credit: 0, cause }
+  arrive   { n, type, order, hour, cash: 0, credit: 0, cause }
+  unload   { n, type, order, hour, cash: 0, credit: 0, cause }
+  opened   { n, type, order, hour, cash: 0, credit: 0, cause }
+A new ledger holds one start entry. Cash and credit are the sum of the log.
+
+AN ORDER is exactly { id, entry, cost: { credit, cash }, placed, due,
+delays, delayH, state, reason, hour }: id the order id, entry the
+catalogue id, cost what it was bought at, placed the hour it was placed,
+due the hour the tender is due (etaFor(placed, the entry's extra) to begin
+with), delays how many weather delays so far, delayH their hours in total,
+state one of STATES, reason '' or the visible reason for a delay, hour the
+hour of its last step.
+
+CALLS (each takes one object with orderId, hour, cause and, where listed, a
+witness object). A witness is an object; every listed key must be present
+and exactly true. A missing witness, a witness that is not an object, a
+missing key, false, the text 'true', 1 or null are all refused. The ledger
+never changes a witness it is given. Any step whose hour is earlier than
+the hour of the order's last step is refused.
+  placeOrder({orderId, entryId, hour, cause})
+     orderId a plain id, entryId an id in the catalogue (the PRICE is never
+     sent in: a price or cost field in the argument is ignored and the
+     displayed price is charged). Checks happen in this order: the id, the
+     entry, then a REPEAT, then the hour, then the money.
+     A REPEAT (the order id already exists): if it was for the SAME entry
+     the call changes nothing at all, whatever the hour and whatever the
+     state of the order (even cancelled), and answers
+     { ok: true, replayed: true, state: <its state now> }. For a different
+     entry the id was "already used for something else": refused.
+     Otherwise the money is checked with affordable() of part 1; if it is
+     not enough the call throws an Error whose message contains part 1's
+     'why' (for example 'Not enough delivery credit. You have £0.'). If
+     fine, it takes exactly the cost (cash and credit), makes the order
+     (state placed, delays 0, delayH 0, reason '', hour = the hour given,
+     due = etaFor(hour, the entry's extra)) and answers { ok: true,
+     replayed: false, state: 'placed' }. Money can never go below zero.
+  cancelOrder({orderId, hour, cause})
+     only while the order is placed. It gives back exactly what was taken
+     (cash and credit as paid) and the state becomes cancelled. Answers
+     { ok: true, refund: { cash, credit } }. After the order has shipped
+     (in transit, delayed, arrived, unloaded, opened) it is refused, and a
+     second cancel is refused (no second refund).
+  ship({orderId, hour, witness, cause})    witness: tenderLoaded
+     placed to in_transit. Answers { ok: true }.
+  delay({orderId, hour, weather, witness, cause})    witness: boatCannotLand
+     the boat could not land. Only for an order in_transit or delayed, only
+     when hour is at or after its due hour, only for weather with a delay
+     of more than zero hours (part 1 weatherDelay: fair, clear, overcast,
+     goldenhour and unknown weather are refused) and only
+     while delays is less than MAX_WEATHER_DELAYS. Then due goes up by
+     those hours, delays goes up by one, delayH goes up by those hours, the
+     state becomes delayed (the order is STILL ON THE WATER) and the
+     reason becomes exactly 'The boat could not land in storm weather: 24
+     hours late.' (with the weather and the hours of that delay). Answers
+     { ok: true, by: <hours> }. Log: the delay entry carries weather and by.
+  arrive({orderId, hour, witness, cause})    witness: tenderAtDock
+     only for an order in_transit or delayed, and only when hour is at or
+     after its due hour AND the witness is exactly true: the schedule alone
+     does not bring the boat, and the witness alone does not bring it early.
+     The state becomes arrived and the reason ''. (If the tender still can
+     not land, the witness is false and the call is refused: the order stays
+     on the water with its reason.) Answers { ok: true }.
+  unload({orderId, hour, witness, cause})    witness: crateUnloaded
+     arrived to unloaded. Answers { ok: true }.
+  open({orderId, hour, witness, cause})    witness: crateOpen
+     unloaded to opened (the log type is 'opened'). Answers { ok: true }.
+  A step for an order that is in the wrong state, or an unknown order, is
+  refused. Only the order and the cancel entries ever move money.
+
+VIEWS (copies only): money() is { cash, credit }; order(id) is a copy or
+null; orders() is every order sorted by id (text order, not time);
+inTransit(id) is true while the order is in_transit or delayed (false for
+any other state and for an unknown order); statusText(id) throws for an
+unknown order and otherwise reads, with D the clockText of its due hour:
+  placed      a sentence that contains the word 'paid'
+  in_transit  'On the tender, due about D.'
+  delayed     <the reason> + ' Now due about D.'
+  arrived     a sentence that contains 'dock'
+  unloaded    a sentence that contains 'off the tender'
+  opened      exactly 'The crate has been opened.'
+  cancelled   a sentence that contains 'Cancelled' and 'given back'
+(all six non-cancelled texts are different from each other.)
+log() is the copy of the log. snapshot() is exactly { version: 1, cash,
+credit, orders, log } (copies).
+THE WEEKLY PAPER: paper(hour) (hour a number zero or more, else throws) is
+read-only and changes nothing. It returns { week, entries, onTheWay }.
+week is the whole weeks gone by (168 hours each) plus one. entries is one
+item per catalogue entry, in catalogue order, each exactly { id, name,
+kind, price, cash, credit, orderable, why, arrives }: price the displayed
+price, cash and credit the cost, orderable true exactly when placeOrder
+would be accepted now (affordable), why the reason from affordable ('' when
+orderable), arrives etaFor(hour, extra). onTheWay lists the orders that are
+placed, in_transit or delayed, sorted by id, each exactly { id, entry,
+state, due, reason }. The paper has no way to order, to add stock or to add
+money, and the ledger has no function to give, add, create, credit, set or
+make money, and no timer.
+
+RESTORE rejects, with a plain error, everything that is not exactly what
+live use could have produced: a snapshot that is not an object, is null, a
+text, a number or a list, has version other than 1, lacks orders or log, or
+whose cash, credit or orders differ from what replaying the log gives; a log
+that is empty, has a gap or a wrong number, does not begin with the start
+entry or has another start later, has an unknown type, an extra or missing
+field, a blank or missing cause, a bad order id, a bad hour, money that is
+not whole numbers, negative opening funds; an order entry for an id that
+already exists, for an unknown catalogue entry, or whose money is not
+exactly minus the cost, or that the funds can not cover; a cancel whose
+money is not exactly plus the refund, a cancel of an order that is not
+placed (shipped in any way, or cancelled already); a ship, arrive, unload
+or opened out of order; a step for an unknown order or at an hour before
+that order's last step; a delay too early, in weather that does not delay,
+of the wrong size, or a third delay; an arrive before the due hour; money
+moved by any entry other than order and cancel. A good snapshot is
+accepted even if its keys are written in another order.
+
+---------------------------------------------------------------------
+PART 3: crate.js  (crate and contents handoff; uses parts 1 and 2; described as rules)
+---------------------------------------------------------------------
+Exports { createYard, restoreYard, audit, TYPES, CRATE_PLACES }. TYPES is
+exactly ['start','load','arrive','unload','carry','open','use'];
+CRATE_PLACES is exactly ['tender','dock','yard_bay'] (the custody places of
+the game's custody ledger; a used part is in the place 'used').
+createYard(args) makes a yard with its own part 2 ledger inside (args as for
+createLedger, with the same cause also written as the yard log's start
+entry; no args is fine; null, a text, a blank cause or a negative amount
+throw). restoreYard(snapshot) and audit(yard) as for part 2. The yard has
+NO way to hand out its inner ledger: all money and order calls go through
+the yard, so a crate can never be made without its order.
+
+ONE crate per shipped order, and none before. The crate of order X is the
+item { id: 'X-crate', order, entry, label, place, contains, opened } with
+label as crateLabel, place one of CRATE_PLACES, contains the list of the
+part ids still inside it (partIds), opened true or false. A PART exists
+only after the crate has been opened and is { id, order, entry, name,
+place } with name from contents and place 'yard_bay' or 'used'.
+The yard log has its own numbering 1, 2, 3 (a start entry first, then one
+entry for every physical step below, nothing for a refused call):
+  start { n, type, cause }
+  load   { n, type, order, crate, to: 'tender', cause }
+  arrive { n, type, order, crate, at: 'dock', cause }
+  unload { n, type, order, crate, from: 'tender', to: 'dock', cause }
+  carry  { n, type, order, crate, from: 'dock', to: 'yard_bay', cause }
+  open   { n, type, order, crate, parts: [part ids], to: 'yard_bay', cause }
+  use    { n, type, order, part, use: <use id>, from: 'yard_bay', to: 'used', cause }
+The cause in each is the cause of the call. The money log is the part 2
+log, moneyLog().
+
+CALLS (each takes one object with cause and the listed fields; witness
+rules as in part 2; the cause of the call is the cause written):
+  placeOrder, cancelOrder, delay: exactly the part 2 calls (same arguments,
+     same answers, same refusals), no crate or part is made or moved by them.
+  loadTender({orderId, hour, witness, cause})   witness: tenderLoaded
+     the order must be placed (ship it in the ledger) and have no crate.
+     Makes THE crate on the tender, closed, with all its part ids inside.
+     Answers { ok: true, crate: '<id>-crate' }. No part exists yet.
+  arrive({orderId, hour, witness, cause})   witness: tenderAtDock
+     as the part 2 arrive (due hour and witness). The crate stays on the
+     tender. Answers { ok: true, crate }.
+  unloadCrate({orderId, hour, witness, cause})   witness: tenderAtDock AND
+     itemSupportedOnDock. The order must have arrived and the crate be on
+     the tender. The crate goes to 'dock' (the ledger order becomes
+     unloaded). Answers { ok: true }. While the boat is delayed, or before
+     it arrived, this is refused and the crate does not move.
+  carryToYard({orderId, witness, cause})   witness: bayClear AND
+     itemSupportedInBay (no hour). The crate must be on the dock; it goes
+     to 'yard_bay'. The ledger order stays unloaded. Answers { ok: true }.
+  openCrate({orderId, hour, witness, cause})   witness: lidOpen
+     the crate must be in the yard bay (opening on the dock or the tender
+     is refused) and not already open. In ONE step: the ledger order
+     becomes opened, the crate becomes opened with contains [], and its
+     parts come into being, in the yard bay, with the ids and names from
+     part 1. Answers { ok: true, parts: [the part ids] }. Opening twice is
+     refused and makes no second set of parts.
+  usePart({partId, useId, witness, cause})   witness: partAtSite AND
+     partFitted
+     useId is a plain id and is the key that makes a repeat harmless. The
+     part must exist and be in the yard bay. A part still inside a closed
+     crate is refused with a message that says it is still inside its
+     closed crate. The part goes to the place 'used' and the use is
+     recorded. A REPEAT of the same useId for the same part changes nothing
+     and answers { ok: true, replayed: true }; the first use answers
+     { ok: true, replayed: false }. A second use of a used part under
+     another useId is refused. A useId already used for another part is
+     refused.
+VIEWS (copies only): money, order, orders, inTransit, statusText, paper as
+the ledger; crate(id) and part(id) are a copy or null; crates() and parts()
+are sorted by id; where(id) answers the place of a crate, 'crate:<crate id>'
+for a part id that is still only inside its closed crate, the place
+('yard_bay' or 'used') of a part that exists, and null for anything else
+(including non-text); bay() is the sorted list of ids of what is in the
+yard bay right now (a crate that is there, and the parts there that are not
+used); log() is the yard log; moneyLog() is the part 2 log; snapshot() is
+exactly { version: 1, ledger: <the part 2 snapshot>, crates, parts, uses,
+log } where uses is an object { <use id>: <part id> } with its keys in
+sorted order. The yard has no function to add a crate, a part, stock or
+money, to unpack or make something appear, and no timer.
+
+RESTORE (the same rules as live use) rejects a snapshot that is not an
+object or lacks its ledger, crates, parts, uses or log, with the wrong
+version, with a bad ledger; a crate with an extra or missing field, a wrong
+id for its order, a wrong label, the wrong entry, a place that is not allowed
+for the state of its order (on the tender before it has arrived; anywhere
+but the tender while the order is in transit, delayed or arrived; on the
+tender once unloaded; anywhere but the yard bay once opened), the wrong list
+of part ids while closed, marked open while the order is not, or not marked
+open or not empty once opened; two crates with one id; a crate for an order
+that is not shipped or does not exist; a shipped order with no crate; a part
+that exists while its crate is closed, a part missing or extra or with the
+wrong name, entry or order, two parts with one id, a part in a place other
+than yard_bay or used, a part with an extra field; a used part with no use
+record, a use record for a part that is not used, that does not exist or
+that has two records, a use record that is not text; a yard log with a gap, a
+wrong number, an unknown type, a blank cause, a second start, no start, or
+whose count of entries disagrees with the world (load entries versus
+crates, arrive versus orders that have arrived, unload versus orders
+unloaded, carry versus crates in the yard bay, open versus orders opened,
+use versus use records).
+
+---------------------------------------------------------------------
+RAILS
+---------------------------------------------------------------------
+Cosy and hopeful. Nothing gory, nobody in danger. No real brands or places.
+Text only: made-up in-game pounds, no real money, no installs, no accounts,
+no downloads, no payments. No page, no 3D: this is the ledger behind an
+order, nothing more.
+
+=====================================================================
+FOR THE JUDGES ONLY: NOT PART OF ANY WORKER'S BRIEF
+=====================================================================
+WHICH PART IS TOO HARD FOR THE 14B, AND WHY
+Part 2 is the one expected to escalate, and part 3 is the likely second.
+Part 2 is a state machine plus a money book with eight coupled rules the
+14B must keep true at once: one debit per order id even for replays,
+restores and cancelled replays; an exact refund (never more, never twice);
+a due hour that only moves by weather and never past two delays; arrival
+that needs BOTH the due hour and the witness; refusals that change nothing
+and log nothing (validate first, then change: a half-applied delay or
+debit is the classic fail); copies instead of shared data; a gapless log;
+and a restore that must reject about sixty kinds of corrupt data without
+rejecting a good one. The usual shortcut is to store cash and credit as
+plain numbers beside the log; the restore tests then see a snapshot whose
+money disagrees with its log and, worse, a log whose money agrees but whose
+rules are broken (a cancel after shipping, a second debit of one id, an
+overdraft). Deriving everything from the log with the same check for live
+use and restore is the move that makes all of it pass; expect several failed
+tries with different fail lines, and expect the 14B to fix the line the
+test names and break another rule.
+Part 3 looks easy (move a crate along three places) but the rule that
+"nothing appears early" is tested everywhere: a part must not exist while
+its crate is closed, at any step, for any of the 17 entries, and opening
+must be one atomic step (a part made before the ledger accepted the open is
+the classic slip). Also: a refused unload must not move the crate (change
+the place only after the ledger accepted), a use id must be idempotent but
+a used part must never be used twice, and the restore must reject a crate
+in a place its order does not allow.
+Part 1 is expected to pass in one or two tries; the usual slips are
+forgetting that a forged entry (the right id at a lower price) must be
+refused, checking credit before cash, rounding the 80 percent split down,
+and a day count that rounds up at an exact multiple of 24.
+This is a prediction. If the 14B passes part 2 in three tries, report that:
+the town is stronger than expected.
+
+WHAT COUNTS AS "LEARNED"
+A fail line becomes a lesson when the same type of fail appears twice, in
+one part or across parts. Patterns this order is built to produce:
+  "a refused call must change nothing" / "write nothing in the log"  (checking before changing)
+  "must debit exactly" / "must not debit again" / "debit once"  (the order id is the idempotency key)
+  "must give back exactly the debit" / "must not refund again"  (one exact refund, never more)
+  "must say why in plain words" / "Not enough delivery credit"  (a plain reason, in the game's words)
+  "even with the witness" / "arrival needs the witness" / "no call may move an order along by itself"  (a fact is a witness, never a timer)
+  "must still be on the tender" / "does not move until the tender is at the dock"  (a physical place changes only after the fact)
+  "exists only inside its closed crate" / "no part exists" / "must not make any part"  (nothing appears early)
+  "second use" / "replayed" / "used once"  (a part is used exactly once; a repeat of the same use id is harmless)
+  "changing ... must not change the ledger" / "must be a copy"  (copies, not shared data)
+  "restore must reject ..." / "a restore must give an identical ledger" / "carry on numbering"  (saving and checking all state)
+  "must be a plain Error" / "the test crashed"  (plain Errors, no TypeError)
+  "money must equal the opening funds minus the cost"  (conservation across a long random run)
+  "numbers must run 1, 2, 3 with no gaps"  (a gapless log)
+Each lesson is one plain sentence: the wrong habit, the right habit, the
+fail line that showed it. The town writes the sentence, nobody gives it.
+
+SCORE (the town reports against this when it finishes)
+ 1. Hand-steps by a Claude after the order is dropped in:   ___  (target 0)
+ 2. Start to finish time:                                     ___ minutes
+ 3. Escalations that fired (which part, which model, why):    ___
+ 4. Lessons made from the fails (one sentence each):          ___
+ 5. Tries per part (1, 2, 3):                                 ___
+ 6. Did part 2 pass with the 14B alone? (yes or no, tries):   ___
+ 7. Did part 3 pass with the 14B alone? (yes or no, tries):   ___
+ 8. Did the numbers copied into part 1 survive a later check against the game? (yes or no): ___
+
+=====================================================================
+THE THREE LOCKED TESTS (full text)
+=====================================================================
+
+----- tests/test_prices.js -----
+// Locked test for PART 1 (prices.js): the catalogue table and the pure money maths. Do not edit to make a broken version pass.
+// Pure: no files, no network, no timers, no built-in random.
+// The numbers below are hard-coded on purpose: this test does NOT read gift_day.js. A later check must compare them with the game.
+const P = require('../prices.js');
+process.on('uncaughtException', (e) => { console.error('FAIL: the test crashed: ' + (e && e.message)); process.exit(1); });
+function check(ok, why) { if (!ok) { console.error('FAIL: ' + why); process.exit(1); } }
+const J = (o) => JSON.stringify(o);
+function throws(fn) { try { fn(); } catch (e) { return e instanceof Error && e.name === 'Error' && typeof e.message === 'string' && e.message.length >= 8; } return false; }
+let groups = 0;
+function pass(msg) { groups++; console.log('PASS: ' + msg); }
+
+check(P && ['catalogue', 'entry', 'cost', 'split', 'affordable', 'refund', 'etaFor', 'weatherDelay', 'contents', 'crateId', 'partIds', 'crateLabel', 'clockText', 'pound', 'isId', 'isWhole'].every((k) => typeof P[k] === 'function'),
+  'catalogue, entry, cost, split, affordable, refund, etaFor, weatherDelay, contents, crateId, partIds, crateLabel, clockText, pound, isId and isWhole must be exported');
+check(!Object.keys(P).some((k) => /tick|update|timer|random|now|clock$|^set|^add|^give|^grant|^mint/i.test(k)), 'prices must export no timer, random, clock or way to make money: ' + Object.keys(P).join(','));
+
+// ---------------------------------------------------------------- constants copied from the game (hard-coded here)
+{
+  check(P.START_CASH === 60000 && P.START_CREDIT === 940000, 'START_CASH must be 60000 and START_CREDIT 940000');
+  check(P.CREDIT_PERCENT === 80 && P.CASH_PERCENT === 20, 'CREDIT_PERCENT must be 80 and CASH_PERCENT 20');
+  check(P.MAX_WEATHER_DELAYS === 2, 'MAX_WEATHER_DELAYS must be 2');
+  check(P.DAY_HOURS === 24 && P.ARRIVAL_HOUR === 7 && P.WEEK_HOURS === 168, 'DAY_HOURS must be 24, ARRIVAL_HOUR 7 and WEEK_HOURS 168');
+  check(J(P.WEATHER_DELAY) === J({ storm: 24, fog: 5, rain: 3, showers: 1, overcast: 0, fair: 0, clear: 0, goldenhour: 0 }), 'WEATHER_DELAY must be storm 24, fog 5, rain 3, showers 1, overcast 0, fair 0, clear 0, goldenhour 0 in that order');
+  pass('every number copied from the game has its exact value');
+}
+
+// ---------------------------------------------------------------- the table
+const TABLE = [
+  ['rope', 'Rope, 30 m', 'item', 38, 0], ['tools', 'Tool roll', 'item', 420, 0], ['seeds', 'Seed tin', 'item', 65, 0],
+  ['oil', 'Lamp oil', 'item', 54, 0], ['tarp', 'Tarp', 'item', 120, 0], ['pump', 'Hand pump', 'item', 560, 24],
+  ['nails', 'Nails, a tin', 'item', 28, 0], ['paint', 'Tin of paint', 'item', 46, 0], ['line', 'Fishing line', 'item', 24, 0],
+  ['blanket', 'Wool blanket', 'item', 80, 0],
+  ['battery', 'Bigger battery', 'kit', 180, 0], ['solar', 'Solar panel', 'kit', 140, 0],
+  ['jetty', 'Jetty (finish the repair)', 'build', 18000, 0], ['cottage', 'Cottage', 'build', 85000, 24],
+  ['cistern', 'Rain cistern', 'build', 6000, 0], ['hide', 'Wildlife hide', 'build', 9000, 0], ['kiosk', 'Kiosk', 'build', 42000, 24]
+].map((r) => ({ id: r[0], name: r[1], kind: r[2], price: r[3], extra: r[4] }));
+const COST = { jetty: { credit: 14400, cash: 3600 }, cottage: { credit: 68000, cash: 17000 }, cistern: { credit: 4800, cash: 1200 }, hide: { credit: 7200, cash: 1800 }, kiosk: { credit: 33600, cash: 8400 } };
+const costOf = (e) => (COST[e.id] ? COST[e.id] : { credit: e.price, cash: 0 });
+
+{
+  const cat = P.catalogue();
+  check(Array.isArray(cat) && cat.length === 17, 'the catalogue must hold exactly 17 entries: ten things, two kits, five builds');
+  check(J(cat) === J(TABLE), 'the catalogue must be exactly the game table, in order, with keys id, name, kind, price, extra: got ' + J(cat));
+  cat[0].price = 1; cat.pop(); cat.push({ id: 'free' });
+  check(J(P.catalogue()) === J(TABLE), 'changing the list the catalogue returned must not change the next answer');
+  for (const t of TABLE) {
+    check(J(P.entry(t.id)) === J(t), 'entry(' + t.id + ') must be the table row');
+    const e = P.entry(t.id); e.price = 0;
+    check(P.entry(t.id).price === t.price, 'entry(' + t.id + ') must be a copy');
+  }
+  for (const bad of ['', 'ROPE', 'rope ', 'free', 'constructor', 'toString', '__proto__', null, undefined, 5, {}, [], true]) check(P.entry(bad) === null, 'entry must answer null for ' + J(bad));
+  check(TABLE.filter((t) => t.kind === 'item').length === 10 && TABLE.filter((t) => t.kind === 'kit').length === 2 && TABLE.filter((t) => t.kind === 'build').length === 5, 'there must be 10 items, 2 kits and 5 builds');
+  check(P.entry('pump').extra === 24 && P.entry('cottage').extra === 24 && P.entry('kiosk').extra === 24 && P.entry('jetty').extra === 0, 'only the pump, the cottage and the kiosk are slower, by 24 hours');
+  pass('the catalogue is the fixed table, returned as copies');
+}
+
+// ---------------------------------------------------------------- split
+{
+  const rows = [[18000, 14400, 3600], [85000, 68000, 17000], [6000, 4800, 1200], [9000, 7200, 1800], [42000, 33600, 8400],
+    [0, 0, 0], [1, 1, 0], [2, 2, 0], [3, 2, 1], [4, 3, 1], [5, 4, 1], [7, 6, 1], [12, 10, 2], [15, 12, 3], [25, 20, 5], [1234, 987, 247], [999999, 799999, 200000]];
+  for (const [t, cr, ca] of rows) {
+    const s = P.split(t);
+    check(J(Object.keys(s).sort()) === J(['cash', 'credit']), 'split must answer exactly credit and cash');
+    check(s.credit === cr && s.cash === ca, 'split(' + t + ') must be credit ' + cr + ' and cash ' + ca + ', got ' + J(s));
+  }
+  for (let t = 0; t <= 3000; t++) { const s = P.split(t); check(s.credit + s.cash === t && s.credit === Math.round(t * 0.8) && s.cash >= 0, 'split(' + t + ') must add back to the total with credit rounded from 80 percent'); }
+  for (const bad of [-1, 1.5, '5', null, undefined, NaN, Infinity, {}, [], true]) check(throws(() => P.split(bad)), 'split must throw a plain error for ' + J(bad));
+  pass('split: 80 percent delivery credit, the rest cash, always adding back to the total');
+}
+
+// ---------------------------------------------------------------- cost
+{
+  for (const t of TABLE) {
+    const c = P.cost(t);
+    check(J(Object.keys(c).sort()) === J(['cash', 'credit']), 'cost of ' + t.id + ' must have exactly credit and cash');
+    check(c.credit === costOf(t).credit && c.cash === costOf(t).cash, 'cost of ' + t.id + ' must be ' + J(costOf(t)) + ', got ' + J(c));
+    c.cash = 99;
+    check(P.cost(t).cash === costOf(t).cash, 'cost must be a fresh copy each time');
+    check(J(P.cost(Object.freeze(Object.assign({}, t)))) === J(costOf(t)), 'cost must work on a frozen entry');
+  }
+  const forged = [
+    ['a lower price', Object.assign({}, TABLE[0], { price: 1 })], ['a higher price', Object.assign({}, TABLE[0], { price: 39 })], ['a changed name', Object.assign({}, TABLE[1], { name: 'Tool roll!' })],
+    ['a changed kind', Object.assign({}, TABLE[1], { kind: 'build' })], ['a changed extra', Object.assign({}, TABLE[1], { extra: 24 })], ['an extra field', Object.assign({}, TABLE[1], { free: true })],
+    ['a missing field', { id: 'rope', name: 'Rope, 30 m', kind: 'item', price: 38 }], ['an unknown id', Object.assign({}, TABLE[0], { id: 'gold' })], ['a text price', Object.assign({}, TABLE[0], { price: '38' })],
+    ['a build at an item price', Object.assign({}, TABLE[12], { price: 18 })], ['null', null], ['the id as text', 'rope'], ['a number', 5], ['a list', []], ['an empty object', {}]
+  ];
+  for (const [name, f] of forged) check(throws(() => P.cost(f)), 'cost must refuse ' + name);
+  check(P.cost(P.entry('cottage')).cash === 17000 && P.cost(P.entry('cottage')).credit === 68000, 'a cottage costs 68000 credit and 17000 cash');
+  pass('cost: items and kits are all delivery credit, builds are split, a forged entry is refused');
+}
+
+// ---------------------------------------------------------------- affordable
+{
+  for (const t of TABLE) {
+    const c = costOf(t);
+    const exact = P.affordable({ cash: c.cash, credit: c.credit }, t);
+    check(exact.ok === true && exact.why === '' && J(exact.cost) === J(c), 'exactly enough money must be affordable for ' + t.id + ', got ' + J(exact));
+    const noCredit = P.affordable({ cash: c.cash + 1000, credit: c.credit - 1 }, t);
+    check(noCredit.ok === false && noCredit.why === 'Not enough delivery credit. You have ' + P.pound(c.credit - 1) + '.' && J(noCredit.cost) === J(c), 'one pound short of credit must be refused with the credit reason for ' + t.id + ', got ' + J(noCredit));
+    if (c.cash > 0) {
+      const noCash = P.affordable({ cash: c.cash - 1, credit: c.credit + 1000 }, t);
+      check(noCash.ok === false && noCash.why === 'Not enough cash. You have ' + P.pound(c.cash - 1) + '.', 'one pound short of cash must be refused with the cash reason for ' + t.id + ', got ' + J(noCash));
+    } else {
+      check(P.affordable({ cash: 0, credit: c.credit }, t).ok === true, 'a thing paid in credit needs no cash: ' + t.id);
+    }
+    check(P.affordable({ cash: P.START_CASH, credit: P.START_CREDIT }, t).ok === true, 'the starting funds must cover ' + t.id);
+  }
+  check(P.affordable({ cash: 0, credit: 0 }, P.entry('rope')).why === 'Not enough delivery credit. You have £0.', 'no money at all reads "Not enough delivery credit. You have £0."');
+  check(P.affordable({ cash: 5, credit: 5 }, P.entry('cottage')).why === 'Not enough cash. You have £5.', 'cash is checked before credit when both are short');
+  check(P.affordable({ cash: 1, credit: 1234567 }, P.entry('jetty')).why === 'Not enough cash. You have £1.', 'a short build reads the cash shortage');
+  check(P.affordable({ cash: 99999, credit: 1234 }, P.entry('jetty')).why === 'Not enough delivery credit. You have £1,234.', 'pounds are written with commas');
+  const funds = Object.freeze({ cash: 100, credit: 100 }), ent = Object.freeze(P.entry('tarp'));
+  check(P.affordable(funds, ent).ok === false && funds.cash === 100 && funds.credit === 100, 'affordable must not change the funds');
+  const r = P.affordable({ cash: 0, credit: 500 }, P.entry('tools')); r.cost.credit = 0;
+  check(P.affordable({ cash: 0, credit: 500 }, P.entry('tools')).cost.credit === 420, 'affordable must return a fresh cost');
+  for (const bad of [null, undefined, 5, 'x', [], {}, { cash: 1 }, { credit: 1 }, { cash: -1, credit: 5 }, { cash: 5, credit: -1 }, { cash: 1.5, credit: 5 }, { cash: '5', credit: 5 }, { cash: 5, credit: NaN }, { cash: Infinity, credit: 5 }])
+    check(throws(() => P.affordable(bad, P.entry('rope'))), 'affordable must throw for the funds ' + J(bad));
+  check(throws(() => P.affordable({ cash: 10, credit: 10 }, Object.assign({}, P.entry('rope'), { price: 1 }))), 'affordable must refuse a forged price rather than let it through');
+  check(throws(() => P.affordable({ cash: 10, credit: 10 }, null)) && throws(() => P.affordable({ cash: 10, credit: 10 }, 'rope')), 'affordable must refuse a missing entry');
+  pass('affordable: exact boundary for every entry, plain reasons in the game words, nothing changed');
+}
+
+// ---------------------------------------------------------------- refund
+{
+  for (const t of TABLE) {
+    const c = P.cost(t), r = P.refund(c);
+    check(J(r) === J({ cash: c.cash, credit: c.credit }) && r !== c, 'refund of ' + t.id + ' must be exactly what was paid, as a new object, got ' + J(r));
+  }
+  check(J(P.refund({ cash: 3600, credit: 14400 }, { cash: 600, credit: 0 })) === J({ cash: 3000, credit: 14400 }), 'refund must give back only what is left after an earlier refund');
+  check(J(P.refund({ cash: 3600, credit: 14400 }, { cash: 3600, credit: 14400 })) === J({ cash: 0, credit: 0 }), 'refund after a full refund must be nothing, never more');
+  check(throws(() => P.refund({ cash: 5, credit: 5 }, { cash: 6, credit: 0 })) && throws(() => P.refund({ cash: 5, credit: 5 }, { cash: 0, credit: 6 })), 'refund must refuse to give back more than was paid');
+  for (const bad of [null, 5, {}, { cash: 1 }, { cash: -1, credit: 0 }, { cash: 0.5, credit: 0 }, { cash: '1', credit: 0 }]) check(throws(() => P.refund(bad)), 'refund must throw for the payment ' + J(bad));
+  check(throws(() => P.refund({ cash: 1, credit: 1 }, { cash: -1, credit: 0 })) && throws(() => P.refund({ cash: 1, credit: 1 }, 'all')), 'refund must throw for a bad refund-so-far');
+  const paid = Object.freeze({ cash: 7, credit: 9 });
+  check(J(P.refund(paid, Object.freeze({ cash: 1, credit: 2 }))) === J({ cash: 6, credit: 7 }), 'refund must work on frozen data');
+  pass('refund: exactly the payment, never more');
+}
+
+// ---------------------------------------------------------------- etaFor, weatherDelay
+{
+  const rows = [[5, 0, 31], [0, 0, 31], [23.9, 0, 31], [24, 0, 55], [47.99, 0, 55], [48, 0, 79], [5, 24, 55], [100.5, 24, 151], [7, 0, 31], [8, 5, 36]];
+  for (const [h, x, want] of rows) check(P.etaFor(h, x) === want, 'etaFor(' + h + ', ' + x + ') must be ' + want + ', got ' + P.etaFor(h, x));
+  for (const t of TABLE) check(P.etaFor(5, t.extra) === 31 + t.extra, 'an order at hour 5 for ' + t.id + ' arrives at hour ' + (31 + t.extra));
+  for (const bad of [-1, NaN, Infinity, '5', null, undefined, {}]) check(throws(() => P.etaFor(bad, 0)), 'etaFor must throw for the hour ' + J(bad));
+  for (const bad of [-1, 1.5, '0', null, NaN, Infinity]) check(throws(() => P.etaFor(5, bad)), 'etaFor must throw for the extra ' + J(bad));
+  check(throws(() => P.etaFor(5)), 'etaFor needs the extra hours');
+  const W = { storm: 24, fog: 5, rain: 3, showers: 1, overcast: 0, fair: 0, clear: 0, goldenhour: 0 };
+  for (const k of Object.keys(W)) check(P.weatherDelay(k) === W[k], 'weatherDelay(' + k + ') must be ' + W[k]);
+  for (const bad of ['hail', 'STORM', ' storm', '', 'constructor', 'toString', '__proto__', null, undefined, 3, {}, []]) check(throws(() => P.weatherDelay(bad)), 'weatherDelay must throw for ' + J(bad));
+  P.WEATHER_DELAY.storm = 0;
+  check(P.weatherDelay('storm') === 24, 'changing the exported weather table must not change the answers');
+  pass('etaFor and weatherDelay use the game numbers');
+}
+
+// ---------------------------------------------------------------- contents and ids
+{
+  const C = {
+    rope: ['rope coil'], tools: ['saw', 'hammer', 'plane', 'knife'], seeds: ['seed tin'], oil: ['lamp oil tin'], tarp: ['tarp'], pump: ['hand pump'], nails: ['nail tin'], paint: ['paint tin'],
+    line: ['fishing line', 'hooks', 'floats'], blanket: ['wool blanket'], battery: ['battery pack'], solar: ['solar panel'],
+    jetty: ['jetty planks', 'jetty rope'], cottage: ['cottage frame'], cistern: ['cistern tank'], hide: ['hide boards'], kiosk: ['kiosk frame']
+  };
+  for (const t of TABLE) {
+    check(J(P.contents(t.id)) === J(C[t.id]), 'contents of ' + t.id + ' must be ' + J(C[t.id]) + ', got ' + J(P.contents(t.id)));
+    P.contents(t.id).push('free');
+    check(P.contents(t.id).length === C[t.id].length, 'contents must be a fresh copy');
+    const ids = P.partIds('o7', t.id);
+    check(J(ids) === J(C[t.id].map((n, i) => 'o7-p' + (i + 1))), 'partIds of ' + t.id + ' must be o7-p1, o7-p2 and so on, got ' + J(ids));
+  }
+  check(throws(() => P.contents('gold')) && throws(() => P.contents('constructor')) && throws(() => P.contents(null)) && throws(() => P.partIds('o1', 'gold')), 'contents and partIds must throw for an unknown entry');
+  check(P.crateId('o7') === 'o7-crate' && P.crateId('A_b-9') === 'A_b-9-crate', 'crateId must be the order id then -crate');
+  check(P.crateLabel('o7', 'rope') === 'Order o7: Rope, 30 m' && P.crateLabel('x', 'cottage') === 'Order x: Cottage', 'a crate is labelled "Order <id>: <name>"');
+  const long = 'a'.repeat(40);
+  for (const bad of ['', 'a b', 'a:b', 'a/b', 'a.b', 'a'.repeat(41), null, undefined, 5, {}, ['o1']]) {
+    check(throws(() => P.crateId(bad)) && throws(() => P.partIds(bad, 'rope')) && throws(() => P.crateLabel(bad, 'rope')), 'crateId, partIds and crateLabel must throw for the id ' + J(bad));
+    check(P.isId(bad) === false, 'isId must be false for ' + J(bad));
+  }
+  check(P.isId('o1') && P.isId('A-b_9') && P.isId(long) && P.isId('7'), 'isId must accept plain ids up to 40 characters');
+  check(throws(() => P.crateLabel('o1', 'gold')), 'crateLabel must throw for an unknown entry');
+  check(P.isWhole(0) && P.isWhole(7) && !P.isWhole(-1) && !P.isWhole(1.5) && !P.isWhole('1') && !P.isWhole(NaN) && !P.isWhole(null), 'isWhole must be true only for whole numbers of zero or more');
+  pass('contents, part ids, crate ids and labels');
+}
+
+// ---------------------------------------------------------------- words
+{
+  check(P.clockText(31) === 'day 2, 07:00' && P.clockText(5) === 'day 1, 05:00' && P.clockText(0) === 'day 1, 00:00' && P.clockText(31.5) === 'day 2, 07:30' && P.clockText(48) === 'day 3, 00:00' && P.clockText(167) === 'day 7, 23:00', 'clockText must read "day 2, 07:00" style');
+  for (const bad of [-1, NaN, '5', null, Infinity]) check(throws(() => P.clockText(bad)), 'clockText must throw for ' + J(bad));
+  check(P.pound(0) === '£0' && P.pound(1234567) === '£1,234,567' && P.pound(940000) === '£940,000' && P.pound(-5) === '-£5' && P.pound(999) === '£999' && P.pound(1000) === '£1,000', 'pound must write money like £1,234');
+  pass('clockText and pound');
+}
+
+console.log('PASS: ' + groups + ' test groups passed');
+
+----- tests/test_order_ledger.js -----
+// Locked test for PART 2 (order_ledger.js): the in-game money ledger and the life of every catalogue order. Do not edit to make a broken version pass.
+// Loads only prices.js and order_ledger.js. Pure: no files, no network, no timers, no built-in random (a seeded generator lives inside this file).
+// The numbers are hard-coded on purpose: this test does NOT read gift_day.js. A later check must compare them with the game.
+const P = require('../prices.js');
+const O = require('../order_ledger.js');
+process.on('uncaughtException', (e) => { console.error('FAIL: the test crashed: ' + (e && e.message)); process.exit(1); });
+function check(ok, why) { if (!ok) { console.error('FAIL: ' + why); process.exit(1); } }
+const J = (o) => JSON.stringify(o);
+const cp = (o) => JSON.parse(JSON.stringify(o));
+function throws(fn) { try { fn(); } catch (e) { return e instanceof Error && e.name === 'Error' && typeof e.message === 'string' && e.message.length >= 8; } return false; }
+let groups = 0;
+function pass(msg) { groups++; console.log('PASS: ' + msg); }
+
+check(O && ['createLedger', 'restoreLedger', 'audit'].every((k) => typeof O[k] === 'function'), 'createLedger, restoreLedger and audit must be exported');
+check(J(O.STATES) === J(['placed', 'in_transit', 'delayed', 'arrived', 'unloaded', 'opened', 'cancelled']), 'STATES must be placed, in_transit, delayed, arrived, unloaded, opened, cancelled in that order');
+check(J(O.TYPES) === J(['start', 'order', 'cancel', 'ship', 'delay', 'arrive', 'unload', 'opened']), 'TYPES must be start, order, cancel, ship, delay, arrive, unload, opened in that order');
+
+// ---------- witnesses (frozen: the ledger must never write to a witness it is given) ----------
+const WS = { ship: { tenderLoaded: true }, delay: { boatCannotLand: true }, arrive: { tenderAtDock: true }, unload: { crateUnloaded: true }, opened: { crateOpen: true } };
+Object.values(WS).forEach(Object.freeze); Object.freeze(WS);
+const KEY = { ship: 'tenderLoaded', delay: 'boatCannotLand', arrive: 'tenderAtDock', unload: 'crateUnloaded', opened: 'crateOpen' };
+const START = { cash: P.START_CASH, credit: P.START_CREDIT };
+const COST = { jetty: { credit: 14400, cash: 3600 }, cottage: { credit: 68000, cash: 17000 }, cistern: { credit: 4800, cash: 1200 }, hide: { credit: 7200, cash: 1800 }, kiosk: { credit: 33600, cash: 8400 } };
+const ENTRIES = P.catalogue();
+const costOf = (e) => (COST[e.id] || { credit: e.price, cash: 0 });
+const mk = (o) => O.createLedger(o === undefined ? { cause: 'test ledger' } : o);
+function place(L, id, entry, hour) { return L.placeOrder(Object.freeze({ orderId: id, entryId: entry || 'rope', hour: hour === undefined ? 5 : hour, cause: 'test order' })); }
+function step(L, op, id, hour, extra, w) {
+  const a = Object.assign({ orderId: id, hour, cause: 'test ' + op }, extra || {});
+  if (KEY[op] && w !== 'none') a.witness = w === undefined ? WS[op] : w;
+  return L[op === 'opened' ? 'open' : op](Object.freeze(a));
+}
+const snapOf = (L) => J(L.snapshot());
+function refuse(L, fn, why) {
+  const before = snapOf(L), n = L.log().length;
+  check(throws(fn), why + ': must be refused with a plain Error');
+  check(snapOf(L) === before && L.log().length === n, why + ': a refused call must change nothing and write nothing in the log');
+}
+// bring order 'o1' (a rope, placed at hour 5, due at 31) to a given state
+const CHAIN = ['placed', 'in_transit', 'arrived', 'unloaded', 'opened'];
+function to(L, state, id) {
+  id = id || 'o1';
+  if (!L.order(id)) place(L, id, 'rope', 5);
+  const o = () => L.order(id);
+  if (state === 'placed') return;
+  step(L, 'ship', id, 6);
+  if (state === 'in_transit') return;
+  if (state === 'delayed') { step(L, 'delay', id, 31, { weather: 'storm' }); return; }
+  step(L, 'arrive', id, 31);
+  if (state === 'arrived') return;
+  step(L, 'unload', id, 32);
+  if (state === 'unloaded') return;
+  step(L, 'opened', id, 33);
+}
+let seed = 12345;
+const rnd = () => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return seed / 4294967296; };
+const pick = (a) => a[Math.floor(rnd() * a.length)];
+
+// ===================================================================== creating the ledger
+{
+  const L = mk();
+  check(J(L.money()) === J(START), 'a new ledger must hold 60000 cash and 940000 delivery credit, got ' + J(L.money()));
+  check(J(L.orders()) === J([]) && L.order('o1') === null && L.order(5) === null && L.order(undefined) === null, 'a new ledger has no orders');
+  const lg = L.log();
+  check(lg.length === 1 && J(lg[0]) === J({ n: 1, type: 'start', cash: 60000, credit: 940000, cause: 'test ledger' }), 'a new ledger must write one start entry that carries the opening funds, got ' + J(lg));
+  check(O.createLedger().log()[0].cause.trim().length > 3 && J(O.createLedger().money()) === J(START), 'a ledger made with no arguments must work and name its own cause');
+  const small = O.createLedger({ cash: 5, credit: 100, cause: 'tiny' });
+  check(J(small.money()) === J({ cash: 5, credit: 100 }) && J(small.log()[0]) === J({ n: 1, type: 'start', cash: 5, credit: 100, cause: 'tiny' }), 'opening funds may be chosen');
+  check(J(O.createLedger({ cash: 0, credit: 0, cause: 'zero' }).money()) === J({ cash: 0, credit: 0 }), 'opening funds of zero are allowed');
+  check(J(O.createLedger({ credit: 7, cause: 'half' }).money()) === J({ cash: 60000, credit: 7 }) && J(O.createLedger({ cash: 7, cause: 'half' }).money()) === J({ cash: 7, credit: 940000 }), 'a missing opening amount is the starting amount');
+  for (const bad of [{ cash: -1 }, { credit: -1 }, { cash: 1.5 }, { credit: '5' }, { cash: NaN }, { credit: Infinity }, { cash: null }, { credit: null }, { cause: '' }, { cause: '   ' }, { cause: 5 }, null, 'rich', 5])
+    check(throws(() => O.createLedger(bad)), 'createLedger must throw for ' + J(bad));
+  const s = L.snapshot();
+  check(s.version === 1 && s.cash === 60000 && s.credit === 940000 && Array.isArray(s.orders) && Array.isArray(s.log), 'a snapshot has version 1, the money, the orders and the log');
+  check(J(Object.keys(s).sort()) === J(['cash', 'credit', 'log', 'orders', 'version']), 'a snapshot has exactly version, cash, credit, orders and log');
+  pass('createLedger: the starting funds and the opening log entry');
+}
+
+// ===================================================================== placing an order debits once
+{
+  for (const e of ENTRIES) {
+    const L = mk(), c = costOf(e);
+    const r = place(L, 'o1', e.id, 5);
+    check(r.ok === true && r.replayed === false && r.state === 'placed', 'placing ' + e.id + ' must answer ok, not replayed, state placed, got ' + J(r));
+    check(J(L.money()) === J({ cash: START.cash - c.cash, credit: START.credit - c.credit }), 'ordering ' + e.id + ' must debit exactly ' + J(c) + ', got ' + J(L.money()));
+    const want = { id: 'o1', entry: e.id, cost: { credit: c.credit, cash: c.cash }, placed: 5, due: 31 + e.extra, delays: 0, delayH: 0, state: 'placed', reason: '', hour: 5 };
+    check(J(L.order('o1')) === J(want), 'the order for ' + e.id + ' must read ' + J(want) + ', got ' + J(L.order('o1')));
+    check(J(L.log()[1]) === J({ n: 2, type: 'order', order: 'o1', entry: e.id, hour: 5, cash: -c.cash, credit: -c.credit, cause: 'test order' }), 'the log entry for ordering ' + e.id + ' is wrong: ' + J(L.log()[1]));
+    check(L.log().length === 2 && J(L.orders()) === J([want]), 'one order and one new log entry');
+  }
+  const L = mk(); place(L, 'o1', 'rope', 23.9); place(L, 'o2', 'rope', 24); place(L, 'o3', 'pump', 100.5);
+  check(L.order('o1').due === 31 && L.order('o2').due === 55 && L.order('o3').due === 151, 'the due hour is next morning at 07:00 plus the extra hours (31, 55, 151)');
+  check(J(L.orders().map((o) => o.id)) === J(['o1', 'o2', 'o3']), 'orders must be listed sorted by id');
+  const M = mk(); place(M, 'zz', 'rope'); place(M, 'aa', 'rope'); place(M, 'mm', 'rope');
+  check(J(M.orders().map((o) => o.id)) === J(['aa', 'mm', 'zz']), 'orders must be sorted by id, not by time');
+  pass('placeOrder: the exact debit for every catalogue entry, the due hour, one log entry');
+}
+
+// ===================================================================== an order id is the idempotency key
+{
+  const L = mk();
+  place(L, 'o1', 'cottage', 5);
+  const after = J(L.money()), snap = snapOf(L);
+  for (let i = 0; i < 5; i++) {
+    const r = place(L, 'o1', 'cottage', 5 + i * 3);
+    check(r.ok === true && r.replayed === true && r.state === 'placed', 'placing the same order again must answer ok and replayed, got ' + J(r));
+  }
+  check(J(L.money()) === after && snapOf(L) === snap, 'a replayed order must debit nothing and change nothing, even with another hour');
+  // a replay after the order has moved on, after a save and restore, and after a cancel
+  const R = O.restoreLedger(cp(L.snapshot()));
+  check(place(R, 'o1', 'cottage', 5).replayed === true && snapOf(R) === snap, 'a replay after save and restore must not debit again');
+  to(L, 'in_transit');
+  const s2 = snapOf(L);
+  check(place(L, 'o1', 'cottage', 5).state === 'in_transit' && snapOf(L) === s2, 'a replay of a shipped order must change nothing and report its state');
+  const C = mk(); place(C, 'c1', 'tools'); C.cancelOrder({ orderId: 'c1', hour: 6, cause: 'changed mind' });
+  const sc = snapOf(C);
+  check(place(C, 'c1', 'tools').state === 'cancelled' && snapOf(C) === sc && J(C.money()) === J(START), 'a replay of a cancelled order must not debit it again and must say it is cancelled');
+  refuse(L, () => place(L, 'o1', 'rope', 5), 'the same order id for a different entry');
+  refuse(C, () => place(C, 'c1', 'tarp', 5), 'a cancelled order id used for something else');
+  for (const bad of ['', 'a b', 'a:b', 'a'.repeat(41), null, undefined, 5, {}]) refuse(L, () => L.placeOrder({ orderId: bad, entryId: 'rope', hour: 5, cause: 'x' }), 'order id ' + J(bad));
+  // a save and restore in the middle of a stream of replays
+  const S = mk(); let cur = S;
+  for (let i = 0; i < 6; i++) { place(cur, 'o9', 'tools', 5); cur = O.restoreLedger(cp(cur.snapshot())); }
+  check(cur.money().credit === START.credit - 420 && cur.log().length === 2 && cur.orders().length === 1, 'six placements of one order id with a restore between each must debit once');
+  pass('an order id is the idempotency key: replays, restores, reloads and cancels never debit twice');
+}
+
+// ===================================================================== you cannot order what you cannot afford
+{
+  const L = O.createLedger({ cash: 0, credit: 100, cause: 'small purse' });
+  check(place(L, 'a', 'rope').ok && place(L, 'b', 'rope').ok, 'two ropes at 38 fit in 100 credit');
+  check(J(L.money()) === J({ cash: 0, credit: 24 }), 'after two ropes 24 credit is left');
+  refuse(L, () => place(L, 'c', 'rope'), 'a third rope with 24 credit left');
+  refuse(L, () => place(L, 'd', 'tarp'), 'a tarp with 24 credit left');
+  check(place(L, 'e', 'line').ok && L.money().credit === 0, 'fishing line at exactly 24 uses the last credit');
+  refuse(L, () => place(L, 'f', 'line'), 'anything with no credit left');
+  try { place(L, 'f', 'line'); } catch (e) { check(e.message.indexOf('Not enough delivery credit. You have £0.') >= 0, 'the refusal must say why in plain words, got "' + e.message + '"'); }
+  const B = O.createLedger({ cash: 3599, credit: 940000, cause: 'short of cash' });
+  refuse(B, () => place(B, 'j', 'jetty'), 'a jetty with 3599 cash');
+  try { place(B, 'j', 'jetty'); } catch (e) { check(e.message.indexOf('Not enough cash. You have £3,599.') >= 0, 'the cash refusal must say why, got "' + e.message + '"'); }
+  check(place(B, 'r', 'rope').ok && B.money().cash === 3599, 'a thing paid in credit needs no cash');
+  const E = O.createLedger({ cash: 3600, credit: 14400, cause: 'exact' });
+  check(place(E, 'j', 'jetty').ok && J(E.money()) === J({ cash: 0, credit: 0 }), 'exactly enough money buys the jetty and leaves nothing');
+  // the starting funds: cash is the limit for cottages (60000 / 17000 is 3)
+  const S = mk(); let n = 0;
+  for (let i = 0; i < 20; i++) { try { place(S, 'k' + i, 'cottage'); n++; } catch (e) { break; } }
+  check(n === 3 && J(S.money()) === J({ cash: 60000 - 51000, credit: 940000 - 204000 }), 'only three cottages fit in the starting cash, got ' + n + ' and ' + J(S.money()));
+  refuse(S, () => place(S, 'k9', 'cottage'), 'a fourth cottage');
+  check(place(S, 'k10', 'jetty').ok, 'a jetty still fits in the cash left (9000)');
+  // unknown entries, bad cause, bad hour
+  const F = mk();
+  for (const bad of ['gold', '', 'ROPE', null, undefined, 5, 'constructor']) refuse(F, () => F.placeOrder({ orderId: 'z', entryId: bad, hour: 5, cause: 'x' }), 'entry ' + J(bad));
+  for (const bad of [-1, NaN, Infinity, '5', null, undefined]) refuse(F, () => F.placeOrder({ orderId: 'z', entryId: 'rope', hour: bad, cause: 'x' }), 'hour ' + J(bad));
+  for (const bad of ['', '  ', null, undefined, 5]) refuse(F, () => F.placeOrder({ orderId: 'z', entryId: 'rope', hour: 5, cause: bad }), 'cause ' + J(bad));
+  refuse(F, () => F.placeOrder(null), 'no arguments');
+  refuse(F, () => F.placeOrder(), 'missing arguments');
+  refuse(F, () => F.placeOrder('rope'), 'text arguments');
+  // forged price: the entry is chosen by id only, so a price can never be sent in
+  const G = mk(); G.placeOrder({ orderId: 'p', entryId: 'tools', price: 1, cost: { cash: 0, credit: 0 }, hour: 5, cause: 'cheap' });
+  check(G.money().credit === START.credit - 420, 'a price sent with the order must be ignored: the displayed price is charged');
+  pass('affordability: exact boundaries, plain reasons, money never below zero, nothing changed on a refusal');
+}
+
+// ===================================================================== cancel: refund exactly the debit, only before shipping
+{
+  for (const e of ENTRIES) {
+    const L = mk(); place(L, 'o1', e.id, 5);
+    const r = L.cancelOrder({ orderId: 'o1', hour: 6, cause: 'changed my mind' });
+    const c = costOf(e);
+    check(r.ok === true && J(r.refund) === J({ cash: c.cash, credit: c.credit }), 'cancelling ' + e.id + ' must report the exact refund ' + J(c) + ', got ' + J(r));
+    check(J(L.money()) === J(START), 'cancelling ' + e.id + ' must give back exactly the debit (never more, never less), got ' + J(L.money()));
+    check(L.order('o1').state === 'cancelled' && L.order('o1').reason === '' && L.order('o1').hour === 6, 'a cancelled order has state cancelled');
+    check(J(L.log()[2]) === J({ n: 3, type: 'cancel', order: 'o1', hour: 6, cash: c.cash, credit: c.credit, cause: 'changed my mind' }), 'the cancel log entry for ' + e.id + ' is wrong: ' + J(L.log()[2]));
+    refuse(L, () => L.cancelOrder({ orderId: 'o1', hour: 7, cause: 'again' }), 'cancelling ' + e.id + ' a second time');
+    check(J(L.money()) === J(START), 'a second cancel must not refund again');
+  }
+  for (const st of ['in_transit', 'delayed', 'arrived', 'unloaded', 'opened']) {
+    const L = mk(); to(L, st);
+    refuse(L, () => L.cancelOrder({ orderId: 'o1', hour: 40, cause: 'too late' }), 'cancelling an order that is ' + st);
+  }
+  const L = mk(); place(L, 'a', 'cottage'); place(L, 'b', 'tools');
+  L.cancelOrder({ orderId: 'a', hour: 5, cause: 'x' });
+  check(J(L.money()) === J({ cash: 60000, credit: 940000 - 420 }) && L.order('b').state === 'placed', 'cancelling one order must not touch another');
+  refuse(L, () => L.cancelOrder({ orderId: 'zzz', hour: 5, cause: 'x' }), 'cancelling an unknown order');
+  refuse(L, () => L.cancelOrder({ orderId: 'b', hour: 4, cause: 'x' }), 'cancelling before the order was placed');
+  refuse(L, () => L.cancelOrder({ orderId: 'b', hour: 'soon', cause: 'x' }), 'cancelling with a text hour');
+  refuse(L, () => L.cancelOrder({ orderId: 'b', hour: 6, cause: '' }), 'cancelling with no cause');
+  refuse(L, () => L.cancelOrder({ orderId: 5, hour: 6, cause: 'x' }), 'cancelling with a number for an id');
+  refuse(L, () => L.cancelOrder(null), 'cancelling with no arguments');
+  refuse(L, () => step(L, 'ship', 'a', 6), 'shipping a cancelled order');
+  refuse(L, () => step(L, 'arrive', 'a', 40), 'arriving a cancelled order');
+  const R = O.restoreLedger(cp(L.snapshot()));
+  check(J(R.money()) === J(L.money()) && R.order('a').state === 'cancelled', 'a restore must keep the refund and the cancelled state');
+  refuse(R, () => R.cancelOrder({ orderId: 'a', hour: 9, cause: 'x' }), 'cancelling again after a restore');
+  pass('cancel: refunds exactly the debit before shipping, once; refused after shipping');
+}
+
+// ===================================================================== ship, delay, arrive: the tender's schedule
+{
+  const L = mk(); place(L, 'o1', 'rope', 5);
+  refuse(L, () => step(L, 'arrive', 'o1', 31), 'arriving before shipping');
+  refuse(L, () => step(L, 'delay', 'o1', 31, { weather: 'storm' }), 'delaying before shipping');
+  refuse(L, () => step(L, 'unload', 'o1', 31), 'unloading before shipping');
+  refuse(L, () => step(L, 'opened', 'o1', 31), 'opening before shipping');
+  for (const [w, name] of [['none', 'no witness'], [{}, 'an empty witness'], [{ tenderLoaded: false }, 'a false witness'], [{ tenderLoaded: 'true' }, 'text for a witness'], [{ tenderLoaded: 1 }, 'a number for a witness'], [{ tenderLoaded: null }, 'a null witness'], [{ tenderAtDock: true }, 'the wrong witness'], [null, 'a null witness object'], ['yes', 'a text witness']])
+    refuse(L, () => step(L, 'ship', 'o1', 6, null, w), 'shipping with ' + name);
+  refuse(L, () => step(L, 'ship', 'o1', 4), 'shipping before the order was placed');
+  refuse(L, () => step(L, 'ship', 'nope', 6), 'shipping an unknown order');
+  refuse(L, () => step(L, 'ship', 'o1', 'soon'), 'shipping with a text hour');
+  check(step(L, 'ship', 'o1', 6).ok && L.order('o1').state === 'in_transit' && L.order('o1').hour === 6 && L.inTransit('o1') === true, 'shipping with the witness puts the order in transit');
+  check(J(L.log()[2]) === J({ n: 3, type: 'ship', order: 'o1', hour: 6, cash: 0, credit: 0, cause: 'test ship' }), 'the ship log entry is wrong: ' + J(L.log()[2]));
+  refuse(L, () => step(L, 'ship', 'o1', 7), 'shipping twice');
+  // not due yet: the tender's schedule decides, not a witness
+  refuse(L, () => step(L, 'arrive', 'o1', 30.9), 'arriving before the due hour even with the witness');
+  refuse(L, () => step(L, 'arrive', 'o1', 0), 'arriving at hour 0');
+  for (const [w, name] of [['none', 'no witness'], [{}, 'an empty witness'], [{ tenderAtDock: false }, 'a false witness (the tender could not land)'], [{ tenderAtDock: 'true' }, 'text for a witness'], [{ tenderAtDock: 1 }, 'a number for a witness'], [{ tenderAtDock: undefined }, 'an unknown witness'], [{ boatCannotLand: true }, 'the wrong witness']])
+    refuse(L, () => step(L, 'arrive', 'o1', 31, null, w), 'arriving with ' + name);
+  check(L.order('o1').state === 'in_transit' && L.inTransit('o1') && /tender/i.test(L.statusText('o1')) && L.statusText('o1').indexOf('day 2, 07:00') >= 0, 'while the tender cannot land the order stays in transit with a visible status, got "' + L.statusText('o1') + '"');
+  // nothing ever arrives by itself: time passing in other calls changes nothing
+  const before = snapOf(L);
+  L.paper(100000); L.paper(31); L.statusText('o1'); L.money(); L.orders(); L.order('o1'); L.log(); L.snapshot();
+  O.audit(L);
+  check(snapOf(L) === before && L.order('o1').state === 'in_transit', 'no call may move an order along by itself: arrival needs the witness');
+  check(step(L, 'arrive', 'o1', 31).ok && L.order('o1').state === 'arrived' && L.order('o1').hour === 31 && L.inTransit('o1') === false && L.order('o1').reason === '', 'arriving at the due hour with the witness puts the order at the dock');
+  check(J(L.log()[3]) === J({ n: 4, type: 'arrive', order: 'o1', hour: 31, cash: 0, credit: 0, cause: 'test arrive' }), 'the arrive log entry is wrong');
+  refuse(L, () => step(L, 'arrive', 'o1', 32), 'arriving twice');
+  refuse(L, () => step(L, 'delay', 'o1', 32, { weather: 'storm' }), 'delaying an order that has arrived');
+  check(J(L.money()) === J({ cash: 60000, credit: 940000 - 38 }), 'shipping and arriving move no money');
+  pass('ship and arrive: the tender needs its witness and its schedule, never a timer');
+}
+
+// ===================================================================== weather delays
+{
+  const L = mk(); place(L, 'o1', 'rope', 5); step(L, 'ship', 'o1', 6);
+  refuse(L, () => step(L, 'delay', 'o1', 30.9, { weather: 'storm' }), 'a delay before the due hour');
+  refuse(L, () => step(L, 'delay', 'o1', 31, { weather: 'fair' }), 'a delay in fair weather');
+  for (const w of ['clear', 'overcast', 'goldenhour']) refuse(L, () => step(L, 'delay', 'o1', 31, { weather: w }), 'a delay in ' + w + ' weather');
+  for (const w of ['hail', 'STORM', '', null, undefined, 5, 'constructor']) refuse(L, () => step(L, 'delay', 'o1', 31, { weather: w }), 'a delay in the weather ' + J(w));
+  for (const [w, name] of [['none', 'no witness'], [{ boatCannotLand: false }, 'a false witness'], [{ boatCannotLand: 'true' }, 'text for a witness'], [{}, 'an empty witness'], [{ tenderAtDock: true }, 'the wrong witness']])
+    refuse(L, () => step(L, 'delay', 'o1', 31, { weather: 'storm' }, w), 'a delay with ' + name);
+  const r = step(L, 'delay', 'o1', 31, { weather: 'storm' });
+  check(r.ok === true && r.by === 24, 'a storm delay answers ok and 24 hours');
+  const o = L.order('o1');
+  check(o.state === 'delayed' && o.due === 55 && o.delays === 1 && o.delayH === 24 && o.hour === 31 && o.placed === 5, 'one storm: delayed, due 55, one delay of 24 hours, got ' + J(o));
+  check(o.reason === 'The boat could not land in storm weather: 24 hours late.', 'the visible reason must read "The boat could not land in storm weather: 24 hours late.", got "' + o.reason + '"');
+  check(L.inTransit('o1') === true && L.statusText('o1') === o.reason + ' Now due about day 3, 07:00.', 'a delayed order is still in transit and its status shows the reason, got "' + L.statusText('o1') + '"');
+  check(J(L.log()[3]) === J({ n: 4, type: 'delay', order: 'o1', hour: 31, weather: 'storm', by: 24, cash: 0, credit: 0, cause: 'test delay' }), 'the delay log entry is wrong: ' + J(L.log()[3]));
+  refuse(L, () => step(L, 'arrive', 'o1', 54.9), 'arriving before the delayed due hour');
+  refuse(L, () => step(L, 'arrive', 'o1', 31), 'arriving at the old due hour after a delay');
+  refuse(L, () => step(L, 'delay', 'o1', 54, { weather: 'rain' }), 'a second delay before the new due hour');
+  step(L, 'delay', 'o1', 55, { weather: 'rain' });
+  const p = L.order('o1');
+  check(p.due === 58 && p.delays === 2 && p.delayH === 27 && p.state === 'delayed' && p.reason === 'The boat could not land in rain weather: 3 hours late.', 'a second delay (rain, 3 hours) must stack: due 58, 2 delays, 27 hours, got ' + J(p));
+  refuse(L, () => step(L, 'delay', 'o1', 58, { weather: 'storm' }), 'a third delay (the most is two)');
+  refuse(L, () => step(L, 'delay', 'o1', 58, { weather: 'fog' }), 'a third delay in fog');
+  refuse(L, () => step(L, 'arrive', 'o1', 57.9), 'arriving before the last due hour');
+  check(L.order('o1').state === 'delayed' && L.inTransit('o1'), 'a ship that cannot land keeps the order in transit with its reason');
+  refuse(L, () => step(L, 'arrive', 'o1', 58, null, { tenderAtDock: false }), 'arriving when the tender still cannot land');
+  step(L, 'arrive', 'o1', 58);
+  check(L.order('o1').state === 'arrived' && L.order('o1').reason === '' && L.order('o1').delays === 2 && L.order('o1').due === 58, 'after two delays the boat lands: arrived, reason cleared, delay history kept');
+  // every weather in the table
+  const W = P.WEATHER_DELAY;
+  for (const k of Object.keys(W)) {
+    const M = mk(); place(M, 'w', 'rope', 5); step(M, 'ship', 'w', 6);
+    if (W[k] > 0) {
+      step(M, 'delay', 'w', 31, { weather: k });
+      check(M.order('w').due === 31 + W[k] && M.order('w').delayH === W[k], 'weather ' + k + ' must delay by ' + W[k]);
+    } else refuse(M, () => step(M, 'delay', 'w', 31, { weather: k }), 'weather ' + k);
+  }
+  // delays use the item's own due hour (the pump is a day slower)
+  const Q = mk(); place(Q, 'p', 'pump', 5); step(Q, 'ship', 'p', 6);
+  refuse(Q, () => step(Q, 'delay', 'p', 31, { weather: 'storm' }), 'a delay before the pump is due at hour 55');
+  step(Q, 'delay', 'p', 55, { weather: 'fog' });
+  check(Q.order('p').due === 60, 'a fog delay moves the pump to hour 60');
+  pass('weather delays: hours added, at most two, the reason stays visible, the order stays in transit');
+}
+
+// ===================================================================== unload and open (state only; the crate itself is part 3)
+{
+  const L = mk(); to(L, 'in_transit');
+  refuse(L, () => step(L, 'unload', 'o1', 31), 'unloading an order still in transit');
+  refuse(L, () => step(L, 'opened', 'o1', 31), 'opening an order still in transit');
+  step(L, 'arrive', 'o1', 31);
+  refuse(L, () => step(L, 'opened', 'o1', 32), 'opening an order that has not been unloaded');
+  for (const [w, name] of [['none', 'no witness'], [{ crateUnloaded: false }, 'a false witness'], [{ crateUnloaded: 'true' }, 'text'], [{}, 'an empty witness'], [{ crateOpen: true }, 'the wrong witness']])
+    refuse(L, () => step(L, 'unload', 'o1', 32, null, w), 'unloading with ' + name);
+  refuse(L, () => step(L, 'unload', 'o1', 30), 'unloading before the arrival hour');
+  check(step(L, 'unload', 'o1', 32).ok && L.order('o1').state === 'unloaded' && L.order('o1').hour === 32, 'unloading with the witness');
+  refuse(L, () => step(L, 'unload', 'o1', 33), 'unloading twice');
+  for (const [w, name] of [['none', 'no witness'], [{ crateOpen: false }, 'a false witness'], [{ crateOpen: 'open' }, 'text'], [{}, 'an empty witness'], [{ crateUnloaded: true }, 'the wrong witness']])
+    refuse(L, () => step(L, 'opened', 'o1', 33, null, w), 'opening with ' + name);
+  refuse(L, () => step(L, 'opened', 'o1', 31), 'opening before the unload hour');
+  check(step(L, 'opened', 'o1', 33).ok && L.order('o1').state === 'opened', 'opening with the witness');
+  refuse(L, () => step(L, 'opened', 'o1', 34), 'opening twice');
+  refuse(L, () => step(L, 'unload', 'o1', 34), 'unloading an opened order');
+  refuse(L, () => step(L, 'arrive', 'o1', 34), 'arriving an opened order');
+  refuse(L, () => step(L, 'ship', 'o1', 34), 'shipping an opened order');
+  check(J(L.log().map((e) => e.type)) === J(['start', 'order', 'ship', 'arrive', 'unload', 'opened']), 'the log types follow the life of the order');
+  check(L.statusText('o1') === 'The crate has been opened.' && J(L.money()) === J({ cash: 60000, credit: 940000 - 38 }), 'opening moves no money');
+  const texts = {};
+  for (const st of ['placed', 'in_transit', 'delayed', 'arrived', 'unloaded', 'opened']) { const M = mk(); to(M, st); texts[st] = M.statusText('o1'); }
+  check(new Set(Object.values(texts)).size === 6 && texts.placed.indexOf('paid') >= 0 && texts.arrived.indexOf('dock') >= 0 && texts.unloaded.indexOf('off the tender') >= 0, 'every state has its own status text: ' + J(texts));
+  const C = mk(); place(C, 'o1'); C.cancelOrder({ orderId: 'o1', hour: 5, cause: 'x' });
+  check(/Cancelled/.test(C.statusText('o1')) && /given back/.test(C.statusText('o1')), 'a cancelled order says so');
+  refuse(L, () => L.statusText('nope'), 'the status of an unknown order');
+  check(L.inTransit('nope') === false && mk().inTransit('o1') === false, 'an unknown order is not in transit');
+  pass('unload and open: each needs the one before it, its witness and a later hour');
+}
+
+// ===================================================================== a refused call changes nothing, logs nothing, the log has no gaps
+{
+  const L = mk();
+  const logOk = () => { const lg = L.log(); lg.forEach((e, i) => check(e.n === i + 1, 'log entry numbers must run 1, 2, 3 with no gaps, entry ' + i + ' is ' + e.n)); return lg; };
+  place(L, 'a', 'rope'); try { place(L, 'bad', 'gold'); } catch (e) { /* refused */ }
+  place(L, 'b', 'tarp'); try { L.cancelOrder({ orderId: 'zz', hour: 5, cause: 'x' }); } catch (e) { /* refused */ }
+  step(L, 'ship', 'a', 6); try { step(L, 'ship', 'a', 7); } catch (e) { /* refused */ }
+  L.cancelOrder({ orderId: 'b', hour: 7, cause: 'x' });
+  const lg = logOk();
+  check(J(lg.map((e) => e.type)) === J(['start', 'order', 'order', 'ship', 'cancel']), 'the log has the five real changes in order, got ' + J(lg.map((e) => e.type)));
+  for (const e of lg) check(typeof e.cause === 'string' && e.cause.trim().length > 0 && typeof e.cash === 'number' && typeof e.credit === 'number', 'every log entry needs a named cause and the money it moved');
+  pass('the log is numbered with no gaps and refused calls leave no trace');
+}
+
+// ===================================================================== save and restore at every state
+{
+  const script = [
+    ['place', (L) => place(L, 'o1', 'cottage', 5)], ['place 2', (L) => place(L, 'o2', 'tools', 6)], ['cancel 2', (L) => L.cancelOrder({ orderId: 'o2', hour: 7, cause: 'x' })],
+    ['ship', (L) => step(L, 'ship', 'o1', 8)], ['delay', (L) => step(L, 'delay', 'o1', 55, { weather: 'fog' })], ['delay 2', (L) => step(L, 'delay', 'o1', 60, { weather: 'showers' })],
+    ['arrive', (L) => step(L, 'arrive', 'o1', 61)], ['unload', (L) => step(L, 'unload', 'o1', 62)], ['open', (L) => step(L, 'opened', 'o1', 63)]
+  ];
+  const A = mk(); const trace = [];
+  for (const [name, f] of script) { f(A); trace.push([name, snapOf(A), J(A.money())]); }
+  // restoring after every step gives the same thing, and carrying on from the restored copy gives the same ending
+  for (let k = 0; k < script.length; k++) {
+    const B = mk();
+    for (let i = 0; i <= k; i++) script[i][1](B);
+    const R = O.restoreLedger(JSON.parse(J(B.snapshot())));
+    check(snapOf(R) === trace[k][1], 'after "' + script[k][0] + '" a restore must give an identical ledger');
+    check(J(R.money()) === trace[k][2] && J(R.orders()) === J(B.orders()), 'after "' + script[k][0] + '" a restore must keep the same money and orders');
+    check(O.audit(R) === true && O.audit(B) === true, 'audit must pass for a good ledger at "' + script[k][0] + '"');
+    for (let i = k + 1; i < script.length; i++) script[i][1](R);
+    check(snapOf(R) === trace[trace.length - 1][1], 'carrying on after a restore at "' + script[k][0] + '" must end identical, and the numbering must carry on');
+  }
+  // a restored ledger's own order ids still guard against a second debit
+  const R = O.restoreLedger(cp(A.snapshot()));
+  const m = J(R.money()); place(R, 'o1', 'cottage', 5); check(J(R.money()) === m, 'a restored ledger must not debit a known order again');
+  // snapshots are copies
+  const snap = A.snapshot(); snap.cash = 1; snap.orders[0].state = 'placed'; snap.log.pop();
+  check(A.money().cash !== 1 && A.order('o1').state === 'opened' && A.log().length === 10, 'changing a snapshot must not change the ledger');
+  const good = cp(A.snapshot()), R2 = O.restoreLedger(good); good.cash = 0; good.log.length = 1; good.orders.length = 0;
+  check(R2.log().length === 10 && R2.orders().length === 2, 'changing the data given to a restore afterwards must not change the ledger');
+  const reordered = cp(A.snapshot()); reordered.orders = reordered.orders.map((o) => { const x = {}; Object.keys(o).reverse().forEach((k) => { x[k] = o[k]; }); return x; });
+  check(snapOf(O.restoreLedger(reordered)) === snapOf(A), 'a snapshot with its keys in another order is still good');
+  pass('snapshot and restore at every state: the same money, the same orders, the same numbering');
+}
+
+// ===================================================================== restore rejects corrupt data
+{
+  const A = mk(); place(A, 'o1', 'cottage', 5); place(A, 'o2', 'tools', 5); place(A, 'o3', 'rope', 5); A.cancelOrder({ orderId: 'o3', hour: 6, cause: 'x' });
+  step(A, 'ship', 'o1', 8); step(A, 'delay', 'o1', 55, { weather: 'storm' }); step(A, 'delay', 'o1', 79, { weather: 'fog' }); step(A, 'arrive', 'o1', 84);
+  place(A, 'o4', 'rope', 85); place(A, 'o5', 'rope', 85); step(A, 'ship', 'o4', 86); step(A, 'ship', 'o5', 86); step(A, 'delay', 'o5', 103, { weather: 'storm' });
+  const base = cp(A.snapshot()), empty = cp(mk().snapshot());
+  const bad = (name, f, b) => { const s = cp(b || base); f(s); check(throws(() => O.restoreLedger(s)), 'restore must reject ' + name); };
+  // make the saved money agree with the log again, so a test can show that the rule being broken is the only thing wrong
+  const fixMoney = (s) => { s.cash = s.log.reduce((a, e) => a + e.cash, 0); s.credit = s.log.reduce((a, e) => a + e.credit, 0); };
+  const ord = (s, id) => s.orders.find((o) => o.id === id);
+  O.restoreLedger(cp(base)); O.restoreLedger(cp(empty));
+  bad('more cash than the log shows', (s) => { s.cash += 1; });
+  bad('less credit than the log shows', (s) => { s.credit -= 1; });
+  bad('a negative cash', (s) => { s.cash = -5; });
+  bad('a changed order state', (s) => { s.orders[0].state = 'opened'; });
+  bad('a changed due hour', (s) => { s.orders[0].due += 1; });
+  bad('a changed delay count', (s) => { s.orders[0].delays = 1; });
+  bad('a changed delay total', (s) => { s.orders[0].delayH += 1; });
+  bad('a changed cost on an order', (s) => { s.orders[0].cost.cash = 0; });
+  bad('a changed reason', (s) => { s.orders[0].reason = 'free'; });
+  bad('an order with no log entry', (s) => { s.orders.push({ id: 'ghost', entry: 'rope', cost: { credit: 0, cash: 0 }, placed: 1, due: 31, delays: 0, delayH: 0, state: 'placed', reason: '', hour: 1 }); });
+  bad('a missing order', (s) => { s.orders.pop(); });
+  bad('an order list that is not a list', (s) => { s.orders = {}; });
+  bad('a log that is not a list', (s) => { s.log = 'none'; });
+  bad('an empty log', (s) => { s.log = []; });
+  bad('a gap in the log numbers', (s) => { s.log[3].n = 9; });
+  bad('a log entry removed from the middle', (s) => { s.log.splice(2, 1); });
+  bad('a log entry that starts at zero', (s) => { s.log.forEach((e, i) => { e.n = i; }); });
+  bad('an order debited twice (a duplicated order entry)', (s) => { const e = cp(s.log[2]); e.n = s.log.length + 1; s.log.push(e); fixMoney(s); });
+  bad('a refund counted twice (a duplicated cancel entry)', (s) => { const e = cp(s.log.find((x) => x.type === 'cancel')); e.n = s.log.length + 1; s.log.push(e); fixMoney(s); });
+  bad('a refund bigger than the debit', (s) => { s.log.find((x) => x.type === 'cancel').credit += 1; });
+  bad('a refund smaller than the debit', (s) => { s.log.find((x) => x.type === 'cancel').credit -= 1; });
+  bad('a debit smaller than the price', (s) => { s.log[1].credit += 1; });
+  bad('a debit bigger than the price', (s) => { s.log[2].cash -= 1; });
+  bad('a debit with the wrong sign', (s) => { s.log[2].credit = -s.log[2].credit; });
+  bad('an order of an unknown catalogue entry', (s) => { s.log[2].entry = 'gold'; });
+  bad('money moved by a ship entry', (s) => { s.log.find((x) => x.type === 'ship').cash = 5; });
+  bad('money moved by a delay entry', (s) => { s.log.find((x) => x.type === 'delay').credit = -5; });
+  bad('a cancel after the order arrived', (s) => { s.log.push({ n: s.log.length + 1, type: 'cancel', order: 'o1', hour: 90, cash: 17000, credit: 68000, cause: 'x' }); fixMoney(s); ord(s, 'o1').state = 'cancelled'; ord(s, 'o1').hour = 90; ord(s, 'o1').reason = ''; });
+  bad('a cancel while the order is on the tender', (s) => { s.log.push({ n: s.log.length + 1, type: 'cancel', order: 'o4', hour: 90, cash: 0, credit: 38, cause: 'x' }); fixMoney(s); ord(s, 'o4').state = 'cancelled'; ord(s, 'o4').hour = 90; });
+  bad('a cancel while the order is delayed', (s) => { s.log.push({ n: s.log.length + 1, type: 'cancel', order: 'o5', hour: 110, cash: 0, credit: 38, cause: 'x' }); fixMoney(s); ord(s, 'o5').state = 'cancelled'; ord(s, 'o5').hour = 110; ord(s, 'o5').reason = ''; });
+  bad('a cancel of an order that was already cancelled', (s) => { const e = cp(s.log.find((x) => x.type === 'cancel')); e.n = s.log.length + 1; s.log.push(e); fixMoney(s); });
+  bad('a third delay', (s) => { s.log.push({ n: s.log.length + 1, type: 'delay', order: 'o1', hour: 90, weather: 'storm', by: 24, cash: 0, credit: 0, cause: 'x' }); });
+  bad('a delay of the wrong size', (s) => { s.log.find((x) => x.type === 'delay').by = 23; });
+  bad('a delay in fair weather', (s) => { const e = s.log.find((x) => x.type === 'delay'); e.weather = 'fair'; e.by = 0; });
+  bad('a delay in unknown weather', (s) => { s.log.find((x) => x.type === 'delay').weather = 'hail'; });
+  bad('a delay before the due hour', (s) => { s.log.filter((x) => x.type === 'delay')[1].hour = 56; });
+  bad('an arrival before the due hour', (s) => { s.log.find((x) => x.type === 'arrive').hour = 83; });
+  bad('an arrival with the wrong order state (arrive twice)', (s) => { const e = cp(s.log.find((x) => x.type === 'arrive')); e.n = s.log.length + 1; s.log.push(e); });
+  bad('an unload of an order still on the water', (s) => { s.log.push({ n: s.log.length + 1, type: 'unload', order: 'o2', hour: 90, cash: 0, credit: 0, cause: 'x' }); });
+  bad('an opened entry before the unload', (s) => { s.log.push({ n: s.log.length + 1, type: 'opened', order: 'o1', hour: 90, cash: 0, credit: 0, cause: 'x' }); });
+  bad('a ship entry for a shipped order', (s) => { s.log.push({ n: s.log.length + 1, type: 'ship', order: 'o1', hour: 90, cash: 0, credit: 0, cause: 'x' }); });
+  bad('a step for an unknown order', (s) => { s.log.push({ n: s.log.length + 1, type: 'ship', order: 'zzz', hour: 90, cash: 0, credit: 0, cause: 'x' }); });
+  bad('a step at an earlier hour than the last step of its order', (s) => { s.log.push({ n: s.log.length + 1, type: 'unload', order: 'o1', hour: 80, cash: 0, credit: 0, cause: 'x' }); ord(s, 'o1').state = 'unloaded'; });
+  bad('an unknown log type', (s) => { s.log[2].type = 'gift'; });
+  bad('an extra field in a log entry', (s) => { s.log[2].free = true; });
+  bad('a missing field in a log entry', (s) => { delete s.log[2].hour; });
+  bad('a blank cause', (s) => { s.log[2].cause = '   '; });
+  bad('a missing cause', (s) => { delete s.log[2].cause; });
+  bad('a negative hour', (s) => { s.log[2].hour = -1; });
+  bad('a text hour', (s) => { s.log[2].hour = '5'; });
+  bad('a text hour on a later step', (s) => { s.log.find((x) => x.type === 'ship').hour = 'x'; });
+  bad('a negative hour on the start of a ship step', (s) => { s.log.find((x) => x.type === 'arrive').hour = -3; });
+  bad('a fractional amount of money', (s) => { s.log[0].cash = 0.5; s.cash = 0.5; }, empty);
+  bad('a bad order id in the log', (s) => { s.log[2].order = 'a b'; });
+  bad('two start entries', (s) => { s.log.push({ n: s.log.length + 1, type: 'start', cash: 1, credit: 1, cause: 'x' }); s.cash = 1; s.credit = 1; });
+  bad('a log that does not begin with the start entry', (s) => { s.log[0].type = 'order'; });
+  bad('negative opening funds', (s) => { s.log[0].cash = -1; s.cash = -1; }, empty);
+  bad('a debit the funds cannot cover', (s) => { s.log[0].cash = 100; s.log[0].credit = 100; fixMoney(s); });
+  bad('a version that is not 1', (s) => { s.version = 2; });
+  for (const b of [null, undefined, 'text', 5, [], true]) check(throws(() => O.restoreLedger(b)), 'restore must reject a snapshot that is ' + J(b));
+  check(throws(() => O.restoreLedger({ version: 1 })) && throws(() => O.restoreLedger({ version: 1, orders: [], log: [], cash: 0, credit: 0 })), 'restore must reject a snapshot with missing parts');
+  pass('restore rejects every listed kind of corrupt data and accepts the good one');
+}
+
+// ===================================================================== the weekly paper only lists what the ledger allows
+{
+  const L = mk();
+  const p = L.paper(5);
+  check(J(Object.keys(p).sort()) === J(['entries', 'onTheWay', 'week']) && p.week === 1 && p.entries.length === 17 && p.onTheWay.length === 0, 'the paper has a week, 17 entries and an empty on-the-way list');
+  check(J(p.entries.map((e) => e.id)) === J(ENTRIES.map((e) => e.id)), 'the paper lists exactly the catalogue entries in catalogue order');
+  p.entries.forEach((e, i) => {
+    const t = ENTRIES[i], c = costOf(t);
+    check(J(Object.keys(e).sort()) === J(['arrives', 'cash', 'credit', 'id', 'kind', 'name', 'orderable', 'price', 'why']), 'a paper entry has exactly arrives, cash, credit, id, kind, name, orderable, price and why');
+    check(e.name === t.name && e.kind === t.kind && e.price === t.price && e.cash === c.cash && e.credit === c.credit && e.orderable === true && e.why === '' && e.arrives === 31 + t.extra, 'the paper entry for ' + t.id + ' must show the real price, cost and arrival: ' + J(e));
+  });
+  check(L.paper(0).week === 1 && L.paper(167.9).week === 1 && L.paper(168).week === 2 && L.paper(335).week === 2 && L.paper(336).week === 3, 'the paper week changes every 168 hours');
+  check(L.paper(5).entries[0].arrives === 31 && L.paper(24).entries[0].arrives === 55 && L.paper(24).entries[5].arrives === 79, 'the paper shows when each thing would arrive from that hour');
+  for (const bad of [-1, NaN, '5', null, undefined, Infinity]) check(throws(() => L.paper(bad)), 'paper must throw for the hour ' + J(bad));
+  // it lists only what the ledger allows: orderable agrees with a real order, across many fundings
+  const funds = [[0, 0], [0, 38], [0, 37], [0, 100], [3599, 14400], [3600, 14399], [3600, 14400], [17000, 68000], [16999, 68000], [60000, 940000], [0, 940000], [100000, 0], [1200, 4800], [1199, 4800], [8400, 33600]];
+  for (const [cash, credit] of funds) {
+    const M = O.createLedger({ cash, credit, cause: 'paper check' });
+    const pp = M.paper(5);
+    for (const e of pp.entries) {
+      const N = O.restoreLedger(cp(M.snapshot()));
+      let ok = true; try { N.placeOrder({ orderId: 'x', entryId: e.id, hour: 5, cause: 'try' }); } catch (err) { ok = false; }
+      check(e.orderable === ok, 'with ' + cash + ' cash and ' + credit + ' credit the paper must say ' + e.id + (ok ? ' can' : ' cannot') + ' be ordered, it said ' + e.orderable);
+      check(e.orderable === (e.why === ''), 'a thing that cannot be ordered must say why: ' + e.id);
+    }
+  }
+  const S = O.createLedger({ cash: 0, credit: 100, cause: 'small' });
+  check(S.paper(5).entries.find((e) => e.id === 'rope').orderable && !S.paper(5).entries.find((e) => e.id === 'tools').orderable && S.paper(5).entries.find((e) => e.id === 'tools').why === 'Not enough delivery credit. You have £100.', 'a thing that does not fit the credit is listed as not orderable with the reason');
+  // the paper changes nothing and cannot be used to make stock or money
+  const snap = snapOf(L), q = L.paper(200); q.entries[0].price = 0; q.entries.pop(); q.week = 99; q.onTheWay.push({ id: 'free' });
+  check(snapOf(L) === snap && L.paper(200).entries.length === 17 && L.paper(200).entries[0].price === 38 && L.paper(200).week === 2, 'the paper must be a copy: changing it changes nothing');
+  check(!Object.keys(L).some((k) => /^(add|give|create|spawn|set|grant|refill|deliver|stock|make|mint|credit|cash|deposit|topup)/i.test(k)), 'the ledger must offer no way to invent money or stock: ' + Object.keys(L).join(','));
+  check(!Object.keys(L).some((k) => /tick|update|timer|time|auto|wait|run|step|advance|random/i.test(k)) && !Object.keys(O).some((k) => /tick|update|timer|random/i.test(k)), 'there must be no timer or tick entry point');
+  // on the way
+  const M = mk(); place(M, 'a', 'rope', 5); place(M, 'b', 'tools', 5); place(M, 'c', 'tarp', 5); place(M, 'd', 'oil', 5); place(M, 'e', 'seeds', 5);
+  step(M, 'ship', 'b', 6); step(M, 'ship', 'c', 6); step(M, 'delay', 'c', 31, { weather: 'rain' }); step(M, 'ship', 'd', 6); step(M, 'arrive', 'd', 31); M.cancelOrder({ orderId: 'e', hour: 6, cause: 'x' });
+  const w = M.paper(40).onTheWay;
+  check(J(w) === J([{ id: 'a', entry: 'rope', state: 'placed', due: 31, reason: '' }, { id: 'b', entry: 'tools', state: 'in_transit', due: 31, reason: '' }, { id: 'c', entry: 'tarp', state: 'delayed', due: 34, reason: 'The boat could not land in rain weather: 3 hours late.' }]), 'the paper lists the orders still on their way (placed, in transit, delayed) sorted by id, got ' + J(w));
+  pass('the weekly paper lists only what the ledger allows and creates nothing');
+}
+
+// ===================================================================== inputs are never changed, results are copies
+{
+  const L = mk();
+  const a = Object.freeze({ orderId: 'o1', entryId: 'cottage', hour: 5, cause: 'frozen' });
+  check(L.placeOrder(a).ok, 'placeOrder must work on frozen arguments');
+  const o = L.order('o1'); o.state = 'opened'; o.cost.cash = 0; o.due = 0;
+  check(L.order('o1').state === 'placed' && L.order('o1').cost.cash === 17000 && L.order('o1').due === 55, 'changing an order a view returned must not change the ledger');
+  const os = L.orders(); os[0].state = 'cancelled'; os.pop();
+  check(L.orders().length === 1 && L.orders()[0].state === 'placed', 'changing the list orders() returned must not change the ledger');
+  const m = L.money(); m.cash = 1e9; m.credit = 1e9;
+  check(L.money().cash === 43000 && L.money().credit === 872000, 'changing the money a view returned must not change the ledger');
+  const lg = L.log(); lg[0].cash = 1; lg.pop();
+  check(L.log().length === 2 && L.log()[0].cash === 60000, 'changing the log a view returned must not change the ledger');
+  check(J(step(L, 'ship', 'o1', 6)) === J({ ok: true }), 'ship answers { ok: true }');
+  pass('frozen inputs are never changed and every view is a copy');
+}
+
+// ===================================================================== a long random run: the money always adds up
+{
+  const IDS = ['a', 'b', 'c', 'd', 'e', 'f', 'g'], WEATHER = ['storm', 'fog', 'rain', 'showers', 'fair', 'clear', 'hail'];
+  const OPS = ['place', 'place', 'cancel', 'ship', 'delay', 'arrive', 'unload', 'opened', 'replay', 'restore'];
+  let refused = 0, done = 0;
+  for (let run = 0; run < 150; run++) {
+    let L = O.createLedger({ cash: Math.floor(rnd() * 70000), credit: Math.floor(rnd() * 200000), cause: 'random run' });
+    const opening = L.money(); let hour = 5;
+    for (let k = 0; k < 70; k++) {
+      const op = pick(OPS), id = pick(IDS), before = snapOf(L), n = L.log().length;
+      hour += rnd() < 0.5 ? 0 : Math.floor(rnd() * 30);
+      let ok = true;
+      try {
+        if (op === 'place') place(L, id, pick(ENTRIES).id, hour);
+        else if (op === 'replay') { const o = L.order(id); if (o) place(L, id, o.entry, hour); else place(L, id, 'rope', hour); }
+        else if (op === 'cancel') L.cancelOrder({ orderId: id, hour, cause: 'r' });
+        else if (op === 'delay') step(L, 'delay', id, hour, { weather: pick(WEATHER) });
+        else if (op === 'restore') { L = O.restoreLedger(JSON.parse(J(L.snapshot()))); }
+        else step(L, op, id, hour, null, rnd() < 0.2 ? { [KEY[op]]: false } : undefined);
+      } catch (e) {
+        ok = false; refused++;
+        check(e instanceof Error && e.name === 'Error', 'run ' + run + ': a refusal must be a plain Error, got ' + (e && e.name) + ': ' + (e && e.message));
+        check(snapOf(L) === before && L.log().length === n, 'run ' + run + ': a refused ' + op + ' must change nothing and log nothing');
+      }
+      if (ok) done++;
+      // invariants
+      const m = L.money(), os = L.orders();
+      check(m.cash >= 0 && m.credit >= 0 && Number.isInteger(m.cash) && Number.isInteger(m.credit), 'run ' + run + ': money must never go below zero or break into fractions, got ' + J(m));
+      let spent = { cash: 0, credit: 0 };
+      for (const o of os) {
+        const c = costOf(P.entry(o.entry));
+        check(J(o.cost) === J({ credit: c.credit, cash: c.cash }), 'run ' + run + ': an order keeps the price it was bought at');
+        if (o.state !== 'cancelled') { spent.cash += c.cash; spent.credit += c.credit; }
+        const debits = L.log().filter((e) => e.type === 'order' && e.order === o.id).length, refunds = L.log().filter((e) => e.type === 'cancel' && e.order === o.id).length;
+        check(debits === 1 && refunds === (o.state === 'cancelled' ? 1 : 0), 'run ' + run + ': an order is debited exactly once and refunded at most once');
+        check(o.delays <= 2 && o.due === P.etaFor(o.placed, P.entry(o.entry).extra) + o.delayH && (o.state === 'delayed') === (o.delays > 0 && o.reason !== ''), 'run ' + run + ': delays and the due hour must agree');
+      }
+      check(m.cash === opening.cash - spent.cash && m.credit === opening.credit - spent.credit, 'run ' + run + ': money must equal the opening funds minus the cost of every order that is not cancelled, got ' + J(m));
+      L.log().forEach((e, i) => { if (e.n !== i + 1) check(false, 'run ' + run + ': the log must be numbered with no gaps'); });
+      check(O.audit(L) === true, 'run ' + run + ': audit must pass');
+      if (k % 17 === 0) check(snapOf(O.restoreLedger(JSON.parse(J(L.snapshot())))) === snapOf(L), 'run ' + run + ': a restore must give an identical ledger');
+    }
+  }
+  check(refused > 3000 && done > 1500, 'the random run must try many refusals and many good steps: ' + refused + ' refused, ' + done + ' done');
+  pass('150 random runs of 70 steps: money adds up, one debit per order, refusals change nothing');
+}
+
+console.log('PASS: ' + groups + ' test groups passed');
+
+----- tests/test_crate.js -----
+// Locked test for PART 3 (crate.js): the crate and contents handoff. Do not edit to make a broken version pass.
+// Loads only prices.js, order_ledger.js and crate.js. Pure: no files, no network, no timers, no built-in random (a seeded generator lives inside this file).
+// The numbers are hard-coded on purpose: this test does NOT read gift_day.js. A later check must compare them with the game.
+const P = require('../prices.js');
+const O = require('../order_ledger.js');
+const C = require('../crate.js');
+process.on('uncaughtException', (e) => { console.error('FAIL: the test crashed: ' + (e && e.message)); process.exit(1); });
+function check(ok, why) { if (!ok) { console.error('FAIL: ' + why); process.exit(1); } }
+const J = (o) => JSON.stringify(o);
+const cp = (o) => JSON.parse(JSON.stringify(o));
+function throws(fn) { try { fn(); } catch (e) { return e instanceof Error && e.name === 'Error' && typeof e.message === 'string' && e.message.length >= 8; } return false; }
+let groups = 0;
+function pass(msg) { groups++; console.log('PASS: ' + msg); }
+
+check(C && ['createYard', 'restoreYard', 'audit'].every((k) => typeof C[k] === 'function'), 'createYard, restoreYard and audit must be exported');
+check(J(C.TYPES) === J(['start', 'load', 'arrive', 'unload', 'carry', 'open', 'use']) && J(C.CRATE_PLACES) === J(['tender', 'dock', 'yard_bay']), 'TYPES and CRATE_PLACES must be exactly as listed in the order');
+
+// ---------- witnesses (frozen: the yard must never write to a witness it is given) ----------
+const W = {
+  load: { tenderLoaded: true }, arrive: { tenderAtDock: true }, unload: { tenderAtDock: true, itemSupportedOnDock: true },
+  carry: { bayClear: true, itemSupportedInBay: true }, open: { lidOpen: true }, use: { partAtSite: true, partFitted: true }, delay: { boatCannotLand: true }
+};
+Object.values(W).forEach(Object.freeze); Object.freeze(W);
+const WK = { loadTender: ['load'], arrive: ['arrive'], unloadCrate: ['unload'], carryToYard: ['carry'], openCrate: ['open'], usePart: ['use'], delay: ['delay'] };
+const WNAME = { loadTender: 'load', arrive: 'arrive', unloadCrate: 'unload', carryToYard: 'carry', openCrate: 'open', usePart: 'use', delay: 'delay' };
+const COST = { jetty: { credit: 14400, cash: 3600 }, cottage: { credit: 68000, cash: 17000 }, cistern: { credit: 4800, cash: 1200 }, hide: { credit: 7200, cash: 1800 }, kiosk: { credit: 33600, cash: 8400 } };
+const ENTRIES = P.catalogue();
+const costOf = (e) => (COST[e.id] || { credit: e.price, cash: 0 });
+const NONE = { none: true };
+const mk = () => C.createYard({ cause: 'test yard' });
+const place = (Y, id, entry, hour) => Y.placeOrder(Object.freeze({ orderId: id, entryId: entry || 'tools', hour: hour === undefined ? 5 : hour, cause: 'test order' }));
+function call(Y, op, a, w) {
+  const x = Object.assign({ cause: 'test ' + op }, a);
+  if (WNAME[op] && w !== NONE) x.witness = w === undefined ? W[WNAME[op]] : w;
+  return Y[op](Object.freeze(x));
+}
+const snapOf = (Y) => J(Y.snapshot());
+function refuse(Y, fn, why) {
+  const before = snapOf(Y), n = Y.log().length, m = Y.moneyLog().length;
+  check(throws(fn), why + ': must be refused with a plain Error');
+  check(snapOf(Y) === before && Y.log().length === n && Y.moneyLog().length === m, why + ': a refused call must change nothing and write nothing in either log');
+}
+// the whole life of order 'o1' (a tool roll, placed at hour 5, due at hour 31): one named step each
+const LIFE = [
+  ['place', (Y) => place(Y, 'o1', 'tools', 5)],
+  ['load', (Y) => call(Y, 'loadTender', { orderId: 'o1', hour: 6 })],
+  ['delay', (Y) => call(Y, 'delay', { orderId: 'o1', hour: 31, weather: 'storm' })],
+  ['arrive', (Y) => call(Y, 'arrive', { orderId: 'o1', hour: 55 })],
+  ['unload', (Y) => call(Y, 'unloadCrate', { orderId: 'o1', hour: 56 })],
+  ['carry', (Y) => call(Y, 'carryToYard', { orderId: 'o1' })],
+  ['open', (Y) => call(Y, 'openCrate', { orderId: 'o1', hour: 57 })],
+  ['use 1', (Y) => call(Y, 'usePart', { partId: 'o1-p1', useId: 'u1' })],
+  ['use 3', (Y) => call(Y, 'usePart', { partId: 'o1-p3', useId: 'u3' })]
+];
+let seed = 777;
+const rnd = () => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return seed / 4294967296; };
+const pick = (a) => a[Math.floor(rnd() * a.length)];
+// bring a fresh yard with order o1 (tools, hour 5, due 31) to a named step of LIFE
+function upTo(name, Y) { Y = Y || mk(); for (const [n, f] of LIFE) { f(Y); if (n === name) break; } return Y; }
+const NAMES = LIFE.map((x) => x[0]);
+
+// ===================================================================== the whole trip, with the exact place of everything at every step
+{
+  const Y = mk();
+  check(J(Y.money()) === J({ cash: 60000, credit: 940000 }) && Y.crates().length === 0 && Y.parts().length === 0 && Y.bay().length === 0, 'a new yard has the starting funds and nothing in it');
+  check(J(Y.log()) === J([{ n: 1, type: 'start', cause: 'test yard' }]) && Y.moneyLog().length === 1 && Y.moneyLog()[0].type === 'start', 'a new yard writes one start entry in its own log and one in the money log');
+  check(C.createYard().log()[0].cause.trim().length > 3 && J(C.createYard({ cash: 9, credit: 8 }).money()) === J({ cash: 9, credit: 8 }), 'createYard works with no arguments and takes opening funds');
+  for (const bad of [null, 'x', 5, { cause: '' }, { cash: -1 }]) check(throws(() => C.createYard(bad)), 'createYard must throw for ' + J(bad));
+
+  place(Y, 'o1', 'tools', 5);
+  check(Y.crate('o1-crate') === null && Y.crates().length === 0 && Y.where('o1-crate') === null && Y.where('o1-p1') === null && Y.bay().length === 0, 'an order that has only been placed has no crate and no parts anywhere');
+  check(J(Y.money()) === J({ cash: 60000, credit: 939580 }), 'the order was debited 420 once');
+
+  // the tender leaves with the crate
+  const r = call(Y, 'loadTender', { orderId: 'o1', hour: 6 });
+  check(J(r) === J({ ok: true, crate: 'o1-crate' }), 'loadTender answers { ok: true, crate }, got ' + J(r));
+  check(J(Y.crate('o1-crate')) === J({ id: 'o1-crate', order: 'o1', entry: 'tools', label: 'Order o1: Tool roll', place: 'tender', contains: ['o1-p1', 'o1-p2', 'o1-p3', 'o1-p4'], opened: false }), 'the crate is one labelled item on the tender with its four part ids inside, got ' + J(Y.crate('o1-crate')));
+  check(Y.crates().length === 1 && Y.parts().length === 0 && Y.bay().length === 0, 'one crate, no parts outside it, nothing in the yard bay');
+  for (const p of ['o1-p1', 'o1-p2', 'o1-p3', 'o1-p4']) check(Y.where(p) === 'crate:o1-crate' && Y.part(p) === null, 'part ' + p + ' exists only inside its closed crate');
+  check(Y.where('o1-crate') === 'tender' && Y.inTransit('o1') === true && J(Y.order('o1').state) === J('in_transit'), 'the crate is on the tender and the order is in transit');
+  check(J(Y.log().map((e) => e.type)) === J(['start', 'load']) && J(Y.log()[1]) === J({ n: 2, type: 'load', order: 'o1', crate: 'o1-crate', to: 'tender', cause: 'test loadTender' }), 'the load log entry is wrong: ' + J(Y.log()[1]));
+
+  // weather: the boat cannot land, the crate stays on the tender, the reason is visible
+  call(Y, 'delay', { orderId: 'o1', hour: 31, weather: 'storm' });
+  check(Y.order('o1').state === 'delayed' && Y.where('o1-crate') === 'tender' && Y.statusText('o1').indexOf('storm') >= 0 && Y.inTransit('o1'), 'a delayed ship keeps the order in transit with the reason, and the crate on the tender');
+  refuse(Y, () => call(Y, 'arrive', { orderId: 'o1', hour: 54 }), 'arriving before the delayed due hour');
+  refuse(Y, () => call(Y, 'unloadCrate', { orderId: 'o1', hour: 55 }), 'unloading a crate while the tender has not arrived (still delayed)');
+  refuse(Y, () => call(Y, 'loadTender', { orderId: 'o1', hour: 55 }), 'loading the crate a second time');
+
+  call(Y, 'arrive', { orderId: 'o1', hour: 55 });
+  check(Y.order('o1').state === 'arrived' && Y.where('o1-crate') === 'tender' && Y.parts().length === 0 && Y.bay().length === 0, 'arrived: the tender is at the dock, the crate is still aboard, nothing is in the yard');
+  check(J(Y.log()[2]) === J({ n: 3, type: 'arrive', order: 'o1', crate: 'o1-crate', at: 'dock', cause: 'test arrive' }), 'the arrive log entry is wrong: ' + J(Y.log()[2]));
+
+  call(Y, 'unloadCrate', { orderId: 'o1', hour: 56 });
+  check(Y.order('o1').state === 'unloaded' && Y.where('o1-crate') === 'dock' && Y.crate('o1-crate').place === 'dock' && Y.bay().length === 0 && Y.parts().length === 0, 'unloaded: the crate is on the dock and nothing is in the yard bay');
+  check(J(Y.log()[3]) === J({ n: 4, type: 'unload', order: 'o1', crate: 'o1-crate', from: 'tender', to: 'dock', cause: 'test unloadCrate' }), 'the unload log entry is wrong: ' + J(Y.log()[3]));
+
+  call(Y, 'carryToYard', { orderId: 'o1' });
+  check(Y.where('o1-crate') === 'yard_bay' && J(Y.bay()) === J(['o1-crate']) && Y.parts().length === 0 && Y.crate('o1-crate').opened === false && Y.order('o1').state === 'unloaded', 'carried: the closed crate is in the yard bay and the parts are still only inside it');
+  for (const p of ['o1-p1', 'o1-p2', 'o1-p3', 'o1-p4']) check(Y.where(p) === 'crate:o1-crate' && Y.part(p) === null, 'part ' + p + ' is still only inside the closed crate in the yard');
+  check(J(Y.log()[4]) === J({ n: 5, type: 'carry', order: 'o1', crate: 'o1-crate', from: 'dock', to: 'yard_bay', cause: 'test carryToYard' }), 'the carry log entry is wrong');
+
+  const o = call(Y, 'openCrate', { orderId: 'o1', hour: 57 });
+  check(J(o) === J({ ok: true, parts: ['o1-p1', 'o1-p2', 'o1-p3', 'o1-p4'] }), 'openCrate answers the part ids, got ' + J(o));
+  check(Y.order('o1').state === 'opened' && Y.crate('o1-crate').opened === true && J(Y.crate('o1-crate').contains) === J([]) && Y.where('o1-crate') === 'yard_bay', 'opened: the crate is empty, open and still in the yard bay');
+  check(J(Y.parts()) === J([{ id: 'o1-p1', order: 'o1', entry: 'tools', name: 'saw', place: 'yard_bay' }, { id: 'o1-p2', order: 'o1', entry: 'tools', name: 'hammer', place: 'yard_bay' }, { id: 'o1-p3', order: 'o1', entry: 'tools', name: 'plane', place: 'yard_bay' }, { id: 'o1-p4', order: 'o1', entry: 'tools', name: 'knife', place: 'yard_bay' }]), 'the four tools are now items in the yard bay, got ' + J(Y.parts()));
+  check(J(Y.bay()) === J(['o1-crate', 'o1-p1', 'o1-p2', 'o1-p3', 'o1-p4']) && Y.where('o1-p2') === 'yard_bay' && J(Y.part('o1-p2')) === J(Y.parts()[1]), 'the crate and the four parts are in the yard bay, each in one place');
+  check(J(Y.log()[5]) === J({ n: 6, type: 'open', order: 'o1', crate: 'o1-crate', parts: ['o1-p1', 'o1-p2', 'o1-p3', 'o1-p4'], to: 'yard_bay', cause: 'test openCrate' }), 'the open log entry is wrong: ' + J(Y.log()[5]));
+
+  const u = call(Y, 'usePart', { partId: 'o1-p1', useId: 'u1' });
+  check(J(u) === J({ ok: true, replayed: false }) && Y.where('o1-p1') === 'used' && Y.part('o1-p1').place === 'used' && J(Y.bay()) === J(['o1-crate', 'o1-p2', 'o1-p3', 'o1-p4']), 'using the saw takes it out of the yard bay, once');
+  check(J(Y.log()[6]) === J({ n: 7, type: 'use', order: 'o1', part: 'o1-p1', use: 'u1', from: 'yard_bay', to: 'used', cause: 'test usePart' }), 'the use log entry is wrong: ' + J(Y.log()[6]));
+  check(J(Y.money()) === J({ cash: 60000, credit: 939580 }) && Y.moneyLog().length === 7, 'no step of the trip moved any money (one order, one debit; the money log holds start, order, ship, delay, arrive, unload, opened)');
+  check(J(Y.moneyLog().map((e) => e.type)) === J(['start', 'order', 'ship', 'delay', 'arrive', 'unload', 'opened']), 'the money log follows the order: ' + J(Y.moneyLog().map((e) => e.type)));
+  pass('the whole trip: placed, on the tender, delayed, arrived, unloaded, carried, opened, used, with the place of every item at every step');
+}
+
+// ===================================================================== nothing appears early, nothing is made from nothing
+{
+  // physical count at every step: one crate, and every part in exactly one place
+  const Y = mk();
+  const count = () => {
+    const out = { crates: Y.crates().length, inside: 0, bay: 0, used: 0 };
+    for (const c of Y.crates()) out.inside += c.contains.length;
+    for (const p of Y.parts()) { if (p.place === 'yard_bay') out.bay++; else if (p.place === 'used') out.used++; }
+    return out;
+  };
+  const want = { place: [0, 0, 0, 0], load: [1, 4, 0, 0], delay: [1, 4, 0, 0], arrive: [1, 4, 0, 0], unload: [1, 4, 0, 0], carry: [1, 4, 0, 0], open: [1, 0, 4, 0], 'use 1': [1, 0, 3, 1], 'use 3': [1, 0, 2, 2] };
+  for (const [n, f] of LIFE) {
+    f(Y);
+    const c = count(), w = want[n];
+    check(c.crates === w[0] && c.inside === w[1] && c.bay === w[2] && c.used === w[3], 'after "' + n + '" the yard must hold ' + w[0] + ' crate, ' + w[1] + ' parts inside it, ' + w[2] + ' in the bay and ' + w[3] + ' used, got ' + J(c));
+    const ids = [].concat(Y.crates().map((x) => x.id), Y.crates().reduce((a, x) => a.concat(x.contains), []), Y.parts().map((x) => x.id));
+    check(new Set(ids).size === ids.length, 'after "' + n + '" no id may be in two places');
+    check(Y.crates().length <= 1, 'after "' + n + '" there must never be a second crate for one order');
+  }
+  // the parts exist only after the lid is witnessed open, for every catalogue entry
+  for (const e of ENTRIES) {
+    const Z = mk(); place(Z, 'z', e.id, 5);
+    const n = P.contents(e.id).length, ids = P.partIds('z', e.id);
+    call(Z, 'loadTender', { orderId: 'z', hour: 6 });
+    check(Z.crate('z-crate').contains.length === n && Z.parts().length === 0 && Z.crate('z-crate').label === 'Order z: ' + e.name, 'the crate for ' + e.id + ' holds ' + n + ' part ids and no part exists, label "Order z: ' + e.name + '"');
+    call(Z, 'arrive', { orderId: 'z', hour: 31 + e.extra });
+    call(Z, 'unloadCrate', { orderId: 'z', hour: 40 + e.extra });
+    check(Z.parts().length === 0, 'unloading ' + e.id + ' must not make any part');
+    call(Z, 'carryToYard', { orderId: 'z' });
+    check(Z.parts().length === 0 && J(Z.bay()) === J(['z-crate']), 'carrying ' + e.id + ' to the yard must not make any part');
+    call(Z, 'openCrate', { orderId: 'z', hour: 50 + e.extra });
+    check(J(Z.parts().map((p) => p.id)) === J(ids) && J(Z.parts().map((p) => p.name)) === J(P.contents(e.id)) && Z.parts().every((p) => p.place === 'yard_bay'), 'opening ' + e.id + ' must make exactly its ' + n + ' parts, in the yard bay');
+    ids.forEach((id, i) => {
+      check(call(Z, 'usePart', { partId: id, useId: 'use' + i }).ok === true && Z.where(id) === 'used', 'every part of ' + e.id + ' can be used once');
+      refuse(Z, () => call(Z, 'usePart', { partId: id, useId: 'again' + i }), 'a second use of ' + id + ' under a new use id');
+    });
+    check(Z.parts().every((p) => p.place === 'used') && J(Z.bay()) === J(['z-crate']) && J(Z.money()) === J({ cash: 60000 - costOf(e).cash, credit: 940000 - costOf(e).credit }), 'every part used once; the money is the one debit for ' + e.id);
+  }
+  pass('no instant appearance: the crate is one item, its parts exist only inside it until it is opened, and each is used once');
+}
+
+// ===================================================================== refusals at every step: nothing changes, nothing is logged
+{
+  const Y = mk(); place(Y, 'o1', 'tools', 5); place(Y, 'o2', 'rope', 5);
+  // before the tender leaves
+  refuse(Y, () => call(Y, 'arrive', { orderId: 'o1', hour: 31 }), 'arriving before loading');
+  refuse(Y, () => call(Y, 'unloadCrate', { orderId: 'o1', hour: 31 }), 'unloading a crate that does not exist');
+  refuse(Y, () => call(Y, 'carryToYard', { orderId: 'o1' }), 'carrying a crate that does not exist');
+  refuse(Y, () => call(Y, 'openCrate', { orderId: 'o1', hour: 31 }), 'opening a crate that does not exist');
+  refuse(Y, () => call(Y, 'usePart', { partId: 'o1-p1', useId: 'u' }), 'using a part that does not exist yet');
+  for (const [w, name] of [[NONE, 'no witness'], [{}, 'an empty witness'], [{ tenderLoaded: false }, 'a false witness'], [{ tenderLoaded: 'true' }, 'text for a witness'], [{ tenderLoaded: 1 }, 'a number for a witness'], [{ tenderAtDock: true }, 'the wrong witness']])
+    refuse(Y, () => call(Y, 'loadTender', { orderId: 'o1', hour: 6 }, w), 'loading with ' + name);
+  refuse(Y, () => call(Y, 'loadTender', { orderId: 'nope', hour: 6 }), 'loading an unknown order');
+  refuse(Y, () => call(Y, 'loadTender', { orderId: 'o1', hour: 4 }), 'loading before the order was placed');
+  refuse(Y, () => call(Y, 'loadTender', { orderId: 5, hour: 6 }), 'loading with a number for the order');
+  refuse(Y, () => Y.loadTender(null), 'loading with no arguments');
+  refuse(Y, () => Y.loadTender({ orderId: 'o1', hour: 6, witness: W.load }), 'loading with no cause');
+  Y.cancelOrder({ orderId: 'o2', hour: 6, cause: 'changed my mind' });
+  check(J(Y.money()) === J({ cash: 60000, credit: 939580 }) && Y.crate('o2-crate') === null, 'a cancelled order has no crate and its money is back');
+  refuse(Y, () => call(Y, 'loadTender', { orderId: 'o2', hour: 7 }), 'loading a cancelled order');
+
+  call(Y, 'loadTender', { orderId: 'o1', hour: 6 });
+  refuse(Y, () => Y.cancelOrder({ orderId: 'o1', hour: 7, cause: 'too late' }), 'cancelling after the tender left');
+  // on the tender, in transit
+  refuse(Y, () => call(Y, 'unloadCrate', { orderId: 'o1', hour: 31 }), 'unloading while in transit');
+  refuse(Y, () => call(Y, 'carryToYard', { orderId: 'o1' }), 'carrying a crate that is still on the tender');
+  refuse(Y, () => call(Y, 'openCrate', { orderId: 'o1', hour: 31 }), 'opening a crate that is still on the tender');
+  refuse(Y, () => call(Y, 'arrive', { orderId: 'o1', hour: 30.9 }), 'arriving before the due hour');
+  for (const [w, name] of [[NONE, 'no witness'], [{ tenderAtDock: false }, 'a false witness'], [{ tenderAtDock: 'yes' }, 'text'], [{}, 'an empty witness']])
+    refuse(Y, () => call(Y, 'arrive', { orderId: 'o1', hour: 31 }, w), 'arriving with ' + name);
+  call(Y, 'arrive', { orderId: 'o1', hour: 31 });
+  refuse(Y, () => call(Y, 'arrive', { orderId: 'o1', hour: 32 }), 'arriving twice');
+  // at the dock on the tender
+  refuse(Y, () => call(Y, 'carryToYard', { orderId: 'o1' }), 'carrying a crate that has not been unloaded');
+  refuse(Y, () => call(Y, 'openCrate', { orderId: 'o1', hour: 32 }), 'opening a crate that has not been unloaded');
+  for (const [w, name] of [[NONE, 'no witness'], [{ tenderAtDock: true }, 'only the tender witness'], [{ itemSupportedOnDock: true }, 'only the support witness'], [{ tenderAtDock: true, itemSupportedOnDock: false }, 'a false support'], [{ tenderAtDock: false, itemSupportedOnDock: true }, 'a false tender'], [{ tenderAtDock: 'true', itemSupportedOnDock: true }, 'text'], [{ tenderAtDock: true, itemSupportedOnDock: undefined }, 'an unknown support']])
+    refuse(Y, () => call(Y, 'unloadCrate', { orderId: 'o1', hour: 32 }, w), 'unloading with ' + name);
+  refuse(Y, () => call(Y, 'unloadCrate', { orderId: 'o1', hour: 30 }), 'unloading before the arrival hour');
+  call(Y, 'unloadCrate', { orderId: 'o1', hour: 32 });
+  refuse(Y, () => call(Y, 'unloadCrate', { orderId: 'o1', hour: 33 }), 'unloading twice');
+  // on the dock: opening needs the yard
+  refuse(Y, () => call(Y, 'openCrate', { orderId: 'o1', hour: 33 }), 'opening a crate that is on the dock, not at the yard');
+  refuse(Y, () => call(Y, 'usePart', { partId: 'o1-p1', useId: 'u' }), 'using a part still inside a closed crate on the dock');
+  for (const [w, name] of [[NONE, 'no witness'], [{ bayClear: true }, 'only the bay witness'], [{ itemSupportedInBay: true }, 'only the support witness'], [{ bayClear: false, itemSupportedInBay: true }, 'a false bay'], [{ bayClear: true, itemSupportedInBay: false }, 'a false support'], [{ bayClear: 1, itemSupportedInBay: true }, 'a number']])
+    refuse(Y, () => call(Y, 'carryToYard', { orderId: 'o1' }, w), 'carrying with ' + name);
+  call(Y, 'carryToYard', { orderId: 'o1' });
+  refuse(Y, () => call(Y, 'carryToYard', { orderId: 'o1' }), 'carrying twice');
+  refuse(Y, () => call(Y, 'unloadCrate', { orderId: 'o1', hour: 34 }), 'unloading a crate that is already in the yard');
+  // in the yard: opening needs a witness that the lid is open
+  for (const [w, name] of [[NONE, 'no witness'], [{ lidOpen: false }, 'a lid that is not open'], [{ lidOpen: 'open' }, 'text'], [{ lidOpen: 1 }, 'a number'], [{}, 'an empty witness'], [{ bayClear: true }, 'the wrong witness']])
+    refuse(Y, () => call(Y, 'openCrate', { orderId: 'o1', hour: 33 }, w), 'opening with ' + name);
+  refuse(Y, () => call(Y, 'openCrate', { orderId: 'o1', hour: 20 }), 'opening before the unload hour');
+  refuse(Y, () => call(Y, 'usePart', { partId: 'o1-p1', useId: 'u' }), 'using a part still inside the closed crate in the yard');
+  try { call(Y, 'usePart', { partId: 'o1-p1', useId: 'u' }); } catch (e) { check(/closed crate|inside/i.test(e.message), 'the refusal must say the part is still inside its closed crate, got "' + e.message + '"'); }
+  check(Y.parts().length === 0 && J(Y.bay()) === J(['o1-crate']), 'refused opens made no parts');
+  call(Y, 'openCrate', { orderId: 'o1', hour: 33 });
+  refuse(Y, () => call(Y, 'openCrate', { orderId: 'o1', hour: 34 }), 'opening twice (that would make the parts twice)');
+  check(Y.parts().length === 4, 'still exactly four parts');
+  // using
+  for (const [w, name] of [[NONE, 'no witness'], [{ partAtSite: true }, 'only the site witness'], [{ partFitted: true }, 'only the fitted witness'], [{ partAtSite: true, partFitted: false }, 'a part not fitted'], [{ partAtSite: false, partFitted: true }, 'a part not at the site'], [{ partAtSite: 'true', partFitted: true }, 'text']])
+    refuse(Y, () => call(Y, 'usePart', { partId: 'o1-p2', useId: 'u2' }, w), 'using a part with ' + name);
+  for (const bad of ['', 'o1-p9', 'o1-crate', 'o9-p1', null, undefined, 5, {}]) refuse(Y, () => call(Y, 'usePart', { partId: bad, useId: 'ux' }), 'using the part ' + J(bad));
+  for (const bad of ['', 'a b', null, undefined, 5, 'a'.repeat(41)]) refuse(Y, () => call(Y, 'usePart', { partId: 'o1-p2', useId: bad }), 'using with the use id ' + J(bad));
+  refuse(Y, () => Y.usePart({ partId: 'o1-p2', useId: 'u2', witness: W.use }), 'using with no cause');
+  call(Y, 'usePart', { partId: 'o1-p2', useId: 'u2' });
+  refuse(Y, () => call(Y, 'usePart', { partId: 'o1-p2', useId: 'u3' }), 'a second use of the same part under another use id');
+  refuse(Y, () => call(Y, 'usePart', { partId: 'o1-p3', useId: 'u2' }), 'a use id reused for another part');
+  pass('every wrong step is refused with a plain reason and changes nothing in either log');
+}
+
+// ===================================================================== using a part is idempotent on its use id
+{
+  const Y = upTo('open');
+  const r1 = call(Y, 'usePart', { partId: 'o1-p4', useId: 'knife-1' });
+  const snap = snapOf(Y), n = Y.log().length;
+  for (let i = 0; i < 4; i++) {
+    const r = call(Y, 'usePart', { partId: 'o1-p4', useId: 'knife-1' });
+    check(r.ok === true && r.replayed === true && r1.replayed === false, 'repeating a use with the same use id must answer replayed and change nothing');
+  }
+  check(snapOf(Y) === snap && Y.log().length === n && Y.parts().filter((p) => p.place === 'used').length === 1, 'a replayed use must not use a second part or write a second log entry');
+  const R = C.restoreYard(JSON.parse(snap));
+  check(call(R, 'usePart', { partId: 'o1-p4', useId: 'knife-1' }).replayed === true && snapOf(R) === snap, 'a replayed use after save and restore still changes nothing');
+  refuse(R, () => call(R, 'usePart', { partId: 'o1-p1', useId: 'knife-1' }), 'the same use id for another part after a restore');
+  pass('a part is used exactly once, and a repeated use id changes nothing, even after a restore');
+}
+
+// ===================================================================== money through the yard: debit once, cancel before shipping only
+{
+  const Y = mk();
+  place(Y, 'a', 'cottage', 5);
+  const r = place(Y, 'a', 'cottage', 5);
+  check(r.replayed === true && J(Y.money()) === J({ cash: 43000, credit: 872000 }), 'the yard must debit a cottage once even if the placement is repeated');
+  const R = C.restoreYard(JSON.parse(snapOf(Y)));
+  place(R, 'a', 'cottage', 6);
+  check(J(R.money()) === J({ cash: 43000, credit: 872000 }) && R.orders().length === 1, 'a restored yard must not debit the same order again');
+  const c = Y.cancelOrder({ orderId: 'a', hour: 6, cause: 'cancel' });
+  check(c.ok && J(c.refund) === J({ cash: 17000, credit: 68000 }) && J(Y.money()) === J({ cash: 60000, credit: 940000 }), 'a cancel before shipping refunds exactly the debit');
+  refuse(Y, () => place(Y, 'b', 'gold'), 'ordering something that is not in the catalogue');
+  const Z = C.createYard({ cash: 0, credit: 37, cause: 'tiny' });
+  refuse(Z, () => place(Z, 'x', 'rope'), 'ordering a rope with 37 credit');
+  check(J(Z.money()) === J({ cash: 0, credit: 37 }) && Z.orders().length === 0 && Z.crates().length === 0, 'an order that cannot be paid for changes nothing and makes no crate');
+  const n = Y.paper(10);
+  check(n.entries.length === 17 && J(Y.paper(10)) === J(n) && n.entries.every((e) => e.orderable), 'the yard offers the weekly paper from the ledger');
+  pass('money through the yard: one debit, an exact refund, no crate for an order that was not paid');
+}
+
+// ===================================================================== weather in the middle of the trip
+{
+  const Y = mk(); place(Y, 'o1', 'pump', 5); call(Y, 'loadTender', { orderId: 'o1', hour: 6 });
+  refuse(Y, () => call(Y, 'delay', { orderId: 'o1', hour: 54, weather: 'storm' }), 'a delay before the pump is due at hour 55');
+  call(Y, 'delay', { orderId: 'o1', hour: 55, weather: 'fog' });
+  call(Y, 'delay', { orderId: 'o1', hour: 60, weather: 'rain' });
+  refuse(Y, () => call(Y, 'delay', { orderId: 'o1', hour: 63, weather: 'storm' }), 'a third delay');
+  check(Y.order('o1').due === 63 && Y.order('o1').delayH === 8 && Y.where('o1-crate') === 'tender' && Y.inTransit('o1'), 'two delays (fog 5, rain 3) put the pump at hour 63, still in transit, the crate still on the tender');
+  check(Y.statusText('o1') === 'The boat could not land in rain weather: 3 hours late. Now due about day 3, 15:00.', 'the visible status gives the reason and the new due time, got "' + Y.statusText('o1') + '"');
+  refuse(Y, () => call(Y, 'arrive', { orderId: 'o1', hour: 62 }), 'arriving before the last due hour');
+  refuse(Y, () => call(Y, 'arrive', { orderId: 'o1', hour: 70 }, { tenderAtDock: false }), 'arriving when the tender still cannot land');
+  check(Y.where('o1-crate') === 'tender' && Y.order('o1').state === 'delayed', 'a ship that cannot land keeps the order in transit and the crate on the tender');
+  call(Y, 'arrive', { orderId: 'o1', hour: 63 });
+  check(Y.order('o1').state === 'arrived' && Y.order('o1').reason === '', 'after the last delay the boat lands');
+  pass('weather delays keep the order in transit with a visible reason, and the crate does not move until the tender is at the dock');
+}
+
+// ===================================================================== snapshot and restore at every state
+{
+  const A = mk(); const trace = [];
+  for (const [n, f] of LIFE) { f(A); trace.push(snapOf(A)); }
+  for (let k = 0; k < LIFE.length; k++) {
+    const B = mk();
+    for (let i = 0; i <= k; i++) LIFE[i][1](B);
+    const R = C.restoreYard(JSON.parse(snapOf(B)));
+    check(snapOf(R) === trace[k], 'after "' + NAMES[k] + '" a restore must give an identical yard');
+    check(J(R.money()) === J(B.money()) && J(R.crates()) === J(B.crates()) && J(R.parts()) === J(B.parts()) && J(R.bay()) === J(B.bay()) && J(R.orders()) === J(B.orders()), 'after "' + NAMES[k] + '" the money, the crate, the parts and the yard bay must be the same after a restore');
+    check(C.audit(R) === true && C.audit(B) === true, 'audit must pass at "' + NAMES[k] + '"');
+    // the one crate or the parts are in one place, with and without the restore
+    for (const Y of [B, R]) {
+      check(Y.crates().length === (k >= 1 ? 1 : 0), 'there must be exactly one crate from the moment the tender is loaded, at "' + NAMES[k] + '"');
+      const ids = [].concat(Y.crates().map((x) => x.id), Y.crates().reduce((a, x) => a.concat(x.contains), []), Y.parts().map((x) => x.id));
+      check(new Set(ids).size === ids.length && ids.length === (k < 1 ? 0 : k < 6 ? 5 : 5), 'every item is in exactly one place at "' + NAMES[k] + '"');
+    }
+    for (let i = k + 1; i < LIFE.length; i++) LIFE[i][1](R);
+    check(snapOf(R) === trace[trace.length - 1], 'carrying on after a restore at "' + NAMES[k] + '" must end identical, with the log numbered on');
+  }
+  // a restored yard refuses the steps that were already taken
+  const R = C.restoreYard(JSON.parse(snapOf(upTo('carry'))));
+  refuse(R, () => call(R, 'unloadCrate', { orderId: 'o1', hour: 58 }), 'unloading again after a restore');
+  refuse(R, () => call(R, 'carryToYard', { orderId: 'o1' }), 'carrying again after a restore');
+  refuse(R, () => call(R, 'loadTender', { orderId: 'o1', hour: 58 }), 'loading again after a restore');
+  const before = J(R.money()); place(R, 'o1', 'tools', 5); check(J(R.money()) === before, 'placing again after a restore must not debit');
+  // copies
+  const s = A.snapshot(); s.crates.pop(); s.parts.length = 0; s.ledger.cash = 1; s.log.length = 0; s.uses.u1 = 'x';
+  check(snapOf(A) === trace[trace.length - 1], 'changing a snapshot must not change the yard');
+  const good = JSON.parse(snapOf(A)), R2 = C.restoreYard(good); good.crates.length = 0; good.parts.length = 0; good.uses = {}; good.log.length = 0;
+  check(snapOf(R2) === trace[trace.length - 1], 'changing the data given to a restore afterwards must not change the yard');
+  pass('snapshot and restore at every state: the same money, the same one crate or parts in one place');
+}
+
+// ===================================================================== restore rejects corrupt data
+{
+  const A = upTo('use 3'); place(A, 'o2', 'rope', 5); call(A, 'loadTender', { orderId: 'o2', hour: 6 }); place(A, 'o3', 'tarp', 5);
+  const B = mk(); place(B, 'x1', 'line', 5); call(B, 'loadTender', { orderId: 'x1', hour: 6 }); call(B, 'arrive', { orderId: 'x1', hour: 31 });
+  const D = mk(); place(D, 'u1', 'rope', 5); call(D, 'loadTender', { orderId: 'u1', hour: 6 }); call(D, 'arrive', { orderId: 'u1', hour: 31 }); call(D, 'unloadCrate', { orderId: 'u1', hour: 32 });
+  const base = cp(A.snapshot()), baseB = cp(B.snapshot()), baseD = cp(D.snapshot());
+  C.restoreYard(cp(base)); C.restoreYard(cp(baseB)); C.restoreYard(cp(baseD));
+  const bad = (name, f, b) => { const s = cp(b || base); f(s); check(throws(() => C.restoreYard(s)), 'restore must reject ' + name); };
+  const crate = (s, id) => s.crates.find((c) => c.id === id);
+  bad('a crate on the dock while its order is on the tender', (s) => { crate(s, 'o2-crate').place = 'dock'; });
+  bad('a crate in the yard bay while its order is on the tender', (s) => { crate(s, 'o2-crate').place = 'yard_bay'; });
+  bad('a crate still on the tender after it was unloaded', (s) => { crate(s, 'o1-crate').place = 'tender'; });
+  bad('a crate in a place that does not exist', (s) => { crate(s, 'o1-crate').place = 'water'; });
+  bad('a crate in the dock after its order was opened', (s) => { crate(s, 'o1-crate').place = 'dock'; });
+  bad('a crate for an order that was only placed', (s) => { s.crates.push({ id: 'o3-crate', order: 'o3', entry: 'tarp', label: 'Order o3: Tarp', place: 'tender', contains: ['o3-p1'], opened: false }); });
+  bad('a crate for an order that does not exist', (s) => { s.crates.push({ id: 'o9-crate', order: 'o9', entry: 'tarp', label: 'Order o9: Tarp', place: 'tender', contains: ['o9-p1'], opened: false }); s.log.push({ n: s.log.length + 1, type: 'load', cause: 'x' }); });
+  bad('a shipped order with no crate', (s) => { s.crates = s.crates.filter((c) => c.id !== 'o2-crate'); });
+  bad('two crates with one id', (s) => { s.crates.push(cp(crate(s, 'o2-crate'))); });
+  bad('a crate with the wrong id for its order', (s) => { crate(s, 'o2-crate').id = 'crate-o2'; });
+  bad('a crate with the wrong label', (s) => { crate(s, 'o2-crate').label = 'Order o2: Tool roll'; });
+  bad('a crate that names the wrong entry', (s) => { crate(s, 'o2-crate').entry = 'tarp'; });
+  bad('a crate with an extra field', (s) => { crate(s, 'o2-crate').free = true; });
+  bad('a crate with a missing field', (s) => { delete crate(s, 'o2-crate').label; });
+  bad('a closed crate that is marked open', (s) => { crate(s, 'o2-crate').opened = true; });
+  bad('a closed crate with a part id missing', (s) => { crate(s, 'o2-crate').contains = []; });
+  bad('a closed crate with a part id that is not its own', (s) => { crate(s, 'o2-crate').contains = ['o2-p2']; });
+  bad('a closed crate holding a different part id (a stranger)', (s) => { crate(s, 'o2-crate').contains = ['o1-p1']; });
+  bad('a part that exists outside its closed crate', (s) => { s.parts.push({ id: 'o2-p1', order: 'o2', entry: 'rope', name: 'rope coil', place: 'yard_bay' }); });
+  bad('an open crate that still holds part ids', (s) => { crate(s, 'o1-crate').contains = ['o1-p2']; });
+  bad('an open crate that is not marked open', (s) => { crate(s, 'o1-crate').opened = false; });
+  bad('an opened order with a part missing', (s) => { s.parts = s.parts.filter((p) => p.id !== 'o1-p2'); });
+  bad('an opened order with an extra part', (s) => { s.parts.push({ id: 'o1-p5', order: 'o1', entry: 'tools', name: 'saw', place: 'yard_bay' }); });
+  bad('a part with the wrong name', (s) => { s.parts.find((p) => p.id === 'o1-p2').name = 'anvil'; });
+  bad('a part of the wrong entry', (s) => { s.parts.find((p) => p.id === 'o1-p2').entry = 'rope'; });
+  bad('a part of the wrong order', (s) => { s.parts.find((p) => p.id === 'o1-p2').order = 'o2'; });
+  bad('two parts with one id', (s) => { s.parts.push(cp(s.parts[0])); });
+  bad('a part in a place that does not exist', (s) => { s.parts[1].place = 'dock'; });
+  bad('a part with an extra field', (s) => { s.parts[1].free = 1; });
+  bad('a part whose crate was never opened', (s) => { s.parts.push({ id: 'x-p1', order: 'o2', entry: 'rope', name: 'rope coil', place: 'yard_bay' }); });
+  bad('a used part with no use record', (s) => { delete s.uses.u1; });
+  bad('a use record for a part that is still in the bay', (s) => { s.uses.u9 = 'o1-p2'; });
+  bad('a use record for a part that does not exist', (s) => { s.uses.u9 = 'o1-p9'; s.log.push({ n: s.log.length + 1, type: 'use', cause: 'x' }); });
+  bad('two use records for one part', (s) => { s.uses.u9 = 'o1-p1'; s.log.push({ n: s.log.length + 1, type: 'use', cause: 'x' }); });
+  bad('a part marked used with no use record', (s) => { s.parts.find((p) => p.id === 'o1-p2').place = 'used'; });
+  bad('a use record that is not text', (s) => { s.uses.u1 = 5; });
+  bad('a gap in the yard log', (s) => { s.log[3].n = 99; });
+  bad('a yard log entry removed', (s) => { s.log.splice(2, 1); });
+  bad('a yard log with an extra load entry', (s) => { s.log.push({ n: s.log.length + 1, type: 'load', cause: 'x' }); });
+  bad('a yard log with an extra open entry', (s) => { s.log.push({ n: s.log.length + 1, type: 'open', cause: 'x' }); });
+  bad('a yard log with an extra use entry', (s) => { s.log.push({ n: s.log.length + 1, type: 'use', cause: 'x' }); });
+  bad('a yard log with an extra arrive entry', (s) => { s.log.push({ n: s.log.length + 1, type: 'arrive', cause: 'x' }); });
+  bad('a yard log with an extra unload entry', (s) => { s.log.push({ n: s.log.length + 1, type: 'unload', cause: 'x' }); });
+  bad('a yard log with an extra carry entry', (s) => { s.log.push({ n: s.log.length + 1, type: 'carry', cause: 'x' }); });
+  bad('a yard log entry of an unknown type', (s) => { s.log.push({ n: s.log.length + 1, type: 'teleport', cause: 'x' }); });
+  bad('a yard log entry with a blank cause', (s) => { s.log[1].cause = ' '; });
+  bad('a yard log with a second start', (s) => { s.log.push({ n: s.log.length + 1, type: 'start', cause: 'x' }); });
+  bad('an empty yard log', (s) => { s.log = []; });
+  bad('a yard log that is not a list', (s) => { s.log = {}; });
+  bad('the money changed in the ledger part', (s) => { s.ledger.cash += 1; });
+  bad('a ledger log entry removed', (s) => { s.ledger.log.splice(3, 1); });
+  bad('a ledger that is missing', (s) => { delete s.ledger; });
+  bad('crates that are not a list', (s) => { s.crates = {}; });
+  bad('parts that are not a list', (s) => { s.parts = null; });
+  bad('uses that are a list', (s) => { s.uses = []; });
+  bad('uses that are missing', (s) => { delete s.uses; });
+  bad('a version that is not 1', (s) => { s.version = 2; });
+  bad('a crate left on the tender after it was unloaded', (s) => { crate(s, 'u1-crate').place = 'tender'; }, baseD);
+  bad('an unloaded crate in the yard with no carry entry', (s) => { crate(s, 'u1-crate').place = 'yard_bay'; }, baseD);
+  bad('a crate on the tender after it arrived and was unloaded (arrived order with the crate at the dock)', (s) => { crate(s, 'x1-crate').place = 'dock'; }, baseB);
+  bad('an arrived order with the crate in the yard', (s) => { crate(s, 'x1-crate').place = 'yard_bay'; }, baseB);
+  bad('a log that says the crate was carried when it was not', (s) => { s.log.push({ n: s.log.length + 1, type: 'carry', cause: 'x' }); }, baseB);
+  for (const b of [null, undefined, 'text', 5, [], true, {}, { version: 1 }]) check(throws(() => C.restoreYard(b)), 'restore must reject a snapshot that is ' + J(b));
+  pass('restore rejects every listed kind of corrupt data and accepts the good ones');
+}
+
+// ===================================================================== several orders at once
+{
+  const Y = mk();
+  place(Y, 'a', 'tools', 5); place(Y, 'b', 'line', 5); place(Y, 'c', 'rope', 5);
+  for (const id of ['a', 'b', 'c']) call(Y, 'loadTender', { orderId: id, hour: 6 });
+  check(Y.crates().length === 3 && J(Y.crates().map((c) => c.id)) === J(['a-crate', 'b-crate', 'c-crate']) && J(Y.crates().map((c) => c.contains.length)) === J([4, 3, 1]), 'three orders make three crates with their own parts inside');
+  for (const id of ['a', 'b', 'c']) call(Y, 'arrive', { orderId: id, hour: 31 });
+  call(Y, 'unloadCrate', { orderId: 'b', hour: 32 });
+  check(Y.where('a-crate') === 'tender' && Y.where('b-crate') === 'dock' && Y.where('c-crate') === 'tender', 'unloading one crate moves only that crate');
+  call(Y, 'carryToYard', { orderId: 'b' });
+  call(Y, 'openCrate', { orderId: 'b', hour: 33 });
+  check(J(Y.parts().map((p) => p.id)) === J(['b-p1', 'b-p2', 'b-p3']) && J(Y.crate('a-crate').contains) === J(['a-p1', 'a-p2', 'a-p3', 'a-p4']) && Y.where('a-p1') === 'crate:a-crate' && Y.where('c-p1') === 'crate:c-crate', 'opening one crate makes only its parts; the others stay inside their closed crates');
+  refuse(Y, () => call(Y, 'usePart', { partId: 'a-p1', useId: 'ua' }), 'using a part of a crate that is still on the tender');
+  call(Y, 'usePart', { partId: 'b-p2', useId: 'ub' });
+  check(Y.where('b-p2') === 'used' && Y.where('b-p1') === 'yard_bay' && Y.parts().length === 3 && J(Y.bay()) === J(['b-crate', 'b-p1', 'b-p3']), 'using one part leaves the rest of the crate alone');
+  check(J(Y.money()) === J({ cash: 60000, credit: 940000 - 420 - 24 - 38 }), 'three orders were debited once each');
+  const ids = [].concat(Y.crates().map((x) => x.id), Y.crates().reduce((a, x) => a.concat(x.contains), []), Y.parts().map((x) => x.id));
+  check(new Set(ids).size === ids.length && ids.length === 3 + 4 + 1 + 3, 'every item is in one place: 3 crates, parts of a and c inside, b parts outside');
+  place(Y, 'd', 'tarp', 40);
+  const w = Y.paper(40).onTheWay.map((o) => o.id);
+  check(J(w) === J(['d']), 'the weekly paper lists only d as still on its way (a and c have arrived, b is opened), got ' + J(w));
+  pass('several orders at once: each has its own crate and its own parts');
+}
+
+// ===================================================================== views are copies; inputs are never changed
+{
+  const Y = upTo('open');
+  const c = Y.crate('o1-crate'); c.place = 'tender'; c.contains.push('x'); c.opened = false;
+  check(Y.crate('o1-crate').place === 'yard_bay' && Y.crate('o1-crate').contains.length === 0 && Y.crate('o1-crate').opened === true, 'changing a crate a view returned must not change the yard');
+  const cs = Y.crates(); cs.pop();
+  check(Y.crates().length === 1, 'changing the crates list must not change the yard');
+  const p = Y.part('o1-p2'); p.place = 'used'; p.name = 'x';
+  const ps = Y.parts(); ps[0].place = 'used'; ps.pop();
+  check(Y.part('o1-p2').place === 'yard_bay' && Y.part('o1-p2').name === 'hammer' && Y.parts().length === 4, 'changing a part a view returned must not change the yard');
+  check(Y.parts().filter((x) => x.place === 'yard_bay').length === 4 && Y.part('o1-p1').place === 'yard_bay', 'only a real use may take a part out of the yard bay');
+  const b = Y.bay(); b.push('free'); const l = Y.log(); l.pop(); const m = Y.moneyLog(); m.pop(); const o = Y.order('o1'); o.state = 'placed'; const os = Y.orders(); os.pop(); const mo = Y.money(); mo.cash = 0;
+  check(Y.bay().length === 5 && Y.log().length === 6 && Y.moneyLog().length === 7 && Y.order('o1').state === 'opened' && Y.orders().length === 1 && Y.money().cash === 60000, 'changing any list or object a view returned must not change the yard');
+  check(Y.crate('nope') === null && Y.part('nope') === null && Y.order('nope') === null && Y.where('nope') === null && Y.where(null) === null && Y.where(5) === null, 'unknown ids answer null');
+  check(!Object.keys(Y).some((k) => /^(add|give|create|spawn|set|grant|refill|deliver|stock|make|mint|credit|cash|deposit|topup|unpack|appear|teleport)/i.test(k)), 'the yard must offer no way to invent a part, a crate or money: ' + Object.keys(Y).join(','));
+  check(!Object.keys(Y).some((k) => /tick|update|timer|time|auto|wait|run|step|advance|random/i.test(k)) && !Object.keys(C).some((k) => /tick|update|timer|random/i.test(k)), 'there must be no timer or tick entry point');
+  pass('every view is a copy, frozen inputs are never changed, and the yard has no door to make things');
+}
+
+// ===================================================================== a long random run
+{
+  const IDS = ['a', 'b', 'c'], WEATHER = ['storm', 'fog', 'rain', 'fair'];
+  const OPS = ['place', 'place', 'cancel', 'loadTender', 'delay', 'arrive', 'unloadCrate', 'carryToYard', 'openCrate', 'usePart', 'usePart', 'restore', 'replay'];
+  let refused = 0, done = 0;
+  for (let run = 0; run < 120; run++) {
+    let Y = C.createYard({ cash: Math.floor(rnd() * 70000), credit: 5000 + Math.floor(rnd() * 100000), cause: 'random run' });
+    let hour = 5; const usedIds = new Set();
+    for (let k = 0; k < 90; k++) {
+      const op = pick(OPS), id = pick(IDS), before = snapOf(Y), n = Y.log().length, mn = Y.moneyLog().length;
+      hour += rnd() < 0.5 ? 0 : Math.floor(rnd() * 30);
+      let ok = true;
+      try {
+        if (op === 'place') place(Y, id, pick(ENTRIES).id, hour);
+        else if (op === 'replay') { const o = Y.order(id); place(Y, id, o ? o.entry : 'rope', hour); }
+        else if (op === 'cancel') Y.cancelOrder({ orderId: id, hour, cause: 'r' });
+        else if (op === 'restore') Y = C.restoreYard(JSON.parse(snapOf(Y)));
+        else if (op === 'usePart') { const pid = id + '-p' + (1 + Math.floor(rnd() * 4)); call(Y, 'usePart', { partId: pid, useId: 'u' + Math.floor(rnd() * 8) }, rnd() < 0.15 ? { partAtSite: true, partFitted: false } : undefined); }
+        else if (op === 'delay') call(Y, 'delay', { orderId: id, hour, weather: pick(WEATHER) });
+        else call(Y, op, { orderId: id, hour }, rnd() < 0.15 ? { x: false } : undefined);
+      } catch (e) {
+        ok = false; refused++;
+        check(e instanceof Error && e.name === 'Error', 'run ' + run + ': a refusal must be a plain Error, got ' + (e && e.name) + ': ' + (e && e.message));
+        check(snapOf(Y) === before && Y.log().length === n && Y.moneyLog().length === mn, 'run ' + run + ': a refused ' + op + ' must change nothing and log nothing');
+      }
+      if (ok) done++;
+      // invariants
+      const os = Y.orders(), cr = Y.crates(), pr = Y.parts();
+      let spent = 0;
+      for (const o of os) {
+        const e = P.entry(o.entry), want = o.state === 'placed' || o.state === 'cancelled' ? 0 : 1;
+        const my = cr.filter((c) => c.order === o.id);
+        check(my.length === want, 'run ' + run + ': an order has exactly one crate once shipped and none before, order ' + o.id + ' is ' + o.state + ' with ' + my.length);
+        if (my.length) {
+          const c = my[0], ids = P.partIds(o.id, o.entry), outside = pr.filter((p) => p.order === o.id);
+          check(o.state === 'opened' ? c.place === 'yard_bay' : o.state === 'unloaded' ? (c.place === 'dock' || c.place === 'yard_bay') : c.place === 'tender', 'run ' + run + ': the crate place must follow the order state');
+          if (o.state === 'opened') check(c.contains.length === 0 && outside.length === ids.length, 'run ' + run + ': an opened crate is empty and all its parts exist');
+          else check(J(c.contains) === J(ids) && outside.length === 0, 'run ' + run + ': a closed crate holds all its part ids and no part exists outside it');
+        }
+        if (o.state !== 'cancelled') spent += costOf(e).credit * 1000 + costOf(e).cash;
+      }
+      const usedParts = pr.filter((p) => p.place === 'used').length;
+      check(usedParts === Object.keys(Y.snapshot().uses).length, 'run ' + run + ': every used part has exactly one use record');
+      check(Y.money().cash >= 0 && Y.money().credit >= 0 && C.audit(Y) === true, 'run ' + run + ': money never below zero and audit passes');
+      Y.log().forEach((e, i) => { if (e.n !== i + 1) check(false, 'run ' + run + ': the yard log must have no gaps'); });
+      if (k % 23 === 0) check(snapOf(C.restoreYard(JSON.parse(snapOf(Y)))) === snapOf(Y), 'run ' + run + ': a restore must give an identical yard');
+    }
+  }
+  check(refused > 2500 && done > 1500, 'the random run must try many refusals and many good steps: ' + refused + ' refused, ' + done + ' done');
+  pass('120 random runs of 90 steps: one crate per shipped order, parts only after opening, refusals change nothing');
+}
+
+console.log('PASS: ' + groups + ' test groups passed');
