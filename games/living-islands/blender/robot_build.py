@@ -1,5 +1,6 @@
 """ROBOT BUILD: a robot recipe (blender/robot_recipe.py) becomes a GLB (hero, live, far) through the part functions of collector_model.py. Pure python + numpy, no Blender.
     python3 robot_build.py --seed N --out DIR [--lods hero,live] [--force-generic]      writes robot_seedN_hero.glb, robot_seedN_live.glb (and the recipe json)
+    python3 robot_build.py --seed N --out DIR --lod max                                  the opt-in max level: robot_seedN_max.glb (see ROBOT_MAX.md)
     write_robot(rec, path, lod) -> the stats dict of collector_model.write_glb;   build_robot(rec, lod) -> the node dict.
 How it works: collector_model.py is left as it is (v2 defaults unchanged). Its dimensions are module constants, so `applied(rec)` changes them for the length of one build and puts them back:
 the shell dict, the bin dict, the wheel list, the head pod dict, the arm lengths, the track offsets, the paint colours (MATS), the wear multipliers (collector_tex.WEAR), the lamp colours, the node list.
@@ -399,6 +400,8 @@ def build_robot(rec, lod='hero', pose='rest'):
     if hd_['roll_deg']: nodes['head'].q = CM.rot_seq([('x', hd_['roll_deg'])])
     if hp['lid_prop_deg']: nodes['hopper_lid'].q = CM.rot_seq([('y', hp['lid_prop_deg'])])
     hs = tuple(hd_['scale']); nodes['head'].scale = None if hs == (1.0, 1.0, 1.0) else hs
+    if L.get('maxd'):                    # the opt-in max level (collector_max.py): more parts on the nodes above, and one lens node; the other levels never get here
+        import collector_max as MX; MX.add_max(nodes, L, seed, tracks=(dr['type'] == 'tracks'))
     for k, seq in CM.pose_rotations(pose).items():
         if k in nodes: nodes[k].q = CM.rot_seq(seq)
     return nodes
@@ -415,9 +418,10 @@ def write_robot(rec, path, lod='hero', pose='rest', force_generic=False):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description='Build the GLB files of a robot recipe (python3 + numpy, no Blender).')
-    ap.add_argument('--seed', type=int, required=True); ap.add_argument('--out', required=True); ap.add_argument('--lods', default='hero,live')
+    ap.add_argument('--seed', type=int, required=True); ap.add_argument('--out', required=True); ap.add_argument('--lods', default='hero,live'); ap.add_argument('--lod', default='', help='one level or a comma list, overrides --lods; max is the opt-in top level (robot_seedN_max.glb)')
     ap.add_argument('--pose', default='rest'); ap.add_argument('--force-generic', action='store_true', help='seed 1: run the legacy values through this builder instead of collector_model.build')
     a = ap.parse_args(argv); os.makedirs(a.out, exist_ok=True); rec = RR.robot_recipe_for(a.seed)
+    if a.lod: a.lods = a.lod
     RR.write_recipe(rec, os.path.join(a.out, 'robot_recipe_seed%d.json' % a.seed)); rep = {}
     for lod in [x.strip() for x in a.lods.split(',') if x.strip()]:
         fn = os.path.join(a.out, 'robot_seed%d_%s.glb' % (a.seed, lod)); st = write_robot(rec, fn, lod, a.pose, a.force_generic)
