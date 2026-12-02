@@ -7,7 +7,7 @@
      the plank is parented to arm_tip and carried; set on the lining bracket; fingers open; the unit is counted placed; the held press installs it; no stage advance without it
    5 phase 2 save and reload at every boundary (reserved, mid-carry, at the socket, installed)
    7 interruptions during the carry: a change of render detail and camera (P17), rain called while the plank is in the fingers
-   (phase 3 is added to this file when it is built) */
+   6 phase 3: the finished cistern has a drawn gutter, inlet, gauge and overflow spout; its water is a saved volume that rises only from the game's rain, never above the capacity, overflow counted, saved and loaded, nothing drawn without a named use */
 import { launch, ROOT } from './shoot.js';
 import fs from 'node:fs';
 let fails = 0, n = 0;
@@ -217,6 +217,47 @@ if (want(5)) {
     const q2 = await S(p, () => __custody.plankPos()); ok(Math.hypot(q2.x - sock[0], q2.z - sock[1]) < .02 && q2.visible, 'and the mesh is still on the bracket');
     const eAll = await S(p, () => __custody.state().errs.concat(__gift.phys().state().errs, __gift.err())); ok(eAll.length === 0, 'no custody, physical or page error after the reloads' + (eAll[0] ? ' ' + eAll[0] : ''));
     await p.close(); }
+}
+
+/* ================= 6. phase 3: the cistern, its gutter and inlet, and its water ================= */
+const wat = p => S(p, () => ({ w: __custody.state().water, build: __gift.state().build, weather: __gift.weather(), meshes: __custody.waterMeshes(), probs: __custody.state().probs, errs: __custody.state().errs.concat(__gift.phys().state().errs, __gift.err()), pill: (document.getElementById('custody-water') || {}).textContent || '' }));
+const books = w => w.rainedMl === w.ml + w.overflowMl + w.drawnMl && w.ml <= w.capMl;
+const rainFor = (p, sec, fill) => S(p, ([sec, fill]) => { if (fill !== undefined) __custody.fillWater(fill); const a = __custody.state().water; __gift.phys().advance(sec); return { a, b: __custody.state().water }; }, [sec, fill]);   /* before and after in one step: nothing else runs in between, so the numbers are exact */
+if (want(6)) {
+  /* rain on a build that has no gutter yet: nothing is caught and nothing is counted */
+  { const { p } = await open(BASE2 + '&weather=rain'); await S(p, () => __gift.phys().advance(120)); const c = await wat(p);
+    ok(c.w.ml === 0 && c.w.rainedMl === 0 && c.w.catching === false && !c.meshes.visible, 'before the cistern is finished: two minutes of rain add no water and count none (no gutter, no inlet drawn)'); await p.close(); }
+  /* the whole job to a finished cistern, in fair weather */
+  const { p, errs } = await open(BASE2); await toBay(p); await lining(p); await S(p, () => __gift.setRobots([true, false, false]));
+  await runTo(p, 'return', 900); await S(p, () => __gift.phys().advance(15));
+  let c = await snap(p); ok(c.place === 'site:cistern:lining1', 'setup: the plank is at its socket after the job');
+  await S(p, () => { __gift.phys().startAct('site', true); __gift.phys().advance(3); }); c = await snap(p); ok(c.place === 'installed:cistern:lining1' && c.b.stage === 4, 'the held press installs the plank: stage 4 (Lid and gutter)');
+  const pre = await wat(p); ok(pre.build !== 'cistern' && pre.w.catching === false && !pre.meshes.visible, 'at stage 4 the cistern is not finished: no gutter drawn, nothing caught');
+  await S(p, () => { __gift.phys().startAct('site', true); __gift.phys().advance(3); }); let w = await wat(p);
+  ok(w.build === 'cistern' && w.w.catching === true && w.meshes.visible, 'the lid and gutter stage is set: the cistern is finished (build ' + w.build + '), it now catches rain, the gutter and inlet are drawn');
+  const names = w.meshes.parts.map(q => q.n).join(','); ok(/gutter/.test(names) && /inlet/.test(names) && /gauge_fill/.test(names) && /spout/.test(names), 'the drawn parts: ' + names);
+  const g = w.meshes.parts.find(q => q.n === 'gutter'), inl = w.meshes.parts.find(q => q.n === 'inlet'); ok(g && inl && Math.abs(g.p[1] - inl.p[1]) < .6, 'the gutter ends at the inlet: the gutter height ' + g.p[1].toFixed(2) + ' m, the inlet ' + inl.p[1].toFixed(2) + ' m (the run slopes down to it)');
+  const fair = !['showers', 'rain', 'storm'].includes(w.weather); if (fair) { const f = await rainFor(p, 60); ok(f.b.ml === f.a.ml && f.b.rainedMl === f.a.rainedMl, 'with the gutter on and weather "' + w.weather + '" a minute adds no water: it comes only from rain'); }
+  await view(p, ...await S(p, () => { const k = __custody.sock(); return [k.p.x, k.p.z]; }), 14, .6, .9); await shot(p, 'p3-01-cistern-dry');
+  /* rain: the same saved game loaded with the game's weather forced to rain */
+  await S(p, () => __gift.save()); const urlR = BASE2 + '&weather=rain'; await p.goto('file://' + ROOT + '/islands_look.html' + urlR + '&glide=0'); await waitReady(p, urlR);
+  w = await wat(p); ok(w.build === 'cistern' && w.w.catching === true && w.probs.length === 0 && books(w.w), 'reloaded into rain: still a finished cistern that catches, the books balance');
+  let d = await rainFor(p, 60); ok((await S(p, () => __gift.userWeather())) === 'rain' && d.b.ml - d.a.ml === 96000 && d.b.rainedMl - d.a.rainedMl === 96000 && books(d.b), 'a minute of the game\'s rain at 1.6 L/s: exactly 96 litres in and 96 litres counted as rained, the books balance');
+  d = await rainFor(p, 30); ok(d.b.ml - d.a.ml === 48000 && books(d.b), 'another half minute: exactly 48 litres more');
+  const w3 = await wat(p); ok(/Cistern: \d+ of 12,000 litres/.test(w3.pill), 'the page says it: "' + w3.pill + '"'); const gf = w3.meshes.parts.find(q => q.n === 'gauge_fill'); ok(gf && Math.abs(gf.s[1] - Math.max(.002, 1.9 * w3.w.ml / w3.w.capMl)) < .002, 'the sight gauge bar is the fill fraction (bar ' + gf.s[1].toFixed(3) + ' m for ' + (w3.w.ml / 1000).toFixed(0) + ' litres)');
+  /* save and load: the same water */
+  const sv = await S(p, () => { const x = Object.assign({}, __custody.state().water); __gift.save(); return x; }); await p.reload(); await waitReady(p, urlR); const w4 = await wat(p);
+  ok(w4.w.ml >= sv.ml && w4.w.ml - sv.ml < 9000 && w4.w.rainedMl >= sv.rainedMl && books(w4.w) && w4.w.catching, 'save and reload: the water is back (' + (sv.ml / 1000).toFixed(1) + ' litres saved, ' + (w4.w.ml / 1000).toFixed(1) + ' after the reload, the difference is the rain of the reload), the books balance');
+  /* capacity and overflow */
+  d = await rainFor(p, 60, 11950); ok(d.b.ml === 12000000 && d.b.overflowMl > 0 && books(d.b) && d.b.rainedMl - d.a.rainedMl === 96000, 'near the top, a minute of rain: the cistern holds exactly its 12,000 litres and the rest is counted as overflow (' + ((d.b.overflowMl - d.a.overflowMl) / 1000).toFixed(1) + ' litres of the 96), the books balance');
+  const w6 = await wat(p); const stream = w6.meshes.parts.find(q => q.n === 'stream'); ok(stream && stream.v, 'the overflow spout shows a stream while it spills');
+  await view(p, ...await S(p, () => { const k = __custody.sock(); return [k.p.x, k.p.z]; }), 14, .6, .9); await shot(p, 'p3-02-cistern-full');
+  d = await rainFor(p, 120); ok(d.b.ml === 12000000 && d.b.overflowMl - d.a.overflowMl === 192000 && books(d.b), 'it never goes above its capacity however long it rains: two more minutes, all 192 litres overflow (volume ' + (d.b.ml / 1000) + ' litres)');
+  /* nothing is drawn by magic */
+  const dr = await S(p, () => { const out = {}; try { __custody.drawWater('', 5); out.a = 'allowed'; } catch (e) { out.a = e.message; } try { __custody.drawWater('trough', 99999); out.b = 'allowed'; } catch (e) { out.b = e.message; } const before = __custody.state().water.ml; const x = __custody.drawWater('trough', 100); out.c = { ml: x.ml, drawn: x.drawnMl, before }; return out; });
+  ok(/named use/.test(dr.a) && /holds only/.test(dr.b) && dr.c.ml === dr.c.before - 100000 && dr.c.drawn === 100000, 'a draw needs a named use and a real volume: refused with no use, refused above what is there, and a named draw of 100 litres takes exactly 100 litres and counts it as drawn');
+  const fin = await wat(p); ok(books(fin.w) && fin.errs.length === 0 && errs.length === 0, 'the books balance at the end and there is no custody, physical or page error' + (fin.errs[0] ? ' ' + fin.errs[0] : ''));
+  await p.close();
 }
 
 /* ================= 7. interruptions during the carry: rain, a change of render detail and camera ================= */
