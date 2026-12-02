@@ -12,7 +12,17 @@
   const CORE = {
     /* (1) tilt-shift: the blur is a diorama effect for a high camera. At eye level it only smears: off below phi .30, fading in to a mild 35 percent by phi .55. */
     tiltBlurK: phi => lerp(0, .35, sstep(.30, .55, phi)),
-    BAND: .22
+    BAND: .22,
+    /* (2) smoke: the page draws 40 big soft points that rise 9.5 m and drift 6 m sideways, a white blob near the camera. Keep 16 of the 40 (two in every five, spaced 2 and 3 apart, so the column stays evenly filled),
+       size x .45, alpha x .7, and bend the plume away from the camera so it goes up the line of sight instead of across the picture. */
+    SMOKE: { sizeK: .45, alphaK: .7, reach: 5.2, rise: 9.5, wobble: .3, near: 3 },
+    smokeKeep: i => (i % 5) === 0 || (i % 5) === 2,
+    /* where point (phase a 0..1, random rr 0..1) goes: fire f, camera (cx, cz). Returns x, y, z. */
+    smokePoint: function (a, rr, f, cx, cz) {
+      const K = CORE.SMOKE; let dx = f.x - cx, dz = f.z - cz; const L = Math.hypot(dx, dz);
+      if (L < K.near) { dx = 1; dz = 0; } else { dx /= L; dz /= L; }
+      return { x: f.x + dx * a * K.reach + Math.sin(a * 5 + rr * 9) * K.wobble * a * 3 + (rr - .5) * .35, y: f.y + 1 + a * K.rise, z: f.z + dz * a * K.reach + Math.cos(a * 4 + rr * 7) * K.wobble * a * 3 + (rr - .4) * .2 * a };
+    }
   };
   root.LI_POLISH_CORE = CORE;
   if (typeof location === 'undefined') return;   /* node: only the pure rules */
@@ -41,9 +51,23 @@
       const cur = u.uTilt.value, base = (cur === S.tiltWrote) ? S.tiltBase : cur; S.tiltBase = base; S.tiltWrote = base * (k > 0 ? 1 : 0); u.uTilt.value = S.tiltWrote;
       u.uBlur.value *= k; u.uBand.value = CORE.BAND;
       S.last = { phi, k, tilt: u.uTilt.value, blur: u.uBlur.value, band: u.uBand.value };
+      this.smoke();
+    },
+    /* (2) the page's animate() has just written the smoke arrays for this frame; reshape them (they are rewritten whole every frame, so this never accumulates) */
+    smoke: function () {
+      const E = S.E, sm = E.smoke(), f = E.W && E.W.camp && E.W.camp.fire; if (!sm || !f) return;
+      const u = sm.userData, N = u.N, pa = sm.geometry.attributes.position.array, aa = sm.geometry.attributes.aS.array, K = CORE.SMOKE, cp = E.camera.position;
+      let shown = 0;
+      for (let i = 0; i < N; i++) {
+        if (!CORE.smokeKeep(i)) { aa[i * 3 + 1] = 0; continue; }
+        const p = CORE.smokePoint(u.ph[i], u.rr[i], f, cp.x, cp.z); pa[i * 3] = p.x; pa[i * 3 + 1] = p.y; pa[i * 3 + 2] = p.z;
+        aa[i * 3] *= K.sizeK; aa[i * 3 + 1] *= K.alphaK; shown++;
+      }
+      sm.geometry.attributes.position.needsUpdate = true; sm.geometry.attributes.aS.needsUpdate = true; S.smokeShown = shown;
     },
     cam: function (dt) { /* the camera mode arrives with step 4 */ },
     uni: () => { const m = S.E && S.E.postMat(); if (!m) return null; const u = m.uniforms, o = {}; ['uTilt', 'uBlur', 'uBand', 'uExp'].forEach(k => { o[k] = u[k].value; }); return o; },
+    smokeInfo: () => { const sm = S.E && S.E.smoke(); const f = S.E && S.E.W && S.E.W.camp && S.E.W.camp.fire; if (!sm || !f) return null; const pa = sm.geometry.attributes.position.array, aa = sm.geometry.attributes.aS.array, N = sm.userData.N, cp = S.E.camera.position; let vis = 0, ms = 0, ma = 0, sx = 0, sz = 0; for (let i = 0; i < N; i++) { if (!(aa[i * 3 + 1] > 0)) continue; vis++; ms = Math.max(ms, aa[i * 3]); ma = Math.max(ma, aa[i * 3 + 1]); sx += pa[i * 3] - f.x; sz += pa[i * 3 + 2] - f.z; } let dx = f.x - cp.x, dz = f.z - cp.z; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L; const M = Math.hypot(sx, sz) || 1; return { N, visible: vis, maxSize: ms, maxAlpha: ma, awayDot: (sx * dx + sz * dz) / M, camDist: L }; },
     state: () => ({ cinema: S.cinema, cam: S.cam, frames: S.frames, last: S.last, stored: lsGet('li.cinema') })
   };
   root.LI_POLISH = api;

@@ -3111,7 +3111,7 @@ function init(){
       scale:{set:k=>{if(COSTK===k)return;COSTK=k;size();}},
       get bloom(){return(dsMat&&rtBig&&ULO&&ULO.bloom>0)?{get:()=>dsMat.uniforms.uBloom.value,set:v=>{dsMat.uniforms.uBloom.value=v;}}:null;}});}
   if(window.LI_GIFT&&LI_GIFT.on)LI_GIFT.init({THREE,scene,camera,renderer,cam,W,people:()=>people,seed:SEED,H:(x,z)=>H(x,z),tide:()=>tide,ui:()=>(window.__li.ultra&&window.__li.ultra.ui())||1,li:()=>window.__li,man:()=>WV&&WV.man,tableR:()=>TABLE_R});   /* the Gift first day (gift_day.js, GIFT_FIRST_DAY.md) */
-  if(window.LI_POLISH)LI_POLISH.attach({THREE,scene,camera,cam,cur,HOME,clock,CKON,postMat:()=>postMat,smoke:()=>smoke,li:()=>window.__li});if(window.LI_GFXMENU)LI_GFXMENU.attach({setQuality,tierName,ultraOk});   /* &polish=1 / &gfx=1 only: the look polish and the player's Graphics setting; absent = nothing runs */
+  if(window.LI_POLISH)LI_POLISH.attach({THREE,scene,camera,cam,cur,HOME,clock,CKON,W,postMat:()=>postMat,smoke:()=>smoke,li:()=>window.__li});if(window.LI_GFXMENU)LI_GFXMENU.attach({setQuality,tierName,ultraOk});   /* &polish=1 / &gfx=1 only: the look polish and the player's Graphics setting; absent = nothing runs */
 }
 setTimeout(init,40);
 })();
