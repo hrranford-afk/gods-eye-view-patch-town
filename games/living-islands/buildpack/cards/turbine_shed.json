@@ -2,7 +2,8 @@
  "id": "turbine_shed",
  "name": "Turbine shed",
  "outcome": "power",
- "level": 2,
+ "level": 3,
+ "level_reason": "Needs an ordered turbine wheel and pipe, a workshop rack and a heavy fork, so not before level 3.",
  "parts": [
   {
    "part": "tin_sheet",
@@ -17,19 +18,32 @@
    "count": 1
   }
  ],
- "refine": [
+ "recipes": [
   {
-   "from": "tin_lid",
-   "to": "tin_sheet",
-   "count": 3,
-   "needs": "tow_skid"
+   "id": "flatten_tin",
+   "inputs": [
+    {
+     "part": "metal",
+     "count": 2
+    }
+   ],
+   "output": {
+    "part": "tin_sheet",
+    "count": 1
+   },
+   "time": 20,
+   "energy": 2,
+   "waste": 1,
+   "by": "workshop_rack"
   }
  ],
- "ship_order": [
-  "metal_pipe"
- ],
- "lucky_find": [
+ "tender_order": [
+  "metal_pipe",
   "turbine_wheel"
+ ],
+ "tools": [
+  "jaw",
+  "fork"
  ],
  "stages": [
   {
@@ -68,9 +82,6 @@
     }
    ]
   }
- ],
- "fittings": [
-  "tow_skid"
  ],
  "size": {
   "footprint_m": [

@@ -16,6 +16,10 @@ function ok(c, why) { n++; if (!c) { console.error('FAIL: ' + why); process.exit
     await p.goto('http://localhost:' + port + '/board.html'); await p.waitForSelector('.card');
     ok((await p.$$('.card')).length === 4, vp.name + ': four cards must show');
     ok((await p.$$eval('.badge', (a) => a.map((x) => x.textContent))).every((t) => t === 'Waiting for picture'), vp.name + ': all cards start as Waiting for picture');
+    const t0 = await p.locator('.card').first().innerText(), t1 = await p.locator('.card').nth(1).innerText(), t2 = await p.locator('.card').nth(2).innerText();
+    ok(/Timber grapple \(W1\)/.test(t0) && /Padded fingers \(W1\)/.test(t0), vp.name + ': the viewing platform card must show its tools with their mounts');
+    ok(/Fork saddle \(D2\)/.test(t1) && /tender order: turbine wheel/.test(t1) && /2 metal makes 1 tin sheet \(workshop rack, 20 min, energy 2, waste 1\)/.test(t1), vp.name + ': the turbine shed card must show tools, tender orders and its recipe');
+    ok(/Level 3 or later/.test(t1) && /2 plank makes 1 sawn timber/.test(t2) && /2 tin makes 1 tin sheet/.test(t2), vp.name + ': level note and crane recipes must show');
     ok(await p.$$eval('.act button', (a) => a.every((x) => x.disabled)), vp.name + ': Yes, Redo and No are off until a picture is added');
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), vp.name + ': no sideways scroll');
     const first = p.locator('.card').first();

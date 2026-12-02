@@ -5,7 +5,7 @@
  "level": 1,
  "parts": [
   {
-   "part": "plank",
+   "part": "planks",
    "count": 3
   },
   {
@@ -21,18 +21,23 @@
    "count": 1
   }
  ],
- "ship_order": [
-  "glass_pane"
- ],
- "lucky_find": [
+ "recipes": [],
+ "tender_order": [
+  "glass_pane",
   "binoculars"
+ ],
+ "tools": [
+  "grapple",
+  "hook",
+  "cradle",
+  "basket"
  ],
  "stages": [
   {
    "name": "frame",
    "parts": [
     {
-     "part": "plank",
+     "part": "planks",
      "count": 3
     }
    ]
@@ -64,11 +69,6 @@
     }
    ]
   }
- ],
- "fittings": [
-  "timber_sling",
-  "glass_cradle",
-  "winding_drum"
  ],
  "size": {
   "footprint_m": [

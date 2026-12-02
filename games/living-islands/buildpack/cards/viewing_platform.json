@@ -5,7 +5,7 @@
  "level": 1,
  "parts": [
   {
-   "part": "plank",
+   "part": "planks",
    "count": 6
   },
   {
@@ -17,12 +17,17 @@
    "count": 1
   }
  ],
+ "recipes": [],
+ "tools": [
+  "grapple",
+  "jaw"
+ ],
  "stages": [
   {
    "name": "stakes",
    "parts": [
     {
-     "part": "plank",
+     "part": "planks",
      "count": 2
     }
    ]
@@ -31,7 +36,7 @@
    "name": "deck",
    "parts": [
     {
-     "part": "plank",
+     "part": "planks",
      "count": 4
     }
    ]
@@ -54,11 +59,6 @@
     }
    ]
   }
- ],
- "fittings": [
-  "timber_sling",
-  "winding_drum",
-  "glass_cradle"
  ],
  "size": {
   "footprint_m": [
