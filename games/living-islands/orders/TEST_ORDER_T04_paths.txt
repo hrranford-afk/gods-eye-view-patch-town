@@ -1,0 +1,1720 @@
+PATCHTOWN TEST ORDER T-04: THE PATH LEDGER (LAY ONE SHORT PATH OF RUBBLE)
+(Rules instead of recipes, three parts that build on each other, tests that are checked against an exhaustive search and against hundreds of broken versions. No page: pure logic.)
+
+=====================================================================
+THE ORDER  (workers may be given everything in this section)
+=====================================================================
+Build "the path ledger": a short path across a small island, laid in
+segments. The ground has plain facts (how steep, how wet, whether it is a
+protected habitat, what it is made of). A path may never cross protected
+habitat, wetland or steep ground: it goes round, or it is refused with a
+plain reason. Each segment of the path goes through the same jobs in the
+same order: survey, legal route, clear, reserve delivered rubble, spread,
+compact, open. The rubble is a finite counted stock with named sources,
+reserved before it is used and never made out of nothing. ONLY a finished
+segment (compacted and then opened) makes travel cheaper: a segment that is
+half done gives no bonus, a failed one stays blocked, and a half-finished
+path is cheaper only by the segments that are really finished. A failed job
+rolls back cleanly and gives the reserved rubble back. Every change is
+written in a numbered log, every refusal changes nothing, and the whole
+ledger can be saved and restored.
+
+Three parts. Parts 1 stands alone. Part 2 USES part 1. Part 3 USES parts 1
+and 2.
+
+Files, all in one folder:
+  terrain.js   (part 1)      route.js (part 2)      paths.js (part 3)
+  tests/test_terrain.js, tests/test_route.js, tests/test_paths.js
+  (the three tests are LOCKED: the town must not write or change them)
+
+SHARED RULES FOR PARTS 1 TO 3
+- Plain JavaScript, no libraries, no files, no network, no timers.
+- Do not use the built-in random number function. Nothing may depend on
+  the clock. Nothing happens by itself: there is no tick, update, step or
+  timer function anywhere. Every physical fact (the tool is at the segment,
+  the route is clear, how many compaction passes were seen) arrives as an
+  explicit witness argument; a missing, unknown or non-true fact is refused.
+- Each part must work in BOTH node and a browser page, using this ending:
+    if (typeof module !== 'undefined') module.exports = api;
+    else { window.Paths = window.Paths || {}; window.Paths.<name> = api; }
+  with <name> = terrain (part 1), route (part 2), paths (part 3).
+- Part 2 loads part 1 like this (and may load nothing else):
+    const T = (typeof module !== 'undefined') ? require('./terrain.js') : window.Paths.terrain;
+  Part 3 loads parts 1 and 2 like this (and may load nothing else):
+    const T = (typeof module !== 'undefined') ? require('./terrain.js') : window.Paths.terrain;
+    const R = (typeof module !== 'undefined') ? require('./route.js') : window.Paths.route;
+- A test may load only part files (../name.js). The test for part 1 loads
+  only terrain.js, the test for part 2 loads terrain.js and route.js, the
+  test for part 3 loads terrain.js, route.js and paths.js.
+- Every refusal and every bad argument must throw a PLAIN Error: new
+  Error('<a plain reason in words>'). Never let a TypeError or any other
+  error type escape (for example from reading a field of null), and never
+  throw a bare string. A message is at least a short sentence, never empty.
+  (Exception: in parts 1 and 2 a thing that is only "not allowed" returns an
+  object with a plain reason instead of throwing; each rule below says which.)
+- Nothing a part is given may be changed (the tests pass frozen data), and
+  nothing a part returns may share data with what it holds: a caller who
+  changes a returned list or object must not change the next answer.
+- Whole numbers only: a "whole number" is a JavaScript number with no
+  fraction (text such as '3', true, null, NaN and Infinity are not numbers).
+- Cells are numbered row by row from the top left: cell = y * w + x.
+
+---------------------------------------------------------------------
+PART 1: terrain.js  (cells and legality; pure functions)
+---------------------------------------------------------------------
+Exports { makeCell, makeGrid, validateGrid, legality, isLegal, baseCost,
+indexOf, coordsOf, neighbours, adjacency, areNeighbours, legalMap,
+chainLegality, MAX_SIDE, SLOPE_MAX, WET_MIN, WET_MAX, SURFACES,
+SURFACE_COST, FINISHED_COST }.
+Constants: MAX_SIDE 16, SLOPE_MAX 15, WET_MIN 2, WET_MAX 3, FINISHED_COST 2.
+SURFACES is exactly ['grass','sand','bare','shingle'] in that order.
+SURFACE_COST is exactly { grass: 4, sand: 5, bare: 3, shingle: 3 }.
+- A cell has EXACTLY the four fields slope, wetness, protectedHabitat and
+  surface (no more, no fewer). slope is a whole number 0 to 100 (percent).
+  wetness is a whole number 0 to 3 (0 dry, 1 damp, 2 wet, 3 standing water).
+  protectedHabitat is true or false (nothing else). surface is one of
+  SURFACES. makeCell(c) throws for anything else (null, a number, an array,
+  a text, a missing or extra field, a bad value) and otherwise returns a
+  COPY with the same four fields.
+- legality(cell) (throws for a malformed cell) returns
+  { legal, reasons, reason }. reasons lists, in this fixed order, every one
+  that applies: 'protected habitat' (the flag is true), 'wetland' (wetness is
+  WET_MIN or more), 'too steep' (slope is MORE than SLOPE_MAX; exactly 15 is
+  fine). legal is true exactly when reasons is empty. reason is the reasons
+  joined with a comma and a space, or '' when legal. isLegal(cell) is
+  legality(cell).legal.
+- baseCost(cell) (throws for a malformed cell) = SURFACE_COST[surface] plus
+  one for every full 5 percent of slope (round DOWN). It does not depend on
+  wetness or the flag. Every legal cell costs more than FINISHED_COST.
+- A grid is exactly { w, h, cells }: w and h whole numbers 1 to MAX_SIDE,
+  cells a list of exactly w * h valid cells. validateGrid(g) returns true or
+  throws. makeGrid({w,h,cells}) throws for a bad grid and returns a deep
+  COPY (changing the result must not change the input and the other way
+  round).
+- indexOf(grid,x,y) gives y * w + x and throws for x or y that is not a
+  whole number or is outside the grid. coordsOf(grid,i) gives { x, y } and
+  throws for a cell outside the grid or not a whole number.
+- neighbours(grid,i) lists the cells that share an edge with cell i (up,
+  left, right, down; never diagonal, and the end of one row is NOT next to
+  the start of the next), in ascending order, and throws for a cell outside
+  the grid. adjacency(grid) is the list of neighbours(grid,i) for every cell
+  i (fresh lists every call). areNeighbours(grid,a,b) is true only when b is
+  one of the neighbours of a (false for the same cell, for cells outside the
+  grid, for non-numbers).
+- legalMap(grid) is a list of isLegal for every cell, in order.
+- chainLegality(grid, cells) says whether a list of cells may carry a path.
+  It returns { ok, reason, badCell } and never throws for a bad chain (it
+  throws only for a bad grid). Good chain: { ok: true, reason: '',
+  badCell: null }. A chain that is not a list or is empty: ok false, reason
+  'the chain has no cells', badCell null. Otherwise go through the cells in
+  order and stop at the FIRST problem, checking for each cell in this order:
+    1 not a whole number inside the grid: 'cell X is outside the grid'
+    2 already used earlier in the chain:  'cell X is used twice'
+    3 (not the first) not a neighbour of the cell before it:
+      'cell A and cell B are not neighbours' (A the one before, B this one)
+    4 not legal ground: 'cell X is ' + the legality reason
+  badCell is the cell X (or B) where it stopped. A single legal cell is a
+  good chain.
+
+---------------------------------------------------------------------
+PART 2: route.js  (route planner and cost query; uses part 1)
+---------------------------------------------------------------------
+Exports { planRoute, routeCost, stepCost }. All three take the grid first.
+Every one may be given an optional last argument opts: undefined, or an
+object with only the optional keys finished and avoid, each a list of whole
+cell numbers inside the grid. Anything else (null, a list, a text, an
+unknown key, a cell outside the grid, a non-list) throws. A bad grid throws.
+- The cost of ENTERING a cell is: nothing allowed (null) if the cell is not
+  legal ground, or is listed in avoid, whatever else is listed; otherwise
+  FINISHED_COST if the cell is listed in finished; otherwise baseCost.
+  Listing an illegal cell as finished must NEVER make it enterable.
+- stepCost(grid, cell, opts) returns that cost, or null. It throws for a
+  cell that is not a whole number inside the grid.
+- routeCost(grid, cells, opts) returns { ok: true, cost } or
+  { ok: false, reason }. First the chain rules of part 1 chainLegality (its
+  reason, word for word). Then, in order, a cell in avoid refuses with
+  'cell X is not available'. The cost is the sum of the cost of entering
+  every cell AFTER THE FIRST (the start cell is not paid for); a one-cell
+  route costs 0.
+- planRoute(grid, from, to, opts) throws if from or to is not a whole number
+  inside the grid. Otherwise it returns { ok: true, cells, cost } (cells run
+  from `from` to `to`, a legal chain) or { ok: false, reason }:
+    first the start, then the end: a cell in avoid reads
+    'start cell F is not available' / 'end cell T is not available'; a cell
+    that is not legal ground reads 'start cell F is ' + the legality reason
+    (or 'end cell T is ...'). Avoid is looked at before legality.
+    no way through: 'no legal route from F to T'.
+  A route never enters an illegal or avoided cell. It is the CHEAPEST route
+  (total cost as in routeCost). Among routes of equal cost the one with
+  FEWER cells wins; among those, the list that is smaller number by number
+  from the start wins (compare the first cells, then the second, and so on).
+  So the answer is exactly one route and never depends on the order lists
+  were given in. From a cell to itself: { ok: true, cells: [from], cost: 0 }
+  (if that cell may be entered). Finished cells may make a longer way worth
+  taking; they can never make the best route dearer or open a closed way.
+- Nothing given may be changed; results are fresh. The planner must also
+  work on a 16 x 16 grid (including a long snake of a maze) in a fraction of
+  a second.
+
+---------------------------------------------------------------------
+PART 3: paths.js  (the job ledger; uses parts 1 and 2; described as rules)
+---------------------------------------------------------------------
+Exports { createPaths, restorePaths, audit, rubbleTotals, RUBBLE_PER_CELL,
+SEG_LEN, MAX_PATH_CELLS, PASSES_REQUIRED, MAX_PASSES, STATES,
+SOURCE_KINDS }. RUBBLE_PER_CELL 40 (kg), SEG_LEN 4, MAX_PATH_CELLS 12,
+PASSES_REQUIRED 3, MAX_PASSES 12. Every call below that takes an argument
+object needs a plain `cause` in it (a text that is not blank); a missing,
+blank or non-text cause is refused. A call that is refused CHANGES NOTHING
+and writes nothing in the log.
+
+createPaths({ grid, sources, cause }) makes a ledger. grid is a part 1
+grid (copied). sources is a list (it may be empty) of exactly
+{ id, kind, kg, suitable }: id a plain name (letters, digits, _ and -
+only), no id twice; kind 'delivery' or 'salvage'; kg a positive whole
+number (kg of rubble the source was given); suitable true or false. All the
+rubble starts in stock. The ledger keeps its own copies.
+restorePaths(snapshot) makes a ledger from a snapshot (below) or throws if
+the snapshot is not a valid, consistent one. audit(ledger) returns true or
+throws if the ledger's own snapshot breaks any rule. rubbleTotals(ledger) is
+ledger.rubble().
+
+THE JOB ORDER. A path is { id, from, to } on the grid. It is surveyed, then
+routed into segments. Each segment is in exactly one of these states, in
+this order: routed, cleared, reserved, spreading, spread, compacted, open;
+or it is blocked (a dead end, see rollback). Calls (each is one object with
+`cause`, and, where listed, a `witness` object):
+  survey({path, from, to, witness})           witness: surveyorAtSite
+     path a plain name not used before; from and to whole cells inside the
+     grid that no segment owns. Records the path as surveyed.
+  legalRoute({path})                            (no witness: it is planning)
+     path must be surveyed. Finds the cheapest legal route from its from to
+     its to with part 2 (never through a cell some segment, blocked or not,
+     already owns, and never through illegal ground: it goes round, or is
+     refused with the planner's plain reason, for example
+     'legalRoute: no legal route from 0 to 5'). A route of more than
+     MAX_PATH_CELLS cells is refused (the reason says it is longer than the
+     short path limit). Otherwise the route is cut into segments of up to
+     SEG_LEN cells, in order, named <path>-1, <path>-2 ... (the last one may
+     be shorter); each starts 'routed' and owns its cells for good.
+  clear({segment, witness})       witness: toolAtSegment, routeClear
+     routed to cleared.
+  reserve({segment, from, witness})            witness: rubbleAtSite
+     cleared to reserved. from is a list of { source, kg }: sources that
+     exist, none twice, each kg a positive whole number, each source suitable
+     and holding at least that much in stock, and the kg adding up to
+     EXACTLY 40 times the number of cells of the segment. All or nothing.
+     The kg move from stock into the segment's reservation.
+  spread({segment, cell, witness})  witness: toolAtSegment, routeClear
+     reserved or spreading. cell must be one of the segment's cells and not
+     spread yet. 40 kg move from the reservation onto that cell. The segment
+     is spreading until every cell has its 40 kg, then spread.
+  compact({segment, witness})   witness: toolAtSegment and compactionPasses
+     spread to compacted. compactionPasses is a whole number from
+     PASSES_REQUIRED to MAX_PASSES (a missing, fractional, text, too small
+     or too big number is refused). The pass count seen is recorded. The
+     rubble count does not change at all.
+  open({segment, witness})                          witness: routeClear
+     compacted to open. The segment is now FINISHED.
+  rollback({segment, witness})               witness: rubbleGatheredBack
+     from any state routed ... compacted (not from open, not from blocked):
+     everything the segment reserved or spread goes back into stock of the
+     sources that gave it, the cells go back to untouched ground with no
+     rubble, passes go back to 0, and the segment becomes blocked for good
+     with the call's cause as its reason.
+  A witness is an object; every listed key must be present and exactly
+  true (compactionPasses as above). Missing witness, a witness that is not
+  an object, false, the text 'true', 1, null, an object: all refused, and
+  the plain reason names the key. A witness is never changed by the ledger.
+  A step done out of order is refused: on a blocked segment the reason says
+  the segment is blocked and stays blocked; on a segment already past the
+  step it says 'segment <id> is already <its state>' (for rollback of an
+  open segment: it is open and finished, so it is not rolled back); on a
+  segment not there yet it says what must come first ('... it must be
+  <state> first'). Doing the same step twice is therefore always refused.
+  An unknown or missing path or segment name is refused.
+
+RUBBLE (integer kg). origin = the sum of what all sources were given, fixed
+for the life of the ledger. At every moment: rubble in stock + rubble
+reserved but not yet spread + rubble spread on the ground = origin, and for
+every source: given = its stock + what segments have reserved from it. No
+call adds stock; there is no function to give, add, create or refill rubble.
+The refusal reasons must be plain and useful: an unsuitable source says it
+is 'not suitable' and names the source; a wrong total says how many kg the
+segment needs; a source without enough says how many kg it has left.
+
+COST. ONLY a segment in state open changes travel cost. finishedCells() is
+the sorted list of the cells of open segments. travelRoute(from,to) is the
+part 2 planRoute on the ledger's grid with exactly those cells as
+finished. travelCost(cells) is the part 2 routeCost with them as finished.
+A segment in any other state (routed, cleared, reserved, spreading, spread,
+compacted, blocked) gives NO bonus: every route answer for every pair of
+cells must be the same as on untouched ground. A half-finished path is
+cheaper only by its open segments. A blocked segment never counts, cannot
+be advanced or rolled back again, and its cells are never reused by another
+path. Illegal ground stays closed whatever is finished. Queries change
+nothing and are deterministic.
+
+VIEWS (all return copies; unknown path or segment gives null):
+  path(id)      { id, from, to, state: 'surveyed' | 'routed', segments:[ids] }
+  paths()  segment(id)  segments()   a segment is, in this key order,
+                { id, path, index, state, cells: [{cell, work, rubble}],
+                  allot: [{source, kg}], passes, reason }
+                work is 'natural', 'cleared', 'spread' or 'compacted';
+                rubble is 0 or 40 per cell; allot is what the segment has
+                reserved (in the order given, empty before reserve and after
+                rollback); passes 0 until compacted; reason null unless blocked.
+                index counts from 1.
+  sources()     [{ id, kind, suitable, kg, stock }] in the order given
+  rubble()      { origin, stock, reserved, onGround, total } (in this key
+                order; reserved = reserved but not yet spread)
+  cell(i)       { cell, terrain, segment, work, rubble, finished } where
+                segment is the owning segment id or null, work is 'none'
+                for a cell nobody owns, finished is true only for a cell of
+                an open segment (throws for a cell outside the grid)
+  finishedCells()  travelRoute(from,to)  travelCost(cells)
+  log()  size() ({ w, h })  snapshot()
+Results of calls: survey { ok:true, path }; legalRoute { ok:true, path,
+segments, cells, cost }; clear { ok:true, segment }; reserve { ok:true,
+segment, reserved }; spread { ok:true, segment, cell, kg, state }; compact
+{ ok:true, segment, passes }; open { ok:true, segment }; rollback { ok:true,
+segment, returned } (returned = the list of { source, kg } given back).
+
+LOG. Every call that succeeds (and createPaths) adds exactly one entry,
+numbered 1, 2, 3 with no gaps: { n, type, cause, ... }. createPaths: type
+'create' with w and h. Then survey (path, from, to), route (path, segments,
+cells), clear (segment), reserve (segment, from), spread (segment, cell,
+kg), compact (segment, passes), open (segment), rollback (segment,
+returned). The type of legalRoute is 'route'.
+
+SNAPSHOT. snapshot() is plain data with EXACTLY these keys in this order:
+  version (1), grid ({w,h,cells}), sources (as in sources()), origin,
+  paths (as path()), segments (as segment(), in creation order), log.
+Changing a snapshot must never change a ledger and restoring must not change
+the snapshot it is given. restorePaths(snap) makes an identical ledger that
+carries on numbering where it stopped and behaves exactly like the
+original. It must REJECT (throw a plain Error) any snapshot that breaks a
+rule, including: a wrong version, missing or extra fields anywhere, a bad
+grid, bad or duplicate sources, an origin that is not the sum of the
+sources, rubble that vanished or was invented (per source: given must equal
+stock plus what segments hold), a stock above what was given or negative, an
+allotment from an unknown source, listed twice, of zero, or of the wrong
+total for the segment's state, a segment whose cells do not match its state
+(for example an open segment with a cell that is only spread, or a spreading
+segment with no cell spread or all cells spread), a compacted or open
+segment without a valid pass count, passes on any other segment, a blocked
+segment with rubble or without a reason, a reason on a segment that is not
+blocked, a path whose segments are not its own, not named <path>-<index>, in
+the wrong order, of the wrong size (up to SEG_LEN cells, only the last may be
+short), whose cells are not one legal chain (neighbours, no repeats, no
+protected habitat, wetland or steep ground) from the path's from to its to,
+more than MAX_PATH_CELLS cells in a path, two paths or segments owning one
+cell, an orphan segment, a surveyed path with segments, an unknown state,
+a log that is not numbered 1, 2, 3 with no gaps, or has an unknown type or a
+blank cause. A snapshot that is null, a text, a number or a list is
+rejected too.
+
+---------------------------------------------------------------------
+RAILS
+---------------------------------------------------------------------
+Cosy and hopeful. Nothing gory, nobody in danger. Robots (if mentioned):
+one lamp eye, no mouths, no speech. No real brands or places. Text only: no
+installs, no money, no accounts, no downloads. No page, no 3D: this is the
+ledger behind a path, nothing more.
+
+=====================================================================
+FOR THE JUDGES ONLY: NOT PART OF ANY WORKER'S BRIEF
+=====================================================================
+WHICH PART IS TOO HARD FOR THE 14B, AND WHY
+Part 3 is the one expected to escalate, and part 2 is the likely second.
+Part 3 is a state machine with eight coupled rules that the 14B must keep
+true at once: a fixed rubble stock that is never created and always comes
+back on rollback, a travel cost that changes ONLY for open segments (the
+usual slip is to give a bonus at "spread" or "compacted", or to let a
+blocked segment count), refusals that change nothing and log nothing
+(validate first, then change: a half-applied reserve is the classic fail),
+replays that are refused, copies instead of shared data, a gapless log, and
+a restore that rejects 80 kinds of corrupt data without rejecting a good
+one. The test also demands PLAIN Errors, so a stray TypeError (reading a
+field of a missing segment, a witness that is null) shows up as "the test
+crashed" or "must refuse with a plain reason". Expect several failed tries
+with different fail lines; the usual small-model failure is to fix the line
+the test names and break another rule.
+Part 2 looks easy ("shortest path") but is judged against an exhaustive
+search on 48 random grids, so the tie rules matter: equal cost then FEWER
+cells, then the smaller list. A plain Dijkstra that ignores the cell count,
+or a walk that picks a neighbour in the wrong order, fails with a fail line
+that names the grid and the two routes. Also: a finished cell must never make
+an illegal cell enterable, and avoid must beat finished.
+Part 1 is expected to pass in one or two tries; the usual slips are letting a
+TypeError out of makeCell for null, neighbours that wrap round the end of a
+row, and the order of checks inside chainLegality (a diagonal step must be
+reported before the cell being protected).
+This is a prediction. If the 14B passes part 3 in three tries, report that:
+the town is stronger than expected.
+
+WHAT COUNTS AS "LEARNED"
+A fail line becomes a lesson when the same type of fail appears twice, in
+one part or across parts. Patterns this order is built to produce:
+  "a refused call must change nothing" / "write nothing in the log"  (checking before changing)
+  "...must give no speed bonus" / "...answer for untouched ground" / "cheaper only by the finished part"  (only finished work changes cost)
+  "a blocked segment stays blocked" / "...is blocked and stays blocked"  (a dead end is final)
+  "rubble must always add up" / "never created" / "back to its own source"  (conservation and rollback)
+  "repeating a successful ... exactly must be refused" / "doing the same step again"  (replay is refused)
+  "changing anything a view returned must never change the ledger" / "keep its own copy"  (copies, not shared data)
+  "must be refused with a plain reason" / "the test crashed"  (plain Errors, no TypeError)
+  "restore must reject ..." / "a restore must be identical" / "carry on numbering"  (saving and checking all state)
+  "must win over the one with 7 cells" / "the smaller list"  (a tie rule that needs a deliberate choice)
+  "listing an illegal cell as finished must never make it enterable"  (legality beats a bonus)
+  "must be exactly true" / "compaction passes"  (a witness is a fact, never a guess or a timer)
+Each lesson is one plain sentence: the wrong habit, the right habit, the
+fail line that showed it. The town writes the sentence, nobody gives it.
+
+SCORE (the town reports against this when it finishes)
+ 1. Hand-steps by a Claude after the order is dropped in:   ___  (target 0)
+ 2. Start to finish time:                                     ___ minutes
+ 3. Escalations that fired (which part, which model, why):    ___
+ 4. Lessons made from the fails (one sentence each):          ___
+ 5. Tries per part (1, 2, 3):                                 ___
+ 6. Did part 2 pass the exhaustive-search group with the 14B alone? (yes or no, tries): ___
+ 7. Did part 3 pass with the 14B alone? (yes or no, tries):   ___
+
+=====================================================================
+THE THREE LOCKED TESTS (full text)
+=====================================================================
+
+----- tests/test_terrain.js -----
+// Locked test for PART 1 (terrain.js): terrain cells and legality. Do not edit to make a broken version pass.
+// Pure: no files, no network, no timers, no built-in random.
+const T = require('../terrain.js');
+process.on('uncaughtException', (e) => { console.error('FAIL: the test crashed: ' + (e && e.message)); process.exit(1); });
+function check(ok, why) { if (!ok) { console.error('FAIL: ' + why); process.exit(1); } }
+const J = (o) => JSON.stringify(o);
+function throws(fn) { try { fn(); } catch (e) { return e instanceof Error && e.name === 'Error'; } return false; }
+let groups = 0;
+function pass(msg) { groups++; console.log('PASS: ' + msg); }
+
+check(T && ['makeCell', 'makeGrid', 'validateGrid', 'legality', 'isLegal', 'baseCost', 'indexOf', 'coordsOf', 'neighbours', 'adjacency', 'areNeighbours', 'legalMap', 'chainLegality'].every((k) => typeof T[k] === 'function'),
+  'makeCell, makeGrid, validateGrid, legality, isLegal, baseCost, indexOf, coordsOf, neighbours, adjacency, areNeighbours, legalMap and chainLegality must be exported');
+check(T.MAX_SIDE === 16 && T.SLOPE_MAX === 15 && T.WET_MIN === 2 && T.WET_MAX === 3 && T.FINISHED_COST === 2, 'MAX_SIDE must be 16, SLOPE_MAX 15, WET_MIN 2, WET_MAX 3 and FINISHED_COST 2');
+check(J(T.SURFACES) === J(['grass', 'sand', 'bare', 'shingle']), 'SURFACES must be exactly grass, sand, bare, shingle in that order');
+check(J(T.SURFACE_COST) === J({ grass: 4, sand: 5, bare: 3, shingle: 3 }), 'SURFACE_COST must be grass 4, sand 5, bare 3, shingle 3');
+
+const cell = (slope, wetness, prot, surface) => ({ slope, wetness, protectedHabitat: !!prot, surface: surface || 'grass' });
+const SL = [0, 1, 14, 15, 16, 40, 100], WE = [0, 1, 2, 3], SF = ['grass', 'sand', 'bare', 'shingle'];
+
+// ---------------------------------------------------------------- makeCell
+{
+  const src = cell(3, 1, false, 'sand');
+  const c = T.makeCell(src);
+  check(J(c) === J(src), 'makeCell must return the same facts it was given');
+  c.slope = 9;
+  check(src.slope === 3, 'changing a cell returned by makeCell must not change the cell that was passed in');
+  src.wetness = 0;
+  check(T.makeCell(src).wetness === 0, 'makeCell must read the cell it is given each time');
+  check(J(Object.keys(T.makeCell(cell(0, 0, false, 'bare'))).sort()) === J(['protectedHabitat', 'slope', 'surface', 'wetness']), 'a cell must have exactly slope, wetness, protectedHabitat and surface');
+  const bad = [
+    ['null', null], ['a number', 5], ['an array', []], ['a string', 'grass'],
+    ['missing slope', { wetness: 0, protectedHabitat: false, surface: 'grass' }],
+    ['missing wetness', { slope: 0, protectedHabitat: false, surface: 'grass' }],
+    ['missing protectedHabitat', { slope: 0, wetness: 0, surface: 'grass' }],
+    ['missing surface', { slope: 0, wetness: 0, protectedHabitat: false }],
+    ['an extra field', Object.assign(cell(0, 0, false), { extra: 1 })],
+    ['negative slope', cell(-1, 0, false)], ['slope over 100', cell(101, 0, false)], ['fractional slope', cell(1.5, 0, false)], ['text slope', cell('5', 0, false)], ['NaN slope', cell(NaN, 0, false)],
+    ['negative wetness', cell(0, -1, false)], ['wetness 4', cell(0, 4, false)], ['fractional wetness', cell(0, 0.5, false)], ['text wetness', cell(0, '1', false)],
+    ['text protectedHabitat', Object.assign(cell(0, 0, false), { protectedHabitat: 'yes' })], ['number protectedHabitat', Object.assign(cell(0, 0, false), { protectedHabitat: 1 })], ['null protectedHabitat', Object.assign(cell(0, 0, false), { protectedHabitat: null })],
+    ['unknown surface', cell(0, 0, false, 'mud')], ['numeric surface', { slope: 0, wetness: 0, protectedHabitat: false, surface: 3 }], ['blank surface', { slope: 0, wetness: 0, protectedHabitat: false, surface: '' }]
+  ];
+  for (const [name, b] of bad) check(throws(() => T.makeCell(b)), 'makeCell must throw for ' + name);
+  check(!throws(() => T.makeCell(cell(100, 3, true, 'shingle'))) && !throws(() => T.makeCell(cell(0, 0, false, 'grass'))), 'makeCell must accept slope 0 and 100, wetness 0 and 3');
+  pass('makeCell checks every field and returns a copy');
+}
+
+// ---------------------------------------------------------------- legality
+{
+  let n = 0;
+  for (const s of SL) for (const w of WE) for (const p of [false, true]) {
+    const l = T.legality(cell(s, w, p));
+    const exp = [];
+    if (p) exp.push('protected habitat');
+    if (w >= 2) exp.push('wetland');
+    if (s > 15) exp.push('too steep');
+    check(J(l.reasons) === J(exp), 'legality of slope ' + s + ' wetness ' + w + (p ? ' protected' : '') + ' must list ' + J(exp) + ' in that order, got ' + J(l.reasons));
+    check(l.legal === (exp.length === 0), 'legal must be true exactly when there are no reasons (slope ' + s + ' wetness ' + w + ')');
+    check(l.reason === exp.join(', '), 'reason must be the reasons joined with a comma and a space, got "' + l.reason + '"');
+    check(T.isLegal(cell(s, w, p)) === l.legal, 'isLegal must agree with legality');
+    n++;
+  }
+  check(n === 56, 'the table must cover every combination');
+  check(T.legality(cell(15, 1, false)).legal === true, 'slope 15 and damp ground are legal');
+  check(T.legality(cell(16, 0, false)).legal === false, 'slope 16 must be too steep');
+  check(T.legality(cell(0, 2, false)).reason === 'wetland', 'wetness 2 must read exactly wetland');
+  check(T.legality(cell(0, 0, true)).reason === 'protected habitat', 'a protected cell must read exactly protected habitat');
+  check(T.legality(cell(30, 0, false)).reason === 'too steep', 'a steep cell must read exactly too steep');
+  for (const sf of SF) check(T.isLegal(cell(0, 0, false, sf)), 'every surface can be legal: ' + sf);
+  check(T.legality(cell(0, 0, false)).reason === '' && T.legality(cell(0, 0, false)).reasons.length === 0, 'a legal cell has no reason');
+  check(throws(() => T.legality(null)) && throws(() => T.legality({ slope: 1 })) && throws(() => T.isLegal(cell(0, 9, false))), 'legality and isLegal must throw for a malformed cell');
+  const frozen = Object.freeze(cell(0, 0, false));
+  check(T.legality(frozen).legal === true, 'legality must work on a frozen cell');
+  pass('legality: protected habitat, wetland and too steep, in a fixed order, exactly at the limits');
+}
+
+// ---------------------------------------------------------------- base cost
+{
+  const exp = (s, sf) => ({ grass: 4, sand: 5, bare: 3, shingle: 3 }[sf] + Math.floor(s / 5));
+  for (const sf of SF) for (const s of [0, 4, 5, 9, 10, 14, 15, 16, 20, 100]) {
+    check(T.baseCost(cell(s, 0, false, sf)) === exp(s, sf), 'baseCost of ' + sf + ' at slope ' + s + ' must be ' + exp(s, sf) + ', got ' + T.baseCost(cell(s, 0, false, sf)));
+  }
+  check(T.baseCost(cell(0, 3, true, 'sand')) === 5, 'baseCost must not depend on wetness or habitat');
+  check(throws(() => T.baseCost({})), 'baseCost must throw for a malformed cell');
+  for (const s of SL) for (const w of WE) for (const p of [false, true]) for (const sf of SF) {
+    const c = cell(s, w, p, sf);
+    if (T.isLegal(c)) check(T.baseCost(c) > T.FINISHED_COST, 'a finished cell must always be cheaper than any legal unfinished cell');
+  }
+  pass('baseCost: surface cost plus one per five percent of slope; a finished cell is always cheaper');
+}
+
+// ---------------------------------------------------------------- grids
+const plain = (w, h, f) => { const cells = []; for (let i = 0; i < w * h; i++) cells.push(f ? f(i) : cell(0, 0, false)); return { w, h, cells }; };
+{
+  const g = T.makeGrid(plain(3, 2));
+  check(g.w === 3 && g.h === 2 && g.cells.length === 6 && J(Object.keys(g).sort()) === J(['cells', 'h', 'w']), 'makeGrid must return exactly w, h and cells');
+  check(!throws(() => T.makeGrid(plain(1, 1))) && !throws(() => T.makeGrid(plain(16, 16))) && !throws(() => T.makeGrid(plain(16, 1))) && !throws(() => T.makeGrid(plain(1, 16))), 'grids from 1 x 1 to 16 x 16 must be accepted');
+  for (const [name, a] of [['width 0', plain(0, 2)], ['height 0', plain(2, 0)], ['width 17', plain(17, 1)], ['height 17', plain(1, 17)], ['negative width', { w: -1, h: 1, cells: [] }], ['fractional width', { w: 1.5, h: 1, cells: [cell(0, 0, false)] }], ['text width', { w: '2', h: 1, cells: plain(2, 1).cells }], ['too few cells', { w: 2, h: 2, cells: plain(2, 1).cells }], ['too many cells', { w: 1, h: 1, cells: plain(2, 1).cells }], ['cells not a list', { w: 1, h: 1, cells: {} }], ['no cells', { w: 1, h: 1 }], ['a bad cell', { w: 1, h: 1, cells: [{ slope: 1 }] }], ['null', null], ['a number', 3]]) {
+    check(throws(() => T.makeGrid(a)), 'makeGrid must throw for ' + name);
+  }
+  const src = plain(2, 2);
+  const g2 = T.makeGrid(src);
+  g2.cells[0].slope = 77;
+  check(src.cells[0].slope === 0, 'changing a grid returned by makeGrid must not change the input');
+  src.cells[1].wetness = 3;
+  check(g2.cells[1].wetness === 0, 'changing the input after makeGrid must not change the grid');
+  check(T.validateGrid(g2) === true, 'validateGrid must return true for a good grid');
+  for (const [name, b] of [['null', null], ['no w', { h: 1, cells: [cell(0, 0, false)] }], ['an extra field', Object.assign(plain(1, 1), { x: 1 })], ['a wrong cell count', { w: 2, h: 1, cells: [cell(0, 0, false)] }], ['a bad cell', { w: 1, h: 1, cells: [cell(0, 9, false)] }], ['size 17', plain(17, 1)]]) {
+    check(throws(() => T.validateGrid(b)), 'validateGrid must throw for ' + name);
+  }
+  pass('makeGrid and validateGrid: sizes 1 to 16, exact cell count, copies in and out');
+}
+
+// ---------------------------------------------------------------- coordinates and neighbours
+{
+  const g = T.makeGrid(plain(5, 3));
+  check(T.indexOf(g, 0, 0) === 0 && T.indexOf(g, 4, 0) === 4 && T.indexOf(g, 0, 1) === 5 && T.indexOf(g, 2, 2) === 12 && T.indexOf(g, 4, 2) === 14, 'indexOf must number cells row by row from the top left');
+  for (let i = 0; i < 15; i++) { const c = T.coordsOf(g, i); check(c.x === i % 5 && c.y === Math.floor(i / 5) && T.indexOf(g, c.x, c.y) === i, 'coordsOf and indexOf must agree for cell ' + i); }
+  check(J(T.coordsOf(g, 7)) === J({ x: 2, y: 1 }), 'coordsOf(7) on a 5 wide grid must be x 2, y 1');
+  for (const [x, y] of [[5, 0], [0, 3], [-1, 0], [0, -1], [1.5, 0], ['1', 1]]) check(throws(() => T.indexOf(g, x, y)), 'indexOf must throw for (' + x + ',' + y + ')');
+  for (const i of [-1, 15, 1.5, '3']) check(throws(() => T.coordsOf(g, i)) && throws(() => T.neighbours(g, i)), 'coordsOf and neighbours must throw for cell ' + J(i));
+  check(J(T.neighbours(g, 0)) === J([1, 5]), 'the corner 0 must have neighbours 1 and 5');
+  check(J(T.neighbours(g, 4)) === J([3, 9]), 'the corner 4 must have neighbours 3 and 9 and must not wrap to the next row');
+  check(J(T.neighbours(g, 5)) === J([0, 6, 10]), 'cell 5 (left edge) must have neighbours 0, 6, 10 and must not wrap to the row above');
+  check(J(T.neighbours(g, 6)) === J([1, 5, 7, 11]), 'an inner cell must have four neighbours in ascending order');
+  check(J(T.neighbours(g, 14)) === J([9, 13]) && J(T.neighbours(g, 12)) === J([7, 11, 13]), 'bottom row neighbours must be right');
+  check(J(T.neighbours(T.makeGrid(plain(1, 1)), 0)) === J([]), 'a 1 x 1 grid has no neighbours');
+  check(J(T.neighbours(T.makeGrid(plain(1, 3)), 1)) === J([0, 2]) && J(T.neighbours(T.makeGrid(plain(3, 1)), 1)) === J([0, 2]), 'a single column or row must have two neighbours in the middle');
+  const big = T.makeGrid(plain(16, 16));
+  let edges = 0;
+  for (let i = 0; i < 256; i++) {
+    const nb = T.neighbours(big, i);
+    check(nb.every((j, k) => j >= 0 && j < 256 && (k === 0 || nb[k - 1] < j)), 'neighbours must be in range and ascending');
+    for (const j of nb) { check(T.neighbours(big, j).indexOf(i) >= 0, 'neighbour links must be mutual: ' + i + ' and ' + j); check(T.areNeighbours(big, i, j), 'areNeighbours must agree'); edges++; }
+  }
+  check(edges === 2 * (15 * 16 + 16 * 15), 'a 16 x 16 grid has 480 neighbour pairs, listed both ways');
+  check(!T.areNeighbours(big, 0, 17) && !T.areNeighbours(big, 15, 16) && !T.areNeighbours(big, 5, 5) && !T.areNeighbours(big, 0, 256) && !T.areNeighbours(big, -1, 0), 'diagonals, row wraps, the same cell and cells outside are not neighbours');
+  check(J(T.neighbours(g, 6)) === J(T.neighbours(g, 6)), 'neighbours must give the same answer every time');
+  const adj = T.adjacency(big);
+  check(Array.isArray(adj) && adj.length === 256 && adj.every((l, i) => J(l) === J(T.neighbours(big, i))), 'adjacency must list the neighbours of every cell, the same as neighbours');
+  check(J(T.adjacency(T.makeGrid(plain(1, 1)))) === J([[]]) && throws(() => T.adjacency({ w: 2 })), 'adjacency of a 1 x 1 grid is one empty list, and a bad grid throws');
+  adj[0].push(99);
+  check(J(T.adjacency(big)[0]) === J([1, 16]), 'changing the lists adjacency returned must not change the next answer');
+  pass('indexOf, coordsOf, neighbours: row by row, four-way, ascending, no wrapping');
+}
+
+// ---------------------------------------------------------------- legal map and chains
+{
+  const cs = [cell(0, 0, false), cell(0, 0, true), cell(0, 2, false), cell(20, 0, false), cell(15, 1, false), cell(0, 0, false)];
+  const g = T.makeGrid({ w: 3, h: 2, cells: cs });
+  check(J(T.legalMap(g)) === J([true, false, false, false, true, true]), 'legalMap must be true exactly for legal cells');
+  check(throws(() => T.legalMap({ w: 1 })), 'legalMap must throw for a bad grid');
+
+  // 3 x 3: 0 1 2 / 3 4 5 / 6 7 8 with 4 protected, 5 wet, 7 steep, 8 protected and wet
+  const gg = T.makeGrid(plain(3, 3, (i) => ({ 4: cell(0, 0, true), 5: cell(0, 2, false), 7: cell(30, 0, false), 8: cell(0, 3, true) }[i] || cell(0, 0, false))));
+  const ok = (cells) => T.chainLegality(gg, cells);
+  check(J(ok([0, 1, 2])) === J({ ok: true, reason: '', badCell: null }), 'a legal chain must give ok true, an empty reason and badCell null');
+  check(ok([3]).ok && ok([0]).ok, 'a single legal cell is a chain');
+  check(ok([0, 1, 2, 5]).ok === false && ok([0, 1, 2, 5]).reason === 'cell 5 is wetland' && ok([0, 1, 2, 5]).badCell === 5, 'a wet cell must read "cell 5 is wetland"');
+  check(ok([3, 4]).reason === 'cell 4 is protected habitat' && ok([3, 4]).badCell === 4, 'a protected cell must read "cell 4 is protected habitat"');
+  check(ok([6, 7]).reason === 'cell 7 is too steep', 'a steep cell must read "cell 7 is too steep"');
+  check(ok([5, 8]).reason === 'cell 5 is wetland', 'the first bad cell is reported, cell 5 before cell 8');
+  check(ok([2, 5, 8]).badCell === 5, 'the first bad cell is reported, not the last');
+  check(T.chainLegality(gg, [8]).reason === 'cell 8 is protected habitat, wetland', 'several reasons must be listed in the fixed order');
+  check(ok([0, 1, 0]).ok === false && ok([0, 1, 0]).reason === 'cell 0 is used twice' && ok([0, 1, 0]).badCell === 0, 'a repeated cell must read "cell 0 is used twice"');
+  check(ok([0, 0]).reason === 'cell 0 is used twice', 'the same cell twice in a row is used twice, not a neighbour step');
+  check(ok([0, 4]).ok === false && ok([0, 4]).reason === 'cell 0 and cell 4 are not neighbours', 'a diagonal step is not a neighbour step, and that is reported before the cell itself being protected');
+  check(ok([2, 3]).reason === 'cell 2 and cell 3 are not neighbours', 'the end of one row and the start of the next are not neighbours');
+  check(ok([0, 2]).reason === 'cell 0 and cell 2 are not neighbours', 'a gap is not a neighbour step');
+  check(ok([0, 9]).reason === 'cell 9 is outside the grid' && ok([0, 9]).badCell === 9, 'a cell past the end must read "cell 9 is outside the grid"');
+  check(ok([-1]).reason === 'cell -1 is outside the grid' && ok([1.5]).ok === false && ok(['0']).ok === false && ok([null]).ok === false, 'bad cell numbers are outside the grid');
+  check(ok([]).ok === false && ok([]).reason === 'the chain has no cells' && ok([]).badCell === null, 'an empty chain must read "the chain has no cells"');
+  check(ok(null).ok === false && ok('012').ok === false && ok({}).ok === false, 'a chain that is not a list is refused');
+  check(throws(() => T.chainLegality({ w: 2 }, [0])), 'chainLegality must throw for a bad grid');
+  const chain = [0, 1, 2];
+  ok(chain);
+  check(J(chain) === J([0, 1, 2]), 'chainLegality must not change the chain');
+  const fz = Object.freeze({ w: 3, h: 3, cells: Object.freeze(gg.cells.map((c) => Object.freeze(Object.assign({}, c)))) });
+  check(T.chainLegality(fz, [0, 1]).ok, 'chainLegality must work on a frozen grid');
+  // a long snake across a 16 x 16 grid with one bad cell
+  const big = T.makeGrid(plain(16, 16, (i) => (i === 200 ? cell(0, 0, true) : cell(2, 0, false))));
+  const snake = []; for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) snake.push(y * 16 + (y % 2 ? 15 - x : x));
+  check(T.chainLegality(big, snake).badCell === 200 && T.chainLegality(big, snake.slice(0, snake.indexOf(200))).ok, 'a long chain must be checked all the way to its last cell');
+  pass('legalMap and chainLegality: first problem reported in cell order, with the exact words');
+}
+
+console.log('PASS: ' + groups + ' test groups passed');
+
+----- tests/test_route.js -----
+// Locked test for PART 2 (route.js): route planner and cost query. Do not edit to make a broken version pass.
+// Loads only terrain.js (part 1) and route.js. Pure: no files, no network, no timers, no built-in random
+// (a seeded generator lives inside this file).
+const T = require('../terrain.js');
+const R = require('../route.js');
+process.on('uncaughtException', (e) => { console.error('FAIL: the test crashed: ' + (e && e.message)); process.exit(1); });
+function check(ok, why) { if (!ok) { console.error('FAIL: ' + why); process.exit(1); } }
+const J = (o) => JSON.stringify(o);
+function throws(fn) { try { fn(); } catch (e) { return e instanceof Error && e.name === 'Error'; } return false; }
+let groups = 0;
+function pass(msg) { groups++; console.log('PASS: ' + msg); }
+
+check(R && ['planRoute', 'routeCost', 'stepCost'].every((k) => typeof R[k] === 'function'), 'planRoute, routeCost and stepCost must be exported');
+
+const G = (slope, surface) => ({ slope, wetness: 0, protectedHabitat: false, surface });  // legal ground
+const PROT = { slope: 0, wetness: 0, protectedHabitat: true, surface: 'grass' };
+const WET = { slope: 0, wetness: 2, protectedHabitat: false, surface: 'grass' };
+const STEEP = { slope: 30, wetness: 0, protectedHabitat: false, surface: 'bare' };
+const grass = () => G(0, 'grass');
+function R2g() { return grid(3, 3); }
+function grid(w, h, f) { const cells = []; for (let i = 0; i < w * h; i++) cells.push(f ? f(i) : grass()); return T.makeGrid({ w, h, cells }); }
+
+// ---------------------------------------------------------------- stepCost
+{
+  const g = grid(3, 2, (i) => [G(0, 'grass'), G(0, 'sand'), G(15, 'sand'), PROT, WET, STEEP][i]);
+  check(R.stepCost(g, 0) === 4 && R.stepCost(g, 1) === 5 && R.stepCost(g, 2) === 8, 'stepCost with no options must be the base cost: grass 4, sand 5, steepest legal sand 8');
+  check(R.stepCost(g, 3) === null && R.stepCost(g, 4) === null && R.stepCost(g, 5) === null, 'stepCost of a protected, wet or steep cell must be null');
+  check(R.stepCost(g, 0, { finished: [0] }) === 2 && R.stepCost(g, 2, { finished: [2] }) === 2, 'a finished cell must cost exactly 2 whatever its ground');
+  check(R.stepCost(g, 1, { finished: [0] }) === 5, 'only the cells listed as finished get the finished cost');
+  check(R.stepCost(g, 3, { finished: [3] }) === null && R.stepCost(g, 4, { finished: [4] }) === null && R.stepCost(g, 5, { finished: [5] }) === null, 'listing an illegal cell as finished must never make it enterable');
+  check(R.stepCost(g, 0, { avoid: [0] }) === null && R.stepCost(g, 0, { finished: [0], avoid: [0] }) === null, 'an avoided cell can never be entered, finished or not');
+  check(R.stepCost(g, 1, { avoid: [0] }) === 5 && R.stepCost(g, 0, {}) === 4 && R.stepCost(g, 0, { finished: [], avoid: [] }) === 4, 'empty or unrelated options change nothing');
+  for (const [name, o] of [['null options', null], ['a list', []], ['text', 'x'], ['an unknown key', { bonus: [0] }], ['finished not a list', { finished: 3 }], ['avoid not a list', { avoid: 'a' }], ['finished outside the grid', { finished: [6] }], ['finished negative', { finished: [-1] }], ['avoid fractional', { avoid: [1.5] }], ['avoid text', { avoid: ['1'] }]]) {
+    check(throws(() => R.stepCost(g, 0, o)), 'stepCost must throw for ' + name);
+  }
+  check(throws(() => R.stepCost(g, '1')) && throws(() => R.stepCost(g, 6)) && throws(() => R.stepCost(g, -1)) && throws(() => R.stepCost(g, 1.5)) && throws(() => R.stepCost({ w: 1 }, 0)), 'stepCost must throw for a cell outside the grid or a bad grid');
+  const o = Object.freeze({ finished: Object.freeze([0]), avoid: Object.freeze([1]) });
+  check(R.stepCost(g, 0, o) === 2, 'stepCost must work with frozen options');
+  pass('stepCost: base cost, finished cost only for listed legal cells, never for illegal or avoided cells');
+}
+
+// ---------------------------------------------------------------- routeCost
+{
+  const g = grid(3, 3, (i) => ({ 1: G(0, 'sand'), 4: G(10, 'grass'), 5: PROT, 7: WET, 8: STEEP }[i] || grass()));
+  const c = (cells, o) => R.routeCost(g, cells, o);
+  check(J(c([0])) === J({ ok: true, cost: 0 }), 'a one-cell route must cost 0');
+  check(J(c([0, 1, 2])) === J({ ok: true, cost: 9 }), 'the cost of 0,1,2 must be 5 + 4 = 9: the start cell is not counted');
+  check(J(c([2, 1, 0])) === J({ ok: true, cost: 9 }), 'the cost of 2,1,0 must be 5 for cell 1 plus 4 for cell 0, which is 9');
+  check(c([1, 0]).cost === 4 && c([0, 1]).cost === 5, 'the cost of a step is the cost of the cell entered, so 1,0 costs 4 and 0,1 costs 5');
+  check(c([0, 3, 4]).cost === 4 + 6, 'a slope of 10 adds 2 to a grass cell: 4 + 6 = 10');
+  check(c([0, 1, 2], { finished: [1] }).cost === 6 && c([0, 1, 2], { finished: [1, 2] }).cost === 4 && c([0, 1, 2], { finished: [0] }).cost === 9, 'finished cells cost 2 each when entered; the start cell never counts');
+  check(c([0, 1, 2], { finished: [3, 4] }).cost === 9, 'finished cells off the route change nothing');
+  check(c([0, 1, 2], { finished: [0, 1, 2] }).cost === 4, 'a fully finished route of three cells costs 2 + 2');
+  check(c([0, 1], { finished: [5] }).ok === true, 'a finished list that names an illegal cell off the route is allowed');
+  const r5 = c([1, 2, 5]);
+  check(r5.ok === false && r5.reason === 'cell 5 is protected habitat', 'a route into a protected cell must be refused with "cell 5 is protected habitat", got ' + J(r5));
+  check(c([3, 6, 7]).reason === 'cell 7 is wetland' && c([6, 7], { finished: [7] }).ok === false, 'a wet cell must refuse the route, even if it is listed as finished');
+  check(c([5]).ok === false && c([5]).reason === 'cell 5 is protected habitat', 'a route that starts on an illegal cell is refused');
+  check(c([0, 4]).reason === 'cell 0 and cell 4 are not neighbours' && c([0, 1, 0]).reason === 'cell 0 is used twice' && c([]).reason === 'the chain has no cells' && c([0, 9]).reason === 'cell 9 is outside the grid', 'a broken chain must be refused with the plain reason for that fault');
+  check(c(null).ok === false && c('01').ok === false, 'a route that is not a list is refused');
+  check(c([0, 1, 2], { avoid: [1] }).ok === false && c([0, 1, 2], { avoid: [1] }).reason === 'cell 1 is not available', 'a route through an avoided cell is refused as "cell 1 is not available"');
+  check(c([0, 1], { avoid: [0] }).ok === false && c([0, 1], { avoid: [0] }).reason === 'cell 0 is not available', 'an avoided start cell refuses the route too');
+  check(c([0, 1], { avoid: [2, 3] }).ok === true, 'avoided cells off the route change nothing');
+  check(throws(() => c([0, 1], { finished: [9] })) && throws(() => c([0, 1], { nope: [] })) && throws(() => R.routeCost({ w: 1 }, [0])), 'routeCost must throw for bad options or a bad grid');
+  const chain = [0, 1, 2], o = { finished: [1] };
+  c(chain, o);
+  check(J(chain) === J([0, 1, 2]) && J(o) === J({ finished: [1] }), 'routeCost must not change what it is given');
+  pass('routeCost: entering cost summed, start not counted, finished only when listed, illegal never allowed');
+}
+
+// ---------------------------------------------------------------- planRoute: exact answers
+{
+  const g = grid(3, 3);
+  const p = R.planRoute(g, 0, 8);
+  check(p.ok === true && J(p.cells) === J([0, 1, 2, 5, 8]) && p.cost === 16, 'on open grass from 0 to 8 the route must be 0,1,2,5,8 at cost 16 (equal routes: the list that is smaller number by number), got ' + J(p));
+  check(J(R.planRoute(g, 8, 0).cells) === J([8, 5, 2, 1, 0]), 'from 8 to 0 the equal routes tie-break on the list from the start: 8,5,2,1,0 is smaller than 8,7,6,3,0');
+  check(J(R.planRoute(g, 4, 4)) === J({ ok: true, cells: [4], cost: 0 }), 'from a cell to itself the route is that one cell at cost 0');
+  check(J(R.planRoute(g, 0, 1).cells) === J([0, 1]) && R.planRoute(g, 0, 1).cost === 4, 'one step costs the cost of the cell entered');
+
+  // a wall with one gap: the route must go round, and must not cross the wall
+  const w = grid(3, 3, (i) => (i === 1 || i === 4 ? PROT : grass()));   // column 1 blocked except the bottom cell 7
+  const q = R.planRoute(w, 0, 2);
+  check(q.ok && J(q.cells) === J([0, 3, 6, 7, 8, 5, 2]) && q.cost === 24, 'the route round a wall must go through the only gap: 0,3,6,7,8,5,2 at cost 24, got ' + J(q));
+  check(R.routeCost(w, q.cells).cost === q.cost, 'the cost reported by planRoute must equal routeCost of the same cells');
+  const w2 = grid(3, 3, (i) => (i === 1 || i === 4 || i === 7 ? WET : grass()));
+  const q2 = R.planRoute(w2, 0, 2);
+  check(q2.ok === false && q2.reason === 'no legal route from 0 to 2', 'a closed wall of wetland must give the reason "no legal route from 0 to 2", got ' + J(q2));
+  check(R.planRoute(grid(3, 3, (i) => (i === 1 || i === 4 || i === 7 ? STEEP : grass())), 0, 2).ok === false, 'a wall of steep cells also closes the way');
+  check(R.planRoute(w2, 0, 2, { finished: [1, 4, 7] }).ok === false, 'a wall of illegal cells stays closed even if every one of them is listed as finished');
+
+  // cheaper but longer: five wide, the top row has three costly cells
+  const row = grid(5, 2, (i) => ([1, 2, 3].indexOf(i) >= 0 ? G(15, 'sand') : G(0, 'bare')));
+  const lo = R.planRoute(row, 0, 4);
+  check(lo.ok && J(lo.cells) === J([0, 5, 6, 7, 8, 9, 4]) && lo.cost === 18, 'the cheaper longer way round must win: 0,5,6,7,8,9,4 at cost 18, got ' + J(lo));
+  const fin = R.planRoute(row, 0, 4, { finished: [1, 2, 3] });
+  check(fin.ok && J(fin.cells) === J([0, 1, 2, 3, 4]) && fin.cost === 9, 'with the three costly cells finished the direct way costs 2+2+2+3 = 9 and must win, got ' + J(fin));
+  const part = R.planRoute(row, 0, 4, { finished: [1, 2] });
+  check(part.ok && J(part.cells) === J([0, 1, 2, 3, 4]) && part.cost === 15, 'with two of the three costly cells finished the direct way costs 2+2+8+3 = 15, cheaper than 18, got ' + J(part));
+  const part1 = R.planRoute(row, 0, 4, { finished: [1] });
+  check(part1.ok && J(part1.cells) === J([0, 1, 6, 7, 8, 9, 4]) && part1.cost === 17, 'with cell 1 finished the best route steps onto it then drops to the lower row: 2+3+3+3+3+3 = 17, got ' + J(part1));
+  const av = R.planRoute(row, 0, 4, { finished: [1, 2, 3], avoid: [2] });
+  check(av.ok && J(av.cells) === J([0, 1, 6, 7, 8, 3, 4]) && av.cost === 16, 'an avoided cell must be routed around even when it is the finished shortcut');
+  check(R.planRoute(row, 0, 4, { avoid: [1, 6] }).ok === false || R.planRoute(row, 0, 4, { avoid: [1, 6] }).cells.indexOf(6) < 0, 'an avoided cell must never be in a route');
+  check(R.planRoute(row, 0, 4, { avoid: [1, 6] }).ok === false && R.planRoute(row, 0, 4, { avoid: [1, 6] }).reason === 'no legal route from 0 to 4', 'with cells 1 and 6 avoided in a two-row grid there is no way through, so "no legal route from 0 to 4"');
+
+  const t2 = grid(2, 2, () => G(0, 'bare'));
+  check(J(R.planRoute(t2, 0, 3).cells) === J([0, 1, 3]), 'two equal routes in a 2 x 2 grid: the smaller list 0,1,3 wins over 0,2,3');
+  // equal cost, different length: direct 0,3,6 costs 6 + 2 = 8; round 0,1,4,7,6 costs 2+2+2+2 = 8. Fewer cells wins, even though 0,1,... is the smaller list.
+  const tl = grid(3, 3, (i) => (i === 3 ? G(10, 'grass') : G(0, 'bare')));
+  const tr = R.planRoute(tl, 0, 6, { finished: [1, 4, 7, 6] });
+  check(tr.ok && tr.cost === 8 && J(tr.cells) === J([0, 3, 6]), 'at equal cost the route with fewer cells must win: 0,3,6 at cost 8 (not 0,1,4,7,6), got ' + J(tr));
+  // equal cost and equal length: the smaller list wins
+  const tm = grid(3, 3, () => G(0, 'bare'));
+  check(J(R.planRoute(tm, 6, 2).cells) === J([6, 3, 0, 1, 2]), 'from 6 to 2 on level ground the smaller list 6,3,0,1,2 wins over 6,3,4,5,2 and 6,7,8,5,2');
+  // two routes of equal cost, one of them with fewer cells: the one with fewer cells must win
+  const mk4 = (list) => T.makeGrid({ w: 4, h: 4, cells: list.map(([slope, surface]) => ({ slope, wetness: 0, protectedHabitat: false, surface })) });
+  const e1 = mk4([[15, 'sand'], [0, 'grass'], [15, 'sand'], [10, 'shingle'], [0, 'sand'], [0, 'shingle'], [0, 'sand'], [15, 'bare'], [0, 'grass'], [0, 'sand'], [15, 'grass'], [0, 'sand'], [0, 'bare'], [0, 'shingle'], [10, 'sand'], [15, 'shingle']]);
+  const x1 = R.planRoute(e1, 12, 11, { finished: [2, 3, 4, 5, 7, 11] });
+  check(x1.ok && x1.cost === 17 && J(x1.cells) === J([12, 13, 9, 10, 11]), 'two routes cost 17; the one with 5 cells, 12,13,9,10,11, must win over the one with 7 cells, got ' + J(x1));
+  const e2 = mk4([[10, 'shingle'], [0, 'grass'], [0, 'bare'], [0, 'shingle'], [0, 'grass'], [15, 'grass'], [10, 'grass'], [0, 'grass'], [10, 'shingle'], [10, 'shingle'], [15, 'sand'], [10, 'bare'], [10, 'grass'], [0, 'bare'], [0, 'bare'], [0, 'shingle']]);
+  const x2 = R.planRoute(e2, 3, 8, { finished: [3, 6, 9, 11, 13, 14, 15] });
+  check(x2.ok && x2.cost === 19 && J(x2.cells) === J([3, 2, 6, 5, 9, 8]), 'two routes cost 19; the one with 6 cells, 3,2,6,5,9,8, must win over the one with 8 cells, got ' + J(x2));
+  check(throws(() => R.planRoute(R2g(), 1, '2')) && throws(() => R.planRoute(R2g(), 1.5, 2)), 'planRoute must throw for an end that is text or a start that is fractional');
+  check(J(R.planRoute(grid(2, 1), 0, 1).cells) === J([0, 1]) && J(R.planRoute(grid(1, 1), 0, 0).cells) === J([0]), 'tiny grids work');
+  pass('planRoute: the cheapest legal route, round walls, finished cells make a shortcut worth taking, ties by fewer cells then by smaller list');
+}
+
+// ---------------------------------------------------------------- planRoute: refusals
+{
+  const g = grid(3, 3, (i) => ({ 0: PROT, 8: WET, 3: STEEP }[i] || grass()));
+  let r = R.planRoute(g, 0, 2);
+  check(r.ok === false && r.reason === 'start cell 0 is protected habitat', 'a protected start must read "start cell 0 is protected habitat", got ' + J(r));
+  r = R.planRoute(g, 2, 8);
+  check(r.ok === false && r.reason === 'end cell 8 is wetland', 'a wet end must read "end cell 8 is wetland", got ' + J(r));
+  r = R.planRoute(g, 3, 2);
+  check(r.ok === false && r.reason === 'start cell 3 is too steep', 'a steep start must read "start cell 3 is too steep"');
+  check(R.planRoute(g, 0, 8).reason === 'start cell 0 is protected habitat', 'when both ends are bad the start is reported');
+  check(R.planRoute(g, 0, 0).reason === 'start cell 0 is protected habitat', 'an illegal single cell is refused');
+  check(R.planRoute(g, 1, 2, { avoid: [1] }).reason === 'start cell 1 is not available' && R.planRoute(g, 1, 2, { avoid: [2] }).reason === 'end cell 2 is not available', 'an avoided start or end is "not available"');
+  check(R.planRoute(g, 1, 1, { avoid: [1] }).ok === false, 'an avoided single cell is refused');
+  check(R.planRoute(g, 1, 2, { finished: [0, 1] }).ok === true, 'finished lists with an illegal cell do not stop other routes');
+  const keep = R.planRoute(g, 1, 2);
+  check(J(keep) === J(R.planRoute(g, 1, 2, { finished: [0, 3, 8] })), 'listing illegal cells as finished must change nothing at all');
+  check(throws(() => R.planRoute(g, 9, 2)) && throws(() => R.planRoute(g, 1, 9)) && throws(() => R.planRoute(g, -1, 2)) && throws(() => R.planRoute(g, 1, 2.5)) && throws(() => R.planRoute(g, '1', 2)), 'start or end outside the grid or not a whole number must throw');
+  check(throws(() => R.planRoute({ w: 2 }, 0, 1)) && throws(() => R.planRoute(g, 1, 2, { avoid: [99] })) && throws(() => R.planRoute(g, 1, 2, 5)), 'a bad grid or bad options must throw');
+  pass('planRoute: plain reasons for an illegal or avoided end, "no legal route" when walled in, throws for bad arguments');
+}
+
+// ---------------------------------------------------------------- planRoute against brute force
+function lcg(seed) { let s = seed >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }
+function bruteBest(g, from, o) {
+  // every simple path from `from`; best per destination by cost, then length, then smaller list
+  const best = new Map();
+  const w = g.w, n = g.w * g.h;
+  const fin = new Set(o.finished), av = new Set(o.avoid);
+  const ok = (i) => !av.has(i) && T.isLegal(g.cells[i]);
+  const step = (i) => (fin.has(i) ? 2 : T.baseCost(g.cells[i]));
+  const better = (a, b) => { if (!b) return true; if (a.cost !== b.cost) return a.cost < b.cost; if (a.cells.length !== b.cells.length) return a.cells.length < b.cells.length; for (let k = 0; k < a.cells.length; k++) if (a.cells[k] !== b.cells[k]) return a.cells[k] < b.cells[k]; return false; };
+  if (!ok(from)) return best;
+  const used = new Array(n).fill(false), path = [from];
+  used[from] = true;
+  const nbs = (i) => { const x = i % w, r = []; if (i - w >= 0) r.push(i - w); if (x > 0) r.push(i - 1); if (x < w - 1) r.push(i + 1); if (i + w < n) r.push(i + w); return r; };
+  (function dfs(cur, cost) {
+    const cand = { cells: path.slice(), cost };
+    if (better(cand, best.get(cur))) best.set(cur, cand);
+    for (const nb of nbs(cur)) { if (used[nb] || !ok(nb)) continue; used[nb] = true; path.push(nb); dfs(nb, cost + step(nb)); path.pop(); used[nb] = false; }
+  })(from, 0);
+  return best;
+}
+{
+  const rnd = lcg(20261202);
+  const SFS = ['grass', 'sand', 'bare', 'shingle'];
+  let pairs = 0, routed = 0, refused = 0, shortcuts = 0;
+  for (let t = 0; t < 48; t++) {
+    const w = [4, 4, 5, 3][t % 4], h = [4, 3, 3, 5][t % 4];
+    const g = grid(w, h, () => {
+      const r = rnd();
+      if (r < 0.1) return PROT;
+      if (r < 0.18) return WET;
+      if (r < 0.24) return STEEP;
+      return { slope: Math.floor(rnd() * 16), wetness: Math.floor(rnd() * 2), protectedHabitat: false, surface: SFS[Math.floor(rnd() * 4)] };
+    });
+    const n = w * h;
+    const finished = [], avoid = [];
+    for (let i = 0; i < n; i++) { if (rnd() < (t % 3 === 0 ? 0.55 : 0.3)) finished.push(i); if (rnd() < 0.08) avoid.push(i); }
+    const o = { finished, avoid };
+    for (let from = 0; from < n; from++) {
+      const best = bruteBest(g, from, o);
+      for (let to = 0; to < n; to++) {
+        const r = R.planRoute(g, from, to, o);
+        pairs++;
+        const b = best.get(to);
+        if (!b) { check(r.ok === false && typeof r.reason === 'string' && r.reason.length > 0, 'grid ' + t + ': there is no legal route ' + from + ' to ' + to + ' but planRoute did not refuse with a reason: ' + J(r)); refused++; continue; }
+        check(r.ok === true, 'grid ' + t + ': a legal route ' + from + ' to ' + to + ' exists but planRoute refused: ' + J(r));
+        check(r.cost === b.cost, 'grid ' + t + ': route ' + from + ' to ' + to + ' must cost ' + b.cost + ', got ' + r.cost);
+        check(J(r.cells) === J(b.cells), 'grid ' + t + ': route ' + from + ' to ' + to + ' must be ' + J(b.cells) + ' (cheapest, then fewer cells, then the smaller list), got ' + J(r.cells));
+        const rc = R.routeCost(g, r.cells, o);
+        check(rc.ok && rc.cost === r.cost, 'grid ' + t + ': routeCost of a planned route must equal the planned cost');
+        routed++;
+        // finished cells can only help
+        const base = R.planRoute(g, from, to, { avoid });
+        if (base.ok) { check(r.cost <= base.cost, 'grid ' + t + ': finished cells must never make the best route dearer'); if (r.cost < base.cost) shortcuts++; }
+      }
+    }
+  }
+  check(routed > 1000 && refused > 100 && shortcuts > 50, 'the random grids must exercise routes, refusals and shortcuts (' + routed + ', ' + refused + ', ' + shortcuts + ')');
+  pass('planRoute equals an exhaustive search on 48 random grids: ' + pairs + ' start and end pairs, cost, length and tie order');
+}
+
+// ---------------------------------------------------------------- rules between runs
+{
+  const rnd = lcg(77);
+  const g = grid(8, 8, () => { const r = rnd(); if (r < 0.12) return PROT; if (r < 0.2) return WET; if (r < 0.26) return STEEP; return G(Math.floor(rnd() * 16), ['grass', 'sand', 'bare', 'shingle'][Math.floor(rnd() * 4)]); });
+  const illegal = []; for (let i = 0; i < 64; i++) if (!T.isLegal(g.cells[i])) illegal.push(i);
+  const legal = []; for (let i = 0; i < 64; i++) if (T.isLegal(g.cells[i])) legal.push(i);
+  let compared = 0;
+  for (let k = 0; k < 40; k++) {
+    const from = legal[Math.floor(rnd() * legal.length)], to = legal[Math.floor(rnd() * legal.length)];
+    const fin = legal.filter(() => rnd() < 0.25);
+    const a = R.planRoute(g, from, to, { finished: fin });
+    const b = R.planRoute(g, from, to, { finished: fin.concat(illegal) });
+    const c = R.planRoute(g, from, to, { finished: fin.slice().reverse() });
+    const d = R.planRoute(g, from, to, { finished: fin });
+    check(J(a) === J(b), 'listing illegal cells as finished must change nothing (' + from + ' to ' + to + ')');
+    check(J(a) === J(c) && J(a) === J(d), 'the order of the finished list and repeating the question must change nothing');
+    const none = R.planRoute(g, from, to);
+    if (a.ok) { check(none.ok && a.cost <= none.cost, 'finished cells must never make the route dearer'); compared++; }
+    else check(!none.ok, 'finished cells cannot open a way that is closed');
+    if (a.ok) for (const cell of a.cells) check(T.isLegal(g.cells[cell]), 'a route must never enter an illegal cell');
+    // a route with nothing finished costs exactly the sum of base costs of the cells entered
+    if (none.ok) { let s = 0; for (let j = 1; j < none.cells.length; j++) s += T.baseCost(g.cells[none.cells[j]]); check(s === none.cost, 'with nothing finished the cost must be the sum of base costs of the cells entered'); }
+  }
+  check(compared > 15, 'enough routes were compared');
+  // results are copies
+  const r1 = R.planRoute(g, legal[0], legal[legal.length - 1]);
+  if (r1.ok) { const keep = J(r1); r1.cells.push(99); r1.cost = -1; check(J(R.planRoute(g, legal[0], legal[legal.length - 1])) === keep, 'changing a returned route must not change the next answer'); }
+  // the grid is not changed
+  const before = J(g);
+  R.planRoute(g, legal[0], legal[3]); R.routeCost(g, [legal[0]]);
+  check(J(g) === before, 'planning must not change the grid');
+  const fz = Object.freeze({ w: g.w, h: g.h, cells: Object.freeze(g.cells.map((c) => Object.freeze(Object.assign({}, c)))) });
+  check(J(R.planRoute(fz, legal[0], legal[5])) === J(R.planRoute(g, legal[0], legal[5])), 'planning must work on a frozen grid');
+  pass('planRoute: illegal cells listed as finished change nothing, finished cells never make a route dearer, answers repeat exactly');
+}
+
+// ---------------------------------------------------------------- a full-size grid
+{
+  const g = grid(16, 16);
+  const r = R.planRoute(g, 0, 255);
+  const exp = []; for (let x = 0; x <= 15; x++) exp.push(x); for (let y = 1; y <= 15; y++) exp.push(y * 16 + 15);
+  check(r.ok && J(r.cells) === J(exp) && r.cost === 120, 'across an open 16 x 16 grid the route must run along the top row and down the right side, 31 cells at cost 120');
+  const fin = []; for (let y = 0; y <= 15; y++) fin.push(y * 16);
+  for (let x = 1; x <= 15; x++) fin.push(15 * 16 + x);
+  const r2 = R.planRoute(g, 0, 255, { finished: fin });
+  check(r2.ok && r2.cost === 30 * 2 && r2.cells[1] === 16 && r2.cells[15] === 240 && r2.cells.length === 31, 'a finished left column and bottom row make the route down the left and along the bottom, 30 cells at 2 each');
+  // a snake maze: walls of protected cells leave one gap per row
+  const maze = grid(16, 16, (i) => { const y = Math.floor(i / 16), x = i % 16; if (y % 2 === 1) { const gap = (y % 4 === 1) ? 15 : 0; return x === gap ? grass() : PROT; } return grass(); });
+  const mr = R.planRoute(maze, 0, 15 * 16);
+  check(mr.ok && mr.cells.length > 100 && R.routeCost(maze, mr.cells).cost === mr.cost, 'a snake maze across a 16 x 16 grid must be solved by one long legal route');
+  for (const c of mr.cells) check(T.isLegal(maze.cells[c]), 'the maze route must stay on legal cells');
+  pass('planRoute: full-size 16 x 16 grids, open and as a maze');
+}
+
+console.log('PASS: ' + groups + ' test groups passed');
+
+----- tests/test_paths.js -----
+// Locked test for PART 3 (paths.js): the path-making job ledger. Do not edit to make a broken version pass.
+// Loads only terrain.js, route.js and paths.js. Pure: no files, no network, no timers, no built-in random
+// (a seeded generator lives inside this file).
+const T = require('../terrain.js');
+const R = require('../route.js');
+const P = require('../paths.js');
+process.on('uncaughtException', (e) => { console.error('FAIL: the test crashed: ' + (e && e.message)); process.exit(1); });
+function check(ok, why) { if (!ok) { console.error('FAIL: ' + why); process.exit(1); } }
+const J = (o) => JSON.stringify(o);
+let groups = 0;
+function pass(msg) { groups++; console.log('PASS: ' + msg); }
+const cp = (o) => JSON.parse(JSON.stringify(o));
+
+check(P && ['createPaths', 'restorePaths', 'audit', 'rubbleTotals'].every((k) => typeof P[k] === 'function'), 'createPaths, restorePaths, audit and rubbleTotals must be exported');
+check(P.RUBBLE_PER_CELL === 40 && P.SEG_LEN === 4 && P.MAX_PATH_CELLS === 12 && P.PASSES_REQUIRED === 3 && P.MAX_PASSES === 12, 'RUBBLE_PER_CELL must be 40, SEG_LEN 4, MAX_PATH_CELLS 12, PASSES_REQUIRED 3 and MAX_PASSES 12');
+
+// ---------- witnesses (frozen: the ledger must never write to a witness it is given) ----------
+const WS = {
+  survey: { surveyorAtSite: true },
+  clear: { toolAtSegment: true, routeClear: true },
+  reserve: { rubbleAtSite: true },
+  spread: { toolAtSegment: true, routeClear: true },
+  compact: { toolAtSegment: true, compactionPasses: 3 },
+  open: { routeClear: true },
+  rollback: { rubbleGatheredBack: true }
+};
+Object.values(WS).forEach(Object.freeze); Object.freeze(WS);
+const WKEYS = { survey: ['surveyorAtSite'], clear: ['toolAtSegment', 'routeClear'], reserve: ['rubbleAtSite'], spread: ['toolAtSegment', 'routeClear'], compact: ['toolAtSegment'], open: ['routeClear'], rollback: ['rubbleGatheredBack'] };
+
+// ---------- fixture: 6 x 4 ground ----------
+//   0  1  2  3  4  5          7 protected dune, 9 wetland, 15 too steep, 8 sand, 10 shingle, 2 bare
+//   6  7  8  9 10 11
+//  12 13 14 15 16 17
+//  18 19 20 21 22 23
+const g = (slope, surface) => ({ slope, wetness: 0, protectedHabitat: false, surface });
+function ground(tweak) {
+  const cells = [];
+  for (let i = 0; i < 24; i++) cells.push(g(0, 'grass'));
+  cells[7] = { slope: 0, wetness: 0, protectedHabitat: true, surface: 'grass' };
+  cells[9] = { slope: 0, wetness: 2, protectedHabitat: false, surface: 'grass' };
+  cells[15] = g(30, 'bare');
+  cells[8] = g(0, 'sand'); cells[10] = g(5, 'shingle'); cells[2] = g(0, 'bare'); cells[13] = g(10, 'grass');
+  if (tweak) tweak(cells);
+  return { w: 6, h: 4, cells };
+}
+const SOURCES = [{ id: 'd1', kind: 'delivery', kg: 400, suitable: true }, { id: 's1', kind: 'salvage', kg: 200, suitable: true }, { id: 'junk', kind: 'salvage', kg: 100, suitable: false }];
+const ORIGIN = 700;
+function mk(o) {
+  o = o || {};
+  return P.createPaths({ grid: o.grid || ground(), sources: o.sources || SOURCES, cause: 'test ledger' });
+}
+const NONE = { none: true };   // pass as the witness to send no witness at all
+function call(L, op, a, w) {
+  const x = Object.assign({ cause: 'test ' + op }, a || {});
+  if (WKEYS[op] && w !== NONE) x.witness = w === undefined ? WS[op] : w;
+  return L[op](x);
+}
+function snapOf(L) { return J(L.snapshot()); }
+function sumNeed(L, id) { return L.segment(id).cells.length * 40; }
+function refuse(L, op, a, w, why) {
+  const before = snapOf(L), n = L.log().length;
+  let err = null;
+  try { call(L, op, a, w); } catch (e) { err = e; }
+  check(err !== null, 'must refuse: ' + why);
+  check(err instanceof Error && err.name === 'Error' && typeof err.message === 'string' && err.message.length > 6, 'the refusal must be a plain Error with a plain reason (' + why + '), got ' + (err && err.name) + ': ' + (err && err.message));
+  check(snapOf(L) === before, 'a refused call must change nothing (' + why + ')');
+  check(L.log().length === n, 'a refused call must write nothing in the log (' + why + ')');
+  return err.message;
+}
+function inv(L, label) {
+  P.audit(L);
+  const r = L.rubble();
+  check(r.origin === ORIGIN || L.sources().reduce((t, s) => t + s.kg, 0) === r.origin, label + ': the origin must be the sum of what the sources were given');
+  check(r.stock + r.reserved + r.onGround === r.total && r.total === r.origin, label + ': rubble in stock, reserved and on the ground must add up to the origin (' + J(r) + ')');
+  check(r.stock >= 0 && r.reserved >= 0 && r.onGround >= 0, label + ': no rubble count may go negative');
+  const lg = L.log();
+  check(lg.every((e, i) => e.n === i + 1 && typeof e.cause === 'string' && e.cause.trim() && typeof e.type === 'string'), label + ': the log must be numbered 1, 2, 3 with no gaps and every entry needs a cause');
+}
+function ok(L, op, a, w, label) {
+  const n = L.log().length;
+  const r = call(L, op, a, w);
+  check(L.log().length === n + 1, (label || op) + ': one successful call must add exactly one log entry');
+  inv(L, label || op);
+  return r;
+}
+// bring a routed segment to a state
+const STATE_ORDER = ['routed', 'cleared', 'reserved', 'spreading', 'spread', 'compacted', 'open', 'blocked'];
+function advance(L, seg, state, src) {
+  src = src || 'd1';
+  const s = () => L.segment(seg);
+  const idx = STATE_ORDER.indexOf(state);
+  if (idx >= 1) ok(L, 'clear', { segment: seg }, undefined, 'advance clear');
+  if (idx >= 2) ok(L, 'reserve', { segment: seg, from: [{ source: src, kg: s().cells.length * 40 }] }, undefined, 'advance reserve');
+  if (state === 'spreading') ok(L, 'spread', { segment: seg, cell: s().cells[0].cell }, undefined, 'advance spread');
+  if (idx >= 4 && state !== 'blocked') for (const c of s().cells) ok(L, 'spread', { segment: seg, cell: c.cell }, undefined, 'advance spread');
+  if (idx >= 5 && state !== 'blocked') ok(L, 'compact', { segment: seg }, undefined, 'advance compact');
+  if (idx >= 6 && state !== 'blocked') ok(L, 'open', { segment: seg }, undefined, 'advance open');
+  if (state === 'blocked') ok(L, 'rollback', { segment: seg, cause: 'work stopped, gather the rubble' }, undefined, 'advance rollback');
+  check(s().state === state, 'the fixture must reach state ' + state + ', is ' + s().state);
+}
+// a ledger with path A (0 to 5 along the top) surveyed and routed: segments A-1 (0..3) and A-2 (4, 5)
+function withA() {
+  const L = mk();
+  ok(L, 'survey', { path: 'A', from: 0, to: 5 });
+  ok(L, 'legalRoute', { path: 'A' });
+  return L;
+}
+
+// ===================================================================== creation
+{
+  const L = mk();
+  check(L.log().length === 1 && L.log()[0].n === 1 && L.log()[0].type === 'create' && L.log()[0].cause === 'test ledger', 'a new ledger must have one log entry: #1 create with its cause');
+  check(J(L.rubble()) === J({ origin: 700, stock: 700, reserved: 0, onGround: 0, total: 700 }), 'a new ledger must hold all its rubble in stock, got ' + J(L.rubble()));
+  check(J(L.sources()) === J([{ id: 'd1', kind: 'delivery', suitable: true, kg: 400, stock: 400 }, { id: 's1', kind: 'salvage', suitable: true, kg: 200, stock: 200 }, { id: 'junk', kind: 'salvage', suitable: false, kg: 100, stock: 100 }]), 'sources must be listed in the order given, with their stock');
+  check(L.paths().length === 0 && L.segments().length === 0 && L.finishedCells().length === 0 && J(L.size()) === J({ w: 6, h: 4 }), 'a new ledger has no paths, no segments and nothing finished');
+  const bad = [
+    ['no arguments', undefined], ['no cause', { grid: ground(), sources: SOURCES }], ['a blank cause', { grid: ground(), sources: SOURCES, cause: '  ' }], ['a number cause', { grid: ground(), sources: SOURCES, cause: 7 }],
+    ['no grid', { sources: SOURCES, cause: 'x' }], ['a 17 wide grid', { grid: { w: 17, h: 1, cells: ground().cells.concat(ground().cells).slice(0, 17) }, sources: SOURCES, cause: 'x' }],
+    ['a bad cell', { grid: Object.assign(ground(), { cells: ground().cells.map((c, i) => (i === 3 ? { slope: 1 } : c)) }), sources: SOURCES, cause: 'x' }],
+    ['sources not a list', { grid: ground(), sources: {}, cause: 'x' }],
+    ['a duplicate source', { grid: ground(), sources: [SOURCES[0], SOURCES[0]], cause: 'x' }],
+    ['a bad source kind', { grid: ground(), sources: [{ id: 'q', kind: 'quarry', kg: 5, suitable: true }], cause: 'x' }],
+    ['a zero source', { grid: ground(), sources: [{ id: 'q', kind: 'delivery', kg: 0, suitable: true }], cause: 'x' }],
+    ['a negative source', { grid: ground(), sources: [{ id: 'q', kind: 'delivery', kg: -5, suitable: true }], cause: 'x' }],
+    ['a fractional source', { grid: ground(), sources: [{ id: 'q', kind: 'delivery', kg: 1.5, suitable: true }], cause: 'x' }],
+    ['a text source amount', { grid: ground(), sources: [{ id: 'q', kind: 'delivery', kg: '5', suitable: true }], cause: 'x' }],
+    ['a source without suitable', { grid: ground(), sources: [{ id: 'q', kind: 'delivery', kg: 5 }], cause: 'x' }],
+    ['a source with a text suitable', { grid: ground(), sources: [{ id: 'q', kind: 'delivery', kg: 5, suitable: 'yes' }], cause: 'x' }],
+    ['a source with an extra field', { grid: ground(), sources: [{ id: 'q', kind: 'delivery', kg: 5, suitable: true, stock: 99 }], cause: 'x' }],
+    ['a source with a bad id', { grid: ground(), sources: [{ id: 'a b', kind: 'delivery', kg: 5, suitable: true }], cause: 'x' }]
+  ];
+  for (const [name, a] of bad) {
+    let e = null; try { P.createPaths(a); } catch (x) { e = x; }
+    check(e instanceof Error && e.name === 'Error' && e.message.length > 6, 'createPaths must refuse with a plain reason: ' + name + (e ? '' : ' (it did not refuse)'));
+  }
+  const src = ground(); const sources = cp(SOURCES);
+  const L2 = P.createPaths({ grid: src, sources, cause: 'copy check' });
+  src.cells[0].slope = 90; sources[0].kg = 1;
+  check(L2.rubble().origin === 700 && J(L2.snapshot().grid.cells[0]) === J(g(0, 'grass')), 'the ledger must keep its own copy of the grid and the sources it was given');
+  check(P.createPaths({ grid: ground(), sources: [], cause: 'no rubble at all' }).rubble().origin === 0, 'a ledger may start with no rubble sources at all');
+  pass('createPaths: validated grid and sources, all rubble in stock, log #1 create, copies of its inputs');
+}
+
+
+// ===================================================================== survey and legal route
+{
+  const L = mk();
+  const r = ok(L, 'survey', { path: 'A', from: 0, to: 5 });
+  check(r.ok === true && r.path === 'A' && J(L.path('A')) === J({ id: 'A', from: 0, to: 5, state: 'surveyed', segments: [] }), 'a survey must record the path as surveyed with no segments');
+  check(L.log()[1].type === 'survey' && L.log()[1].path === 'A' && L.log()[1].from === 0 && L.log()[1].to === 5, 'the survey must be logged as #2 survey with the path and its ends');
+  check(L.segments().length === 0 && L.path('nope') === null && L.segment('nope') === null, 'a survey alone makes no segments, and unknown names give null');
+  refuse(L, 'survey', { path: 'A', from: 6, to: 11 }, undefined, 'surveying a path name that is taken');
+  refuse(L, 'survey', { path: 'A', from: 0, to: 5 }, undefined, 'repeating a survey exactly');
+  for (const p of ['', 'a b', 5, undefined, null, 'x/y']) refuse(L, 'survey', { path: p, from: 6, to: 11 }, undefined, 'a path name of ' + J(p));
+  for (const c of [24, -1, 1.5, '0', undefined, null, NaN]) { refuse(L, 'survey', { path: 'Z', from: c, to: 11 }, undefined, 'a start of ' + J(c)); refuse(L, 'survey', { path: 'Z', from: 6, to: c }, undefined, 'an end of ' + J(c)); }
+  refuse(L, 'legalRoute', { path: 'nope' }, null, 'routing a path nobody surveyed');
+  refuse(L, 'legalRoute', { path: undefined }, null, 'routing no path');
+
+  const rr = ok(L, 'legalRoute', { path: 'A' }, null);
+  check(rr.ok && J(rr.cells) === J([0, 1, 2, 3, 4, 5]) && J(rr.segments) === J(['A-1', 'A-2']) && rr.cost === 19, 'route A must run straight along the top: cells 0..5, segments A-1 and A-2, cost 19, got ' + J(rr));
+  check(J(L.path('A')) === J({ id: 'A', from: 0, to: 5, state: 'routed', segments: ['A-1', 'A-2'] }), 'a routed path lists its segments');
+  check(J(L.segment('A-1')) === J({ id: 'A-1', path: 'A', index: 1, state: 'routed', cells: [0, 1, 2, 3].map((c) => ({ cell: c, work: 'natural', rubble: 0 })), allot: [], passes: 0, reason: null }), 'segment A-1 must be a routed segment of cells 0 to 3, untouched ground, no rubble');
+  check(J(L.segment('A-2').cells.map((c) => c.cell)) === J([4, 5]) && L.segment('A-2').index === 2, 'segment A-2 must be cells 4 and 5');
+  const lg = L.log()[2];
+  check(lg.type === 'route' && lg.path === 'A' && J(lg.segments) === J(['A-1', 'A-2']) && J(lg.cells) === J([0, 1, 2, 3, 4, 5]), 'the route must be logged as #3 route with the path, segments and cells');
+  check(/already routed/.test(refuse(L, 'legalRoute', { path: 'A' }, null, 'routing the same path twice')), 'routing a routed path must say it is already routed');
+  check(J(L.cell(2)) === J({ cell: 2, terrain: g(0, 'bare'), segment: 'A-1', work: 'natural', rubble: 0, finished: false }) && J(L.cell(20)) === J({ cell: 20, terrain: g(0, 'grass'), segment: null, work: 'none', rubble: 0, finished: false }), 'cell views must show the terrain, the owning segment, the work state and the rubble');
+  refuse(L, 'survey', { path: 'D', from: 1, to: 11 }, undefined, 'a survey that starts on a cell a segment owns');
+  refuse(L, 'survey', { path: 'D', from: 11, to: 4 }, undefined, 'a survey that ends on a cell a segment owns');
+
+  // path B along row 2 must go round the steep cell 15, and stays off path A's cells
+  ok(L, 'survey', { path: 'B', from: 12, to: 17 });
+  const rb = ok(L, 'legalRoute', { path: 'B' }, null);
+  const ownedA = [0, 1, 2, 3, 4, 5];
+  const want = R.planRoute(L.snapshot().grid, 12, 17, { avoid: ownedA });
+  check(rb.ok && J(rb.cells) === J(want.cells) && rb.cost === want.cost, 'the route must be the cheapest legal route that avoids cells other segments own (the planner\'s answer), got ' + J(rb.cells));
+  check(rb.cells.length >= 7 && rb.cells.indexOf(15) < 0 && rb.cells.indexOf(7) < 0 && rb.cells.indexOf(9) < 0, 'the route must go round the steep cell 15 and never cross 7 (dune), 9 (wetland) or 15 (steep)');
+  check(T.chainLegality(L.snapshot().grid, rb.cells).ok && rb.cells[0] === 12 && rb.cells[rb.cells.length - 1] === 17, 'the route must be a legal chain from the start to the end');
+  check(rb.segments.length === 2 && L.segment('B-1').cells.length === 4 && L.segment('B-2').cells.length === rb.cells.length - 4, 'a route of ' + rb.cells.length + ' cells must split into 4 and the rest');
+  const joined = L.segment('B-1').cells.concat(L.segment('B-2').cells).map((c) => c.cell);
+  check(J(joined) === J(rb.cells), 'the segments must hold the route cells in order, with no cell dropped or doubled');
+  check(T.areNeighbours(L.snapshot().grid, L.segment('B-1').cells[3].cell, L.segment('B-2').cells[0].cell), 'one segment must end next to where the next begins');
+
+  // a path boxed in by other segments cannot be routed, and a refusal changes nothing
+  ok(L, 'survey', { path: 'C', from: 6, to: 11 });
+  const msg = refuse(L, 'legalRoute', { path: 'C' }, null, 'a route with no way through');
+  check(/no legal route/.test(msg), 'the reason must say there is no legal route, got "' + msg + '"');
+  check(L.path('C').state === 'surveyed', 'a path that could not be routed stays surveyed');
+
+  // bad ends are found at the legal route step, with the plain reason
+  const E = mk();
+  ok(E, 'survey', { path: 'P', from: 7, to: 11 }); check(/protected habitat/.test(refuse(E, 'legalRoute', { path: 'P' }, null, 'a start on the protected dune')), 'the reason must name the protected habitat');
+  ok(E, 'survey', { path: 'W', from: 6, to: 9 }); check(/wetland/.test(refuse(E, 'legalRoute', { path: 'W' }, null, 'an end in the wetland')), 'the reason must name the wetland');
+  ok(E, 'survey', { path: 'S', from: 14, to: 15 }); check(/too steep/.test(refuse(E, 'legalRoute', { path: 'S' }, null, 'an end on the steep cell')), 'the reason must name the steep ground');
+  check(E.segments().length === 0, 'refused routes must leave no segments behind');
+
+  // a wall of protected dune across the whole width
+  const wall = mk({ grid: ground((c) => { for (const i of [3, 9, 15, 21]) c[i] = { slope: 0, wetness: 0, protectedHabitat: true, surface: 'grass' }; }) });
+  ok(wall, 'survey', { path: 'A', from: 0, to: 5 });
+  check(/no legal route from 0 to 5/.test(refuse(wall, 'legalRoute', { path: 'A' }, null, 'a wall of protected habitat across the island')), 'the reason must read "no legal route from 0 to 5"');
+  // the same wall made of wetland or steep ground
+  const wet = mk({ grid: ground((c) => { for (const i of [3, 9, 15, 21]) c[i] = { slope: 0, wetness: 3, protectedHabitat: false, surface: 'grass' }; }) });
+  ok(wet, 'survey', { path: 'A', from: 0, to: 5 }); refuse(wet, 'legalRoute', { path: 'A' }, null, 'a wall of wetland');
+  const steep = mk({ grid: ground((c) => { for (const i of [3, 9, 15, 21]) c[i] = g(40, 'grass'); }) });
+  ok(steep, 'survey', { path: 'A', from: 0, to: 5 }); refuse(steep, 'legalRoute', { path: 'A' }, null, 'a wall of steep ground');
+
+  // lengths: one short path of up to 12 cells, in segments of up to 4
+  const row = (n) => mk({ grid: { w: 16, h: 1, cells: Array.from({ length: 16 }, () => g(0, 'grass')) } });
+  for (const [to, sizes] of [[0, [1]], [3, [4]], [4, [4, 1]], [7, [4, 4]], [9, [4, 4, 2]], [11, [4, 4, 4]]]) {
+    const Lr = row(); ok(Lr, 'survey', { path: 'R', from: 0, to });
+    const x = ok(Lr, 'legalRoute', { path: 'R' }, null);
+    check(J(Lr.segments().map((s) => s.cells.length)) === J(sizes) && x.cells.length === to + 1, 'a route of ' + (to + 1) + ' cells must split into segments of ' + J(sizes) + ', got ' + J(Lr.segments().map((s) => s.cells.length)));
+    check(Lr.segments().every((s, i) => s.id === 'R-' + (i + 1) && s.index === i + 1 && s.path === 'R'), 'segments must be named after their path and numbered from 1');
+  }
+  const Ll = row(); ok(Ll, 'survey', { path: 'R', from: 0, to: 12 });
+  check(/short/.test(refuse(Ll, 'legalRoute', { path: 'R' }, null, 'a route of 13 cells')), 'a route longer than 12 cells must be refused as longer than the short path limit');
+  ok(Ll, 'survey', { path: 'Q', from: 15, to: 0 });
+  refuse(Ll, 'legalRoute', { path: 'Q' }, null, 'a route of 16 cells');
+  check(Ll.segments().length === 0, 'a too-long route must leave no segments');
+  pass('survey and legal route: reroutes round protected, wet and steep ground, refuses with a plain reason, splits into segments of four, one short path');
+}
+
+// ===================================================================== the job order, every operation in every state
+{
+  const OPS = {
+    clear: (s) => ({ segment: s }), reserve: (s, L) => ({ segment: s, from: [{ source: 'd1', kg: L.segment(s).cells.length * 40 }] }),
+    spread: (s, L) => { const c = L.segment(s).cells.find((x) => x.rubble === 0) || L.segment(s).cells[0]; return { segment: s, cell: c.cell }; },
+    compact: (s) => ({ segment: s }), open: (s) => ({ segment: s }), rollback: (s) => ({ segment: s })
+  };
+  const ALLOWED = { clear: ['routed'], reserve: ['cleared'], spread: ['reserved', 'spreading'], compact: ['spread'], open: ['compacted'], rollback: ['routed', 'cleared', 'reserved', 'spreading', 'spread', 'compacted'] };
+  const NEXT = { clear: 'cleared', reserve: 'reserved', compact: 'compacted', open: 'open', rollback: 'blocked' };
+  let tried = 0, refused = 0, allowed = 0;
+  for (const state of STATE_ORDER) {
+    const base = withA();
+    advance(base, 'A-1', state);
+    const snap = base.snapshot();
+    for (const op of Object.keys(OPS)) {
+      const L = P.restorePaths(cp(snap));
+      tried++;
+      if (ALLOWED[op].indexOf(state) >= 0) {
+        allowed++;
+        const r = ok(L, op, OPS[op]('A-1', L), undefined, op + ' in ' + state);
+        check(r.ok === true && r.segment === 'A-1', op + ' in state ' + state + ' must work');
+        const now = L.segment('A-1').state;
+        if (op === 'spread') check(now === (L.segment('A-1').cells.every((c) => c.rubble > 0) ? 'spread' : 'spreading'), 'spread must give spreading until the last cell, then spread');
+        else check(now === NEXT[op], op + ' in state ' + state + ' must lead to ' + NEXT[op] + ', got ' + now);
+      } else {
+        refused++;
+        const m = refuse(L, op, OPS[op]('A-1', L), undefined, op + ' while the segment is ' + state);
+        if (state === 'blocked') check(/blocked/.test(m) && /stays blocked/.test(m), 'a blocked segment must say it is blocked and stays blocked, got "' + m + '"');
+        else if (STATE_ORDER.indexOf(state) > STATE_ORDER.indexOf(ALLOWED[op][ALLOWED[op].length - 1])) check(op === 'rollback' ? /open and finished/.test(m) : new RegExp('segment A-1 is already ' + state).test(m), op + ' on a segment that is ' + state + ' must say it is already ' + state + ', got "' + m + '"');
+        else check(/first/.test(m), op + ' on a segment that is ' + state + ' must say what has to come first, got "' + m + '"');
+      }
+    }
+  }
+  check(tried === 48 && allowed === 12 && refused === 36, 'the order matrix must try every operation in every state (' + tried + ', ' + allowed + ', ' + refused + ')');
+  // no skipping: the whole job order in one go works, and each step needs the one before
+  const L = withA();
+  refuse(L, 'reserve', { segment: 'A-1', from: [{ source: 'd1', kg: 160 }] }, undefined, 'reserving rubble before clearing');
+  refuse(L, 'spread', { segment: 'A-1', cell: 0 }, undefined, 'spreading before reserving');
+  refuse(L, 'compact', { segment: 'A-1' }, undefined, 'compacting before spreading');
+  refuse(L, 'open', { segment: 'A-1' }, undefined, 'opening before compacting');
+  refuse(L, 'clear', { segment: 'nope' }, undefined, 'clearing a segment that does not exist');
+  for (const op of Object.keys(OPS)) refuse(L, op, { segment: undefined }, undefined, op + ' with no segment');
+  advance(L, 'A-1', 'open');
+  advance(L, 'A-2', 'open');
+  pass('job order: survey, route, clear, reserve, spread, compact, open; every call in every state either does exactly its step or refuses with the plain reason');
+}
+
+// ===================================================================== witnesses
+{
+  const base = withA();
+  const states = { survey: null, clear: 'routed', reserve: 'cleared', spread: 'reserved', compact: 'spread', open: 'compacted', rollback: 'cleared' };
+  const argsFor = (op, L) => ({
+    survey: { path: 'N', from: 18, to: 23 }, clear: { segment: 'A-1' }, reserve: { segment: 'A-1', from: [{ source: 'd1', kg: 160 }] }, spread: { segment: 'A-1', cell: 0 },
+    compact: { segment: 'A-1' }, open: { segment: 'A-1' }, rollback: { segment: 'A-1' }
+  })[op];
+  const bads = [['missing', undefined], ['null', null], ['a number', 1], ['a string', 'true'], ['an empty object', {}], ['an array', [true]]];
+  let n = 0;
+  for (const op of Object.keys(states)) {
+    const L = P.restorePaths(cp(base.snapshot()));
+    if (states[op]) advance(L, 'A-1', states[op]);
+    // a good witness works (on a copy), a missing witness argument is refused
+    refuse(L, op, argsFor(op, L), NONE, op + ' with no witness at all');
+    for (const [name, w] of bads) { if (w === undefined) continue; refuse(L, op, argsFor(op, L), w, op + ' with a witness that is ' + name); n++; }
+    for (const key of WKEYS[op]) {
+      const keep = Object.assign({}, WS[op]);
+      for (const [name, v] of [['false', false], ['text "true"', 'true'], ['the number 1', 1], ['null', null], ['undefined', undefined], ['an object', {}], ['0', 0]]) {
+        const w = Object.assign({}, keep, { [key]: v }); if (v === undefined) w[key] = undefined;
+        refuse(L, op, argsFor(op, L), w, op + ' with ' + key + ' ' + name); n++;
+      }
+      const w2 = Object.assign({}, keep); delete w2[key];
+      const m = refuse(L, op, argsFor(op, L), w2, op + ' with ' + key + ' missing'); n++;
+      check(m.indexOf(key) >= 0, 'the refusal for a missing ' + key + ' must name it, got "' + m + '"');
+    }
+    // a witness meant for another step does not help
+    const other = Object.keys(WS).filter((k) => k !== op && JSON.stringify(WS[k]) !== JSON.stringify(WS[op]));
+    for (const k of other) { if (WKEYS[op].every((key) => WS[k][key] === true)) continue; refuse(L, op, argsFor(op, L), WS[k], op + ' with the witness for ' + k); n++; }
+    // good witnesses are not changed by the ledger, extra true keys are tolerated, and the same frozen witness works
+    const fw = Object.freeze(Object.assign({}, WS[op], { somethingElse: true }));
+    const L2 = P.restorePaths(cp(L.snapshot()));
+    ok(L2, op, argsFor(op, L2), fw, op + ' with a frozen witness');
+    check(J(fw) === J(Object.assign({}, WS[op], { somethingElse: true })), 'the ledger must never write to a witness');
+  }
+  // every step needs a named cause
+  for (const op of ['survey', 'legalRoute', 'clear', 'reserve', 'spread', 'compact', 'open', 'rollback']) {
+    const L = withA();
+    const prep = { legalRoute: null, clear: null, reserve: 'cleared', spread: 'reserved', compact: 'spread', open: 'compacted', rollback: 'cleared', survey: null }[op];
+    if (prep) advance(L, 'A-1', prep);
+    const a = op === 'legalRoute' ? (ok(L, 'survey', { path: 'M', from: 18, to: 23 }), { path: 'M' }) : argsFor(op, L);
+    for (const cause of [undefined, '', '   ', 7, null, {}]) {
+      const x = Object.assign({}, a, { cause });
+      if (WKEYS[op]) x.witness = WS[op];
+      const before = snapOf(L);
+      let e = null; try { L[op](x); } catch (er) { e = er; }
+      check(e instanceof Error && snapOf(L) === before, op + ' must refuse a cause of ' + J(cause) + ' and change nothing');
+    }
+    let e = null; try { L[op](undefined); } catch (er) { e = er; }
+    check(e instanceof Error && e.name === 'Error', op + ' must refuse missing arguments with a plain error');
+  }
+  check(n > 100, 'the witness matrix must be large');
+  pass('witnesses: every physical fact must be present and exactly true, for every step and every key; causes are required');
+}
+
+// ===================================================================== compaction pass count is a witness, not a guess
+{
+  const L = withA();
+  advance(L, 'A-1', 'spread');
+  const w = (p) => ({ toolAtSegment: true, compactionPasses: p });
+  for (const [name, p] of [['zero', 0], ['one', 1], ['two', 2], ['negative', -3], ['thirteen', 13], ['a hundred', 100], ['fractional', 2.5], ['3.0000001', 3.0000001], ['text', '3'], ['true', true], ['null', null], ['NaN', NaN], ['infinity', Infinity], ['an array', [3]]]) {
+    refuse(L, 'compact', { segment: 'A-1' }, w(p), 'compaction passes of ' + name);
+  }
+  const miss = refuse(L, 'compact', { segment: 'A-1' }, { toolAtSegment: true }, 'compaction passes missing');
+  check(/compactionPasses/.test(miss) && /missing/.test(miss), 'a missing pass count must be named in the reason and called missing, got "' + miss + '"');
+  const few = refuse(L, 'compact', { segment: 'A-1' }, w(2), 'two passes');
+  check(/3/.test(few) && /2/.test(few), 'the reason for too few passes must say how many were seen and how many are needed, got "' + few + '"');
+  refuse(L, 'compact', { segment: 'A-1' }, { toolAtSegment: false, compactionPasses: 5 }, 'plenty of passes with no tool at the segment');
+  for (const p of [3, 4, 7, 12]) {
+    const L2 = P.restorePaths(cp(L.snapshot()));
+    const r = ok(L2, 'compact', { segment: 'A-1' }, w(p), 'compact with ' + p + ' passes');
+    check(r.passes === p && L2.segment('A-1').passes === p && L2.log()[L2.log().length - 1].passes === p, 'the pass count seen must be recorded in the segment, the result and the log');
+  }
+  // a timer cannot compact: nothing happens by itself
+  const before = snapOf(L);
+  for (const n of Object.keys(L)) check(!/tick|update|step|advance|timer|time|wait|auto/i.test(n), 'there must be no timer, tick or automatic entry point: ' + n);
+  check(snapOf(L) === before, 'nothing changes by itself');
+  pass('compaction needs a seen pass count of 3 to 12, never a guess');
+}
+
+// ===================================================================== ONLY a finished segment changes travel cost
+{
+  const ALL = []; for (let i = 0; i < 24; i++) for (let j = 0; j < 24; j++) ALL.push([i, j]);
+  const digest = (L) => J(ALL.map(([a, b]) => L.travelRoute(a, b)));
+  const costs = (L) => J(ALL.map(([a, b]) => { const r = L.travelRoute(a, b); return r.ok ? r.cost : -1; }));
+  const pristine = mk();
+  const D0 = digest(pristine);
+  const A = [0, 1, 2, 3, 4, 5];
+  check(J(pristine.travelCost(A)) === J({ ok: true, cost: 19 }) && J(pristine.travelRoute(0, 5)) === J({ ok: true, cells: A, cost: 19 }), 'with nothing built the route along the top costs 19 (4+3+4+4+4)');
+  check(D0 === J(ALL.map(([a, b]) => R.planRoute(pristine.snapshot().grid, a, b, { finished: [] }))), 'with nothing finished every route must equal the planner\'s answer with no finished cells');
+
+  // no speed bonus at any unfinished stage
+  for (const state of ['routed', 'cleared', 'reserved', 'spreading', 'spread', 'compacted']) {
+    const L = withA();
+    advance(L, 'A-1', state);
+    advance(L, 'A-2', state, 's1');
+    check(J(L.travelCost(A)) === J({ ok: true, cost: 19 }), 'a segment that is ' + state + ' must give no speed bonus: the route must still cost 19, got ' + J(L.travelCost(A)));
+    check(digest(L) === D0, 'while every segment is ' + state + ' every route answer must equal the answer for untouched ground');
+    check(J(L.finishedCells()) === J([]) && L.cell(1).finished === false, 'a segment that is ' + state + ' is not finished');
+  }
+  // one finished segment, one half done
+  const L = withA();
+  advance(L, 'A-1', 'open');
+  check(J(L.finishedCells()) === J([0, 1, 2, 3]) && L.cell(2).finished === true && L.cell(4).finished === false, 'only the cells of the open segment are finished, in ascending order');
+  check(J(L.travelCost(A)) === J({ ok: true, cost: 2 + 2 + 2 + 4 + 4 }), 'with A-1 open the route costs 2+2+2 for cells 1,2,3 then 4+4: 14, got ' + J(L.travelCost(A)));
+  check(J(L.travelCost([0, 1])) === J({ ok: true, cost: 2 }) && J(L.travelCost([4, 5])) === J({ ok: true, cost: 4 }) && J(L.travelCost([3, 4])) === J({ ok: true, cost: 4 }), 'entering a finished cell costs 2, entering an unfinished cell next to it still costs its base');
+  const half = ['reserved', 'spreading', 'spread', 'compacted'];
+  for (const st of half) {
+    const M = P.restorePaths(cp(L.snapshot()));
+    advance(M, 'A-2', st, 's1');
+    check(J(M.travelCost(A)) === J({ ok: true, cost: 14 }), 'a half-finished path (A-1 open, A-2 ' + st + ') must be cheaper only by the finished part: 14, got ' + J(M.travelCost(A)));
+    check(costs(M) === costs(L), 'a half-finished path must change no route answer beyond what the finished segment already did (A-2 ' + st + ')');
+  }
+  const sn = L.snapshot().grid;
+  const fin = L.finishedCells();
+  check(digest(L) === J(ALL.map(([a, b]) => R.planRoute(sn, a, b, { finished: fin }))), 'travelRoute must equal the route planner with the finished cells listed, for every pair of cells');
+  let cheaper = 0;
+  for (const [a, b] of ALL) { const x = L.travelRoute(a, b), y = pristine.travelRoute(a, b); if (x.ok) { check(y.ok && x.cost <= y.cost, 'finishing a segment must never make a route dearer or open a closed way'); if (x.cost < y.cost) cheaper++; } else check(!y.ok, 'finishing a segment must not close a way'); }
+  check(cheaper > 20, 'finishing a segment must make some routes cheaper');
+  // finish the rest
+  advance(L, 'A-2', 'open', 's1');
+  check(J(L.finishedCells()) === J(A) && J(L.travelCost(A)) === J({ ok: true, cost: 10 }), 'with both segments open the route costs 2 x 5 = 10, got ' + J(L.travelCost(A)));
+  // illegal ground stays closed, whatever is finished
+  check(L.travelCost([6, 7, 8]).ok === false && /protected habitat/.test(L.travelCost([6, 7, 8]).reason) && /wetland/.test(L.travelCost([8, 9]).reason) && /too steep/.test(L.travelCost([14, 15]).reason), 'a route across a dune, wetland or steep ground stays refused with its plain reason');
+  const tr = L.travelRoute(6, 8);
+  check(tr.ok && tr.cells.indexOf(7) < 0, 'a travel route must still go round the dune');
+  check(L.travelRoute(7, 8).ok === false && /protected habitat/.test(L.travelRoute(7, 8).reason), 'a route that starts on the dune is refused');
+  // queries change nothing and repeat exactly
+  const before = snapOf(L), n = L.log().length;
+  const d1 = digest(L), d2 = digest(L);
+  check(d1 === d2 && snapOf(L) === before && L.log().length === n, 'travel queries must give the same answer each time and change nothing');
+  check(throws(() => L.travelRoute(99, 0)) && throws(() => L.travelRoute(0, -1)) && throws(() => L.travelRoute('a', 0)), 'a travel route outside the grid must throw');
+  const bad = L.travelCost([0, 4]);
+  check(bad.ok === false && /neighbours/.test(bad.reason), 'a cost query for a broken chain must be refused with the plain reason');
+  pass('only an open segment changes travel cost: no bonus at any unfinished stage, a half-finished path is cheaper only by its finished part, illegal ground stays closed');
+}
+function throws(fn) { try { fn(); } catch (e) { return true; } return false; }
+
+// ===================================================================== a blocked or failed segment stays blocked
+{
+  const L = withA();
+  advance(L, 'A-1', 'open');
+  advance(L, 'A-2', 'spread', 's1');
+  const before = L.travelCost([0, 1, 2, 3, 4, 5]);
+  ok(L, 'rollback', { segment: 'A-2', cause: 'the roller broke down' }, undefined, 'fail A-2');
+  check(J(L.travelCost([0, 1, 2, 3, 4, 5])) === J(before) && before.cost === 14, 'a failed segment must give no bonus and must not change what is finished: still 14');
+  check(J(L.finishedCells()) === J([0, 1, 2, 3]), 'a failed segment is never finished');
+  for (const [op, a] of [['clear', {}], ['reserve', { from: [{ source: 'd1', kg: 80 }] }], ['spread', { cell: 4 }], ['compact', {}], ['open', {}], ['rollback', {}]]) {
+    const m = refuse(L, op, Object.assign({ segment: 'A-2' }, a), undefined, op + ' on a blocked segment');
+    check(/blocked/.test(m), 'the refusal must say the segment is blocked, got "' + m + '"');
+  }
+  refuse(L, 'survey', { path: 'again', from: 4, to: 5 }, undefined, 'surveying over cells of a blocked segment');
+  refuse(L, 'legalRoute', { path: 'A' }, null, 'routing path A again');
+  ok(L, 'survey', { path: 'N', from: 11, to: 17 });
+  const rn = ok(L, 'legalRoute', { path: 'N' }, null);
+  check(rn.cells.indexOf(4) < 0 && rn.cells.indexOf(5) < 0, 'a new route must keep off the cells of a blocked segment');
+  check(L.cell(4).work === 'natural' && L.cell(4).rubble === 0 && L.cell(4).segment === 'A-2' && L.cell(4).finished === false, 'the cells of a blocked segment show untouched ground, owned by the blocked segment');
+  check(L.segment('A-2').reason === 'the roller broke down' && L.segment('A-2').state === 'blocked', 'a blocked segment keeps the reason it was stopped for');
+  check(L.path('A').state === 'routed', 'the path stays routed');
+  check(L.segment('A-1').state === 'open' && L.segment('A-1').allot.length === 1, 'the other segments of the path are untouched');
+  // an open segment is finished for good
+  refuse(L, 'rollback', { segment: 'A-1' }, undefined, 'rolling back a finished segment');
+  pass('a blocked segment stays blocked: nothing can advance it, its cells give no bonus and are not reused, finished segments are never rolled back');
+}
+
+// ===================================================================== rubble is a finite counted stock
+{
+  const L = withA();
+  ok(L, 'clear', { segment: 'A-1' }); ok(L, 'clear', { segment: 'A-2' });
+  const R1 = (from) => ({ segment: 'A-1', from });
+  const cases = [
+    ['an empty list', []], ['not a list', 'd1'], ['an object', { source: 'd1', kg: 160 }], ['no list', undefined],
+    ['an entry that is not an object', [5]], ['an entry with no kg', [{ source: 'd1' }]], ['an entry with no source', [{ kg: 160 }]], ['an extra key', [{ source: 'd1', kg: 160, extra: 1 }]],
+    ['an unknown source', [{ source: 'zz', kg: 160 }]], ['a source that is not a name', [{ source: 7, kg: 160 }]], ['the same source twice', [{ source: 'd1', kg: 80 }, { source: 'd1', kg: 80 }]],
+    ['zero kg', [{ source: 'd1', kg: 0 }, { source: 's1', kg: 160 }]], ['negative kg', [{ source: 'd1', kg: -40 }, { source: 's1', kg: 200 }]], ['fractional kg', [{ source: 'd1', kg: 159.5 }, { source: 's1', kg: 0.5 }]], ['text kg', [{ source: 'd1', kg: '160' }]],
+    ['too little', [{ source: 'd1', kg: 120 }]], ['too much', [{ source: 'd1', kg: 200 }]], ['one kg short', [{ source: 'd1', kg: 159 }]], ['one kg over', [{ source: 'd1', kg: 161 }]],
+    ['unsuitable rubble', [{ source: 'junk', kg: 100 }, { source: 'd1', kg: 60 }]], ['more than a source has', [{ source: 's1', kg: 250 }, { source: 'd1', kg: -90 }]]
+  ];
+  for (const [name, from] of cases) refuse(L, 'reserve', R1(from), undefined, 'reserving ' + name);
+  const um = refuse(L, 'reserve', R1([{ source: 'junk', kg: 100 }, { source: 'd1', kg: 60 }]), undefined, 'unsuitable rubble');
+  check(/not suitable/.test(um) && /junk/.test(um), 'the reason for unsuitable rubble must name the source and say it is not suitable, got "' + um + '"');
+  const ex = refuse(L, 'reserve', R1([{ source: 'd1', kg: 120 }]), undefined, 'too little');
+  check(/160/.test(ex), 'the reason must say how many kg the segment needs, got "' + ex + '"');
+  check(L.rubble().stock === 700 && L.rubble().reserved === 0, 'nothing may be reserved by refused calls');
+  // a split reservation
+  const input = [{ source: 'd1', kg: 100 }, { source: 's1', kg: 60 }];
+  const r = ok(L, 'reserve', R1(input));
+  check(r.ok && r.reserved === 160, 'the reserve must report the 160 kg reserved');
+  input[0].kg = 1; input.push({ source: 'junk', kg: 5 });
+  check(J(L.segment('A-1').allot) === J([{ source: 'd1', kg: 100 }, { source: 's1', kg: 60 }]), 'the ledger must keep its own copy of what it was asked to reserve');
+  check(J(L.sources().map((s) => s.stock)) === J([300, 140, 100]) && J(L.rubble()) === J({ origin: 700, stock: 540, reserved: 160, onGround: 0, total: 700 }), 'reserving moves rubble from stock to reserved, never creates it: stock 540, reserved 160');
+  const lg = L.log()[L.log().length - 1];
+  check(lg.type === 'reserve' && lg.segment === 'A-1' && J(lg.from) === J([{ source: 'd1', kg: 100 }, { source: 's1', kg: 60 }]), 'the reserve must be logged with the segment and where the rubble came from');
+  // the second segment competes for what is left
+  const M = mk({ sources: [{ id: 'd1', kind: 'delivery', kg: 200, suitable: true }] });
+  ok(M, 'survey', { path: 'A', from: 0, to: 5 }); ok(M, 'legalRoute', { path: 'A' }, null);
+  ok(M, 'clear', { segment: 'A-1' }); ok(M, 'clear', { segment: 'A-2' });
+  ok(M, 'reserve', { segment: 'A-1', from: [{ source: 'd1', kg: 160 }] });
+  const left = refuse(M, 'reserve', { segment: 'A-2', from: [{ source: 'd1', kg: 80 }] }, undefined, 'reserving rubble that is already reserved');
+  check(/40/.test(left), 'the reason must say how much the source has left, got "' + left + '"');
+  check(M.rubble().stock === 40 && M.sources()[0].stock === 40, 'only 40 kg is left in stock');
+  ok(M, 'rollback', { segment: 'A-1', cause: 'give the rubble to the other segment' });
+  check(M.rubble().stock === 200, 'rolling back must return all 160 kg to the source');
+  ok(M, 'reserve', { segment: 'A-2', from: [{ source: 'd1', kg: 80 }] });
+  check(M.rubble().stock === 120 && M.rubble().reserved === 80, 'the returned rubble can be reserved again by another segment');
+  // a salvage heap and a delivery are the only kinds; stock never goes up
+  const S = L.sources();
+  check(S.every((s) => s.stock <= s.kg) && S.map((s) => s.kind).join() === 'delivery,salvage,salvage', 'a source never holds more than it was given');
+  pass('rubble is finite and counted: reserved before use, from named suitable sources, exact amounts, never created, and atomic when refused');
+}
+
+// ===================================================================== spread and compact move and change, never create
+{
+  const L = withA();
+  advance(L, 'A-1', 'reserved');
+  const st0 = L.rubble();
+  check(st0.reserved === 160 && st0.onGround === 0, 'before spreading all 160 kg are reserved');
+  for (const c of [4, 5, 6, 24, -1, 1.5, '0', undefined, null]) refuse(L, 'spread', { segment: 'A-1', cell: c }, undefined, 'spreading onto cell ' + J(c) + ' which is not in the segment');
+  const r = ok(L, 'spread', { segment: 'A-1', cell: 2 });
+  check(r.ok && r.cell === 2 && r.kg === 40 && r.state === 'spreading', 'spreading one cell must put 40 kg on it and leave the segment spreading, got ' + J(r));
+  check(J(L.rubble()) === J({ origin: 700, stock: 540, reserved: 120, onGround: 40, total: 700 }), 'spreading moves 40 kg from reserved onto the ground: reserved 120, on the ground 40');
+  check(J(L.cell(2)) === J({ cell: 2, terrain: g(0, 'bare'), segment: 'A-1', work: 'spread', rubble: 40, finished: false }) && L.cell(1).work === 'cleared' && L.cell(1).rubble === 0, 'only the spread cell shows rubble');
+  refuse(L, 'spread', { segment: 'A-1', cell: 2 }, undefined, 'spreading the same cell twice');
+  refuse(L, 'compact', { segment: 'A-1' }, undefined, 'compacting while a cell is still bare');
+  const lg = L.log()[L.log().length - 1];
+  check(lg.type === 'spread' && lg.segment === 'A-1' && lg.cell === 2 && lg.kg === 40, 'the spread must be logged with the segment, the cell and 40 kg');
+  for (const c of [0, 3]) ok(L, 'spread', { segment: 'A-1', cell: c });
+  check(L.segment('A-1').state === 'spreading', 'with three cells of four spread the segment is still spreading');
+  const last = ok(L, 'spread', { segment: 'A-1', cell: 1 });
+  check(last.state === 'spread' && L.segment('A-1').state === 'spread', 'the last cell must make the segment spread');
+  check(J(L.rubble()) === J({ origin: 700, stock: 540, reserved: 0, onGround: 160, total: 700 }), 'all 160 kg are on the ground: reserved 0');
+  // compaction: surface state changes, the rubble count does not
+  const beforeCells = J(L.segment('A-1').cells.map((c) => c.rubble)), beforeRub = J(L.rubble()), beforeSrc = J(L.sources());
+  const c = ok(L, 'compact', { segment: 'A-1' });
+  check(c.ok && c.passes === 3, 'compacting must report the passes seen');
+  check(J(L.segment('A-1').cells.map((x) => x.rubble)) === beforeCells && J(L.rubble()) === beforeRub && J(L.sources()) === beforeSrc, 'compacting must not change the rubble count anywhere');
+  check(L.segment('A-1').cells.every((x) => x.work === 'compacted') && L.cell(0).work === 'compacted' && L.cell(0).finished === false && J(L.finishedCells()) === J([]), 'compacted cells show compacted work but are not finished until opened');
+  check(L.cell(0).terrain.surface === 'grass', 'the terrain facts of a cell are not rewritten by the work');
+  ok(L, 'open', { segment: 'A-1' });
+  check(J(L.rubble()) === beforeRub && L.segment('A-1').state === 'open' && L.cell(0).finished === true, 'opening changes no rubble count and finishes the segment');
+  check(L.log().map((e) => e.type).join() === 'create,survey,route,clear,reserve,spread,spread,spread,spread,compact,open', 'the log must read create, survey, route, clear, reserve, 4 x spread, compact, open');
+  pass('spread moves exactly 40 kg per cell from reserved to the ground; compact and open change state but never the rubble count');
+}
+
+// ===================================================================== rollback returns the reserved rubble
+{
+  for (const state of ['routed', 'cleared', 'reserved', 'spreading', 'spread', 'compacted']) {
+    const L = withA();
+    advance(L, 'A-1', 'open');                       // a finished neighbour that must stay untouched
+    advance(L, 'A-2', state, 's1');
+    const other = J(L.segment('A-1'));
+    const reservedHere = L.segment('A-2').allot.reduce((t, a) => t + a.kg, 0);
+    const r = ok(L, 'rollback', { segment: 'A-2', cause: 'stopped at ' + state }, undefined, 'rollback from ' + state);
+    const s = L.segment('A-2');
+    check(s.state === 'blocked' && s.reason === 'stopped at ' + state && s.allot.length === 0 && s.passes === 0 && s.cells.every((c) => c.work === 'natural' && c.rubble === 0), 'rollback from ' + state + ' must leave a blocked segment on natural ground with no rubble and its cause as the reason');
+    check(r.returned.reduce((t, a) => t + a.kg, 0) === reservedHere && (state === 'routed' || state === 'cleared' ? r.returned.length === 0 : r.returned.length === 1 && r.returned[0].source === 's1' && r.returned[0].kg === 80), 'rollback from ' + state + ' must return exactly the reserved rubble to its own source');
+    check(L.sources().find((x) => x.id === 's1').stock === 200 && L.sources().find((x) => x.id === 'd1').stock === 240, 'after the rollback from ' + state + ' the source holds everything it was given back: s1 200, d1 240 (160 is on the open segment)');
+    check(J(L.rubble()) === J({ origin: 700, stock: 540, reserved: 0, onGround: 160, total: 700 }), 'after the rollback from ' + state + ' only the open segment holds rubble');
+    check(J(L.segment('A-1')) === other, 'a rollback must not touch other segments');
+    const lg = L.log()[L.log().length - 1];
+    check(lg.type === 'rollback' && lg.segment === 'A-2' && lg.cause === 'stopped at ' + state && J(lg.returned) === J(r.returned), 'the rollback must be logged with the segment, the cause and what was returned');
+  }
+  // a split reservation goes back to each of its own sources
+  const L = withA();
+  advance(L, 'A-1', 'cleared');
+  ok(L, 'reserve', { segment: 'A-1', from: [{ source: 'd1', kg: 100 }, { source: 's1', kg: 60 }] });
+  ok(L, 'spread', { segment: 'A-1', cell: 0 }); ok(L, 'spread', { segment: 'A-1', cell: 3 });
+  const r = ok(L, 'rollback', { segment: 'A-1', cause: 'storm warning' });
+  check(J(r.returned) === J([{ source: 'd1', kg: 100 }, { source: 's1', kg: 60 }]) && J(L.sources().map((s) => s.stock)) === J([400, 200, 100]), 'a split reservation must go back to each source in full, including what was already spread');
+  check(J(L.rubble()) === J({ origin: 700, stock: 700, reserved: 0, onGround: 0, total: 700 }), 'after rolling back everything the ledger holds all its rubble in stock again');
+  refuse(L, 'rollback', { segment: 'A-1' }, undefined, 'rolling back twice');
+  refuse(L, 'rollback', { segment: 'A-1', cause: 'again' }, undefined, 'rolling back a blocked segment again');
+  pass('rollback: reserved and spread rubble go back to the sources that gave it, the segment stays blocked, nothing else changes');
+}
+
+// ===================================================================== views are copies, arguments are not kept
+{
+  const L = withA();
+  advance(L, 'A-1', 'spreading');
+  const before = snapOf(L);
+  const s = L.segment('A-1'); s.state = 'open'; s.cells[0].rubble = 999; s.allot.push({ source: 'x', kg: 1 });
+  const p = L.path('A'); p.segments.push('zz'); p.state = 'x';
+  L.paths()[0].from = 99; L.segments()[0].cells.pop(); L.sources()[0].stock = 0; L.log()[0].cause = 'changed'; L.log().push({ n: 99 });
+  const c = L.cell(0); c.terrain.slope = 99; c.rubble = 5;
+  const f = L.finishedCells(); f.push(1);
+  const rr = L.rubble(); rr.stock = 1;
+  const tr = L.travelRoute(0, 5); tr.cells.push(9); tr.cost = 0;
+  const sn = L.snapshot(); sn.sources[0].stock = 0; sn.grid.cells[0].slope = 50; sn.log.pop(); sn.segments.pop();
+  const sz = L.size(); sz.w = 99;
+  check(snapOf(L) === before, 'changing anything a view returned must never change the ledger');
+  const a = { segment: 'A-1', cell: 1, cause: 'frozen args' };
+  Object.freeze(a);
+  Object.keys(WS).forEach(() => {});
+  L.spread(Object.assign({}, a, { witness: WS.spread }));
+  check(L.segment('A-1').cells[1].rubble === 40, 'a spread with ordinary arguments must work');
+  const frozen = Object.freeze({ path: 'FZ', from: 18, to: 23, cause: 'frozen', witness: WS.survey });
+  L.survey(frozen);
+  check(L.path('FZ').to === 23, 'frozen arguments must be accepted');
+  pass('views return copies; the ledger keeps nothing that aliases its arguments');
+}
+
+// ===================================================================== no invisible stock, no timer
+{
+  const L = withA();
+  const names = Object.keys(L);
+  check(!names.some((k) => /^(add|give|create|spawn|set|grant|refill|deliver|stock|make|grow|mint)/i.test(k)), 'the ledger must offer no way to invent rubble: ' + names.join(','));
+  check(!names.some((k) => /tick|update|step|advance|timer|time|auto|wait|run/i.test(k)), 'there must be no timer or tick entry point');
+  const exported = Object.keys(P);
+  check(!exported.some((k) => /^(add|give|spawn|grant|refill|deliver|mint)/i.test(k)), 'the module must export no way to invent rubble');
+  // no operation takes an amount of rubble from nowhere: spreading and compacting cannot use unreserved rubble
+  refuse(L, 'spread', { segment: 'A-1', cell: 0 }, undefined, 'spreading rubble nobody reserved');
+  advance(L, 'A-1', 'cleared');
+  refuse(L, 'spread', { segment: 'A-1', cell: 0 }, undefined, 'spreading rubble nobody reserved, after clearing');
+  refuse(L, 'compact', { segment: 'A-1' }, undefined, 'compacting with no rubble');
+  check(L.rubble().total === 700, 'total rubble must stay 700');
+  pass('no way to invent rubble, no timer, no tick');
+}
+
+// ===================================================================== save and restore
+function rich() {
+  const L = P.createPaths({ grid: ground(), sources: [{ id: 'd1', kind: 'delivery', kg: 500, suitable: true }, { id: 's1', kind: 'salvage', kg: 300, suitable: true }, { id: 'junk', kind: 'salvage', kg: 100, suitable: false }], cause: 'rich ledger' });
+  ok(L, 'survey', { path: 'A', from: 0, to: 5 }); ok(L, 'legalRoute', { path: 'A' }, null);
+  ok(L, 'survey', { path: 'D', from: 10, to: 11 }); ok(L, 'legalRoute', { path: 'D' }, null);
+  ok(L, 'survey', { path: 'B', from: 12, to: 17 }); ok(L, 'legalRoute', { path: 'B' }, null);
+  advance(L, 'A-1', 'open'); advance(L, 'A-2', 'spreading', 's1');
+  advance(L, 'D-1', 'compacted', 's1');
+  advance(L, 'B-1', 'reserved');
+  advance(L, 'B-2', 'blocked');
+  const free = []; for (let i = 0; i < 24; i++) if (!L.cell(i).segment && T.isLegal(L.snapshot().grid.cells[i])) free.push(i);
+  ok(L, 'survey', { path: 'C', from: free[0], to: free[1] });
+  return L;
+}
+{
+  const L = rich();
+  const states = L.segments().map((s) => s.state).join();
+  check(states === 'open,spreading,compacted,reserved,blocked', 'the rich ledger must hold segments in five states, got ' + states);
+  const snap = L.snapshot();
+  check(J(Object.keys(snap)) === J(['version', 'grid', 'sources', 'origin', 'paths', 'segments', 'log']), 'a snapshot has version, grid, sources, origin, paths, segments and log');
+  const frozen = cp(snap);
+  const M = P.restorePaths(snap);
+  check(J(snap) === J(frozen), 'restore must not change the snapshot it is given');
+  check(J(M.snapshot()) === J(snap), 'restore must give a ledger with an identical snapshot');
+  check(J(M.log()) === J(L.log()) && J(M.rubble()) === J(L.rubble()) && J(M.finishedCells()) === J(L.finishedCells()) && J(M.paths()) === J(L.paths()), 'restore must keep the log, the rubble, the finished cells and the paths');
+  snap.sources[0].stock = 0; snap.log.pop(); snap.segments.pop();
+  check(J(M.snapshot()) === J(frozen), 'changing the snapshot after restoring must not change the restored ledger');
+  // a restored ledger carries on exactly like the original, with the numbering continuing
+  const n = L.log().length;
+  const lastCell = L.segment('A-2').cells.find((c) => c.rubble === 0).cell;
+  for (const X of [L, M]) {
+    ok(X, 'spread', { segment: 'A-2', cell: lastCell });
+    ok(X, 'compact', { segment: 'A-2' }, undefined, 'compact A-2'); ok(X, 'open', { segment: 'A-2' });
+    ok(X, 'open', { segment: 'D-1' });
+    ok(X, 'rollback', { segment: 'B-1', cause: 'after the restore' });
+  }
+  check(J(L.snapshot()) === J(M.snapshot()) && M.log().length === n + 5 && M.log()[n].n === n + 1, 'a restored ledger must carry on numbering where it stopped and behave exactly like the original');
+  check(J(M.travelRoute(0, 11)) === J(L.travelRoute(0, 11)) && M.finishedCells().length === 8, 'a restored ledger must give the same travel costs');
+  // the replay of an operation done before the save is still refused after the restore
+  const R2 = P.restorePaths(cp(rich().snapshot()));
+  refuse(R2, 'open', { segment: 'A-1' }, undefined, 'opening a segment again after a restore');
+  refuse(R2, 'reserve', { segment: 'B-1', from: [{ source: 'd1', kg: 160 }] }, undefined, 'reserving again after a restore');
+  refuse(R2, 'clear', { segment: 'B-2' }, undefined, 'clearing a blocked segment after a restore');
+  pass('snapshot and restore: identical state, own copies, numbering carries on, replays still refused');
+}
+
+// the whole story, with a save and restore after every single step, and a restore from every step followed by the rest
+{
+  const A2 = (id, c) => ({ segment: id, cell: c });
+  const W = (x) => x;
+  const STEPS = [
+    ['survey', { path: 'A', from: 0, to: 5 }], ['legalRoute', { path: 'A' }], ['survey', { path: 'B', from: 12, to: 17 }], ['legalRoute', { path: 'B' }],
+    ['clear', { segment: 'A-1' }], ['clear', { segment: 'A-2' }], ['clear', { segment: 'B-1' }],
+    ['reserve', { segment: 'A-1', from: [{ source: 'd1', kg: 100 }, { source: 's1', kg: 60 }] }], ['reserve', { segment: 'A-2', from: [{ source: 'd1', kg: 80 }] }], ['reserve', { segment: 'B-1', from: [{ source: 'd1', kg: 160 }] }],
+    ['spread', A2('A-1', 0)], ['spread', A2('A-1', 1)], ['spread', A2('A-1', 2)], ['spread', A2('A-1', 3)], ['spread', A2('A-2', 5)], ['spread', A2('A-2', 4)],
+    ['compact', { segment: 'A-1' }], ['open', { segment: 'A-1' }], ['spread', A2('B-1', 12)], ['rollback', { segment: 'B-1', cause: 'storm warning' }],
+    ['compact', { segment: 'A-2' }], ['open', { segment: 'A-2' }]
+  ];
+  const run = (L, from) => { for (let i = from; i < STEPS.length; i++) call(L, STEPS[i][0], STEPS[i][1]); };
+  const full = mk(); run(full, 0); P.audit(full);
+  const end = snapOf(full);
+  let L = mk();
+  check(full.log().length === STEPS.length + 1 && full.log().map((e) => e.n).join() === Array.from({ length: STEPS.length + 1 }, (_, i) => i + 1).join(), 'the story must log one numbered entry per step');
+  for (let i = 0; i < STEPS.length; i++) {
+    const before = snapOf(L);
+    call(L, STEPS[i][0], STEPS[i][1]);
+    P.audit(L);
+    const saved = L.snapshot();
+    const back = P.restorePaths(cp(saved));
+    check(J(back.snapshot()) === J(saved), 'step ' + (i + 1) + ' (' + STEPS[i][0] + '): a save and restore must give the same ledger');
+    check(snapOf(L) !== before, 'step ' + (i + 1) + ' must change something');
+    // an interrupted step: a refused repeat changes nothing, before and after the save
+    refuse(L, STEPS[i][0], STEPS[i][1], undefined, 'repeating step ' + (i + 1) + ' (' + STEPS[i][0] + ')');
+    refuse(back, STEPS[i][0], STEPS[i][1], undefined, 'repeating step ' + (i + 1) + ' after a restore');
+    // a restore from here followed by the rest ends in the same place as the uninterrupted story
+    run(back, i + 1);
+    check(snapOf(back) === end, 'restoring after step ' + (i + 1) + ' and doing the rest must end exactly like the uninterrupted story');
+    L = P.restorePaths(cp(saved));
+  }
+  check(snapOf(L) === end && full.finishedCells().join() === '0,1,2,3,4,5', 'the story must end with the path open, all cells 0 to 5 finished');
+  check(J(full.rubble()) === J({ origin: 700, stock: 460, reserved: 0, onGround: 240, total: 700 }), 'the story must end with 240 kg on the ground and 460 kg in stock');
+  check(full.segment('B-1').state === 'blocked' && full.travelCost([0, 1, 2, 3, 4, 5]).cost === 10, 'the story must end with B-1 blocked and the path costing 10');
+  pass('the whole story: exact rubble at every step, save and restore after every step, restore from every step then the rest');
+}
+
+// ===================================================================== corrupt data is rejected
+{
+  const good = rich().snapshot();
+  const seg = (s, id) => s.segments.find((x) => x.id === id);
+  const path = (s, id) => s.paths.find((x) => x.id === id);
+  const BAD = [
+    ['a wrong version', (s) => { s.version = 2; }], ['a version that is text', (s) => { s.version = '1'; }], ['a missing field', (s) => { delete s.origin; }], ['an extra field', (s) => { s.extra = 1; }],
+    ['a grid with a wrong cell count', (s) => { s.grid.cells.pop(); }], ['a bad grid cell', (s) => { s.grid.cells[3].slope = -1; }], ['a grid wider than 16', (s) => { s.grid.w = 17; }],
+    ['source stock above what it was given', (s) => { s.sources[0].stock = s.sources[0].kg + 1; }], ['negative source stock', (s) => { s.sources[0].stock = -1; }], ['fractional source stock', (s) => { s.sources[0].stock += 0.5; }],
+    ['a duplicate source id', (s) => { s.sources[1].id = s.sources[0].id; }], ['a bad source kind', (s) => { s.sources[0].kind = 'quarry'; }], ['a suitable flag that is text', (s) => { s.sources[0].suitable = 'yes'; }],
+    ['an origin that does not match the sources', (s) => { s.origin += 1; }], ['a source given more than the origin says', (s) => { s.sources[0].kg += 40; s.sources[0].stock += 40; }],
+    ['rubble that vanished from stock', (s) => { s.sources[0].stock -= 40; }], ['rubble invented in stock', (s) => { s.sources[0].stock += 40; }],
+    ['an allotment from an unknown source', (s) => { seg(s, 'B-1').allot[0].source = 'zz'; }], ['an allotment listed twice', (s) => { seg(s, 'B-1').allot.push({ source: 'd1', kg: 40 }); }],
+    ['an allotment of zero', (s) => { seg(s, 'B-1').allot[0].kg = 0; }], ['a negative allotment', (s) => { seg(s, 'B-1').allot[0].kg = -160; }],
+    ['a reserved segment holding the wrong amount', (s) => { seg(s, 'B-1').allot[0].kg = 120; s.sources[0].stock += 40; }],
+    ['an open segment with no allotment', (s) => { seg(s, 'A-1').allot = []; s.sources[0].stock += 160; }], ['a blocked segment that still holds rubble', (s) => { seg(s, 'B-2').allot = [{ source: 'd1', kg: 160 }]; s.sources[0].stock -= 160; }],
+    ['a blocked segment without a reason', (s) => { seg(s, 'B-2').reason = null; }], ['a blocked segment with a blank reason', (s) => { seg(s, 'B-2').reason = '  '; }],
+    ['an open segment with a reason', (s) => { seg(s, 'A-1').reason = 'x'; }], ['a segment in an unknown state', (s) => { seg(s, 'A-1').state = 'finished'; }],
+    ['a cell holding 41 kg', (s) => { seg(s, 'A-1').cells[0].rubble = 41; }], ['a spreading segment with every cell spread', (s) => { seg(s, 'A-2').cells.forEach((c) => { c.rubble = 40; c.work = 'spread'; }); }],
+    ['a spreading segment with no cell spread', (s) => { seg(s, 'A-2').cells.forEach((c) => { c.rubble = 0; c.work = 'cleared'; }); }],
+    ['an open segment with a cell still only spread', (s) => { seg(s, 'A-1').cells[0].work = 'spread'; }], ['an open segment whose cell has no rubble', (s) => { seg(s, 'A-1').cells[0].rubble = 0; }],
+    ['a compacted segment with two passes', (s) => { seg(s, 'D-1').passes = 2; }], ['a compacted segment with 13 passes', (s) => { seg(s, 'D-1').passes = 13; }],
+    ['passes on a segment that is not compacted', (s) => { seg(s, 'B-1').passes = 3; }], ['an open segment with no passes', (s) => { seg(s, 'A-1').passes = 0; }],
+    ['a reserved segment with rubble already on a cell', (s) => { seg(s, 'B-1').cells[0].rubble = 40; seg(s, 'B-1').cells[0].work = 'spread'; }],
+    ['a blocked segment with a cell not natural', (s) => { seg(s, 'B-2').cells[0].work = 'cleared'; }],
+    ['two segments sharing a cell', (s) => { seg(s, 'D-1').cells[0].cell = 0; }], ['a path that does not start where its first segment starts', (s) => { path(s, 'A').from = 1; }],
+    ['a path that does not end where its last segment ends', (s) => { path(s, 'A').to = 4; }], ['segments listed in the wrong order', (s) => { path(s, 'A').segments.reverse(); }],
+    ['a segment with the wrong index', (s) => { seg(s, 'A-2').index = 1; }], ['a segment id that does not match its path', (s) => { seg(s, 'A-2').id = 'A-9'; }],
+    ['a chain broken between segments', (s) => { seg(s, 'A-2').cells[0].cell = 20; }], ['a path crossing a protected cell', (s) => { s.grid.cells[1].protectedHabitat = true; }],
+    ['a path crossing wetland', (s) => { s.grid.cells[2].wetness = 2; }], ['a path crossing steep ground', (s) => { s.grid.cells[3].slope = 40; }],
+    ['a surveyed path that has segments', (s) => { path(s, 'C').segments = ['A-1']; }], ['a routed path with no segments', (s) => { path(s, 'A').segments = []; }],
+    ['a routed path with no segments and none left over', (s) => { path(s, 'D').segments = []; s.segments = s.segments.filter((x) => x.id !== 'D-1'); s.sources[1].stock += 80; }],
+    ['a segment that its path does not list', (s) => { path(s, 'A').segments = ['A-1']; path(s, 'A').to = 3; }],
+    ['two paths sharing cells', (s) => { const d = path(s, 'D'); d.from = 18; d.to = 19; seg(s, 'D-1').cells[0].cell = 18; seg(s, 'D-1').cells[1].cell = 19; }],
+    ['a routed path in an unknown state', (s) => { path(s, 'A').state = 'walked'; }],
+    ['a segment with no path', (s) => { s.paths = s.paths.filter((p) => p.id !== 'D'); }], ['a duplicate path', (s) => { s.paths.push(cp(path(s, 'A'))); }], ['a path in an unknown state', (s) => { path(s, 'C').state = 'done'; }],
+    ['a path with a cell outside the grid', (s) => { path(s, 'C').to = 24; }],
+    ['a segment of five cells', (s) => { seg(s, 'A-1').cells.push({ cell: 4, work: 'compacted', rubble: 40 }); }], ['a short segment that is not last', (s) => { seg(s, 'A-1').cells.pop(); }],
+    ['a segment with no cells', (s) => { seg(s, 'A-2').cells = []; }], ['a cell record with an extra field', (s) => { seg(s, 'A-1').cells[0].extra = 1; }], ['a cell with unknown work', (s) => { seg(s, 'A-1').cells[0].work = 'paved'; }],
+    ['a segment with an extra field', (s) => { seg(s, 'A-1').extra = 1; }], ['a segment missing a field', (s) => { delete seg(s, 'A-1').reason; }],
+    ['a log with a gap', (s) => { s.log[3].n = 9; }], ['a log that starts at 0', (s) => { s.log.forEach((e) => { e.n -= 1; }); }], ['a log entry of an unknown type', (s) => { s.log[2].type = 'teleport'; }],
+    ['a log entry with a blank cause', (s) => { s.log[2].cause = ''; }], ['a log that is not a list', (s) => { s.log = {}; }], ['sources that are not a list', (s) => { s.sources = {}; }],
+    ['paths that are not a list', (s) => { s.paths = null; }]
+  ];
+  check(BAD.length >= 60, 'at least 60 kinds of corrupt data must be tried');
+  for (const [name, f] of BAD) {
+    const s = cp(good); f(s);
+    let e = null; try { P.restorePaths(s); } catch (x) { e = x; }
+    check(e instanceof Error && e.name === 'Error' && e.message.length > 6, 'restore must reject ' + name + (e ? ' with a plain reason (got ' + e.name + ': ' + e.message + ')' : ' (it was accepted)'));
+  }
+  for (const [name, v] of [['null', null], ['undefined', undefined], ['a string', 'x'], ['a number', 1], ['an array', []], ['an empty object', {}]]) {
+    let e = null; try { P.restorePaths(v); } catch (x) { e = x; }
+    check(e instanceof Error && e.name === 'Error', 'restore must reject ' + name);
+  }
+  check(P.restorePaths(cp(good)) && P.audit(P.restorePaths(cp(good))) === true, 'the unbroken snapshot must restore');
+  // corrupt data that only one rule can catch, on a straight 16 x 1 strip: every other count is kept consistent
+  const strip = () => {
+    const X = P.createPaths({ grid: { w: 16, h: 1, cells: Array.from({ length: 16 }, () => g(0, 'grass')) }, sources: [{ id: 'd1', kind: 'delivery', kg: 400, suitable: true }, { id: 's1', kind: 'salvage', kg: 200, suitable: true }, { id: 'x1', kind: 'salvage', kg: 50, suitable: true }], cause: 'strip' });
+    ok(X, 'survey', { path: 'R', from: 0, to: 6 }); ok(X, 'legalRoute', { path: 'R' }, null);
+    ok(X, 'clear', { segment: 'R-1' }); ok(X, 'reserve', { segment: 'R-1', from: [{ source: 'd1', kg: 100 }, { source: 's1', kg: 60 }] });
+    for (const c of [0, 1, 2, 3]) ok(X, 'spread', { segment: 'R-1', cell: c });
+    return X;
+  };
+  check(strip().segment('R-1').state === 'spread', 'the strip fixture must hold a spread segment');
+  const STRIP_BAD = [
+    ['a spread segment holding the wrong amount of rubble', (s) => { seg(s, 'R-1').allot = [{ source: 'd1', kg: 100 }, { source: 's1', kg: 20 }]; s.sources[1].stock += 40; }],
+    ['one source listed twice in an allotment, balance kept', (s) => { seg(s, 'R-1').allot = [{ source: 'd1', kg: 100 }, { source: 'd1', kg: 60 }]; s.sources[0].stock -= 60; s.sources[1].stock += 60; }],
+    ['an allotment of zero kg', (s) => { seg(s, 'R-1').allot.push({ source: 'x1', kg: 0 }); }],
+    ['a segment of five cells on a legal chain', (s) => { seg(s, 'R-1').cells.push({ cell: 4, work: 'natural', rubble: 0 }); seg(s, 'R-2').cells.shift(); }, true],
+    ['a short segment that is not the last', (s) => { seg(s, 'R-2').cells.unshift({ cell: 3, work: 'natural', rubble: 0 }); seg(s, 'R-1').cells.pop(); }, true],
+    ['a last segment of five cells', (s) => { seg(s, 'R-2').cells.push({ cell: 8, work: 'natural', rubble: 0 }); s.paths[0].to = 8; }, 7]
+  ];
+  const plainStrip = (to) => {
+    const X = P.createPaths({ grid: { w: 16, h: 1, cells: Array.from({ length: 16 }, () => g(0, 'grass')) }, sources: SOURCES, cause: 'plain strip' });
+    ok(X, 'survey', { path: 'R', from: 0, to: to || 6 }); ok(X, 'legalRoute', { path: 'R' }, null);
+    return X;
+  };
+  for (const [name, f, plainOne] of STRIP_BAD) {
+    const s = (plainOne ? plainStrip(plainOne === true ? 6 : plainOne) : strip()).snapshot(); f(s);
+    let e = null; try { P.restorePaths(s); } catch (x) { e = x; }
+    check(e instanceof Error && e.name === 'Error' && e.message.length > 6, 'restore must reject ' + name + (e ? '' : ' (it was accepted)'));
+  }
+  {
+    const X = P.createPaths({ grid: { w: 16, h: 1, cells: Array.from({ length: 16 }, () => g(0, 'grass')) }, sources: SOURCES, cause: 'long strip' });
+    ok(X, 'survey', { path: 'T', from: 0, to: 11 }); ok(X, 'legalRoute', { path: 'T' }, null);
+    const s = X.snapshot();
+    s.segments.push({ id: 'T-4', path: 'T', index: 4, state: 'routed', cells: [{ cell: 12, work: 'natural', rubble: 0 }], allot: [], passes: 0, reason: null });
+    s.paths[0].segments.push('T-4'); s.paths[0].to = 12;
+    let e = null; try { P.restorePaths(s); } catch (x) { e = x; }
+    check(e instanceof Error && e.name === 'Error' && /short path/.test(e.message), 'restore must reject a path of 13 cells as longer than the short path limit');
+  }
+  check(P.audit(P.restorePaths(cp(good))) === true, 'audit of a good ledger must be true');
+  let ea = null; try { P.audit({ snapshot: () => { const s = cp(good); s.sources[0].stock += 40; return s; } }); } catch (x) { ea = x; }
+  check(ea instanceof Error && ea.name === 'Error', 'audit must throw for a ledger whose snapshot has invented rubble');
+  const LR = rich();
+  check(P.rubbleTotals(LR).total === 900 && P.rubbleTotals(LR).origin === 900, 'rubbleTotals must report the ledger rubble totals');
+  check(J(P.rubbleTotals(LR)) === J(LR.rubble()), 'rubbleTotals must equal the ledger own rubble view');
+  pass('restore rejects ' + BAD.length + ' kinds of corrupt data with a plain reason, including lost or invented rubble, log gaps and broken chains');
+}
+
+// ===================================================================== a long random-looking run
+function lcg(seed) { let s = seed >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }
+const RUN = { ok: 0, refused: 0, replays: 0, open: 0, blocked: 0, segments: 0, steps: 0, opCount: {}, seen: {} };
+function randomRun(seed, steps) {
+  const rnd = lcg(seed);
+  const pick = (a) => a[Math.floor(rnd() * a.length)];
+  const SF = ['grass', 'sand', 'bare', 'shingle'];
+  const W2 = 10, H2 = 10;
+  const cells = [];
+  for (let i = 0; i < W2 * H2; i++) {
+    const r = rnd();
+    if (r < 0.1) cells.push({ slope: 3, wetness: 0, protectedHabitat: true, surface: 'grass' });
+    else if (r < 0.17) cells.push({ slope: 0, wetness: 2 + Math.floor(rnd() * 2), protectedHabitat: false, surface: 'sand' });
+    else if (r < 0.22) cells.push({ slope: 16 + Math.floor(rnd() * 40), wetness: 0, protectedHabitat: false, surface: 'bare' });
+    else cells.push({ slope: Math.floor(rnd() * 16), wetness: Math.floor(rnd() * 2), protectedHabitat: false, surface: pick(SF) });
+  }
+  const L = P.createPaths({ grid: { w: W2, h: H2, cells }, sources: [{ id: 'd1', kind: 'delivery', kg: 2400, suitable: true }, { id: 's1', kind: 'salvage', kg: 1200, suitable: true }, { id: 'junk', kind: 'salvage', kg: 400, suitable: false }], cause: 'random run' });
+  const grid = L.snapshot().grid;
+  const NEXT = { routed: 'clear', cleared: 'reserve', reserved: 'spread', spreading: 'spread', spread: 'compact', compacted: 'open' };
+  const OPSL = ['clear', 'reserve', 'spread', 'compact', 'open', 'rollback'];
+  let counter = 0, okCount = 0, refusedCount = 0, replays = 0;
+  const seen = { open: 0, blocked: 0, spreading: 0, compacted: 0, reserved: 0, spread: 0, routedPaths: 0 };
+  const opCount = {};
+  for (let step = 0; step < steps; step++) {
+    let op, a, w;
+    const r = rnd();
+    const segs = L.segments(), ps = L.paths();
+    if (r < 0.1 || ps.length === 0) {
+      op = 'survey'; const from = Math.floor(rnd() * 100);
+      const fx = from % 10, fy = Math.floor(from / 10);
+      const tx = Math.max(0, Math.min(9, fx + Math.floor(rnd() * 7) - 3)), ty = Math.max(0, Math.min(9, fy + Math.floor(rnd() * 7) - 3));
+      a = { path: rnd() < 0.1 && ps.length ? pick(ps).id : 'P' + (counter++), from, to: ty * 10 + tx };
+    } else if (r < 0.2) {
+      op = 'legalRoute'; const surveyed = ps.filter((p) => p.state === 'surveyed');
+      a = { path: surveyed.length && rnd() < 0.8 ? pick(surveyed).id : pick(ps).id };
+    } else {
+      const s = segs.length && rnd() > 0.04 ? pick(segs) : { id: 'ghost', state: 'routed', cells: [{ cell: 0, rubble: 0 }] };
+      op = rnd() < 0.7 && NEXT[s.state] ? NEXT[s.state] : (rnd() < 0.12 ? 'rollback' : pick(OPSL));
+      a = { segment: s.id };
+      if (op === 'reserve') {
+        const need = s.cells.length * 40, k = rnd();
+        if (k < 0.55) a.from = [{ source: 'd1', kg: need }];
+        else if (k < 0.8) { const x = 40 * (1 + Math.floor(rnd() * (need / 40 - 0.001))); a.from = need > 40 ? [{ source: 'd1', kg: x }, { source: 's1', kg: need - x }] : [{ source: 's1', kg: need }]; }
+        else if (k < 0.88) a.from = [{ source: 'junk', kg: need }];
+        else if (k < 0.94) a.from = [{ source: 'd1', kg: need + 1 }];
+        else a.from = [{ source: 'zz', kg: need }];
+      }
+      if (op === 'spread') { const free = s.cells.filter((c) => c.rubble === 0); a.cell = free.length && rnd() > 0.1 ? pick(free).cell : Math.floor(rnd() * 100); }
+    }
+    a.cause = rnd() < 0.03 ? '' : 'random step ' + step;
+    if (WKEYS[op]) {
+      w = Object.assign({}, WS[op]);
+      if (op === 'compact') w.compactionPasses = rnd() < 0.7 ? 3 + Math.floor(rnd() * 4) : Math.floor(rnd() * 15);
+      if (rnd() < 0.1) { const k = pick(Object.keys(w).filter((x) => x !== 'compactionPasses').concat(['toolAtSegment'])); if (rnd() < 0.5) delete w[k]; else w[k] = pick([false, 'true', 1, null]); }
+      a.witness = w;
+    }
+    const before = snapOf(L), n = L.log().length;
+    let err = null, res;
+    try { res = L[op](a); } catch (e) { err = e; }
+    opCount[op] = (opCount[op] || 0) + (err ? 0 : 1);
+    if (err) {
+      refusedCount++;
+      check(err instanceof Error && err.name === 'Error' && err.message.length > 6, 'step ' + step + ': a refusal must be a plain Error, got ' + err.name + ': ' + err.message);
+      check(snapOf(L) === before && L.log().length === n, 'step ' + step + ': a refused ' + op + ' must change nothing and log nothing');
+    } else {
+      okCount++;
+      check(res && res.ok === true && L.log().length === n + 1, 'step ' + step + ': a successful ' + op + ' must add exactly one log entry');
+      check(L.log()[n].type === { legalRoute: 'route' }[op] || L.log()[n].type === op, 'step ' + step + ': the log entry type must name the operation');
+      // replay: the very same call again must be refused and change nothing
+      const mid = snapOf(L);
+      let again = null; try { L[op](a); } catch (e) { again = e; }
+      check(again instanceof Error && snapOf(L) === mid && L.log().length === n + 1, 'step ' + step + ': repeating a successful ' + op + ' exactly must be refused and change nothing');
+      replays++;
+    }
+    P.audit(L);
+    const rub = L.rubble();
+    check(rub.stock + rub.reserved + rub.onGround === 4000 && rub.origin === 4000, 'step ' + step + ': rubble must always add up to 4000, got ' + J(rub));
+    if (step % 15 === 0) {
+      const sn = L.snapshot();
+      check(J(P.restorePaths(cp(sn)).snapshot()) === J(sn), 'step ' + step + ': a restore must be identical');
+      const open = L.segments().filter((s) => s.state === 'open').reduce((t, s) => t.concat(s.cells.map((c) => c.cell)), []).sort((x, y) => x - y);
+      check(J(L.finishedCells()) === J(open), 'step ' + step + ': the finished cells must be exactly the cells of the open segments');
+      for (let q = 0; q < 3; q++) {
+        const f = Math.floor(rnd() * 100), t = Math.floor(rnd() * 100);
+        const x = L.travelRoute(f, t), base = R.planRoute(grid, f, t, {}), want = R.planRoute(grid, f, t, { finished: open });
+        check(J(x) === J(want), 'step ' + step + ': travel routes must equal the planner with the open segments finished');
+        if (x.ok) { check(base.ok && x.cost <= base.cost, 'step ' + step + ': finished segments must never make a route dearer'); for (const c of x.cells) check(T.isLegal(grid.cells[c]), 'a travel route must never cross illegal ground'); }
+        else check(!base.ok, 'step ' + step + ': finished segments must never open a closed way');
+      }
+    }
+    for (const s of L.segments()) { if (seen[s.state] !== undefined) seen[s.state] = Math.max(seen[s.state], 1); }
+  }
+  const fin = L.segments();
+  RUN.ok += okCount; RUN.refused += refusedCount; RUN.replays += replays; RUN.steps += steps;
+  RUN.open += fin.filter((x) => x.state === 'open').length; RUN.blocked += fin.filter((x) => x.state === 'blocked').length; RUN.segments += fin.length;
+  for (const k of Object.keys(opCount)) RUN.opCount[k] = (RUN.opCount[k] || 0) + opCount[k];
+  for (const k of Object.keys(seen)) RUN.seen[k] = (RUN.seen[k] || 0) + seen[k];
+  for (const s2 of fin) RUN.seen['end_' + s2.state] = 1;
+}
+for (let k = 0; k < 8; k++) randomRun(31337 + k * 977, 400);
+{
+  check(RUN.open >= 30 && RUN.blocked >= 15 && RUN.segments >= 60, 'the random runs must reach open and blocked segments (open ' + RUN.open + ', blocked ' + RUN.blocked + ', segments ' + RUN.segments + ')');
+  check(['open', 'blocked', 'spreading', 'compacted', 'reserved', 'spread'].every((k) => RUN.seen[k] > 0), 'the random runs must visit every segment state');
+  check(['survey', 'legalRoute', 'clear', 'reserve', 'spread', 'compact', 'open', 'rollback'].every((k) => RUN.opCount[k] > 20), 'the random runs must succeed at every kind of call many times: ' + J(RUN.opCount));
+  check(RUN.ok > 500 && RUN.refused > 800 && RUN.replays === RUN.ok && RUN.steps === 3200, 'the random runs must mix many successes and many refusals (' + RUN.ok + ' ok, ' + RUN.refused + ' refused)');
+  pass('3200 random-looking calls on 8 islands (with wrong witnesses and bad arguments mixed in): rubble always adds up, refusals change nothing, every replay refused, restores identical');
+}
+
+console.log('PASS: ' + groups + ' test groups passed');
