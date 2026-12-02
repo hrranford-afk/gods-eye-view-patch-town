@@ -27,5 +27,19 @@ ok(mono, 'step 1: the blur grows smoothly with the camera height (no pop)');
   const base = C.smokePoint(0, .5, f, 0, 0); ok(Math.hypot(base.x - f.x, base.z - f.z) < .3 && Math.abs(base.y - (f.y + 1)) < 1e-9, 'step 2: the plume starts at the fire');
   const near = C.smokePoint(.9, .5, f, f.x + .5, f.z); ok(isFinite(near.x) && isFinite(near.z), 'step 2: a camera on top of the fire gives finite points');
 }
+/* (3) grade */
+{
+  const grass = [.30, .38, .12], sand = [.55, .50, .40], shade = [.06, .08, .09], sky = [.5, .6, .8];   /* linear-ish display colours: a yellow-green ground, sand, a shadow, sky */
+  const g0 = grass[1] / grass[0], g1 = C.grade(grass)[1] / C.grade(grass)[0];
+  ok(g1 < g0 * .94, 'step 3: the ground is less yellow-green: G/R of grass ' + g0.toFixed(2) + ' to ' + g1.toFixed(2));
+  const w0 = sand[0] / sand[2], w1 = C.grade(sand)[0] / C.grade(sand)[2];
+  ok(w1 > w0 * 1.05, 'step 3: highlights are warmer: R/B of sand ' + w0.toFixed(2) + ' to ' + w1.toFixed(2));
+  const s1 = C.grade(shade); ok(s1[2] / s1[0] > shade[2] / shade[0] * .98 && s1[2] >= shade[2] * .8, 'step 3: shadows stay cool (B/R ' + (shade[2] / shade[0]).toFixed(2) + ' to ' + (s1[2] / s1[0]).toFixed(2) + ')');
+  const off = C.grade(grass, { warm: 0, greenCut: 0, sat: 0 }); ok(off.every((v, i) => Math.abs(v - grass[i]) < 1e-9), 'step 3: with every strength at 0 the colour is unchanged');
+  let inRange = true, mono = true; for (let l = 0; l <= 1.0001; l += .05) { const o = C.grade([l, l * .9, l * .8]); if (o.some(v => v < 0 || v > 1)) inRange = false; }
+  const ramp = []; for (let l = 0; l <= 1.0001; l += .02) ramp.push(C.grade([l, l, l])[1]); for (let i = 1; i < ramp.length; i++) if (ramp[i] < ramp[i - 1] - 1e-9) mono = false;
+  ok(inRange && mono, 'step 3: output stays inside 0..1 and the grey ramp stays monotonic (no banding or reversal)');
+  const lumIn = grass[0] * .3 + grass[1] * .59 + grass[2] * .11, lumOut = (a => a[0] * .3 + a[1] * .59 + a[2] * .11)(C.grade(grass)); ok(Math.abs(lumOut / lumIn - 1) < .12, 'step 3: brightness stays within 12 percent (' + (lumOut / lumIn).toFixed(2) + ')');
+}
 console.log(fails ? fails + ' of ' + n + ' FAILED' : n + ' of ' + n + ' checks passed');
 process.exit(fails ? 1 : 0);

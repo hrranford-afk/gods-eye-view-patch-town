@@ -13,6 +13,16 @@
     /* (1) tilt-shift: the blur is a diorama effect for a high camera. At eye level it only smears: off below phi .30, fading in to a mild 35 percent by phi .55. */
     tiltBlurK: phi => lerp(0, .35, sstep(.30, .55, phi)),
     BAND: .22,
+    /* (3) grade: warmer highlights, teal shadows, less yellow-green in the ground, a gentle S-curve, a little more saturation. uPol = (warm, green cut, saturation, 0); the shader does the same sums as grade() below. */
+    GRADE: { warm: 1, greenCut: .11, sat: .09 },
+    grade: function (c, G) {
+      G = G || CORE.GRADE; const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+      const lum = v => v[0] * .3 + v[1] * .59 + v[2] * .11;
+      let l = lum(c); let o = c.map(v => l + (v - l) * (1 + G.sat)); l = lum(o); const k = sm(.1, .8, l), w = G.warm;
+      o = [o[0] * (1 + (.06 * w - 0) * k), o[1] * ((1 + .02 * w) + ((1 + .01 * w) - (1 + .02 * w)) * k), o[2] * ((1 + .05 * w) + ((1 - .06 * w) - (1 + .05 * w)) * k)];
+      o[1] *= 1 - G.greenCut * (1 - .4 * sm(.2, .9, l));
+      return o.map(v => { v = clamp(v, 0, 1); return v + (v * v * (3 - 2 * v) - v) * .22 * w; });
+    },
     /* (2) smoke: the page draws 40 big soft points that rise 9.5 m and drift 6 m sideways, a white blob near the camera. Keep 16 of the 40 (two in every five, spaced 2 and 3 apart, so the column stays evenly filled),
        size x .45, alpha x .7, and bend the plume away from the camera so it goes up the line of sight instead of across the picture. */
     SMOKE: { sizeK: .45, alphaK: .7, reach: 5.2, rise: 9.5, wobble: .3, near: 3 },
@@ -46,11 +56,12 @@
     /* once a frame, after the page set uTilt/uBlur/uBand for this frame */
     pre: function () {
       const E = S.E; if (!E) return; const m = E.postMat(); if (!m) return; const u = m.uniforms; S.frames++;
-      if (!S.cinema) { if (S.tiltWrote !== null) { u.uTilt.value = S.tiltBase; S.tiltWrote = null; } return; }
+      if (!S.cinema) { if (u.uPol && u.uPol.value.x !== 0) u.uPol.value.set(0, 0, 0, 0); if (S.tiltWrote !== null) { u.uTilt.value = S.tiltBase; S.tiltWrote = null; } return; }
       const phi = E.cur.phi, k = CORE.tiltBlurK(phi);
       const cur = u.uTilt.value, base = (cur === S.tiltWrote) ? S.tiltBase : cur; S.tiltBase = base; S.tiltWrote = base * (k > 0 ? 1 : 0); u.uTilt.value = S.tiltWrote;
       u.uBlur.value *= k; u.uBand.value = CORE.BAND;
       S.last = { phi, k, tilt: u.uTilt.value, blur: u.uBlur.value, band: u.uBand.value };
+      if (u.uPol) u.uPol.value.set(CORE.GRADE.warm, CORE.GRADE.greenCut, CORE.GRADE.sat, 0);
       this.smoke();
     },
     /* (2) the page's animate() has just written the smoke arrays for this frame; reshape them (they are rewritten whole every frame, so this never accumulates) */
@@ -66,7 +77,7 @@
       sm.geometry.attributes.position.needsUpdate = true; sm.geometry.attributes.aS.needsUpdate = true; S.smokeShown = shown;
     },
     cam: function (dt) { /* the camera mode arrives with step 4 */ },
-    uni: () => { const m = S.E && S.E.postMat(); if (!m) return null; const u = m.uniforms, o = {}; ['uTilt', 'uBlur', 'uBand', 'uExp'].forEach(k => { o[k] = u[k].value; }); return o; },
+    uni: () => { const m = S.E && S.E.postMat(); if (!m) return null; const u = m.uniforms, o = {}; ['uTilt', 'uBlur', 'uBand', 'uExp'].forEach(k => { o[k] = u[k].value; }); o.uPol = u.uPol ? u.uPol.value.toArray() : null; return o; },
     smokeInfo: () => { const sm = S.E && S.E.smoke(); const f = S.E && S.E.W && S.E.W.camp && S.E.W.camp.fire; if (!sm || !f) return null; const pa = sm.geometry.attributes.position.array, aa = sm.geometry.attributes.aS.array, N = sm.userData.N, cp = S.E.camera.position; let vis = 0, ms = 0, ma = 0, sx = 0, sz = 0; for (let i = 0; i < N; i++) { if (!(aa[i * 3 + 1] > 0)) continue; vis++; ms = Math.max(ms, aa[i * 3]); ma = Math.max(ma, aa[i * 3 + 1]); sx += pa[i * 3] - f.x; sz += pa[i * 3 + 2] - f.z; } let dx = f.x - cp.x, dz = f.z - cp.z; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L; const M = Math.hypot(sx, sz) || 1; return { N, visible: vis, maxSize: ms, maxAlpha: ma, awayDot: (sx * dx + sz * dz) / M, camDist: L }; },
     state: () => ({ cinema: S.cinema, cam: S.cam, frames: S.frames, last: S.last, stored: lsGet('li.cinema') })
   };
