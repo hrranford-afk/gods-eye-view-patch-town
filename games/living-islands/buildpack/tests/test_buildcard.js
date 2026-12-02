@@ -4,7 +4,7 @@ const B = require('../buildcard.js');
 let n = 0;
 function check(ok, why) { n++; if (!ok) { console.error('FAIL: ' + why); process.exit(1); } }
 const dir = path.join(__dirname, '..', 'cards');
-const cards = fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort().map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')));
+const cards = fs.readdirSync(dir).filter((f) => f.endsWith('.json') && f !== 'index.json').sort().map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')));
 check(cards.length === 4, 'there must be four starter cards');
 cards.forEach((c) => { const r = B.validateCard(c); check(r.ok, 'starter card ' + c.id + ' must pass: ' + r.errors.join(' | ')); });
 const pk = B.validatePack(cards); check(pk.ok, 'the starter pack must pass: ' + pk.errors.join(' | '));

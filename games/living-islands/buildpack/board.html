@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Build pack board</title>
+<style>
+:root{--bg:#f3ecdc;--card:#fffaf0;--ink:#26302c;--mute:#5c6660;--line:#d9ccb0;--accent:#1f5a4d;--warn:#a2431f;--ok:#2d7a4c;--redo:#b07a12;--no:#8a2f2f;--chip:#ece2c8}
+@media (prefers-color-scheme:dark){:root{--bg:#1d2421;--card:#273029;--ink:#efe8d6;--mute:#b4b9ae;--line:#3b463e;--accent:#79c3ac;--warn:#f0a27c;--ok:#7fd4a0;--redo:#e8c065;--no:#ee9a9a;--chip:#33403a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+h1{margin:0 0 4px;font-size:1.7rem;letter-spacing:.2px}
+.sub{color:var(--mute);margin:0 0 14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.chip,button,label.btn{min-height:46px;padding:8px 16px;border-radius:12px;border:2px solid var(--line);background:var(--chip);color:var(--ink);font:inherit;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.chip[aria-pressed=true]{background:var(--accent);color:#fff;border-color:var(--accent)}
+.count{font-weight:700;margin-left:auto;color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:16px}
+.card{background:var(--card);border:2px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.pic{aspect-ratio:16/9;background:repeating-linear-gradient(45deg,var(--chip),var(--chip) 12px,transparent 12px,transparent 24px);display:flex;align-items:center;justify-content:center;text-align:center;color:var(--mute);position:relative}
+.pic img{width:100%;height:100%;object-fit:cover;display:block}
+.pic .none{padding:12px}
+.body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.top{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.top h2{margin:0;font-size:1.25rem}
+.tag{font-size:.8rem;text-transform:uppercase;letter-spacing:.8px;color:var(--mute);font-weight:700}
+.badge{margin-left:auto;padding:4px 12px;border-radius:999px;font-weight:700;font-size:.9rem;color:#fff;background:var(--mute)}
+.badge.fix{background:var(--warn)}.badge.wait{background:var(--mute)}.badge.call{background:var(--accent)}.badge.yes{background:var(--ok)}.badge.redo{background:var(--redo)}.badge.no{background:var(--no)}
+.story{margin:0}
+.row{display:flex;flex-wrap:wrap;gap:6px}
+.p{background:var(--chip);border-radius:8px;padding:3px 10px;font-size:.92rem}
+.stages{display:flex;flex-wrap:wrap;gap:6px;counter-reset:s}
+.stages span{background:var(--chip);border-radius:8px;padding:3px 10px;font-size:.9rem}
+.stages span::before{counter-increment:s;content:counter(s) ". ";font-weight:700}
+.errs{margin:0;padding-left:20px;color:var(--warn);font-size:.95rem}
+.act{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.act button[data-d=yes]{border-color:var(--ok)}.act button[data-d=redo]{border-color:var(--redo)}.act button[data-d=no]{border-color:var(--no)}
+.act button[aria-pressed=true]{color:#fff}
+.act button[data-d=yes][aria-pressed=true]{background:var(--ok)}.act button[data-d=redo][aria-pressed=true]{background:var(--redo)}.act button[data-d=no][aria-pressed=true]{background:var(--no)}
+input.note{width:100%;min-height:46px;border-radius:12px;border:2px solid var(--line);padding:8px 12px;font:inherit;background:var(--bg);color:var(--ink)}
+.tools{display:flex;flex-wrap:wrap;gap:8px}
+.foot{margin-top:20px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#msg{color:var(--mute);min-height:1.4em}
+textarea#out{width:100%;min-height:110px;margin-top:10px;border-radius:12px;border:2px solid var(--line);padding:10px;font:14px/1.4 ui-monospace,Menlo,monospace;background:var(--card);color:var(--ink)}
+.hint{color:var(--mute);font-size:.95rem}
+</style>
+</head>
+<body>
+<h1>Build pack board</h1>
+<p class="sub">One card for each structure. No picture, no build: say yes, redo or no.</p>
+<div class="bar" id="filters" role="group" aria-label="Filter"></div>
+<div class="grid" id="grid"></div>
+<div class="foot">
+  <button id="copyAll">Copy my answers</button>
+  <button id="clear">Clear my answers</button>
+  <span id="msg" role="status"></span>
+</div>
+<textarea id="out" readonly hidden aria-label="Your answers, ready to paste"></textarea>
+<p class="hint">Pictures you add here stay on this device and are gone when the page reloads. Your answers are kept on this device. Paste "my answers" back to CAIRN.</p>
+<script src="buildcard.js"></script>
+<script src="card_ask.js"></script>
+<script>
+(function () {
+  var B = window.LI_BUILDCARD, A = window.LI_CARDASK;
+  var KEY = 'li-buildpack-board-v1';
+  var cards = [], pics = {}, dec = {}, notes = {}, filter = 'all';
+  function load() { try { var s = JSON.parse(localStorage.getItem(KEY) || '{}'); dec = s.dec || {}; notes = s.notes || {}; } catch (e) {} }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify({ dec: dec, notes: notes })); } catch (e) {} }
+  function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; }
+  function say(s) { return s.replace(/_/g, ' '); }
+  function state(c) {
+    var v = B.validateCard(c);
+    if (!v.ok) return { k: 'fix', t: 'Needs fixing', errs: v.errors };
+    if (!pics[c.id]) return { k: 'wait', t: 'Waiting for picture', errs: [] };
+    var d = dec[c.id];
+    if (d === 'yes') return { k: 'yes', t: 'Approved', errs: [] };
+    if (d === 'redo') return { k: 'redo', t: 'Redo', errs: [] };
+    if (d === 'no') return { k: 'no', t: 'Not this one', errs: [] };
+    return { k: 'call', t: 'Needs your call', errs: [] };
+  }
+  var FILTERS = [['all', 'All'], ['wait', 'Needs picture'], ['call', 'Needs my call'], ['yes', 'Approved'], ['redo', 'Redo']];
+  function renderFilters() {
+    var f = document.getElementById('filters'); f.textContent = '';
+    FILTERS.forEach(function (x) {
+      var b = el('button', 'chip', x[1]); b.setAttribute('aria-pressed', filter === x[0] ? 'true' : 'false');
+      b.onclick = function () { filter = x[0]; render(); }; f.appendChild(b);
+    });
+    var n = cards.filter(function (c) { return state(c).k === 'yes'; }).length;
+    f.appendChild(el('span', 'count', n + ' of ' + cards.length + ' approved'));
+  }
+  function render() {
+    renderFilters();
+    var g = document.getElementById('grid'); g.textContent = '';
+    cards.forEach(function (c) {
+      var st = state(c);
+      if (filter !== 'all' && st.k !== filter && !(filter === 'wait' && st.k === 'fix')) return;
+      var card = el('article', 'card'); card.dataset.id = c.id; card.dataset.state = st.k;
+      var pic = el('div', 'pic');
+      if (pics[c.id]) { var im = el('img'); im.src = pics[c.id]; im.alt = c.name + ' picture'; pic.appendChild(im); }
+      else pic.appendChild(el('div', 'none', 'No picture yet: ' + c.image));
+      card.appendChild(pic);
+      var b = el('div', 'body');
+      var top = el('div', 'top'); top.appendChild(el('h2', '', c.name)); top.appendChild(el('span', 'tag', c.outcome));
+      var bd = el('span', 'badge ' + st.k, st.t); top.appendChild(bd); b.appendChild(top);
+      b.appendChild(el('p', 'story', c.story));
+      var parts = el('div', 'row'); (c.parts || []).forEach(function (p) { parts.appendChild(el('span', 'p', p.count + ' ' + say(p.part))); }); b.appendChild(parts);
+      var fit = el('div', 'row'); (c.fittings || []).forEach(function (f) { fit.appendChild(el('span', 'p', 'needs ' + say(f))); }); b.appendChild(fit);
+      var stg = el('div', 'stages'); (c.stages || []).forEach(function (s) { stg.appendChild(el('span', '', s.name)); }); b.appendChild(stg);
+      if (st.errs.length) { var ul = el('ul', 'errs'); st.errs.slice(0, 4).forEach(function (m) { ul.appendChild(el('li', '', m)); }); b.appendChild(ul); }
+      var act = el('div', 'act');
+      [['yes', 'Yes'], ['redo', 'Redo'], ['no', 'No']].forEach(function (x) {
+        var btn = el('button', '', x[1]); btn.dataset.d = x[0]; btn.setAttribute('aria-pressed', dec[c.id] === x[0] ? 'true' : 'false');
+        btn.disabled = !pics[c.id] || st.k === 'fix';
+        btn.onclick = function () { dec[c.id] = dec[c.id] === x[0] ? undefined : x[0]; save(); render(); };
+        act.appendChild(btn);
+      });
+      b.appendChild(act);
+      var note = el('input', 'note'); note.type = 'text'; note.placeholder = 'One short reason (optional)'; note.value = notes[c.id] || ''; note.setAttribute('aria-label', 'Note for ' + c.name);
+      note.oninput = function () { notes[c.id] = note.value; save(); }; b.appendChild(note);
+      var tools = el('div', 'tools');
+      var ask = el('button', '', 'Copy picture ask');
+      ask.onclick = function () { copy(A.cardToAsk(c), 'Picture ask for ' + c.name + ' copied.'); };
+      ask.disabled = st.k === 'fix'; tools.appendChild(ask);
+      var lab = el('label', 'btn', 'Add picture'); var inp = el('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.hidden = true;
+      inp.onchange = function () { var f = inp.files && inp.files[0]; if (f) { pics[c.id] = URL.createObjectURL(f); render(); } };
+      lab.appendChild(inp); tools.appendChild(lab);
+      b.appendChild(tools);
+      card.appendChild(b); g.appendChild(card);
+    });
+    if (!g.children.length) g.appendChild(el('p', 'hint', 'Nothing here.'));
+  }
+  function copy(text, ok) {
+    var m = document.getElementById('msg'), out = document.getElementById('out');
+    out.hidden = false; out.value = text;
+    function done() { m.textContent = ok; }
+    function fallback() { out.focus(); out.select(); m.textContent = 'Select and copy the text below.'; }
+    try { navigator.clipboard.writeText(text).then(done, fallback); } catch (e) { fallback(); }
+  }
+  document.getElementById('copyAll').onclick = function () {
+    var lines = cards.map(function (c) {
+      var st = state(c); var d = dec[c.id] || (st.k === 'fix' ? 'needs-fixing' : st.k === 'wait' ? 'no-picture-yet' : 'undecided');
+      return c.id + ': ' + d + (notes[c.id] ? ' - ' + notes[c.id] : '');
+    });
+    copy('BUILD PACK ANSWERS\n' + lines.join('\n'), 'Answers copied.');
+  };
+  document.getElementById('clear').onclick = function () { dec = {}; notes = {}; save(); render(); document.getElementById('msg').textContent = 'Cleared.'; };
+  load();
+  fetch('cards/index.json').then(function (r) { return r.json(); }).then(function (ids) {
+    return Promise.all(ids.map(function (id) { return fetch('cards/' + id + '.json').then(function (r) { return r.json(); }); }));
+  }).then(function (list) {
+    cards = list;
+    return fetch('pictures/index.json').then(function (r) { return r.json(); }).catch(function () { return []; });
+  }).then(function (have) {
+    cards.forEach(function (c) { if (have.indexOf(c.image) >= 0) pics[c.id] = 'pictures/' + c.image; });
+  }).then(render).catch(function () { document.getElementById('grid').textContent = 'The cards could not be loaded.'; });
+})();
+</script>
+</body>
+</html>
