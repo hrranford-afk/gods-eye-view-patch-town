@@ -16,10 +16,11 @@
     auto: ['Auto', 'Starts on High. Goes up or down by itself if your device needs it.'],
     low: ['Low', 'Smoothest. Simpler shadows and water. Best for an older tablet.'],
     high: ['High', 'The normal picture.'],
-    ultra: ['Ultra', 'Sharpest. Needs a strong device.']
+    ultra: ['Ultra', 'Sharpest, but heavier. Needs a strong device.']
   };
   const tier = () => { try { return M.env.tierName(); } catch (e) { return 'high'; } };
   const ultraOk = () => { try { return !!M.env.ultraOk(); } catch (e) { return false; } };
+  const upOk = () => { try { return !(navigator.maxTouchPoints > 0 && Math.min(screen.width, screen.height) < 700); } catch (e) { return true; } };   /* the device class: no automatic climb on a phone-sized touch screen (the player can still choose Ultra) */
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
   /* the one place the page's own switch is called. user=true writes the page's own 'li.quality' (a manual choice). */
   function apply(q, user) {
@@ -98,7 +99,7 @@
     const lv = el.querySelector('#gfx-live');
     if (lv) lv.textContent = 'Now: ' + cap(tier()) + ' · ' + fpsText() + (M.ms ? ' · ' + M.ms.toFixed(0) + ' ms a frame' : '') + (M.mode === 'auto' ? ' · ' + (M.busyNow ? 'waiting (you are busy)' : 'Auto is watching') : '');
   }
-  /* real frame times from requestAnimationFrame (the display's own interval: on a 60 Hz screen it cannot read below 16.7 ms, so Auto's step up to Ultra can only fire on a faster screen) */
+  /* real frame times from requestAnimationFrame (the display's own interval; Auto compares it with the display's refresh, which it learns from the lowest stable interval seen) */
   function loop(ts) {
     root.requestAnimationFrame(loop);
     const t = ts / 1000; if (M.last) {
@@ -111,7 +112,7 @@
       if (M.buf.length > 8) { const s = M.buf.slice().sort((a, b) => a - b); M.ms = s[(s.length - 1) >> 1]; M.p95 = s[Math.min(s.length - 1, Math.ceil(.95 * s.length) - 1)]; M.fps = 1000 / Math.max(1, M.buf.reduce((a, b) => a + b, 0) / M.buf.length); }
       M.busyNow = busy();
       if (A && M.mode === 'auto' && M.env) {
-        const d = A.decide(t, { ultraOk: ultraOk(), busy: M.busyNow });
+        const d = A.decide(t, { ultraOk: ultraOk(), upOk: upOk(), busy: M.busyNow });
         if (d.tier) { apply(d.tier, false); M.note = 'Auto moved to ' + cap(tier()) + ': ' + d.reason; }
       }
       if (t - M.lastDraw > .5 && document.body && document.body.classList.contains('gd-menuopen')) { M.lastDraw = t; draw(false); }
