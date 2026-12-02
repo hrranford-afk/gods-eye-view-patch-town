@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="en" data-size="medium">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>The Gift</title>
+<link rel="icon" href="data:,">
+<style>
+/* Colour tokens. Light is the default; dark follows the device, or data-theme forces one. */
+:root{
+  --bg:#f6efe2; --bg2:#ecdcbf; --panel:#fffaf0; --card:rgba(255,250,240,.93);
+  --ink:#1f2a2e; --muted:#44555a; --line:#7d6e58;
+  --accent:#a8461a; --accent-ink:#ffffff; --soft:#efe3cb; --soft-ink:#1f2a2e;
+  --focus:#0b5cad; --ok:#1f6b3a; --warn:#8a3b12; --scrim:rgba(20,30,34,.35);
+  --base:21px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1c22; --bg2:#1a2d33; --panel:#16262d; --card:rgba(18,32,38,.92);
+    --ink:#f4ecdc; --muted:#c6d0d2; --line:#7f949b;
+    --accent:#f2a862; --accent-ink:#1b1209; --soft:#22363d; --soft-ink:#f4ecdc;
+    --focus:#8cc4ff; --ok:#8fd9a8; --warn:#ffb98a; --scrim:rgba(0,0,0,.45);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1c22; --bg2:#1a2d33; --panel:#16262d; --card:rgba(18,32,38,.92);
+  --ink:#f4ecdc; --muted:#c6d0d2; --line:#7f949b;
+  --accent:#f2a862; --accent-ink:#1b1209; --soft:#22363d; --soft-ink:#f4ecdc;
+  --focus:#8cc4ff; --ok:#8fd9a8; --warn:#ffb98a; --scrim:rgba(0,0,0,.45);
+}
+html[data-size="small"]{--base:18px}
+html[data-size="medium"]{--base:21px}
+html[data-size="large"]{--base:25px}
+
+*{box-sizing:border-box}
+html{font-size:var(--base);-webkit-text-size-adjust:100%}
+body{
+  margin:0; min-height:100vh; min-height:100dvh; overflow-x:hidden;
+  background:var(--bg); color:var(--ink);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  line-height:1.5; letter-spacing:.01em; text-align:left;
+  -webkit-tap-highlight-color:transparent;
+}
+h1,h2,p{margin:0}
+h1,h2{line-height:1.15}
+[hidden]{display:none !important}
+:focus-visible{outline:4px solid var(--focus); outline-offset:3px}
+h1:focus,h2:focus{outline:none}
+
+/* The calm shot behind the title card. It never cuts: the card fades, the shot stays. */
+.shot{
+  position:fixed; inset:0; z-index:0; overflow:hidden;
+  background:linear-gradient(#7d6a8e 0%,#c98a66 38%,#2f5560 39%,#1d3a45 100%);
+}
+.shot i{
+  position:absolute; inset:-3%;
+  background:url("../targets/opening/06-wrack-line.jpg") center/cover no-repeat;
+  animation:drift 60s ease-in-out infinite alternate;
+}
+.shot::after{content:""; position:absolute; inset:0; background:linear-gradient(to bottom,transparent 30%,var(--scrim))}
+@keyframes drift{from{transform:scale(1) translate3d(0,0,0)}to{transform:scale(1.06) translate3d(-1.2%,.6%,0)}}
+body.plain .shot{opacity:0; pointer-events:none}
+.shot{transition:opacity .6s ease}
+
+.screen{
+  position:relative; z-index:1; min-height:100vh; min-height:100dvh;
+  display:flex; flex-direction:column;
+  padding:max(1rem, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+.screen.plainbg{background:linear-gradient(var(--bg),var(--bg2))}
+.wrap{width:100%; max-width:36rem; margin:0 auto; flex:1; display:flex; flex-direction:column}
+
+/* Buttons: at least 52 px tall and wide, large labels */
+.btn{
+  appearance:none; -webkit-appearance:none; font:inherit; font-weight:700; font-size:1.1rem;
+  min-height:max(52px,3.2rem); min-width:52px; padding:.6rem 1.1rem;
+  border-radius:1rem; border:3px solid var(--ink); background:var(--soft); color:var(--soft-ink);
+  cursor:pointer; display:inline-flex; align-items:center; justify-content:center; text-align:center;
+  touch-action:manipulation; transition:transform .12s ease, background .2s ease;
+}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:var(--accent); color:var(--accent-ink); border-color:var(--accent)}
+.btn.big{min-height:max(64px,4rem); font-size:1.5rem; width:100%}
+.btn.small{font-size:1rem}
+.btn[disabled],.btn[aria-disabled="true"]{opacity:1; background:transparent; color:var(--muted); border-style:dashed; border-color:var(--muted); cursor:not-allowed}
+.reason{font-size:.95rem; color:var(--muted); margin:.35rem .2rem 0}
+
+/* Title */
+#s-title{justify-content:flex-end}
+.titlecard{
+  background:var(--card); border:2px solid var(--line); border-radius:1.5rem;
+  padding:1.4rem 1.25rem 1.25rem; margin:1rem auto;
+  width:100%; max-width:30rem; box-shadow:0 12px 40px rgba(0,0,0,.28);
+  backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px);
+  transition:opacity 1.6s ease, transform 1.6s ease;
+}
+.titlecard.leaving{opacity:0; transform:translateY(1rem); pointer-events:none}
+.titlecard h1{font-family:Georgia,"Iowan Old Style","Palatino Linotype",serif; font-weight:700; font-size:3rem; text-align:center; letter-spacing:.02em}
+.titlecard .quiet{text-align:center; color:var(--muted); font-size:1.1rem; margin:.4rem 0 1.2rem}
+.stack{display:flex; flex-direction:column; gap:.7rem}
+.row3{display:grid; grid-template-columns:repeat(auto-fit,minmax(8rem,1fr)); gap:.6rem; margin-top:.2rem}
+.demo-note{
+  position:fixed; left:50%; bottom:max(1rem,env(safe-area-inset-bottom)); transform:translateX(-50%);
+  width:calc(100% - 32px); max-width:26rem; z-index:3; text-align:center;
+  background:var(--card); border:2px solid var(--line); border-radius:1.2rem; padding:.9rem 1rem;
+}
+.demo-note p{margin-bottom:.6rem}
+
+/* Generic pages */
+.head{padding:.6rem 0 .4rem}
+.head h1,.head h2{font-family:Georgia,"Iowan Old Style",serif; font-size:2.1rem}
+.body{flex:1; padding:.5rem 0 1rem}
+.foot{position:sticky; bottom:0; padding:.8rem 0 .2rem; background:linear-gradient(transparent,var(--bg2) 35%)}
+.foot .btn{width:100%}
+.foot.two{display:grid; grid-template-columns:1fr 1fr; gap:.6rem}
+.foot.two .primary{grid-column:1 / -1}
+
+/* How to play */
+.step{display:flex; flex-direction:column; gap:1rem}
+.pic{border-radius:1.2rem; overflow:hidden; border:3px solid var(--line); background:#cfe3e6; line-height:0}
+.pic svg{width:100%; height:auto; max-height:46vh}
+.kicker{font-weight:700; color:var(--muted); font-size:1rem}
+.step h2{font-size:2rem}
+.step p.say{font-size:1.3rem}
+.dots{display:flex; gap:.5rem; align-items:center}
+.dots b{width:.9rem; height:.9rem; border-radius:50%; border:2px solid var(--ink); background:transparent}
+.dots b.on{background:var(--ink)}
+@media (min-width:760px) and (orientation:landscape){
+  .step{flex-direction:row; align-items:center}
+  .step .pic{flex:1.2}
+  .step .words{flex:1}
+}
+.how-wrap{max-width:52rem}
+
+/* Settings */
+.group{background:var(--panel); border:2px solid var(--line); border-radius:1.2rem; padding:1rem; margin-bottom:1rem}
+.group h2{font-size:1.4rem; margin-bottom:.15rem}
+.group .hint{color:var(--muted); font-size:1rem; margin-bottom:.7rem}
+.opts{display:flex; flex-direction:column; gap:.55rem}
+.opt{
+  appearance:none; font:inherit; text-align:left; width:100%; min-height:max(52px,3.2rem);
+  background:var(--soft); color:var(--soft-ink); border:3px solid var(--line); border-radius:1rem;
+  padding:.55rem .9rem; cursor:pointer; touch-action:manipulation; display:block;
+}
+.opt b{display:block; font-size:1.15rem}
+.opt span{display:block; font-size:.95rem; color:var(--muted)}
+.opt[aria-checked="true"]{border-color:var(--accent); background:var(--panel); box-shadow:inset 0 0 0 3px var(--accent)}
+.opt[aria-checked="true"] b::before{content:"\2713  "}
+.seg{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.5rem}
+@media (max-width:480px){html[data-size="large"] .seg{grid-template-columns:minmax(0,1fr)}.group{padding:.8rem}}
+.opt{overflow-wrap:anywhere}
+.seg .opt{text-align:center; display:flex; align-items:center; justify-content:center}
+.seg .opt b{display:inline}
+.seg .opt{padding:.4rem .3rem; overflow-wrap:normal}
+.seg .opt b{white-space:nowrap}
+.seg .opt b::before{content:none !important}
+.seg .opt[aria-checked="true"]{background:var(--accent); color:var(--accent-ink); border-color:var(--accent)}
+.seg .opt:nth-child(1) b{font-size:.9rem}
+.seg .opt:nth-child(3) b{font-size:1.15rem}
+.line{display:flex; gap:.7rem; align-items:center; flex-wrap:wrap}
+.switch{min-width:7rem}
+input[type=range]{
+  -webkit-appearance:none; appearance:none; width:100%; flex:1 1 10rem; height:52px; background:transparent; margin:0;
+  touch-action:pan-y;
+}
+input[type=range]::-webkit-slider-runnable-track{height:14px; border-radius:7px; background:var(--line)}
+input[type=range]::-moz-range-track{height:14px; border-radius:7px; background:var(--line)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none; width:44px; height:44px; margin-top:-15px; border-radius:50%; background:var(--accent); border:4px solid var(--ink)}
+input[type=range]::-moz-range-thumb{width:36px; height:36px; border-radius:50%; background:var(--accent); border:4px solid var(--ink)}
+input[type=range]:disabled{opacity:.45}
+.vol{font-weight:700; min-width:3.2rem; text-align:right}
+.confirm{margin-top:.6rem; padding:.8rem; border:3px solid var(--warn); border-radius:1rem}
+.confirm p{font-size:1.15rem; margin-bottom:.7rem}
+.saved{font-size:1rem; color:var(--ok); margin-top:.6rem; min-height:1.5em}
+
+/* Credits */
+.credit-big{font-size:1.4rem; margin-bottom:1rem}
+.src{background:var(--panel); border:2px solid var(--line); border-radius:1rem; padding:.8rem 1rem; margin-bottom:.7rem}
+.src h2{font-size:1.1rem}
+.src p{font-size:1rem; color:var(--muted)}
+.src ul{margin:.3rem 0 0; padding-left:1.2rem}
+.src li{margin:.2rem 0; font-size:1rem}
+.tbc{font-weight:700; font-size:1.15rem; margin-top:1rem}
+
+@media (prefers-reduced-motion: reduce){
+  html:not([data-motion="full"]) .shot i{animation:none}
+  html:not([data-motion="full"]) .titlecard{transition:none}
+  html:not([data-motion="full"]) .btn{transition:none}
+}
+html[data-motion="reduce"] .shot i{animation:none}
+html[data-motion="reduce"] .titlecard{transition:opacity .01s linear, transform .01s linear}
+html[data-motion="reduce"] .btn{transition:none}
+html[data-motion="reduce"] .shot{transition:none}
+</style>
+</head>
+<body class="">
+<div class="shot" aria-hidden="true"><i></i></div>
+
+<!-- 1. Title -->
+<main class="screen" id="s-title" data-screen="title" hidden>
+  <div class="wrap" style="justify-content:flex-end">
+    <section class="titlecard" id="card" aria-labelledby="t-h">
+      <h1 id="t-h" tabindex="-1">The Gift</h1>
+      <p class="quiet">A small place by the sea. Take your time.</p>
+      <div class="stack">
+        <button class="btn primary big" id="begin" type="button">Begin</button>
+        <div>
+          <button class="btn" id="cont" type="button" style="width:100%" aria-describedby="cont-why">Continue</button>
+          <p class="reason" id="cont-why"></p>
+        </div>
+        <div class="row3">
+          <a class="btn small" href="#how-1" role="button">How to play</a>
+          <a class="btn small" href="#settings" role="button">Settings</a>
+          <a class="btn small" href="#credits" role="button">Credits</a>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="demo-note" id="demo" hidden role="status">
+    <p>Prototype. In the game, you could already move now.</p>
+    <button class="btn" id="again" type="button">Show the title again</button>
+  </div>
+</main>
+
+<!-- 2. How to play: built by script, one screen per step -->
+<div id="how-host"></div>
+
+<!-- 3. Settings -->
+<main class="screen plainbg" id="s-settings" data-screen="settings" hidden>
+  <div class="wrap">
+    <header class="head"><h1 id="set-h" tabindex="-1">Settings</h1></header>
+    <div class="body">
+
+      <section class="group" aria-labelledby="g-gfx">
+        <h2 id="g-gfx">Graphics</h2>
+        <p class="hint">How pretty. Higher looks better and needs a stronger device.</p>
+        <div class="opts" role="radiogroup" aria-labelledby="g-gfx" id="q-opts">
+          <button type="button" class="opt" role="radio" data-q="auto"><b>Auto</b><span>The game picks for your device.</span></button>
+          <button type="button" class="opt" role="radio" data-q="low"><b>Low</b><span>Plain and smooth. Best for older devices.</span></button>
+          <button type="button" class="opt" role="radio" data-q="high"><b>High</b><span>Softer light and nicer water.</span></button>
+          <button type="button" class="opt" role="radio" data-q="ultra"><b>Ultra</b><span>The finest look. Needs a strong device.</span></button>
+        </div>
+      </section>
+
+      <section class="group" aria-labelledby="g-snd">
+        <h2 id="g-snd">Sound</h2>
+        <div class="line" style="margin-top:.6rem">
+          <button type="button" class="btn switch" id="snd" role="switch" aria-checked="true">Sound on</button>
+          <input type="range" id="vol" min="0" max="100" step="5" value="70" aria-label="Volume">
+          <span class="vol" id="vol-n" aria-hidden="true">70</span>
+        </div>
+      </section>
+
+      <section class="group" aria-labelledby="g-txt">
+        <h2 id="g-txt">Text size</h2>
+        <div class="seg" role="radiogroup" aria-labelledby="g-txt" id="size-opts" style="margin-top:.6rem">
+          <button type="button" class="opt" role="radio" data-size="small"><b>Small</b></button>
+          <button type="button" class="opt" role="radio" data-size="medium"><b>Medium</b></button>
+          <button type="button" class="opt" role="radio" data-size="large"><b>Large</b></button>
+        </div>
+      </section>
+
+      <section class="group" aria-labelledby="g-mot">
+        <h2 id="g-mot">Reduce motion</h2>
+        <p class="hint">Stops slow drifting and fades.</p>
+        <button type="button" class="btn switch" id="motion" role="switch" aria-checked="false">Reduce motion: off</button>
+      </section>
+
+      <section class="group" aria-labelledby="g-again">
+        <h2 id="g-again">Start again</h2>
+        <p class="hint">Clears your saved place on this device.</p>
+        <button type="button" class="btn" id="again1">Start again</button>
+        <div class="confirm" id="again2" hidden role="alertdialog" aria-labelledby="again2-q">
+          <p id="again2-q">Are you sure? This cannot be undone.</p>
+          <div class="stack">
+            <button type="button" class="btn primary" id="again-no">No, keep my place</button>
+            <button type="button" class="btn" id="again-yes">Yes, start again</button>
+          </div>
+        </div>
+        <p class="saved" id="again-done" role="status"></p>
+      </section>
+      <p class="saved" id="saved-note" role="status"></p>
+    </div>
+    <div class="foot"><a class="btn primary" href="#title" role="button">Done</a></div>
+  </div>
+</main>
+
+<!-- 4. Credits -->
+<main class="screen plainbg" id="s-credits" data-screen="credits" hidden>
+  <div class="wrap">
+    <header class="head"><h1 id="cr-h" tabindex="-1">Credits</h1></header>
+    <div class="body">
+      <p class="credit-big">A game by the owner and a team of helpers.</p>
+
+      <section class="src">
+        <h2>Open sources named in the repo notes</h2>
+        <p>Read from the THIRD_PARTY and licence notes. Nothing is added here.</p>
+      </section>
+
+      <section class="src">
+        <h2>WebXR polyfill</h2>
+        <p>An unmodified copy, Apache-2.0. It contains:</p>
+        <ul>
+          <li>webxr-ios-js, Mozilla, MPL-2.0</li>
+          <li>webxr-polyfill, Google, Apache-2.0</li>
+          <li>nosleep.js, Rich Tibbett, MIT</li>
+        </ul>
+        <p>From the baguettes-and-ballistics notes.</p>
+      </section>
+
+      <section class="src">
+        <h2>Trees, rocks and props</h2>
+        <ul>
+          <li>Quaternius, Stylized Nature MegaKit, CC0</li>
+          <li>Kenney, Nature Kit 2.1, CC0</li>
+          <li>three.js GLTFLoader, MIT</li>
+        </ul>
+      </section>
+
+      <section class="src">
+        <h2>Water idea</h2>
+        <p>Shallow-water model from Mei, Decaudin and Hu (2007), building on O'Brien and Hornus (1993). No code copied.</p>
+      </section>
+
+      <section class="src">
+        <h2>Physics</h2>
+        <p>Rapier by dimforge, Apache-2.0. Kept in the repo for speed tests.</p>
+      </section>
+
+      <p class="tbc">Credits to be completed.</p>
+      <p class="reason">Art, sound and helper names are not in the repo notes yet.</p>
+    </div>
+    <div class="foot"><a class="btn primary" href="#title" role="button">Back</a></div>
+  </div>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  /* Demo keys only. The real save key (li.gift.day1) is never read or written here.
+     The one real key is li.quality, which the game already uses for its graphics choice. */
+  var K_SAVE = 'li.frontdoor.demo.save';
+  var K_SET = 'li.frontdoor.demo.settings';
+  var K_Q = 'li.quality';
+
+  function lget(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lset(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  function ldel(k) { try { localStorage.removeItem(k); } catch (e) { /* nothing to do */ } }
+
+  var root = document.documentElement;
+  var settings = { size: 'medium', reduce: null, sound: true, vol: 70 };
+  try { var raw = lget(K_SET); if (raw) { var o = JSON.parse(raw); for (var k in o) if (k in settings) settings[k] = o[k]; } } catch (e) { /* use defaults */ }
+  var quality = lget(K_Q);
+  if (['low', 'high', 'ultra'].indexOf(quality) < 0) quality = 'auto';
+
+  function saveSettings() {
+    var ok = lset(K_SET, JSON.stringify(settings));
+    if (quality === 'auto') ldel(K_Q); else ok = lset(K_Q, quality) && ok;
+    var n = document.getElementById('saved-note');
+    n.textContent = ok ? 'Saved on this device.' : 'Could not save here. It will reset when you close this page.';
+  }
+
+  /* ---------- How to play (three steps) ---------- */
+  var SVG = {
+    sea:
+      '<svg viewBox="0 0 320 200" role="img" aria-label="Waves bring a plank and a rope to the beach">' +
+      '<defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3c28a"/><stop offset=".5" stop-color="#cfa3a0"/><stop offset="1" stop-color="#8e9fb6"/></linearGradient></defs>' +
+      '<rect width="320" height="110" fill="url(#g1)"/><circle cx="220" cy="78" r="22" fill="#fff1c9" opacity=".9"/>' +
+      '<rect y="100" width="320" height="100" fill="#2f6670"/>' +
+      '<path d="M0 118 q20-10 40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 V200 H0z" fill="#3d7f87"/>' +
+      '<path d="M0 142 q20-10 40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 V200 H0z" fill="#4c939a"/>' +
+      '<path d="M0 168 q20-10 40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 V200 H0z" fill="#e5d3a6"/>' +
+      '<g transform="rotate(-8 120 128)"><rect x="76" y="120" width="90" height="16" rx="3" fill="#b98954"/><rect x="76" y="120" width="90" height="5" rx="2" fill="#d6ad78"/></g>' +
+      '<path d="M200 150 q18-14 34 0 q14 12 30-4" fill="none" stroke="#d9c08a" stroke-width="6" stroke-linecap="round"/>' +
+      '<path d="M40 100 q40-12 80 0" fill="none" stroke="#fff" stroke-width="3" opacity=".6" stroke-linecap="round"/>' +
+      '</svg>',
+    robot:
+      '<svg viewBox="0 0 320 200" role="img" aria-label="A robot with one lens carries a plank. Beside it, a square peg fits a square hole.">' +
+      '<rect width="320" height="200" fill="#f0d9a8"/><rect y="150" width="320" height="50" fill="#d3b27a"/>' +
+      '<rect y="0" width="320" height="70" fill="#f6cf94"/>' +
+      '<g>' +
+      '<rect x="40" y="128" width="104" height="26" rx="13" fill="#3b3a36"/>' +
+      '<circle cx="62" cy="141" r="9" fill="#6a665c"/><circle cx="92" cy="141" r="9" fill="#6a665c"/><circle cx="122" cy="141" r="9" fill="#6a665c"/>' +
+      '<rect x="52" y="96" width="80" height="38" rx="8" fill="#b8883a"/>' +
+      '<path d="M56 98 q36-48 76 0z" fill="#d8c48a"/>' +
+      '<circle cx="124" cy="104" r="12" fill="#2a2a28"/><circle cx="124" cy="104" r="7" fill="#ffd36a"/><circle cx="122" cy="102" r="2.4" fill="#fff6d8"/>' +
+      '<path d="M132 118 L160 100 L176 112" fill="none" stroke="#9c7326" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<path d="M174 104 l12 0 M174 120 l12 0" stroke="#4a4a46" stroke-width="5" stroke-linecap="round"/>' +
+      '<rect x="150" y="96" width="92" height="14" rx="3" fill="#b98954"/>' +
+      '</g>' +
+      '<g transform="translate(224 126)">' +
+      '<rect x="0" y="0" width="38" height="38" rx="4" fill="#5b5446"/><rect x="9" y="9" width="20" height="20" fill="#f0d9a8"/>' +
+      '<rect x="46" y="9" width="20" height="20" fill="#2f7d4a"/>' +
+      '<path d="M26 -14 l8 9 l16 -20" fill="none" stroke="#2f7d4a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '</g>' +
+      '</svg>',
+    place:
+      '<svg viewBox="0 0 320 200" role="img" aria-label="A small hut with a lit window, a lamp and a green plant by the sea">' +
+      '<defs><linearGradient id="g3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fcde0"/><stop offset="1" stop-color="#f7dfae"/></linearGradient></defs>' +
+      '<rect width="320" height="200" fill="url(#g3)"/>' +
+      '<circle cx="262" cy="48" r="20" fill="#fff0b8"/>' +
+      '<rect y="128" width="320" height="72" fill="#3f8a92"/><path d="M0 128 q40-10 80 0 t80 0 t80 0 t80 0" fill="none" stroke="#fff" stroke-width="3" opacity=".6"/>' +
+      '<path d="M0 200 V150 q80-34 170-14 q80 12 150 6 V200z" fill="#a89c62"/>' +
+      '<path d="M0 200 V176 q90-20 190-4 q70 8 130 0 V200z" fill="#7b9a52"/>' +
+      '<rect x="92" y="96" width="96" height="62" fill="#c8b48c"/>' +
+      '<path d="M84 98 L140 62 L196 98z" fill="#a8532b"/><path d="M96 98 L140 70 L184 98z" fill="#b9693a"/>' +
+      '<rect x="112" y="114" width="26" height="26" fill="#ffd36a"/><path d="M125 114v26M112 127h26" stroke="#7a5a2a" stroke-width="2"/>' +
+      '<rect x="152" y="120" width="22" height="38" fill="#7a5a3a"/>' +
+      '<rect x="214" y="124" width="4" height="34" fill="#5b5446"/><circle cx="216" cy="120" r="8" fill="#ffd36a"/>' +
+      '<path d="M54 168 q-4-22 10-30 q2 18-10 30z M54 168 q8-20 24-22 q-4 16-24 22z" fill="#3e8a4a"/>' +
+      '</svg>'
+  };
+  var STEPS = [
+    { pic: SVG.sea, head: 'The sea brings things.', say: 'Planks, rope and glass wash up. Watch the water.' },
+    { pic: SVG.robot, head: 'Robots carry them.', say: 'A robot needs the right fitting. Match the shape.' },
+    { pic: SVG.place, head: 'You build a place.', say: 'Make it a home. Look after it, and it grows.' }
+  ];
+  (function buildHow() {
+    var host = document.getElementById('how-host'), html = '';
+    STEPS.forEach(function (s, i) {
+      var n = i + 1, last = n === STEPS.length;
+      var dots = ''; for (var d = 1; d <= STEPS.length; d++) dots += '<b' + (d === n ? ' class="on"' : '') + '></b>';
+      html += '<main class="screen plainbg" id="s-how-' + n + '" data-screen="how-' + n + '" hidden><div class="wrap how-wrap">' +
+        '<div class="head"><p class="kicker">Step ' + n + ' of ' + STEPS.length + '</p></div>' +
+        '<div class="body"><div class="step"><div class="pic">' + s.pic + '</div>' +
+        '<div class="words"><h1 id="how-h-' + n + '" tabindex="-1" style="font-size:2rem;font-family:Georgia,serif">' + s.head + '</h1>' +
+        '<p class="say" style="margin-top:.5rem">' + s.say + '</p>' +
+        '<div class="dots" aria-hidden="true" style="margin-top:1rem">' + dots + '</div></div></div></div>' +
+        '<div class="foot two">' +
+        '<a class="btn primary" href="' + (last ? '#title' : '#how-' + (n + 1)) + '" role="button">' + (last ? 'Done' : 'Next') + '</a>' +
+        (n > 1 ? '<a class="btn" href="#how-' + (n - 1) + '" role="button">Back</a>' : '<a class="btn" href="#title" role="button">Back</a>') +
+        (last ? '<span></span>' : '<a class="btn" href="#title" role="button">Skip</a>') +
+        '</div></div></main>';
+    });
+    host.innerHTML = html;
+  })();
+
+  /* ---------- Router: location hash, ASCII names only ---------- */
+  var NAMES = ['title', 'how-1', 'how-2', 'how-3', 'settings', 'credits'];
+  var HEADS = { title: 't-h', 'how-1': 'how-h-1', 'how-2': 'how-h-2', 'how-3': 'how-h-3', settings: 'set-h', credits: 'cr-h' };
+  var first = true;
+  function current() {
+    var h = (location.hash || '#title').slice(1).toLowerCase();
+    if (h === 'how') h = 'how-1';
+    return NAMES.indexOf(h) >= 0 ? h : 'title';
+  }
+  function route() {
+    var name = current();
+    if (location.hash && location.hash.slice(1) !== name) { try { history.replaceState(null, '', '#' + name); } catch (e) { /* keep going */ } }
+    var all = document.querySelectorAll('[data-screen]');
+    for (var i = 0; i < all.length; i++) all[i].hidden = all[i].getAttribute('data-screen') !== name;
+    document.body.classList.toggle('plain', name !== 'title');
+    document.body.setAttribute('data-route', name);
+    if (name === 'title') resetTitle();
+    if (name === 'settings') renderSettings();
+    window.scrollTo(0, 0);
+    var h = document.getElementById(HEADS[name]);
+    if (h && !first) { try { h.focus({ preventScroll: true }); } catch (e) { /* ok */ } }
+    first = false;
+  }
+  window.addEventListener('hashchange', route);
+
+  /* ---------- Title ---------- */
+  var card = document.getElementById('card'), demo = document.getElementById('demo');
+  var cont = document.getElementById('cont'), why = document.getElementById('cont-why');
+  function hasSave() { return !!lget(K_SAVE); }
+  function resetTitle() {
+    card.classList.remove('leaving'); card.hidden = false; demo.hidden = true;
+    var ok = hasSave();
+    cont.disabled = !ok; cont.setAttribute('aria-disabled', ok ? 'false' : 'true');
+    why.textContent = ok ? 'A saved place is waiting.' : 'No saved place on this device yet. Begin to make one.';
+  }
+  function leaveTitle() {
+    /* The card fades away. The calm shot behind it is not touched, so there is no cut. */
+    card.classList.add('leaving');
+    var wait = (root.getAttribute('data-motion') === 'reduce' || matchMedia('(prefers-reduced-motion: reduce)').matches && root.getAttribute('data-motion') !== 'full') ? 50 : 1700;
+    setTimeout(function () { card.hidden = true; demo.hidden = false; document.getElementById('again').focus({ preventScroll: true }); }, wait);
+  }
+  document.getElementById('begin').addEventListener('click', leaveTitle);
+  cont.addEventListener('click', function () { if (!cont.disabled) leaveTitle(); });
+  document.getElementById('again').addEventListener('click', resetTitle);
+
+  /* ---------- Settings ---------- */
+  function applySettings() {
+    root.setAttribute('data-size', settings.size);
+    var rm = settings.reduce === null ? matchMedia('(prefers-reduced-motion: reduce)').matches : !!settings.reduce;
+    root.setAttribute('data-motion', rm ? 'reduce' : 'full');
+  }
+  function renderSettings() {
+    [].forEach.call(document.querySelectorAll('#q-opts .opt'), function (b) { b.setAttribute('aria-checked', String(b.dataset.q === quality)); b.tabIndex = b.dataset.q === quality ? 0 : -1; });
+    [].forEach.call(document.querySelectorAll('#size-opts .opt'), function (b) { b.setAttribute('aria-checked', String(b.dataset.size === settings.size)); b.tabIndex = b.dataset.size === settings.size ? 0 : -1; });
+    var s = document.getElementById('snd'); s.setAttribute('aria-checked', String(settings.sound)); s.textContent = settings.sound ? 'Sound on' : 'Sound off';
+    var v = document.getElementById('vol'); v.value = settings.vol; v.disabled = !settings.sound; document.getElementById('vol-n').textContent = settings.vol;
+    var rm = root.getAttribute('data-motion') === 'reduce'; var m = document.getElementById('motion');
+    m.setAttribute('aria-checked', String(rm)); m.textContent = 'Reduce motion: ' + (rm ? 'on' : 'off');
+  }
+  function arrowNav(groupSel, attr, set) {
+    document.querySelector(groupSel).addEventListener('keydown', function (e) {
+      var keys = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }; if (!(e.key in keys)) return;
+      var items = [].slice.call(this.querySelectorAll('.opt')), i = items.indexOf(document.activeElement); if (i < 0) return;
+      e.preventDefault(); var n = items[(i + keys[e.key] + items.length) % items.length]; set(n.dataset[attr]); n.focus();
+    });
+  }
+  document.getElementById('q-opts').addEventListener('click', function (e) { var b = e.target.closest('.opt'); if (!b) return; quality = b.dataset.q; saveSettings(); renderSettings(); });
+  document.getElementById('size-opts').addEventListener('click', function (e) { var b = e.target.closest('.opt'); if (!b) return; settings.size = b.dataset.size; applySettings(); saveSettings(); renderSettings(); });
+  arrowNav('#q-opts', 'q', function (v) { quality = v; saveSettings(); renderSettings(); });
+  arrowNav('#size-opts', 'size', function (v) { settings.size = v; applySettings(); saveSettings(); renderSettings(); });
+  document.getElementById('snd').addEventListener('click', function () { settings.sound = !settings.sound; saveSettings(); renderSettings(); });
+  document.getElementById('vol').addEventListener('input', function () { settings.vol = +this.value; document.getElementById('vol-n').textContent = this.value; });
+  document.getElementById('vol').addEventListener('change', function () { settings.vol = +this.value; saveSettings(); });
+  document.getElementById('motion').addEventListener('click', function () { settings.reduce = root.getAttribute('data-motion') !== 'reduce'; applySettings(); saveSettings(); renderSettings(); });
+
+  /* Start again: two taps, no browser dialogs. It clears only the demo save here. */
+  var a1 = document.getElementById('again1'), a2 = document.getElementById('again2'), done = document.getElementById('again-done');
+  a1.addEventListener('click', function () { a1.hidden = true; a2.hidden = false; done.textContent = ''; document.getElementById('again-no').focus(); });
+  document.getElementById('again-no').addEventListener('click', function () { a2.hidden = true; a1.hidden = false; a1.focus(); });
+  document.getElementById('again-yes').addEventListener('click', function () { ldel(K_SAVE); a2.hidden = true; a1.hidden = false; done.textContent = 'Done. Your place is cleared.'; a1.focus(); });
+  window.addEventListener('hashchange', function () { a2.hidden = true; a1.hidden = false; });
+
+  applySettings();
+  route();
+})();
+</script>
+</body>
+</html>
