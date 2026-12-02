@@ -1,0 +1,26 @@
+{
+  "_readme": "Smoke list for the test: two shots of 12 frames each on the current default Gift page (no custom stage needed except the yard).",
+  "shots": [
+    {
+      "id": "smoke-float",
+      "title": "Smoke: the floating plank, default arrival",
+      "needs": ["handle:__gift.phys().floats"],
+      "setup": [{ "call": "__gift.setHour", "args": [8] }],
+      "camera": { "ease": "inOutSine", "keys": [
+        { "t": 0, "anchor": "float0", "dist": 16, "theta": 0.5, "phi": 0.45 },
+        { "t": 1, "anchor": "float0", "dist": 11, "theta": 1.0, "phi": 0.32 } ] },
+      "duration": 1, "fps": 12
+    },
+    {
+      "id": "smoke-yard",
+      "title": "Smoke: the yard bay",
+      "query": "stage=yard",
+      "needs": ["&stage=yard", "handle:__gift.phys().layout"],
+      "setup": [{ "call": "__gift.setHour", "args": [9] }],
+      "camera": { "keys": [
+        { "t": 0, "anchor": "yard", "dist": 22, "theta": 0.3, "phi": 0.6 },
+        { "t": 1, "anchor": "yard", "dist": 15, "theta": 0.9, "phi": 0.42 } ] },
+      "duration": 1, "fps": 12
+    }
+  ]
+}
