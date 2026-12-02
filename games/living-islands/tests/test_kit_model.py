@@ -9,7 +9,7 @@ sys.path.insert(0, BL)
 import numpy as np
 import kit_model as KM
 
-SRC_PATHS = [os.path.join(BL, 'kit_model.py'), os.path.join(BL, 'kit_tex.py'), os.path.join(BL, 'kit_shots.py')]
+SRC_PATHS = [os.path.join(BL, 'kit_model.py'), os.path.join(BL, 'kit_tex.py'), os.path.join(BL, 'kit_shots.py'), os.path.join(BL, 'kit_max.py'), os.path.join(BL, 'kit_np_shots.py')]
 DOC_PATH = os.path.join(ROOT, 'KIT_PIECES.md')
 ASSET_DIR = os.path.join(ROOT, 'assets', 'kit')
 NEEDED = {'relic_hull': ['hull', 'hatch', 'plate_1', 'footprint'], 'lighthouse_stump': ['tower', 'lantern', 'lens', 'footprint'], 'crate_stack': ['crate_1', 'crate_5', 'crate_6', 'drum', 'plank_01', 'footprint'],
@@ -126,7 +126,7 @@ def test_deterministic():
 
 def test_committed_assets():
     if not os.path.isdir(ASSET_DIR): check(True, 'no committed GLBs yet'); return
-    files = [f for f in os.listdir(ASSET_DIR) if f.endswith('.glb')]; tot = sum(os.path.getsize(os.path.join(ASSET_DIR, f)) for f in os.listdir(ASSET_DIR))
+    files = [f for f in os.listdir(ASSET_DIR) if f.endswith('.glb') and not f.endswith('_max.glb')]; tot = sum(os.path.getsize(os.path.join(ASSET_DIR, f)) for f in os.listdir(ASSET_DIR) if not f.endswith('_max.glb') and f != 'kit_max_report.json')
     check(len(files) == 24, '24 committed GLBs (%d)' % len(files)); check(tot < KM.TOTAL_KB * 1024, 'committed set is %.2f MB, under 5 MB' % (tot / 1048576.0))
     for p in KM.PIECES:
         for lod in KM.LODS:

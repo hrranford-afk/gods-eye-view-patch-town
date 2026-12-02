@@ -87,10 +87,12 @@ def weather(c, col, ht, rough, allow):
     if W.get('salt', 0) > 0 and 'salt' in allow:
         zone = sst(tide + 1.6, tide + 0.1, y) * (0.35 + 0.65 * sst(0.0, 0.6, N[:, 1] + 0.3))
         sm = zone * sst(0.42, 0.7, fbm3(P, 6, 3, sd + 50)) * W['salt']
+        if W.get('mx'): sm = sm * (0.45 + 1.1 * sst(0.3, 0.75, fbm3(P * np.array([5.0, 0.6, 5.0], np.float32), 1.0, 3, sd + 82)))
         col = mixc(col, (0.80, 0.78, 0.72), sm * 0.5); rough = rough + sm * 0.1
     if W.get('moss', 0) > 0 and 'moss' in allow:
         shade = sst(-0.1, 0.55, N[:, 1])
         m = sst(0.5 - 0.22 * W['moss'], 0.68 - 0.1 * W['moss'], fbm3(P, 4.2, 4, sd + 60) * 0.8 + 0.2 * noise3(P, 30, sd + 61)) * shade * sst(0.0, 0.08, y)
+        if W.get('mx'): m = m * np.clip(0.15 + 1.7 * sst(0.25, 0.7, fbm3(P, 0.9, 3, sd + 81)), 0, 1)
         mc = mixc((0.12, 0.17, 0.07), (0.25, 0.30, 0.12), noise3(P, 40, sd + 62))
         col = mixc(col, mc, m * 0.93); ht = ht + m * (0.004 + 0.006 * noise3(P, 120, sd + 63)); rough = np.where(m > 0.4, 0.97, rough)
     if W.get('lichen', 0) > 0 and 'lichen' in allow:
@@ -296,6 +298,10 @@ def m_sand(c):
     pc = mixc((0.38, 0.37, 0.35), (0.62, 0.58, 0.50), (rid * 11) % 1.0); col = mixc(col, pc * (0.75 + 0.4 * (1 - d))[:, None], pb); ht = ht + pb * 0.03 * (1 - d / 0.45)
     d2, r2 = worley(P, 40, sd + 5); sh = sst(0.12, 0.06, d2) * (r2 > 0.82); col = mixc(col, (0.86, 0.82, 0.74), sh * 0.8); ht = ht + sh * 0.003
     rough = np.full(c.n, 0.95, np.float32)
+    if c.prm.get('rimfade'):
+        # max level: the outer skirt of a mound turns into plain beach sand with no pebbles, so no edge shows against the terrain
+        fr = sst(0.0, 0.32, c.v / np.maximum(c.sv, 1e-3)); beach = mixc((0.47, 0.41, 0.31), (0.57, 0.51, 0.40), sst(0.3, 0.7, n)) * (0.92 + 0.14 * f)[:, None]
+        col = mixc(beach, col, fr); ht = ht * fr
     return col, ht, rough, np.zeros(c.n, np.float32), 1 - 0.2 * pb
 
 
@@ -428,8 +434,15 @@ def bake(chunks, S, W, dens_max, pad=3, ao_fn=None, want_maps=True):
         prm = items[0][0]; px = np.concatenate([i[1] for i in items]); py = np.concatenate([i[2] for i in items]); P = np.concatenate([i[3] for i in items]); N = np.concatenate([i[4] for i in items])
         u = np.concatenate([i[5] for i in items]); v = np.concatenate([i[6] for i in items]); edge = np.concatenate([i[7] for i in items])
         su = np.concatenate([np.full(len(i[1]), i[8], np.float32) for i in items]); sv = np.concatenate([np.full(len(i[1]), i[9], np.float32) for i in items])
-        cx = Ctx(P, N, u, v, edge, prm, W, su, sv); cx.su = su; cx.sv = sv
+        Wb = W; wx = prm.get('wearx')
+        if wx:
+            # max level: per-instance wear (moss, lichen, salt multipliers)
+            Wb = dict(W)
+            for k_, m_k in zip(('moss', 'lichen', 'salt'), wx):
+                if k_ in Wb: Wb[k_] = min(1.0, Wb[k_] * m_k)
+        cx = Ctx(P, N, u, v, edge, prm, Wb, su, sv); cx.su = su; cx.sv = sv
         cl, h_, r_, m_, a_ = MATERIALS[mat](cx)
+        if prm.get('tint'): cl = cl * np.asarray(prm['tint'], np.float32)
         if ao_fn is not None: a_ = a_ * ao_fn(P, N)
         col[py, px] = np.clip(cl, 0, 1); ht[py, px] = h_; ro[py, px] = r_; me[py, px] = m_; ao[py, px] = a_; cover[py, px] = True
     it = pad + 2
@@ -448,11 +461,11 @@ def down(a, f):
     h, w = a.shape[:2]; return a.reshape(h // f, f, w // f, f, *a.shape[2:]).mean((1, 3))
 
 
-def encode(maps, dens, nrm_div=2, q=(66, 66, 50), colour_only=False):
+def encode(maps, dens, nrm_div=2, q=(66, 66, 50), colour_only=False, orm_div=None):
     import collector_jpeg as J
     def to8(a): return (np.clip(a, 0, 1) * 255.0 + 0.5).astype(np.uint8)
     jc = J.jpeg_bytes(to8(maps['color']), q[0], subsample=True)
     if colour_only: return jc, None, None
     nm = normal_map(maps['height'], dens)
-    nm = down(nm, nrm_div); orm = down(np.stack([maps['ao'], maps['rough'], maps['metal']], -1), nrm_div)
+    nm = down(nm, nrm_div); orm = down(np.stack([maps['ao'], maps['rough'], maps['metal']], -1), nrm_div if orm_div is None else orm_div)
     return jc, J.jpeg_bytes(to8(nm), q[1], chroma_scale=0.6), J.jpeg_bytes(to8(orm), q[2], chroma_scale=0.6)

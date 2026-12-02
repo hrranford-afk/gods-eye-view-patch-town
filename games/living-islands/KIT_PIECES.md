@@ -44,3 +44,6 @@ Frame: glTF, +Y up, metres, y = 0 ground, centred on x = z = 0, front toward +Z.
 5. Moss, lichen and salt are procedural and a little uniform; no per-instance colour variants.
 6. Far level has a coarse silhouette, no normals; some small nodes are missing at live and far.
 7. Not placed in any page (islands_look.html untouched).
+
+## Max level
+An opt-in level above hero (`--lod max`, files `kit_<piece>_max.glb`) answers gaps 1 to 6 for the large part; see KIT_MAX.md. The default hero, live and far files are unchanged.
