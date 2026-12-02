@@ -1,0 +1,93 @@
+{
+ "id": "reed_hide",
+ "name": "Wildlife hide",
+ "outcome": "wildlife",
+ "level": 1,
+ "parts": [
+  {
+   "part": "plank",
+   "count": 3
+  },
+  {
+   "part": "glass_pane",
+   "count": 2
+  },
+  {
+   "part": "rope",
+   "count": 1
+  },
+  {
+   "part": "binoculars",
+   "count": 1
+  }
+ ],
+ "ship_order": [
+  "glass_pane"
+ ],
+ "lucky_find": [
+  "binoculars"
+ ],
+ "stages": [
+  {
+   "name": "frame",
+   "parts": [
+    {
+     "part": "plank",
+     "count": 3
+    }
+   ]
+  },
+  {
+   "name": "glass screen",
+   "parts": [
+    {
+     "part": "glass_pane",
+     "count": 2
+    }
+   ]
+  },
+  {
+   "name": "lashing",
+   "parts": [
+    {
+     "part": "rope",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "name": "watch post",
+   "parts": [
+    {
+     "part": "binoculars",
+     "count": 1
+    }
+   ]
+  }
+ ],
+ "fittings": [
+  "timber_sling",
+  "glass_cradle",
+  "winding_drum"
+ ],
+ "size": {
+  "footprint_m": [
+   3,
+   2
+  ],
+  "live_triangles": 1500
+ },
+ "image": "reed_hide.jpg",
+ "clue": {
+  "colour": "pale reed screens",
+  "mark": "brass binoculars on a hook"
+ },
+ "rails": {
+  "lettering": false,
+  "danger_shown": false
+ },
+ "story": "A low reed hide where visitors watch seals and seabirds from a quiet distance, without disturbing them.",
+ "earns": {
+  "protects": "Seals and birds keep their distance, and visitors see more."
+ }
+}

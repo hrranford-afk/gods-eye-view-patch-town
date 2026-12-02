@@ -1,0 +1,83 @@
+{
+ "id": "viewing_platform",
+ "name": "Viewing platform",
+ "outcome": "visitors",
+ "level": 1,
+ "parts": [
+  {
+   "part": "plank",
+   "count": 6
+  },
+  {
+   "part": "rope",
+   "count": 2
+  },
+  {
+   "part": "float",
+   "count": 1
+  }
+ ],
+ "stages": [
+  {
+   "name": "stakes",
+   "parts": [
+    {
+     "part": "plank",
+     "count": 2
+    }
+   ]
+  },
+  {
+   "name": "deck",
+   "parts": [
+    {
+     "part": "plank",
+     "count": 4
+    }
+   ]
+  },
+  {
+   "name": "rail",
+   "parts": [
+    {
+     "part": "rope",
+     "count": 2
+    }
+   ]
+  },
+  {
+   "name": "float lamp",
+   "parts": [
+    {
+     "part": "float",
+     "count": 1
+    }
+   ]
+  }
+ ],
+ "fittings": [
+  "timber_sling",
+  "winding_drum",
+  "glass_cradle"
+ ],
+ "size": {
+  "footprint_m": [
+   4,
+   4
+  ],
+  "live_triangles": 1800
+ },
+ "image": "viewing_platform.jpg",
+ "clue": {
+  "colour": "weathered grey boards",
+  "mark": "green float lamp on a post"
+ },
+ "rails": {
+  "lettering": false,
+  "danger_shown": false
+ },
+ "story": "A railed deck on the rock where visitors can watch the swell and the blowhole's spray in safety.",
+ "earns": {
+  "cash_per_day": 35
+ }
+}

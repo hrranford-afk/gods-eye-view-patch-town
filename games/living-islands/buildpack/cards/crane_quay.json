@@ -1,0 +1,108 @@
+{
+ "id": "crane_quay",
+ "name": "Crane quay",
+ "outcome": "workshop",
+ "level": 2,
+ "parts": [
+  {
+   "part": "sawn_timber",
+   "count": 4
+  },
+  {
+   "part": "rope",
+   "count": 2
+  },
+  {
+   "part": "tin_sheet",
+   "count": 2
+  },
+  {
+   "part": "pulley_block",
+   "count": 1
+  }
+ ],
+ "refine": [
+  {
+   "from": "grey_plank",
+   "to": "sawn_timber",
+   "count": 2,
+   "needs": "timber_sling"
+  },
+  {
+   "from": "tin_lid",
+   "to": "tin_sheet",
+   "count": 3,
+   "needs": "tow_skid"
+  }
+ ],
+ "ship_order": [
+  "pulley_block"
+ ],
+ "stages": [
+  {
+   "name": "footing",
+   "parts": [
+    {
+     "part": "sawn_timber",
+     "count": 2
+    }
+   ]
+  },
+  {
+   "name": "deck and shed",
+   "parts": [
+    {
+     "part": "sawn_timber",
+     "count": 2
+    },
+    {
+     "part": "tin_sheet",
+     "count": 2
+    }
+   ]
+  },
+  {
+   "name": "boom",
+   "parts": [
+    {
+     "part": "rope",
+     "count": 2
+    }
+   ]
+  },
+  {
+   "name": "pulley",
+   "parts": [
+    {
+     "part": "pulley_block",
+     "count": 1
+    }
+   ]
+  }
+ ],
+ "fittings": [
+  "timber_sling",
+  "winding_drum",
+  "tow_skid"
+ ],
+ "size": {
+  "footprint_m": [
+   6,
+   4
+  ],
+  "live_triangles": 2600
+ },
+ "image": "crane_quay.jpg",
+ "clue": {
+  "colour": "dark sawn timber",
+  "mark": "a swinging hook on a rope"
+ },
+ "rails": {
+  "lettering": false,
+  "danger_shown": false
+ },
+ "story": "A small crane on the quay lifts crates between boat and yard, and a workshop shed mends robots under its roof.",
+ "earns": {
+  "cash_per_day": 55
+ }
+}
