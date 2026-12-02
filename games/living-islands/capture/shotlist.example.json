@@ -1,0 +1,99 @@
+{
+  "_readme": "Ten shots for the plank chain. 'needs' lists what a shot cannot run without; the harness skips (and logs) a shot whose need is not met and never fakes it. Items: '&param=value' (the page must read that parameter), 'handle:path' (a handle that must exist on the live page), 'feature:text' (something that does not exist yet; skipped unless --have names it). Camera angles are radians in the page's orbit: theta around, phi up from the ground, dist metres.",
+  "shots": [
+    {
+      "id": "01-plank-near-tender",
+      "title": "The floating plank near the tender",
+      "query": "",
+      "needs": ["handle:__gift.phys().floats"],
+      "setup": [{ "call": "__gift.setHour", "args": [8], "note": "daylight; the arrival starts at 05:00" }],
+      "camera": { "ease": "inOutSine", "keys": [
+        { "t": 0, "anchor": "float0", "dist": 16, "theta": 0.5, "phi": 0.45 },
+        { "t": 1, "anchor": "float0", "dist": 11, "theta": 1.0, "phi": 0.32 } ] },
+      "duration": 4, "fps": 12
+    },
+    {
+      "id": "02-boathook-lift",
+      "title": "The boathook lifts the plank",
+      "needs": ["feature:a boathook that lifts a floating plank out of the water (only the BOAT_MODEL.md text mentions one)"],
+      "camera": { "keys": [{ "t": 0, "anchor": "float0", "dist": 9, "phi": 0.4 }] },
+      "duration": 4, "fps": 12
+    },
+    {
+      "id": "03-dock-unload",
+      "title": "Unloading the plank at the dock",
+      "needs": ["feature:a verified scripted route to the unload at the jetty (the handles __boat.dockHere and __boat.unload exist, but no route has been proven in a shot yet)"],
+      "camera": { "keys": [{ "t": 0, "anchor": "dock", "dist": 14, "phi": 0.5 }] },
+      "duration": 4, "fps": 12
+    },
+    {
+      "id": "04-yard-bay",
+      "title": "The yard bay",
+      "query": "stage=yard",
+      "needs": ["&stage=yard", "handle:__gift.phys().layout"],
+      "setup": [{ "call": "__gift.setHour", "args": [9] }],
+      "camera": { "ease": "inOutCubic", "keys": [
+        { "t": 0, "anchor": "yard", "dist": 22, "theta": 0.3, "phi": 0.6 },
+        { "t": 1, "anchor": "yard", "dist": 15, "theta": 0.9, "phi": 0.42 } ] },
+      "duration": 4, "fps": 12
+    },
+    {
+      "id": "05-gripper-closing",
+      "title": "The gripper closes on the plank",
+      "needs": ["&custody=1", "feature:a robot gripper that closes on one tracked plank (custody.js is pure logic and is not wired into the page)"],
+      "query": "custody=1&stage=yard",
+      "camera": { "keys": [{ "t": 0, "anchor": "robot0", "dist": 9, "phi": 0.35 }] },
+      "duration": 3, "fps": 12
+    },
+    {
+      "id": "06-carry-up-beach",
+      "title": "The carry up the beach",
+      "needs": ["&custody=1", "feature:the robot carrying one tracked plank up the beach"],
+      "query": "custody=1&stage=yard",
+      "camera": { "keys": [{ "t": 0, "anchor": "robot0", "dist": 16, "phi": 0.45 }, { "t": 1, "anchor": "build:cistern", "dist": 16, "phi": 0.45 }] },
+      "duration": 6, "fps": 12
+    },
+    {
+      "id": "07-cistern-stakes-string",
+      "title": "The cistern stakes and string",
+      "query": "stage=evening",
+      "needs": ["feature:stakes and string visible in the frame (the setup below runs on the real handles but a frame check showed the stakes were not in view; pass --have to try it again)", "&stage=evening", "handle:__gift.addStock", "handle:__gift.doBuild", "handle:__gift.clickBtn", "handle:__gift.phys().startAct"],
+      "setup": [
+        { "call": "__gift.setHour", "args": [10] },
+        { "call": "__gift.addStock", "args": ["planks", 12] },
+        { "call": "__gift.addStock", "args": ["metal", 6] },
+        { "call": "__gift.doBuild", "args": ["cistern"], "note": "opens the page's own confirm card" },
+        { "call": "__gift.clickBtn", "args": ["Build it"], "note": "the same button a player taps" },
+        { "call": "__gift.closeCard" },
+        { "call": "__gift.phys().startAct", "args": ["site", true], "note": "the player's stake-the-site act" },
+        { "call": "__gift.phys().advance", "args": [3] }
+      ],
+      "camera": { "ease": "inOutSine", "keys": [
+        { "t": 0, "anchor": "site:cistern", "dist": 18, "theta": 0.6, "phi": 0.55 },
+        { "t": 1, "anchor": "site:cistern", "dist": 12, "theta": 1.1, "phi": 0.4 } ] },
+      "duration": 4, "fps": 12
+    },
+    {
+      "id": "08-staves-going-up",
+      "title": "The staves going up",
+      "needs": ["feature:a verified scripted route to the cistern 'Staves and hoops' stage (the stage exists in physical.js but reaching it needs robots ferrying and player holds; not scripted yet)"],
+      "camera": { "keys": [{ "t": 0, "anchor": "build:cistern", "dist": 12, "phi": 0.4 }] },
+      "duration": 5, "fps": 12
+    },
+    {
+      "id": "09-lining-fitted",
+      "title": "The lining being fitted",
+      "needs": ["feature:a verified scripted route to the cistern 'Lining' stage (exists in physical.js, not scripted yet)"],
+      "camera": { "keys": [{ "t": 0, "anchor": "build:cistern", "dist": 10, "phi": 0.5 }] },
+      "duration": 5, "fps": 12
+    },
+    {
+      "id": "10-rain-into-cistern",
+      "title": "Rain into the finished cistern",
+      "query": "weather=rain",
+      "needs": ["&weather=rain", "feature:a finished cistern that collects rain (the cistern is built in stages but no rain-fill behaviour exists)"],
+      "camera": { "keys": [{ "t": 0, "anchor": "build:cistern", "dist": 12, "phi": 0.4 }] },
+      "duration": 5, "fps": 12
+    }
+  ]
+}
