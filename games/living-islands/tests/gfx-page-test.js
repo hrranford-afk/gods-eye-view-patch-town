@@ -120,6 +120,28 @@ if (want(3)) {
   const r2 = await open(GIFT + '&polish=1&gfx=1'); const rs = await S(r2.p, () => LI_POLISH.state()); ok(rs.cam === 'low', 'step 4: the camera choice is remembered after a reload (' + rs.cam + ')'); await S(r2.p, () => LI_POLISH.set({ cam: 'overview' })); await r2.p.close();
 }
 
+/* ================= 3b. step 6: HUD declutter, and the destination chip never on the stock card ================= */
+if (want(3) || want('3b')) {
+  for (const [w, h, name] of [[960, 600, '960x600'], [834, 1194, '834x1194'], [390, 844, '390x844']]) {
+    const { p, errs } = await open(GIFT + '&polish=1&stage=yard&q=high', { w, h });
+    const geo = () => S(p, () => { const R = e => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; }; const c = document.getElementById('gd-compass'); const vis = c && getComputedStyle(c).display !== 'none';
+      const others = [...document.querySelectorAll('#gd-left > *, #gd-right > *, #gd-strip, #bd-cam, #bd-main, #bd-info, #gd-hint')].filter(e => { const r = e.getBoundingClientRect(); return r.width && getComputedStyle(e).display !== 'none'; }).map(e => [e.id || e.className.slice(0, 18), R(e)]);
+      return { vis, c: vis ? R(c) : null, others, op: getComputedStyle(document.querySelector('#gd .gd-pill')).backgroundColor }; });
+    await S(p, () => LI_POLISH.set({ cinema: false })); await p.waitForTimeout(1500); const g0 = await geo();
+    await S(p, () => LI_POLISH.set({ cinema: true })); await p.waitForTimeout(1500); const g1 = await geo();
+    const inter = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+    ok(g1.vis, name + ': the destination chip is on screen');
+    const hit = g1.vis ? g1.others.filter(o => inter(g1.c, o[1])).map(o => o[0]) : ['none'];
+    const hit0 = g0.vis ? g0.others.filter(o => inter(g0.c, o[1])).map(o => o[0]) : [];
+    ok(hit.length === 0, name + ': with the polish the chip overlaps no card or button (' + hit.join(',') + '); without it: ' + (hit0.length ? 'overlaps ' + hit0.join(',') : 'no overlap at this size'));
+    ok(g1.c.l >= 0 && g1.c.r <= w && g1.c.t >= 0 && g1.c.b <= h && g1.c.b - g1.c.t >= 52 - 1, name + ': the chip is inside the screen and at least 52 px high');
+    ok(/rgba/.test(g1.op) && /, 0\.8\)$/.test(g1.op) && !/, 0\.8\)$/.test(g0.op), name + ': the cards are a little see-through only with the polish (' + g0.op + ' to ' + g1.op + ')');
+    if (w === 960) await p.screenshot({ path: (process.env.GFX_SHOT_DIR || '/tmp') + '/b6_hud_polish_960x600.png' });
+    if (w === 834) await p.screenshot({ path: (process.env.GFX_SHOT_DIR || '/tmp') + '/b6_hud_polish_834x1194.png' });
+    ok(errs.length === 0, name + ': zero console errors' + (errs[0] ? ' ' + errs[0] : '')); await p.close();
+  }
+}
+
 /* ================= 4. the Menu keeps every row reachable (portrait, landscape, phone) ================= */
 if (want(4)) {
   for (const [w, h, name] of [[834, 1194, 'ipad portrait'], [1194, 834, 'ipad landscape'], [390, 844, 'phone']]) {
