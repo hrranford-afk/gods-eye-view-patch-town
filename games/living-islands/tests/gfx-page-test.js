@@ -89,6 +89,15 @@ if (want(3)) {
   await S(p, () => LI_POLISH.set({ cinema: false })); await frames(p, 3); const back = await S(p, () => LI_POLISH.uni());
   ok(back.uTilt > 0 && back.uBlur > 2, 'step 1: switching it off again hands the page back its own tilt and blur ' + JSON.stringify(back));
   ok(errs.length === 0, 'step 1: zero console errors' + (errs[0] ? ' ' + errs[0] : '')); await p.close();
+  /* step 2: smaller smoke */
+  const q = await open(GIFT + '&polish=1'); await S(q.p, () => LI_POLISH.set({ cinema: false })); await view(q.p, { tx: 0, tz: 0, dist: 42, phi: .6, theta: .5 });
+  const s0 = await S(q.p, () => LI_POLISH.smokeInfo()); await S(q.p, () => LI_POLISH.set({ cinema: true })); await frames(q.p, 4); const s1 = await S(q.p, () => LI_POLISH.smokeInfo());
+  ok(s0 && s0.visible === 40 && s1.visible === 16, 'step 2: the page draws 40 smoke points, the polish draws ' + (s1 && s1.visible));
+  ok(s1.maxSize < s0.maxSize * .5 && s1.maxAlpha < s0.maxAlpha * .8, 'step 2: smaller (' + s0.maxSize.toFixed(2) + ' to ' + s1.maxSize.toFixed(2) + ' m) and thinner (' + s0.maxAlpha.toFixed(2) + ' to ' + s1.maxAlpha.toFixed(2) + ')');
+  ok(s1.awayDot > .9, 'step 2: the plume leans away from the camera (alignment ' + s1.awayDot.toFixed(2) + ')');
+  await view(q.p, { tx: 30, tz: 20, dist: 30, phi: .5, theta: 2.6 }); const s2 = await S(q.p, () => LI_POLISH.smokeInfo()); ok(s2.awayDot > .9, 'step 2: and from the other side too (' + s2.awayDot.toFixed(2) + ')');
+  await S(q.p, () => LI_POLISH.set({ cinema: false })); await frames(q.p, 4); const s3 = await S(q.p, () => LI_POLISH.smokeInfo()); ok(s3.visible === 40, 'step 2: off again, the page\'s own 40 points are back');
+  ok(q.errs.length === 0, 'step 2: zero console errors'); await q.p.close();
 }
 
 await browser.close();
