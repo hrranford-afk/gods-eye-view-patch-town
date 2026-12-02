@@ -136,8 +136,8 @@ def test_committed_assets():
         for lod in BM.LODS:
             p = os.path.join(ASSET_DIR, BM.out_name(b, lod)); check(os.path.exists(p), 'committed %s' % os.path.basename(p))
             if os.path.exists(p): run_glb_checks('committed ' + os.path.basename(p), p, b, lod)
-    tot = sum(os.path.getsize(os.path.join(ASSET_DIR, f)) for f in os.listdir(ASSET_DIR)) / 1024.0
-    check(tot < BM.TOTAL_KB, 'everything under assets/boats is %.0f KB, under %d KB' % (tot, BM.TOTAL_KB))
+    tot = sum(os.path.getsize(os.path.join(ASSET_DIR, f)) for f in os.listdir(ASSET_DIR) if '_max' not in f) / 1024.0          # the opt-in max files have their own budget (tests/test_boat_max.py)
+    check(tot < BM.TOTAL_KB, 'everything under assets/boats (the default levels) is %.0f KB, under %d KB' % (tot, BM.TOTAL_KB))
 
 def test_poses():
     for b in BM.BOATS:
