@@ -1517,6 +1517,7 @@ function renderUi() {
     const mn = h('div', 'gd-pill'); mn.id = 'gd-menu'; ['notes', 'cat', 'chart', 'sleep', 'wait'].forEach(k => { if (mk[k] && k !== main) mn.appendChild(mk[k]); }); mn.appendChild(sk);
     if (GIFT && Q0.get('physical') !== '0') { const eb = btn('Start: ' + ((G.easyNext === undefined ? !!s.easy : G.easyNext) ? 'Easy' : 'Normal'), easyToggle); eb.id = 'gd-easy-btn'; mn.appendChild(eb); }
     try { if (root.LI_GSOUND && root.LI_GSOUND.panel) mn.appendChild(root.LI_GSOUND.panel()); } catch (e) { /* no sound panel */ }
+    try { if (root.LI_GFXMENU && root.LI_GFXMENU.panel) mn.appendChild(root.LI_GFXMENU.panel()); } catch (e) { /* no graphics panel: only with &gfx=1 */ }
     const dv = btn(document.body.classList.contains('gd-showdev') ? 'Hide test controls' : 'Test controls', () => { document.body.classList.toggle('gd-showdev'); G.sig = null; renderUi(); }); dv.id = 'gd-dev-btn'; mn.appendChild(dv); R.appendChild(mn);
   }
   try { const sc = root.LI_GSOUND && root.LI_GSOUND.chip && root.LI_GSOUND.chip(); if (sc) R.appendChild(sc); } catch (e) { /* no chip */ }   /* the 'Sound on' chip lives at the foot of the top right column until the sound runs */

@@ -55,6 +55,7 @@ body.noui #top,body.noui #bar,body.noui #info,body.noui #gpuInfo,body.noui #benc
 <div id="boot">Raising the islands...</div>
 <script src="where_from.js"></script>
 <script src="gift_day.js"></script>
+<script>if(/[?&]gfx=1/.test(location.search))document.write('<script src="graphics_auto.js"><\/script><script src="graphics_menu.js"><\/script>');if(/[?&](polish|gfx)=1/.test(location.search))document.write('<script src="polish.js"><\/script>');</script>   <!-- the Graphics setting and the look polish: only with &gfx=1 or &polish=1 (GRAPHICS_POLISH.md); absent = nothing loads -->
 <script>if(/[?&]game=gift/.test(location.search)&&!/[?&]physical=0/.test(location.search))document.write('<script src="physical.js"><\/script>');</script>
 <script>if(/[?&]game=gift/.test(location.search))document.write('<script src="boat_drive.js"><\/script>');</script>
 <script>if(/[?&]game=gift/.test(location.search)&&!/[?&]waves=0/.test(location.search)||/[?&]waves=1/.test(location.search))document.write('<script src="sea_waves.js"><\/script>');</script>
@@ -3008,7 +3009,7 @@ const el={};
 function updateInfo(){el.info.textContent=`${clock.fps.toFixed(0)} fps  ${stats.tris.toLocaleString()} tris  ${tierName()}  seed ${SEED}  ${stateHash()}`+(DEV?`  device ${DEV}`:'')+(ULT.on?`  scale ${(ULT.scaleReal||1).toFixed(2)}  msaa ${ULT.msaaGot}  shadow ${ULT.q.shadow}  profile ${ultraProfile()}\ndpr ${(window.devicePixelRatio||1).toFixed(2)}  window ${innerWidth}x${innerHeight}  canvas ${renderer.domElement.width}x${renderer.domElement.height}${rtBig?'  render '+rtBig.width+'x'+rtBig.height:''}  ui x${(ULT.ui||1).toFixed(2)}`:'');
   if(el.gpu&&window.LI_ULTRA){const g=ultraGpuLine();if(el.gpu.textContent!==g.text){el.gpu.textContent=g.text;el.gpu.classList.toggle('warn',g.warn);}}ultraPanelUpdate();}
 let autoQDone=false;
-function autoQ(){if(autoQDone||Q.get('q')||navigator.webdriver||clock.t<3)return;if(clock.t>10){autoQDone=true;return;}if(clock.fps<18&&quality==='high'){autoQDone=true;setQuality(ULT.on?'high':'low');}}
+function autoQ(){if(window.LI_GFXMENU)return;if(autoQDone||Q.get('q')||navigator.webdriver||clock.t<3)return;if(clock.t>10){autoQDone=true;return;}if(clock.fps<18&&quality==='high'){autoQDone=true;setQuality(ULT.on?'high':'low');}}
 function qLabel(){const t=tierName();el.qBtn.textContent='Quality: '+(t==='ultra'?'Ultra':t==='high'?'High':'Low');el.qBtn.classList.toggle('on',t!=='high');const b=document.getElementById('benchBtn');if(b)b.style.display=(ULT.on||(ULO&&ULO.bench))?'':'none';const pe=document.getElementById('uProfile');if(pe)pe.style.display=ULT.on?'':'none';}
 function setQuality(q,user){if(q==='ultra'&&!ultraOk())q='high';const was=ULT.on;if(was&&q!=='ultra'&&scene)ultraAniso((ULT.on=false,scene));ULT.on=q==='ultra';quality=q==='low'?'low':'high';
   qLabel();if(user){try{localStorage.setItem('li.quality',q);}catch(e){}}
@@ -3110,6 +3111,7 @@ function init(){
       scale:{set:k=>{if(COSTK===k)return;COSTK=k;size();}},
       get bloom(){return(dsMat&&rtBig&&ULO&&ULO.bloom>0)?{get:()=>dsMat.uniforms.uBloom.value,set:v=>{dsMat.uniforms.uBloom.value=v;}}:null;}});}
   if(window.LI_GIFT&&LI_GIFT.on)LI_GIFT.init({THREE,scene,camera,renderer,cam,W,people:()=>people,seed:SEED,H:(x,z)=>H(x,z),tide:()=>tide,ui:()=>(window.__li.ultra&&window.__li.ultra.ui())||1,li:()=>window.__li,man:()=>WV&&WV.man,tableR:()=>TABLE_R});   /* the Gift first day (gift_day.js, GIFT_FIRST_DAY.md) */
+  if(window.LI_POLISH)LI_POLISH.attach({THREE,scene,camera,cam,cur,HOME,clock,CKON,postMat:()=>postMat,smoke:()=>smoke,li:()=>window.__li});if(window.LI_GFXMENU)LI_GFXMENU.attach({setQuality,tierName,ultraOk});   /* &polish=1 / &gfx=1 only: the look polish and the player's Graphics setting; absent = nothing runs */
 }
 setTimeout(init,40);
 })();
