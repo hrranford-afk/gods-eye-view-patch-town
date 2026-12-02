@@ -103,10 +103,21 @@ if (want(3)) {
   await S(g.p, () => LI_POLISH.set({ cinema: false })); await S(g.p, () => { const c = __li.camp(); __gift.focus(c.x - 6, c.z + 6, 16, 0.9, 1.1); }); await g.p.waitForTimeout(3500);
   const px = async () => { const buf = await g.p.screenshot({ clip: { x: 150, y: 120, width: 200, height: 160 } }); return S(g.p, b64 => new Promise(r => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data; let R = 0, G = 0, B = 0, n = 0; for (let i = 0; i < d.length; i += 4) { R += d[i]; G += d[i + 1]; B += d[i + 2]; n++; } r({ R: R / n, G: G / n, B: B / n }); }; im.src = 'data:image/png;base64,' + b64; }), buf.toString('base64')); };
   const c0 = await px(); const u0 = await S(g.p, () => LI_POLISH.uni()); await S(g.p, () => LI_POLISH.set({ cinema: true })); await g.p.waitForTimeout(2500); const c1 = await px(); const u1 = await S(g.p, () => LI_POLISH.uni());
-  ok(u0.uPol.every(v => v === 0) && u1.uPol[0] === 1 && u1.uPol[1] > 0, 'step 3: the grade uniform is 0 with the polish off and set with it on (' + u1.uPol.map(v => +v.toFixed(2)).join(', ') + ')');
-  ok(c1.G / c1.R < (c0.G / c0.R) * .97 && c1.R / c1.B > c0.R / c0.B, 'step 3: on real pixels the ground has less green against red (G/R ' + (c0.G / c0.R).toFixed(3) + ' to ' + (c1.G / c1.R).toFixed(3) + ') and is warmer (R/B ' + (c0.R / c0.B).toFixed(2) + ' to ' + (c1.R / c1.B).toFixed(2) + ')');
+  ok(u0.uPol.every(v => v === 0) && u1.uPol[3] === 1 && u1.uPol[0] > 0 && u1.uPol[1] > 0, 'step 3: the grade uniform is 0 with the polish off and set with it on (' + u1.uPol.map(v => +v.toFixed(2)).join(', ') + ')');
+  ok(c1.G / c1.R < (c0.G / c0.R) * .985 && c1.R / c1.B > c0.R / c0.B, 'step 3: on real pixels the ground has less green against red (G/R ' + (c0.G / c0.R).toFixed(3) + ' to ' + (c1.G / c1.R).toFixed(3) + ') and is warmer (R/B ' + (c0.R / c0.B).toFixed(2) + ' to ' + (c1.R / c1.B).toFixed(2) + ')');
   await g.p.screenshot({ path: process.env.GFX_SHOT_DIR ? process.env.GFX_SHOT_DIR + '/b3_grade_on.png' : '/tmp/b3_grade_on.png' });
   ok(g.errs.length === 0, 'step 3: zero console errors' + (g.errs[0] ? ' ' + g.errs[0] : '')); await g.p.close();
+  const tw = await open(GIFT + '&polish=1&polwarm=0.2&polgreen=0.01'); const gr = await S(tw.p, () => LI_POLISH.state().grade); ok(gr.warm === .2 && gr.greenCut === .01, 'step 3: &polwarm= and &polgreen= tune the grade from the URL (' + gr.warm + ', ' + gr.greenCut + ')'); await tw.p.close();
+  /* step 4: the low eye-level camera, through the page's own setView, after it */
+  const c = await open(GIFT + '&polish=1'); const st = () => S(c.p, () => LI_POLISH.state());
+  await view(c.p, { phi: .9, dist: 60 }); const o0 = await st(); ok(o0.cam === 'overview' && o0.view.phi > .8 && Math.abs(o0.fov - 30) < 1e-6, 'step 4: Overview is the default and leaves the camera alone (phi ' + o0.view.phi.toFixed(2) + ', fov ' + o0.fov + ')');
+  await S(c.p, () => LI_POLISH.set({ cam: 'low' })); await frames(c.p, 12); const l0 = await st();
+  ok(l0.cam === 'low' && l0.view.phi >= .2 && l0.view.phi <= .32 && Math.abs(l0.fov - 40) < .5, 'step 4: Low: phi ' + l0.view.phi.toFixed(2) + ' (0.2 to 0.32), fov ' + l0.fov.toFixed(1) + ' (about 40), dist ' + l0.view.dist.toFixed(0));
+  await S(c.p, () => __li.setView({ phi: .9, dist: 62, tx: 10, tz: 5 })); await frames(c.p, 4); const l1 = await st(); ok(l1.view.phi <= .32 && l1.view.dist <= 32, 'step 4: a later setView (like the opening\'s frameDock) is overridden after it: phi ' + l1.view.phi.toFixed(2) + ', dist ' + l1.view.dist.toFixed(0));
+  await S(c.p, () => LI_POLISH.set({ cam: 'overview' })); await frames(c.p, 12); const o1 = await st(); ok(o1.view.phi > .5 && Math.abs(o1.fov - 30) < .5, 'step 4: back to Overview restores phi ' + o1.view.phi.toFixed(2) + ' and fov ' + o1.fov.toFixed(1));
+  ok(c.errs.length === 0, 'step 4: zero console errors'); await c.p.close();
+  const r1 = await open(GIFT + '&polish=1&gfx=1'); await S(r1.p, () => LI_POLISH.set({ cam: 'low' })); await r1.p.close();
+  const r2 = await open(GIFT + '&polish=1&gfx=1'); const rs = await S(r2.p, () => LI_POLISH.state()); ok(rs.cam === 'low', 'step 4: the camera choice is remembered after a reload (' + rs.cam + ')'); await S(r2.p, () => LI_POLISH.set({ cam: 'overview' })); await r2.p.close();
 }
 
 /* ================= 4. the Menu keeps every row reachable (portrait, landscape, phone) ================= */

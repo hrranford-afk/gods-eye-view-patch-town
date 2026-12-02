@@ -31,7 +31,7 @@ ok(mono, 'step 1: the blur grows smoothly with the camera height (no pop)');
 {
   const grass = [.30, .38, .12], sand = [.55, .50, .40], shade = [.06, .08, .09], sky = [.5, .6, .8];   /* linear-ish display colours: a yellow-green ground, sand, a shadow, sky */
   const g0 = grass[1] / grass[0], g1 = C.grade(grass)[1] / C.grade(grass)[0];
-  ok(g1 < g0 * .94, 'step 3: the ground is less yellow-green: G/R of grass ' + g0.toFixed(2) + ' to ' + g1.toFixed(2));
+  ok(g1 < g0 * .98, 'step 3: the ground is less yellow-green: G/R of grass ' + g0.toFixed(2) + ' to ' + g1.toFixed(2));
   const w0 = sand[0] / sand[2], w1 = C.grade(sand)[0] / C.grade(sand)[2];
   ok(w1 > w0 * 1.05, 'step 3: highlights are warmer: R/B of sand ' + w0.toFixed(2) + ' to ' + w1.toFixed(2));
   const s1 = C.grade(shade); ok(s1[2] / s1[0] > shade[2] / shade[0] * .98 && s1[2] >= shade[2] * .8, 'step 3: shadows stay cool (B/R ' + (shade[2] / shade[0]).toFixed(2) + ' to ' + (s1[2] / s1[0]).toFixed(2) + ')');
@@ -40,6 +40,17 @@ ok(mono, 'step 1: the blur grows smoothly with the camera height (no pop)');
   const ramp = []; for (let l = 0; l <= 1.0001; l += .02) ramp.push(C.grade([l, l, l])[1]); for (let i = 1; i < ramp.length; i++) if (ramp[i] < ramp[i - 1] - 1e-9) mono = false;
   ok(inRange && mono, 'step 3: output stays inside 0..1 and the grey ramp stays monotonic (no banding or reversal)');
   const lumIn = grass[0] * .3 + grass[1] * .59 + grass[2] * .11, lumOut = (a => a[0] * .3 + a[1] * .59 + a[2] * .11)(C.grade(grass)); ok(Math.abs(lumOut / lumIn - 1) < .12, 'step 3: brightness stays within 12 percent (' + (lumOut / lumIn).toFixed(2) + ')');
+}
+/* gentler defaults */
+ok(C.GRADE.warm <= .5 && C.GRADE.greenCut <= .06, 'grade defaults are about half of the first try (warm ' + C.GRADE.warm + ', green cut ' + C.GRADE.greenCut + ')');
+/* (4) low camera */
+{
+  const L = C.LOW;
+  ok(L.phi >= .18 && L.phi <= .32 && L.fov >= 38 && L.fov <= 42, 'step 4: low camera phi ' + L.phi + ', fov ' + L.fov);
+  const a = C.lowView({ phi: .9, dist: 62 }); ok(a.phi >= L.phiMin && a.phi <= L.phiMax && a.dist <= L.distMax, 'step 4: the opening view (phi .9, dist 62) becomes phi ' + a.phi + ', dist ' + a.dist);
+  const b = C.lowView({ phi: .2, dist: 22 }); ok(b.phi === .2 && b.dist === 22, 'step 4: a view already low is kept (frameDock: dist 22)');
+  const c = C.lowView({ phi: .05, dist: 5 }); ok(c.phi === L.phiMin, 'step 4: never below the page clamp (phi .2)');
+  const d = C.lowView({}); ok(isFinite(d.phi) && isFinite(d.dist), 'step 4: a view without phi or dist still gives numbers');
 }
 console.log(fails ? fails + ' of ' + n + ' FAILED' : n + ' of ' + n + ' checks passed');
 process.exit(fails ? 1 : 0);
