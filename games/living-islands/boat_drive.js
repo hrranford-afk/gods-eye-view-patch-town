@@ -427,10 +427,10 @@ function mkMotor() {
 }
 const LOAD_COL = { planks: 0xb9955e, rope: 0xd6c79a, glass: 0x58b8a4, metal: 0x8d979c };
 function rebuildLoad() {
-  const b = P.b, sig = JSON.stringify(b.load) + b.engine; if (sig === P.loadSig && P.loadG) return; P.loadSig = sig;
+  const b = P.b, CU = root.LI_CUSTODY && root.LI_CUSTODY.page, hide = CU && CU.on ? CU.aboardUnits() : 0, sig = JSON.stringify(b.load) + b.engine + (hide ? 'c' : ''); if (sig === P.loadSig && P.loadG) return; P.loadSig = sig;   /* custody: the marked plank is its own mesh on the deck, so one plank box fewer is drawn from the count */
   if (P.loadG) { if (P.loadG.geometry) P.loadG.geometry.dispose(); if (P.loadG.parent) P.loadG.parent.remove(P.loadG); P.loadG = null; }
   const parts = []; let i = 0;
-  for (const k of K.STOCK_IDS) for (let n = 0; n < (b.load[k] || 0); n++) {
+  for (const k of K.STOCK_IDS) for (let n = 0; n < (b.load[k] || 0) - (k === 'planks' ? hide : 0); n++) {
     const c = i % 4, rw = Math.floor(i / 4), geo = k === 'planks' ? new THREE.BoxGeometry(.7, .14, .22) : k === 'glass' ? new THREE.SphereGeometry(.17, 7, 5) : k === 'rope' ? new THREE.TorusGeometry(.14, .06, 5, 9) : new THREE.CylinderGeometry(.15, .15, .3, 8);
     parts.push({ geo, pos: [-.5 + (c % 2) * .55 + (rw ? .1 : 0), .24 + rw * .2, (c < 2 ? -.2 : .2)], rot: [k === 'rope' ? Math.PI / 2 : 0, (i * 1.7) % 1.2, 0], col: LOAD_COL[k] }); i++;
   }
@@ -623,7 +623,8 @@ function loadKind(k) {
   P.b = r.boat; A.patch({ stock: r.stock }); commit(); A.afterChange(); A.toast('Loaded ' + r.moved + ' ' + k + '.', 2600); openLanding(P.landNow);
 }
 function unload() {
-  const b = P.b, s = A.S(), r = K.unloadToStock(b, s.stock); if (!r.moved) { A.toast('Nothing to unload.', 2000); return; }
+  const b = P.b, s = A.S(); let r = K.unloadToStock(b, s.stock); if (!r.moved) { A.toast('Nothing to unload.', 2000); return; }
+  { const CU = root.LI_CUSTODY && root.LI_CUSTODY.page; if (CU && CU.on) { r = CU.onUnload(r, P.landNow, s.stock); if (!r.moved && CU.aboardUnits()) { A.toast('The marked plank stays aboard: ' + (root.__custody && root.__custody.state().refusal), 4200); return; } } }   /* custody (&custody=1): the marked plank goes onto the dock, not into the stock; if its unload is refused it stays aboard */
   const was = loadText(b.load); P.b = r.boat; A.patch({ stock: r.stock }); commit(); A.afterChange();
   A.toast('Unloaded: ' + was + '. Yard stock: ' + A.stockLine(r.stock) + '.', 5200); if (K.loadTotal(P.b)) A.toast('Some did not fit: the yard holds ' + K.STOCK_CAP + ' of each.', 4000); openLanding(P.landNow);
 }
@@ -764,7 +765,7 @@ const page = {
   attach, tick, targets, activate, resync, reveal, hintTarget: () => { if (!P.ready || !P.b.avail || P.mode === 'errand') return null; if (!P.b.got.engine && K.cacheReady(P.b, dayNo()) && P.cacheLoc && (P.mode === 'drive' || P.mode === 'docked')) return { x: P.cacheLoc.x, z: P.cacheLoc.z, r: 1.5 }; return null; },
   /* the testing handle: the page test and the pictures drive the boat with it */
   state: () => P.ready ? { ready: true, mode: P.mode, boarded: P.boarded, b: K.serializeBoat(P.b), u: P.b.u, yr: P.b.yr, roll: P.b.roll, pitch: P.b.pitch, grounded: P.b.grounded, sc: P.b.sc, avail: P.b.avail, landNow: P.landNow ? P.landNow.id : null, goto: !!P.goto, inp: P.inp, errand: P.errand ? P.errand.phase : null, cacheOn: !!(P.cacheMesh && P.cacheMesh.visible) } : { ready: false },
-  err: () => P.err.slice(), landings: () => P.lands.map(l => Object.assign({}, l, { berth: berthFor(l) })), spec: () => P.spec && { x: P.spec.x, z: P.spec.z, yaw: P.spec.yaw, dy: P.spec.dy, dpt: P.spec.dpt, drl: P.spec.drl, rowing: P.spec.rowing, oar: P.spec.oar }, fx: () => ({ active: fxActive(), kinds: P.fx ? P.fx.parts.reduce((o, p) => { if (p.on) o[p.k] = (o[p.k] || 0) + 1; return o; }, {}) : {} }),
+  mounted: () => P.mounted, err: () => P.err.slice(), landings: () => P.lands.map(l => Object.assign({}, l, { berth: berthFor(l) })), spec: () => P.spec && { x: P.spec.x, z: P.spec.z, yaw: P.spec.yaw, dy: P.spec.dy, dpt: P.spec.dpt, drl: P.spec.drl, rowing: P.spec.rowing, oar: P.spec.oar }, fx: () => ({ active: fxActive(), kinds: P.fx ? P.fx.parts.reduce((o, p) => { if (p.on) o[p.k] = (o[p.k] || 0) + 1; return o; }, {}) : {} }),
   seals: () => P.sealState || [], hud: () => ({ spd: P.e_spd && P.e_spd.textContent, load: P.e_load && P.e_load.textContent, main: P.e_main && P.e_main.textContent, mainShown: !!(P.e_main && P.e_main.isConnected && getComputedStyle(P.e_main).display !== 'none'), stick: P.e_stick && getComputedStyle(P.e_stick).display !== 'none', info: P.e_info && getComputedStyle(P.e_info).display !== 'none', note: P.noteText || '', rect: (id) => { const e = document.getElementById(id); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; } }),
   bow: v => { if (v !== undefined) P.bow = !!v; return { want: P.bow, on: P.bowOn }; }, camInfo: () => { const c = C.camera; return { fov: c.fov, y: c.position.y, x: c.position.x, z: c.position.z, tide: tideNow() }; },
   press: mainPress, board: startDriving, dockHere: () => { const nl = nearestInfo(); if (nl && K.canDock(P.b, nl.landing)) { beginDock(nl.landing); return true; } return false; }, castOff, unload, fit, collect, loadKind, errand: startErrand, goTo, openLanding: () => openLanding(P.landNow || P.lands.find(l => l.id === P.b.at)),
