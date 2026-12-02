@@ -2,7 +2,8 @@
  "id": "crane_quay",
  "name": "Crane quay",
  "outcome": "workshop",
- "level": 2,
+ "level": 3,
+ "level_reason": "Needs a workshop rack for sawing, an ordered pulley block and the long-timber grapple, so not before level 3.",
  "parts": [
   {
    "part": "sawn_timber",
@@ -21,22 +22,49 @@
    "count": 1
   }
  ],
- "refine": [
+ "recipes": [
   {
-   "from": "grey_plank",
-   "to": "sawn_timber",
-   "count": 2,
-   "needs": "timber_sling"
+   "id": "saw_timber",
+   "inputs": [
+    {
+     "part": "plank",
+     "count": 2
+    }
+   ],
+   "output": {
+    "part": "sawn_timber",
+    "count": 1
+   },
+   "time": 30,
+   "energy": 3,
+   "waste": 1,
+   "by": "workshop_rack"
   },
   {
-   "from": "tin_lid",
-   "to": "tin_sheet",
-   "count": 3,
-   "needs": "tow_skid"
+   "id": "flatten_tin",
+   "inputs": [
+    {
+     "part": "tin",
+     "count": 2
+    }
+   ],
+   "output": {
+    "part": "tin_sheet",
+    "count": 1
+   },
+   "time": 20,
+   "energy": 2,
+   "waste": 1,
+   "by": "workshop_rack"
   }
  ],
- "ship_order": [
+ "tender_order": [
   "pulley_block"
+ ],
+ "tools": [
+  "grapple",
+  "hook",
+  "jaw"
  ],
  "stages": [
   {
@@ -79,11 +107,6 @@
     }
    ]
   }
- ],
- "fittings": [
-  "timber_sling",
-  "winding_drum",
-  "tow_skid"
  ],
  "size": {
   "footprint_m": [
