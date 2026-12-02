@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Speed probe</title>
+<style>
+:root{--bg:#f4f1ea;--fg:#1d2a33;--mut:#5a6770;--card:#fff;--line:#c9c2b3;--acc:#0d6b8a;--accfg:#fff;--ok:#1d7a3a;--okfg:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#10181d;--fg:#eaf0f3;--mut:#9fb0b9;--card:#1a252c;--line:#34444d;--acc:#4fb7d6;--accfg:#06222c;--ok:#6fd48c;--okfg:#06220f}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:18px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-x:hidden}
+main{max-width:760px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+h1{font-size:1.5rem;margin:.2em 0}
+h2{font-size:1.1rem;margin:1.2em 0 .4em}
+p{margin:.4em 0}
+.mut{color:var(--mut);font-size:.95rem}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+.row>*{flex:1 1 200px}
+button{min-height:60px;min-width:60px;padding:12px 16px;font:inherit;font-weight:700;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer;touch-action:manipulation}
+button[aria-pressed=true]{border-color:var(--acc);background:var(--acc);color:var(--accfg)}
+button.go{background:var(--ok);border-color:var(--ok);color:var(--okfg);font-size:1.25rem;min-height:72px;width:100%}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+table{width:100%;border-collapse:collapse}
+td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+td:last-child{text-align:right;font-weight:700;word-break:break-word}
+textarea{width:100%;min-height:200px;font:14px/1.4 ui-monospace,Menlo,monospace;background:var(--card);color:var(--fg);border:2px solid var(--line);border-radius:12px;padding:10px}
+#run{position:fixed;inset:0;background:var(--bg);display:none;z-index:5}
+#run.on{display:block}
+#frame{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
+#hud{position:absolute;left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));background:rgba(0,0,0,.72);color:#fff;border-radius:12px;padding:10px 14px;font-size:1.1rem;font-weight:700;pointer-events:none;max-width:60vw}
+#stop{position:absolute;right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));min-height:56px;min-width:90px}
+.hide{display:none}
+</style>
+</head>
+<body>
+<main id="home">
+  <h1>Speed probe</h1>
+  <p>This tests how smooth the game runs on this device.</p>
+  <p class="mut">It is a PROXY frame-time probe, not a GPU measurement. It watches how steady this page's own frames are while the game runs in a box on top. A slow game makes long frames.</p>
+
+  <h2>1. Pick a scene</h2>
+  <div class="row" id="scenes">
+    <button data-s="gift" aria-pressed="true">Gift first day</button>
+    <button data-s="yard" aria-pressed="false">Gift yard stage</button>
+    <button data-s="look" aria-pressed="false">Look page</button>
+  </div>
+
+  <h2>2. Pick quality</h2>
+  <div class="row" id="quals">
+    <button data-q="low" aria-pressed="false">Low</button>
+    <button data-q="high" aria-pressed="true">High</button>
+  </div>
+
+  <h2>3. Start</h2>
+  <button class="go" id="start">Start test</button>
+  <p class="mut">It first runs a "Do nothing" test (an empty box) to find this device's own floor. Then the game. About <span id="mins">1 minute</span>. Do not touch the screen while it runs.</p>
+
+  <section id="out" class="hide">
+    <h2>Result</h2>
+    <div id="cards"></div>
+    <div class="row">
+      <button id="copy">Copy result</button>
+      <button id="again">Run again</button>
+    </div>
+    <p id="copied" class="mut" role="status"></p>
+    <textarea id="txt" class="hide" readonly aria-label="Result text"></textarea>
+  </section>
+</main>
+
+<div id="run"><iframe id="frame" title="game"></iframe><div id="hud" role="status">...</div><button id="stop">Stop</button></div>
+
+<script>
+(function(){
+'use strict';
+var P=new URLSearchParams(location.search), SHORT=P.get('short')==='1';
+var SETTLE=SHORT?3:10, SAMPLE=SHORT?5:30, CTL_SETTLE=SHORT?1:2, CTL_SAMPLE=SHORT?3:10;
+var scene='gift', qual='high', cancelled=false, lastText='';
+var $=function(i){return document.getElementById(i)};
+$('mins').textContent=SHORT?'20 seconds':'1 minute';
+
+function pick(box,attr,set){box.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;
+  [].forEach.call(box.children,function(x){x.setAttribute('aria-pressed',x===b?'true':'false')});set(b.getAttribute(attr));});}
+pick($('scenes'),'data-s',function(v){scene=v});
+pick($('quals'),'data-q',function(v){qual=v});
+
+function sceneUrl(){
+  var base='../islands_look.html', q='&q='+qual;
+  if(scene==='gift')return base+'?game=gift&device=ipad'+q;
+  if(scene==='yard')return base+'?game=gift&device=ipad&stage=yard'+q;
+  return base+'?device=ipad'+q;
+}
+function sceneName(){return scene==='gift'?'Gift first day':scene==='yard'?'Gift yard stage':'Look page'}
+
+/* generic class and browser major only: no build numbers, no identifiers */
+function deviceClass(){
+  var ua=navigator.userAgent||'', touch=navigator.maxTouchPoints||0, cls, br='browser', m;
+  if(/iPad/.test(ua)||(/Macintosh/.test(ua)&&touch>1))cls='iPad-class tablet';
+  else if(/iPhone|iPod/.test(ua))cls='iPhone-class phone';
+  else if(/Android/.test(ua))cls=/Mobile/.test(ua)?'Android phone':'Android tablet';
+  else if(/Windows/.test(ua))cls='Windows desktop';
+  else if(/Macintosh/.test(ua))cls='Mac desktop';
+  else if(/Linux|X11/.test(ua))cls='Linux desktop';
+  else cls='unknown device';
+  if((m=/(?:CriOS|Chrome)\/(\d+)/.exec(ua)))br='Chrome '+m[1];
+  else if((m=/(?:FxiOS|Firefox)\/(\d+)/.exec(ua)))br='Firefox '+m[1];
+  else if((m=/Version\/(\d+)/.exec(ua))&&/Safari/.test(ua))br='Safari '+m[1];
+  return cls+', '+br;
+}
+
+function wait(sec,label,hud){
+  return new Promise(function(res){var t0=performance.now();
+    (function tick(){if(cancelled){res();return}
+      var left=Math.ceil(sec-(performance.now()-t0)/1000);
+      hud.textContent=label+': getting ready '+Math.max(left,0)+' s';
+      if(left<=0){res();return}setTimeout(tick,200);})();});
+}
+function sample(sec,label,hud){
+  return new Promise(function(res){var last=0,t0=0,d=[],end=0;
+    function f(t){
+      if(cancelled){res(d);return}
+      if(!t0){t0=t;end=t+sec*1000}
+      if(last)d.push(t-last);
+      last=t;
+      hud.textContent=label+': measuring '+Math.max(Math.ceil((end-t)/1000),0)+' s';
+      if(t>=end){res(d);return}
+      requestAnimationFrame(f);}
+    requestAnimationFrame(f);});
+}
+function pct(a,p){var s=a.slice().sort(function(x,y){return x-y});if(!s.length)return NaN;
+  return s[Math.min(s.length-1,Math.max(0,Math.ceil(p*s.length)-1))];}
+function stats(d){
+  if(d.length>2)d=d.slice(1);
+  var sum=d.reduce(function(a,b){return a+b},0);
+  return {n:d.length,median:pct(d,.5),p95:pct(d,.95),worst:d.length?Math.max.apply(null,d):NaN,
+    fps:sum>0?d.length/(sum/1000):NaN,
+    o33:d.filter(function(x){return x>33}).length,o50:d.filter(function(x){return x>50}).length};
+}
+function runOne(url,settle,sec,tag){
+  var fr=$('frame'),hud=$('hud');
+  fr.src=url||'about:blank';
+  var size={w:Math.round(fr.clientWidth),h:Math.round(fr.clientHeight)};
+  return wait(settle,tag,hud).then(function(){return sample(sec,tag,hud)})
+    .then(function(d){fr.src='about:blank';var s=stats(d);s.size=size;return s});
+}
+function f1(x){return isFinite(x)?x.toFixed(1):'n/a'}
+
+function start(){
+  cancelled=false;
+  $('run').classList.add('on');$('home').classList.add('hide');
+  var url=sceneUrl(), pageUrl=new URL(url,location.href).href, ctl;
+  runOne('',CTL_SETTLE,CTL_SAMPLE,'Do nothing test').then(function(r){ctl=r;
+    if(cancelled)return null;return runOne(url,SETTLE,SAMPLE,sceneName())}).then(function(g){
+    $('run').classList.remove('on');$('home').classList.remove('hide');
+    if(cancelled||!g)return;
+    show(ctl,g,pageUrl);
+  });
+}
+function row(k,v){return '<tr><td>'+k+'</td><td>'+v+'</td></tr>'}
+function block(title,s){
+  return '<div class="card"><b>'+title+'</b><table>'+row('Median frame (ms)',f1(s.median))+row('95th percentile (ms)',f1(s.p95))+
+    row('Worst frame (ms)',f1(s.worst))+row('Frames per second',f1(s.fps))+row('Frames over 33 ms',s.o33+' of '+s.n)+row('Frames over 50 ms',s.o50+' of '+s.n)+'</table></div>';
+}
+function lines(t,s){
+  return t+': median '+f1(s.median)+' ms, p95 '+f1(s.p95)+' ms, worst '+f1(s.worst)+' ms, '+f1(s.fps)+' fps, over33 '+s.o33+'/'+s.n+', over50 '+s.o50+'/'+s.n;
+}
+function show(ctl,g,pageUrl){
+  var now=new Date(), dev=deviceClass(), path=pageUrl.replace(/^https?:\/\/[^\/]+/,'').replace(/^.*?\/(islands_look\.html)/,'/$1');
+  var text=['PROXY frame-time probe, not a GPU measurement',
+    'Scene: '+sceneName()+' ('+qual+')',
+    'Page: '+path,
+    lines('Do nothing',ctl),
+    lines('Game',g),
+    'devicePixelRatio '+window.devicePixelRatio+', screen '+screen.width+'x'+screen.height+' css px, box '+g.size.w+'x'+g.size.h+' css px',
+    'Device: '+dev,
+    'Time: '+now.toISOString().slice(0,16).replace('T',' ')+' UTC'+(SHORT?' (short mode)':'')].join('\n');
+  lastText=text;
+  $('cards').innerHTML=block('Do nothing (the floor)',ctl)+block('Game: '+sceneName()+', '+qual,g)+
+    '<div class="card"><table>'+row('devicePixelRatio',window.devicePixelRatio)+row('Screen (css px)',screen.width+' x '+screen.height)+
+    row('Game box (css px)',g.size.w+' x '+g.size.h)+row('Device',dev)+row('Date and time',now.toLocaleString())+row('Page used',path)+'</table></div>'+
+    '<p class="mut">PROXY frame-time probe, not a GPU measurement. Under 20 ms is smooth. Over 33 ms is a visible stutter.</p>';
+  $('txt').value=text;$('txt').classList.add('hide');$('copied').textContent='';
+  $('out').classList.remove('hide');
+  window.__probeResult={ctl:ctl,game:g,text:text};
+  $('out').scrollIntoView();
+}
+$('start').addEventListener('click',start);
+$('again').addEventListener('click',function(){$('out').classList.add('hide');window.scrollTo(0,0);window.__probeResult=null;start()});
+$('stop').addEventListener('click',function(){cancelled=true;$('frame').src='about:blank';$('run').classList.remove('on');$('home').classList.remove('hide')});
+$('copy').addEventListener('click',function(){
+  var t=$('txt');
+  function fallback(){t.classList.remove('hide');t.focus();t.select();$('copied').textContent='Could not copy by itself. Press and hold the text, then choose Copy.'}
+  try{
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(lastText).then(function(){$('copied').textContent='Copied.'},fallback);
+    else fallback();
+  }catch(e){fallback()}
+});
+})();
+</script>
+</body>
+</html>
