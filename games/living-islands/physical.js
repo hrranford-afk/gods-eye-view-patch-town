@@ -174,6 +174,7 @@ function sanitize(o) {
   const b = o.b;
   if (b && typeof b === 'object' && BUILD_IDS.includes(b.id)) out.b = { id: b.id, stage: Math.round(num(b.stage, 0, 0, 5)), placed: [0, 1, 2, 3].map(i => Math.round(num(Array.isArray(b.placed) ? b.placed[i] : 0, 0, 0, 40))), hours: num(b.hours, 0, 0, 999),
     hand: (Array.isArray(b.hand) ? b.hand : []).filter(k => STOCK_IDS.includes(k)).slice(0, 4), beam: null };
+  if (o.cust && typeof o.cust === 'object' && !Array.isArray(o.cust)) out.cust = o.cust;   /* custody (&custody=1): the ledger pack rides along unchanged; custody_bridge.js audits it on load and refuses a corrupt one. Absent on every save made without the flag. */
   return out;
 }
 /* the stock after load: every unit that was in a hand goes back on the heap */
@@ -190,6 +191,7 @@ if (Q0.get('game') !== 'gift' || Q0.get('physical') === '0') { root.LI_PHYS.atta
 let A = null, T = null, C = null;
 const P = { run: null, carry: null, lids: [], arr: null, on: false, ph: null, err: {}, act: null, holdId: null, ptr: null, swallow: 0, L: null, V: null, t: 0, anim: [], puffs: [], sig: {}, shownPieces: {}, beam: null, ready: false, errs: [], dirty: false, mk: null, phase: 'day', structSig: null, dockOpen0: 4 };
 const SOFT = (f, tag) => { try { return f(); } catch (e) { if (P.errs.length < 30) P.errs.push(tag + ' ' + e.message); return undefined; } };
+const CU = () => { const c = root.LI_CUSTODY; return c && c.page && c.page.on ? c.page : null; };   /* custody_bridge.js (&custody=1 only): null on every other page, so every hook below is a no-op */
 const rt = () => { try { return C.li().campstart.rt(); } catch (e) { return null; } };
 const simR = () => { const r = rt(); try { return r && r.sim(); } catch (e) { return null; } };
 const LC = () => root.LI_CAMP;
@@ -287,7 +289,7 @@ function dustTick(dt) {
 function heapsTick(dt) {
   const V = P.V, L = layout(); if (!V || !L) return; const st = stockOf(), yaw = Math.atan2(L.tan[0], L.tan[1]) + 1.57, cy = Math.cos(yaw), sy = Math.sin(yaw);
   KINDS.forEach((k, ki) => {
-    const im = V.heaps[k], cnt = st[k] || 0, np = heapPieces(cnt, V.cap), sc = heapScale(cnt, V.cap), base = L.stores[ki], prev = P.shownPieces[k] || 0, gH = gy(base.x, base.z);
+    const im = V.heaps[k], cnt = (st[k] || 0) - (CU() ? CU().heldInBay(k) : 0), np = heapPieces(cnt, V.cap), sc = heapScale(cnt, V.cap), base = L.stores[ki], prev = P.shownPieces[k] || 0, gH = gy(base.x, base.z);
     if (np > prev) for (let i = prev; i < np; i++) P.anim.push({ k, i, t: -(i - prev) * .18 });
     if (np < prev) P.anim = P.anim.filter(a => !(a.k === k && a.i >= np)); P.shownPieces[k] = np;
     const falling = P.anim.some(a => a.k === k), sig = np + ':' + sc.toFixed(2); if (!falling && P.sig[k] === sig && im.count === np) return; P.sig[k] = sig;
@@ -376,7 +378,7 @@ function errandsTick(dt) {
 }
 function errandEvent(i, o, ev) {
   const b = ph().b;
-  if (ev === 'lift' && o.kind) { const st = Object.assign({}, stockOf()); if ((st[o.kind] || 0) < 1 || !b) { abortErrand(i); return; } const tk = takeUnit(b, planFor(b.id)); if (!tk.ok || tk.kind !== o.kind) { abortErrand(i); return; } st[o.kind]--; A.patch({ stock: st }); ph().b = tk.b; o.carry = o.kind; const sp = storeOf(o.kind); puff(sp.x, gy(sp.x, sp.z) + .3, sp.z, 2, 'dust'); A.renderUi(); }
+  if (ev === 'lift' && o.kind) { const st = Object.assign({}, stockOf()); if ((st[o.kind] || 0) - (CU() ? CU().reserved(o.kind) : 0) < 1 || !b) { abortErrand(i); return; } const tk = takeUnit(b, planFor(b.id)); if (!tk.ok || tk.kind !== o.kind) { abortErrand(i); return; } st[o.kind]--; A.patch({ stock: st }); ph().b = tk.b; o.carry = o.kind; const sp = storeOf(o.kind); puff(sp.x, gy(sp.x, sp.z) + .3, sp.z, 2, 'dust'); A.renderUi(); }
   else if (ev === 'place' && o.carry) { const pu = placeUnit(b, planFor(b.id)); if (!pu.ok) { abortErrand(i); return; } ph().b = pu.b; o.carry = null; o.kind = null; const sp = siteOf(b.id); puff(sp.mark.x, gy(sp.mark.x, sp.mark.z) + .5, sp.mark.z, 4, 'dust'); puff(sp.mark.x, gy(sp.mark.x, sp.mark.z) + 1, sp.mark.z, 3, 'tick'); if (b.id === 'jetty') fitPlanks(Math.ceil(P.dockOpen0 / 5)); P.structSig = null; P.cheer = P.t + 1.6; A.renderUi(); }
   else if (ev === 'lift' && o.crate) { const c = crateOf(o.crate); if (c) { c.phys.carrier = 'r' + i; c.phys.st = 'beach'; } }
   else if (ev === 'drop' && o.crate) { crateDown(o.crate); }
@@ -392,7 +394,7 @@ function wireInput() {
   const up = e => { if (P.ptr && e.pointerId === P.ptr.id) { if (P.holdId) P.swallow = P.t + .45; P.holdId = null; P.ptr = null; } };
   window.addEventListener('pointerup', up, true); window.addEventListener('pointercancel', up, true);
 }
-function holdPoll() { const p = P.ptr; if (!p || p.moved || P.holdId || P.t - p.t0 < .22) return; const hit = nearestTarget(p.x, p.y); if (hit && hit.hold) { P.holdId = hit.id; if (hit.id.startsWith('pcrate')) startCarry(+hit.id.slice(6), false); } }
+function holdPoll() { const p = P.ptr; if (!p || p.moved || P.holdId || P.t - p.t0 < .22) return; const hit = nearestTarget(p.x, p.y); if (hit && hit.hold) { P.holdId = hit.id; if (hit.id.startsWith('pcrate')) startCarry(+hit.id.slice(6), false); if (hit.id === 'pplank001' && CU()) CU().holdStart(); } }
 function nearestTarget(cx, cy) { let best = null, bd = 1e9; for (const t of ownTargets()) { const d = hypot(t.x - cx, t.y - cy); if (d < t.r * 1.15 && d < bd) { bd = d; best = t; } } return best; }
 function ownTargets() {
   const out = [], L = P.L; if (!L || !P.ready) return out; const add = (id, p, up, rad, hold) => { const sc = A.screenOf(p.x, gy(p.x, p.z) + up, p.z); if (sc) out.push({ id, x: sc.x, y: sc.y, r: rad, hold: !!hold }); };
@@ -402,9 +404,11 @@ function ownTargets() {
   crateList().forEach(c => { if (c.phys && crateAway(c) && c.mesh.visible && !c.phys.heavy) add('pcrate' + c.n, c.pos, .5, 56, true); });
   KINDS.forEach((k, i) => { if ((stockOf()[k] || 0) > 0) add('pheap_' + k, L.stores[i], .5, 50, false); });
   if (P.run === null && L && (P.phase === 'dusk' || P.phase === 'night')) add('plantern', { x: L.post.x + .55, z: L.post.z }, 1.7, 56, false);
+  if (CU()) CU().targets().forEach(t => add(t.id, t.p, t.up, t.rad, t.hold));   /* custody: the marked plank on the dock */
   return out;
 }
 function activate(id) {
+  if (id === 'pplank001' && CU()) return CU().activate(id);
   if (id === 'psite') { siteAction(); return true; } if (id === 'pbeamA' || id === 'pbeam') { beamCard(); return true; }
   if (id === 'plantern') { lightLantern(); return true; }
   if (id.startsWith('pheap_')) { const k = id.slice(6); A.toast(cap1(k) + ' heap: ' + (stockOf()[k] || 0) + '. Robots on a ' + k + ' order add to it.', 3600); return true; }
@@ -565,7 +569,8 @@ const unloaded = () => !crateList().some(c => c.phys && (c.phys.st === 'boat' ||
 
 /* ---- ferrying: a robot takes the next unit from its heap to the site ---- */
 function ferryTick() {
-  const b = ph().b; if (!b || isDone(b)) return; const plan = planFor(b.id), k = wantUnit(b, plan); if (!k || (stockOf()[k] || 0) < 1) return;
+  const b = ph().b; if (!b || isDone(b)) return; const plan = planFor(b.id), k = wantUnit(b, plan); if (!k || (stockOf()[k] || 0) - (CU() ? CU().reserved(k) : 0) < 1) return;   /* custody: the marked plank is kept back from every count-based errand */
+  if (CU() && CU().takesOver(b, k)) return;   /* custody: the cistern's plank is carried by its own measured job (custody_bridge.js) */
   const L = layout(), sp = siteOf(b.id), store = storeOf(k), yaw = Math.atan2(sp.mark.x - sp.stand.x, sp.mark.z - sp.stand.z);
   const legs = [{ x: store.x, z: store.z }, { x: store.x, z: store.z, act: 'lift', dur: HOLD.lift }, { x: sp.stand.x, z: sp.stand.z }, { x: sp.stand.x, z: sp.stand.z, act: 'place', dur: HOLD.place, yaw }];
   const docker = Object.keys(P.err).map(Number).find(i => P.err[i].role === 'dock' && !P.err[i].busy && !P.err[i].kind && !P.err[i].carry);
@@ -638,9 +643,10 @@ function sparesSpot() { const L = layout(); if (!L || !L.dock) return null; cons
 function floatsTick() {
   const op = ph().op, V = P.V; if (!op || !op.on || !V) return; const tide = C.tide(); let n = 0, bd = null; try { bd = root.LI_BOAT_DRIVE.page; } catch (e) { bd = null; }
   const bs = bd && bd.state && bd.state(), boat = bs && bs.ready && bs.avail ? bs.b : null;
-  op.floats.forEach(f => { if (f.gone) return; const sf = surfAt(f.x, f.z, f.id * 1.1);   /* crates and timber ride the wave sea when there is one */
-    setI(V.floats, n, f.x, sf ? sf.y + .03 : tide + .03 + Math.sin(P.t * 1.3 + f.id * 2) * .05, f.z, f.kind === 'rope' ? .5 : 1, f.kind === 'rope' ? 2.4 : 1, f.kind === 'rope' ? 1.6 : 1, f.id * 1.1, sf ? sf.rx : 0, sf ? sf.rz : Math.sin(P.t + f.id) * .05, PIECE_COL[f.kind][0]); n++;
-    if (boat && bs.mode === 'drive') { const used = Object.values(boat.load || {}).reduce((a, c) => a + c, 0), cap = boat.engine ? 8 : 4; if (used < cap && hypot(boat.x - f.x, boat.z - f.z) < 2.9) { f.gone = true; bd.give({ load: { [f.kind]: ((boat.load || {})[f.kind] || 0) + 1 } }); A.toast('Loaded ' + f.kind + '. ' + (used + 1) + ' of ' + cap + ' in the boat.', 3200); puff(f.x, tide + .2, f.z, 4, 'dust'); P.dirty = true; P.cheer = P.t + 1.6; } } });
+  op.floats.forEach(f => { if (f.gone) return; const sf = surfAt(f.x, f.z, f.id * 1.1), cu = CU(), mine = !!(cu && cu.owns(f));   /* crates and timber ride the wave sea when there is one; the marked plank (custody) is its own mesh */
+    if (mine) cu.floatPose(f, sf ? sf.y + .03 : tide + .03 + Math.sin(P.t * 1.3 + f.id * 2) * .05, f.id * 1.1, sf ? sf.rx : 0, sf ? sf.rz : Math.sin(P.t + f.id) * .05);
+    else { setI(V.floats, n, f.x, sf ? sf.y + .03 : tide + .03 + Math.sin(P.t * 1.3 + f.id * 2) * .05, f.z, f.kind === 'rope' ? .5 : 1, f.kind === 'rope' ? 2.4 : 1, f.kind === 'rope' ? 1.6 : 1, f.id * 1.1, sf ? sf.rx : 0, sf ? sf.rz : Math.sin(P.t + f.id) * .05, PIECE_COL[f.kind][0]); n++; }
+    if (boat && bs.mode === 'drive') { const used = Object.values(boat.load || {}).reduce((a, c) => a + c, 0), cap = boat.engine ? 8 : 4; if (used < cap && hypot(boat.x - f.x, boat.z - f.z) < 2.9 && (!mine || cu.tryLoad(f, bs, used, cap))) { f.gone = true; bd.give({ load: { [f.kind]: ((boat.load || {})[f.kind] || 0) + 1 } }); A.toast('Loaded ' + f.kind + '. ' + (used + 1) + ' of ' + cap + ' in the boat.', 3200); puff(f.x, tide + .2, f.z, 4, 'dust'); P.dirty = true; P.cheer = P.t + 1.6; } } });
   V.floats.count = n; V.floats.instanceMatrix.needsUpdate = true; if (V.floats.instanceColor) V.floats.instanceColor.needsUpdate = true;
 }
 
@@ -652,6 +658,7 @@ function markerPos() {
     if (loaded > 0 && (!left.length || loaded >= 4)) return { x: bl.x, z: bl.z, r: 3.2, tag: 'unload' }; const bx = bd && bd.b ? bd.b.x : 0, bz = bd && bd.b ? bd.b.z : 0, f = left.slice().sort((p, q) => hypot(p.x - bx, p.z - bz) - hypot(q.x - bx, q.z - bz))[0]; if (f) return { x: f.x, z: f.z, r: 2.4, tag: 'float' }; if (loaded > 0) return { x: bl.x, z: bl.z, r: 3.2, tag: 'unload' }; }
   if (P.beam && P.beam.robotAt) { const e = beamEnds(P.beam.pos, P.beam.yaw, P.beam.len); return { x: e.A.x, z: e.A.z, r: 1.6, tag: 'beamA' }; }   /* Job 6c: no glow while no robot is at its end (the card and the hint say why) */
   if (b && (w === 'stake' || w === 'hold')) { const sp = siteOf(b.id); return { x: sp.mark.x, z: sp.mark.z, r: 2.4, tag: 'site' }; }
+  { const cm = CU() && CU().marker(); if (cm) return cm; }   /* custody: the marked plank waiting on the dock */
   const cr = crateList().find(c => c.phys && crateAway(c) && !c.phys.carrier && (!c.phys.heavy || !P.beam) && c.mesh.visible && (c.phys.st === 'beach' || (c.phys.run === 'dlv' ? (A.dlv && A.dlv() === 'drop') : (P.run && P.run.phase === 'dock'))) && (!c.phys.heavy || heavyHelp(c).ok)); if (cr) return { x: cr.pos.x, z: cr.pos.z, r: 1.8, tag: cr.phys.heavy ? 'heavy' : 'crate' };
   const sh = crateList().find(c => c.phys && c.phys.st === 'yard' && ((c.n === 1 && !A.S().crate1) || (c.letter2 && !A.S().letter2))); if (sh) return { x: sh.pos.x, z: sh.pos.z, r: 1.7, tag: 'open' };
   if ((P.phase === 'dusk' || P.phase === 'night') && !ph().lantern) return { x: L.post.x + .55, z: L.post.z, r: 1.3, tag: 'lantern' };
@@ -675,7 +682,7 @@ const INFO_WORDS = {
   crate: { use: 'Supplies from the boat.', action: 'Hold to carry it up' }
 };
 function info(id) {
-  const W = INFO_WORDS;
+  const W = INFO_WORDS; if (id === 'pplank001' && CU()) return CU().info(id);
   if (id === 'psite') { const b = ph().b; if (!b) return null; const w = siteWant(), nm = BUILD_NAME[b.id]; return { name: nm + ' site', use: W.site.use + ' Now: ' + progress(b, planFor(b.id)).name.toLowerCase() + '.' + (kitList() ? ' Kit crates: ' + kitList().map(p => p.n + ' ' + p.state).join(', ') + '.' : ''), needs: w === 'stake' ? 'Your hands: hold to drive the stakes' : w === 'hold' ? 'Your hands: hold to set this stage' : w === 'beam' ? 'The frame beam first' : 'Robots are bringing the rest', action: W.site.action, locked: w === 'stake' || w === 'hold' ? null : w === 'beam' ? 'Carry the frame beam first.' : 'The robots are still bringing the rest.' }; }
   if (id === 'pbeam' || id === 'pbeamA') { const bm = P.beam; return { name: bm && bm.crate ? 'The heavy crate' : W.beam.name, use: W.beam.use, needs: 'A robot at the far end', action: W.beam.action, locked: bm && bm.robotAt ? null : (bm && bm.robot === null ? (robotWhy() || 'A robot is coming to the far end. Wait for it.') : 'A robot is walking to the far end. Wait for it.') }; }
   if (/^pfloat\d+$/.test(id)) { const f = (ph().op ? ph().op.floats : []).find(q => 'pfloat' + q.id === id); return { name: 'Floating ' + (f ? f.kind : 'supplies'), use: W.float.use, needs: W.float.needs, action: W.float.action }; }
@@ -704,7 +711,7 @@ function buildLine() {
   const b = ph() && ph().b; if (b && b.id === 'jetty' && ph().q) return BUILD_NAME[ph().q] + ': next, after the dock'; if (!b || b.id === 'jetty' || !P.ready) return null; const plan = planFor(b.id), pr = progress(b, plan), w = isDone(b) ? null : needsPlayer(b, plan), k = isDone(b) ? null : wantUnit(b, plan);
   return BUILD_NAME[b.id] + ': ' + pr.name.toLowerCase() + ' - ' + (w === 'stake' ? 'needs you' : w === 'hold' ? 'needs your hands' : w === 'beam' ? 'needs a beam carry' : k ? ((stockOf()[k] || 0) < 1 ? 'needs ' + k + ' on the heap' : 'robots bring ' + k) : 'robots at work');
 }
-function hint() { if (P.ready && P.beam && !P.beam.robotAt && !(P.mk && P.mk.tag === 'unload')) return P.beam.robot === null && robotWhy() ? robotWhy() : 'Wait for the robot.'; const m = P.mk; if (!P.ready || !m) return null; const w = m.tag === 'site' ? siteWant() : null; return { spares: 'Tap the spares crate on the dock.', unload: 'Row to the beach and unload.', float: 'Row to the glow.', beam: 'Wait for the robot.', beamA: P.beam && P.beam.crate ? HOLD_WORDS.heavy.before : HOLD_WORDS.beam.before, crate: HOLD_WORDS.crate.before, heavy: 'Tap the crate. It takes two.', open: 'Open the crate.', lantern: 'Tap the lantern to light it.', site: (HOLD_WORDS[w] || HOLD_WORDS.hold).before }[m.tag] || null; }
+function hint() { if (P.ready && P.beam && !P.beam.robotAt && !(P.mk && P.mk.tag === 'unload')) return P.beam.robot === null && robotWhy() ? robotWhy() : 'Wait for the robot.'; const m = P.mk; if (!P.ready || !m) return null; const w = m.tag === 'site' ? siteWant() : null; return { spares: 'Tap the spares crate on the dock.', unload: 'Row to the beach and unload.', float: 'Row to the glow.', beam: 'Wait for the robot.', beamA: P.beam && P.beam.crate ? HOLD_WORDS.heavy.before : HOLD_WORDS.beam.before, crate: HOLD_WORDS.crate.before, heavy: 'Tap the crate. It takes two.', open: 'Open the crate.', lantern: 'Tap the lantern to light it.', cplank: 'Hold the marked plank to carry it up.', site: (HOLD_WORDS[w] || HOLD_WORDS.hold).before }[m.tag] || null; }
 
 /* ---- the lantern and the lights at dusk ---- */
 function lightsTick() {
@@ -772,8 +779,9 @@ function tick(dt) {
   P.t += dt; buildKit();
   SOFT(() => runsTick(dt), 'runs'); SOFT(() => cratesTick(dt), 'crates'); SOFT(() => lidsTick(dt), 'lids'); SOFT(() => arrivalTick(dt), 'arrival'); SOFT(holdPoll, 'hold'); SOFT(floatsTick, 'floats'); SOFT(ferryTick, 'ferry'); SOFT(() => beamTick(dt), 'beam'); SOFT(() => errandsTick(dt), 'errands'); SOFT(() => actTick(dt), 'act');
   SOFT(() => heapsTick(dt), 'heaps'); SOFT(structureTick, 'structure'); SOFT(loadsTick, 'loads'); SOFT(() => dustTick(dt), 'dust'); SOFT(() => markerTick(dt), 'marker'); SOFT(lightsTick, 'lights'); SOFT(readoutTick, 'readout'); SOFT(holdBarTick, 'holdbar'); SOFT(() => sweepTick(dt), 'sweep'); SOFT(() => robotLooksTick(dt), 'looks');
+  if (CU()) SOFT(() => CU().tick(dt), 'custody');
 }
-function snapshot() { const p = ph() || {}; return { v: VERSION, crates: crateList().filter(c => c.phys).map(c => ({ n: c.n, st: c.phys.st === 'yard' ? 'yard' : 'beach', x: c.pos.x, z: c.pos.z, shut: false })), b: p.b ? Object.assign({}, p.b, { hand: p.b.hand.slice() }) : null, partCarried: !!p.partCarried, lantern: !!p.lantern, op: p.op || null, q: p.q || null }; }
+function snapshot() { const p = ph() || {}; const cu = CU(), cust = cu ? cu.save() : null; return Object.assign(cust ? { cust } : {}, { v: VERSION, crates: crateList().filter(c => c.phys).map(c => ({ n: c.n, st: c.phys.st === 'yard' ? 'yard' : 'beach', x: c.pos.x, z: c.pos.z, shut: false })), b: p.b ? Object.assign({}, p.b, { hand: p.b.hand.slice() }) : null, partCarried: !!p.partCarried, lantern: !!p.lantern, op: p.op || null, q: p.q || null }); }
 function reset(saved) {
   P.ph = saved ? JSON.parse(JSON.stringify(saved)) : { v: VERSION, crates: [], b: null, partCarried: false, lantern: false, op: null };
   P.err = {}; P.beam = null; P.act = null; P.holdId = null; P.structSig = null; P.sig = {}; P.shownPieces = {}; P.anim = [];
@@ -781,6 +789,7 @@ function reset(saved) {
 }
 function restore(saved) {
   reset(saved); const L = layout(); if (!L) return false; buildKit(); const s = A.S();
+  if (CU()) CU().restore(saved && saved.cust);   /* custody: the ledger of the one plank comes back with the save (a plank that was in a gripper goes back to the yard bay, with the unit that restoreStock gave back) */
   KINDS.forEach(k => { P.shownPieces[k] = heapPieces(s.stock[k] || 0, P.V.cap); });   /* a loaded game shows its heaps at once */
   if (!ph().op && s.opening && !s.dockDone) startOpening();
   const op = ph().op; if (op && op.on && !s.dockDone) { if (!ph().b) { const b = newBuild('jetty'), plan = planFor('jetty'); b.stage = 2; b.placed = [plan.need[0], 0, 0, 0]; ph().b = b; } SOFT(openingSetup, 'opening'); }
@@ -803,7 +812,9 @@ function boatStart() {   /* a few strokes off the dock, in water deep enough for
 function placeBoat() {   /* your little rowing boat lies near the dock from the first minute, ready to row */
   const bd = root.LI_BOAT_DRIVE.page, l = boatStart() || beachLanding(); if (!bd || !l) return; if (bd.reveal) bd.reveal(); bd.teleport(l.x, l.z, l.yaw, 'drive'); bd.set({ at: null, avail: true }); bd.setMode('drive'); P.boatAt = { x: l.x, z: l.z };
 }
-function attach(api) { A = api; T = A.THREE(); C = A.C(); scratch(); P.on = true; SOFT(wireInput, 'wire'); return true; }
+/* the handles custody_bridge.js (&custody=1) is given: the page layer's own helpers, read and used, nothing new decided here */
+const CX = { A: () => A, T: () => T, C: () => C, P, V: () => buildKit(), ph, simR, rt, layout, gy, storeOf, siteOf, planFor, stockOf, puff, surfAt, setI, errandNew, borrow, release, freeRobots, atHold, applyRobot, takeUnit, placeUnit, abortUnit, wantUnit, needsPlayer, advance, isDone, activeIdx, carryNew, carryStep, pathAt, piecesFor, finishCheck, HOLD, KINDS, BUILD_NAME, structSigReset: () => { P.structSig = null; }, hashI };
+function attach(api) { A = api; T = A.THREE(); C = A.C(); scratch(); P.on = true; SOFT(wireInput, 'wire'); if (CU()) SOFT(() => CU().attach(CX), 'custody'); return true; }
 root.LI_PHYS.attach = attach;
 root.LI_PHYS.page = { sparesSpot, kitList, kitHtml, HOLD_WORDS, holdStatus, forceBuild: (id, stage) => { if (!id) { ph().b = null; P.structSig = null; return true; } const plan = planFor(id), b = newBuild(id); b.stage = stage; for (let k = 0; k < stage - 1 && k < 4; k++) b.placed[k] = plan.need[k]; if (stage >= 1 && stage <= 4) b.placed[stage - 1] = plan.need[stage - 1]; ph().b = b; P.structSig = null; return true; }, crateLock, robotWhy, onCrate, crateTap, openLid, unloaded, startCarry, invalidate: saved => { P.restoredOk = false; P.pendingSaved = saved || null; P.arrDone = P.arrDone && !!(saved && saved.op); }, canCommit, commitBuild, placeBoat, attach, begin: () => { P.ready = true; }, tick, targets: () => ownTargets(), activate, hint, buildLine, robotNote, finishDock: () => { const b = ph().b; if (b && b.id === 'jetty') { b.stage = 5; finishCheck(); } }, info, goldId, snapshot, restore, reset, swallowTap: () => { if (P.swallow > P.t) { P.swallow = 0; return true; } return false; }, startOpening, openingSetup, lightLantern, layoutReady: () => !!layout(),
   state: () => ({ ph: ph(), err: Object.keys(P.err).map(i => ({ i: +i, role: P.err[i].role, carry: P.err[i].carry || null, kind: P.err[i].kind || null })), beam: P.beam && { phase: P.beam.phase, robotAt: P.beam.robotAt, d: P.beam.c.d, total: P.beam.c.total, robot: P.beam.robot }, marker: P.mk, phase: P.phase, act: P.act && P.act.kind, hold: P.holdId, errs: P.errs.slice(), counts: P.V && { heaps: Object.fromEntries(KINDS.map(k => [k, P.V.heaps[k].count])), stage: P.V.stage.count, floats: P.V.floats.count }, dockOpen0: P.dockOpen0 }),
