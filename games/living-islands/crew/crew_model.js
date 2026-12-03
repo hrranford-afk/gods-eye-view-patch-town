@@ -102,14 +102,18 @@ function route(J, ax, az, bx, bz) {
   const cx = i => minx + (i + .5) * cs, cz = j => minz + (j + .5) * cs, si = Math.floor((ax - minx) / cs), sj = Math.floor((az - minz) / cs), ei = Math.floor((bx - minx) / cs), ej = Math.floor((bz - minz) / cs), S0 = sj * W + si, E0 = ej * W + ei;
   if (!J._grid || J._grid.n !== W * H || !(J.t - J._grid.t < C.GRID_KEEP) || J._grid.t > J.t) J._grid = { t: J.t || 0, n: W * H, ok: new Int8Array(W * H) };
   const okc = J._grid.ok, g = new Float64Array(W * H).fill(Infinity), from = new Int32Array(W * H).fill(-1), shut = new Uint8Array(W * H);
-  const ok = k => { if (k === S0 || k === E0) return true; if (!okc[k]) okc[k] = J.walkable(cx(k % W), cz((k / W) | 0)) ? 1 : 2; return okc[k] === 1; };
+  const ok = k => { if (!okc[k]) okc[k] = J.walkable(cx(k % W), cz((k / W) | 0)) ? 1 : 2; return okc[k] === 1; };
+  /* the search starts from the cells round the start that can be walked to in a straight, legal line, and ends at a cell from which the end can be (so the first and the last leg are legal too, not only the cells) */
+  const near = (i0, j0, px, pz) => { const o = []; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const i = i0 + di, j = j0 + dj; if (i < 0 || j < 0 || i >= W || j >= H) continue; const k = j * W + i; if (ok(k) && clearWay(J, px, pz, cx(i), cz(j)) && clearWay(J, cx(i), cz(j), px, pz)) o.push(k); } return o; };
+  const seeds = near(si, sj, ax, az), goal = new Uint8Array(W * H); let goals = 0; for (const k of near(ei, ej, bx, bz)) { goal[k] = 1; goals++; }
+  if (!seeds.length || !goals) return null;
   const heap = [], less = (a, b) => a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]);
   const push = (f, k) => { heap.push([f, k]); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (!less(heap[i], heap[p])) break; const t = heap[p]; heap[p] = heap[i]; heap[i] = t; i = p; } };
   const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && less(heap[l], heap[m])) m = l; if (r < heap.length && less(heap[r], heap[m])) m = r; if (m === i) break; const t = heap[m]; heap[m] = heap[i]; heap[i] = t; i = m; } } return top; };
   const hh = k => { const dx = Math.abs(k % W - ei), dz = Math.abs(((k / W) | 0) - ej); return (Math.max(dx, dz) + .4142 * Math.min(dx, dz)) * cs; };
-  g[S0] = 0; push(hh(S0), S0); let found = false;
+  for (const k of seeds) { g[k] = hyp(cx(k % W) - ax, cz((k / W) | 0) - az); push(g[k] + hh(k), k); } let found = -1;
   while (heap.length) {
-    const k = pop()[1]; if (shut[k]) continue; shut[k] = 1; if (k === E0) { found = true; break; }
+    const k = pop()[1]; if (shut[k]) continue; shut[k] = 1; if (goal[k]) { found = k; break; }
     const i = k % W, j = (k / W) | 0;
     for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
       const ni = i + di, nj = j + dj; if (ni < 0 || nj < 0 || ni >= W || nj >= H) continue; const nk = nj * W + ni; if (shut[nk] || !ok(nk)) continue;
@@ -117,8 +121,8 @@ function route(J, ax, az, bx, bz) {
       const c = g[k] + (di && dj ? 1.4142 : 1) * cs; if (c < g[nk] - 1e-12) { g[nk] = c; from[nk] = k; push(c + hh(nk), nk); }
     }
   }
-  if (!found) return null;
-  const cells = []; for (let k = E0; k !== -1 && k !== S0; k = from[k]) cells.push([cx(k % W), cz((k / W) | 0)]); cells.reverse(); if (!cells.length) return [[bx, bz]]; cells[cells.length - 1] = [bx, bz];
+  if (found < 0) return null;
+  const cells = []; for (let k = found; k !== -1; k = from[k]) cells.push([cx(k % W), cz((k / W) | 0)]); cells.reverse(); cells.push([bx, bz]);
   const out = []; let cur = [ax, az], idx = 0;
   while (idx < cells.length) { let far = idx; while (far + 1 < cells.length && clearWay(J, cur[0], cur[1], cells[far + 1][0], cells[far + 1][1])) far++; out.push(cells[far]); cur = cells[far]; idx = far + 1; }
   return out;
@@ -158,7 +162,7 @@ function walk(J, r, dt, vk) {
     const end = r.path[r.path.length - 1];
     if (r.rpx !== r.x || r.rpz !== r.z) { r.replan = 0; r.rpx = r.x; r.rpz = r.z; }   /* the three tries are counted at one spot (a side-step is a new spot) */
     if ((r.replan || 0) < 3) { r.replan = (r.replan || 0) + 1; const alt = route(J, r.x, r.z, end[0], end[1]); if (alt) { r.path = alt; return false; } }
-    r.cut = true; r.why = 'the way is cut'; return false;
+    r.cut = true; r.replan = 0; r.why = 'the way is cut'; return false;   /* (the next walk has its own three tries) */
   }
   const blocker = blockerAt(J, r, nx, nz);
   if (blocker) {

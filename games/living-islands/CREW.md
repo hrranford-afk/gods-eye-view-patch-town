@@ -15,8 +15,8 @@ A fixed number of junk pieces lie on the shore, each a tracked object with an id
 | file | what |
 |---|---|
 | `crew/crew_model.js` | the pure model (no DOM, no clock): places, routes, reservations, separation, the sorter, the team ledger, battery, shelter, the heap stacks and the stock bridge, save and load, `audit()` |
-| `crew/tests/test_crew.js` | locked model test (FAIL:/PASS: lines, ends "ALL PASS"), 44 PASS lines, about one minute |
-| `crew/mutants.py` | 106 mutants of the model; each must make the test print FAIL: |
+| `crew/tests/test_crew.js` | locked model test (FAIL:/PASS: lines, ends "ALL PASS"), 45 PASS lines, about one minute |
+| `crew/mutants.py` | 107 mutants of the model; each must make the test print FAIL: |
 | `crew.js` | the page layer: plans the junk, lends robots to the model, draws pieces, calls the stock bridge, saves, HUD, end card |
 | `tests/crew-page-test.js` | page test (slow: allow 30 minutes) |
 | `capture/crew_footage/run_crew.js` | stepped capture driver (made before the review fixes; not re-run) |
@@ -49,6 +49,8 @@ HANDLE (tests only): `__crew.start()`, `__crew.advance(s)` (the same step, faste
 ## NOT REAL, simplified, or not proven
 
 - `walkable` on the page is the game's own `free()`. What `free()` does not know (some trees) does not stop a robot.
+- A strip of bad ground thinner than one robot step (about 7 cm) does not stop a robot: the route finder samples the ground every 5 cm, a step lands every 7 to 9 cm. Found on the page at the edge of the yard; before the fix it trapped the sorter.
+- While robots shelter or charge, the camp has them back. The game's own routines may then add stock of their own (seen: planks and glass rose overnight). That stock is the game's, not the crew's; the crew's count stays right by id.
 - The team witnesses (clear corridor, grip, traction) are measured by the model; traction is a constant true. No slope, no grip physics.
 - A lone robot on a short trip is not stopped if its battery reaches zero on the way (it goes home below 20 percent before a trip, not during one).
 - The crew uses robots the player has not yet woken in the story, as before.
