@@ -414,7 +414,7 @@ function jobTick(dt) {
     return;
   }
   if (j.phase === 'carry') {
-    const par = S.mesh.parent; if (par !== rigOf(node).tip) { S.refusal = 'the plank is not on the arm'; j.stuck = 'cargo detached'; } if (atAct === 'cplace') { j.phase = 'dest'; j.t = 0; j.last = null; j.still = 0; jobLog('at the cistern: placing'); } return;
+    const par = S.mesh.parent; if (par !== rigOf(node).tip) { S.refusal = 'the plank is not on the arm'; j.stuck = 'cargo detached'; } if (LOW() && atAct === 'cgrab' && (LOW().liftedClear() || j.t > 15)) endAct(o); if (atAct === 'cplace') { j.phase = 'dest'; j.t = 0; j.last = null; j.still = 0; jobLog('at the cistern: placing'); } return;
   }
   if (j.phase === 'dest') { destStep(j, o, node, sr, dt); return; }
   if (j.phase === 'open') { openStep(j, o, node, sr, dt); return; }
@@ -432,7 +432,7 @@ function doTransfer(j, o, node, sr, rg) {
   const sk = j.sk, pathBlocked = routeBlocked(j.pick.x, j.pick.z, j.r2, 1), tm = { attached: S.mesh.parent === rg.tip, blocked: pathBlocked, slope: X.A().slope(j.site.x, j.site.z), charge: simRobot(j.i).charge };
   try { L.advance({ jobId: j.id, phase: 'travel', witness: W.travel(tm), cause: 'cargo attached to the arm, route to the cistern: ' + pathBlocked + ' blocked samples' }); }
   catch (e2) { S.refusal = 'travel refused: ' + e2.message; j.stuck = S.refusal; j.phase = 'putback'; j.t = 0; return; }
-  o.cargo = true; j.localM = S.mesh.matrix.clone(); j.phase = 'carry'; j.t = 0; endAct(o); jobLog('carrying: plank parented to the arm'); S.sh.pose = Object.assign(S.sh.pose || {}, { carried: true });
+  o.cargo = true; j.localM = S.mesh.matrix.clone(); j.phase = 'carry'; j.t = 0; if (!LOW()) endAct(o); jobLog('carrying: plank parented to the arm'); S.sh.pose = Object.assign(S.sh.pose || {}, { carried: true });
 }
 function destStep(j, o, node, sr, dt) {
   const L = S.sh.ledger, k = j.sk, pg = plankGeom(); const center = new T.Vector3(k.cx, sockY(k), k.cz), settled = stillCheck(pg.c, dt);

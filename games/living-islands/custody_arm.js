@@ -12,11 +12,13 @@ const hyp = Math.hypot, clampN = (v, a, b) => v < a ? a : v > b ? b : v;
 /* ---------------- tuning (the arm: collector rig measured in the page, scale 1.77) ---------------- */
 const ARM = {
   OPEN: .70,            /* finger opening in radians (40 degrees): the clear gap at the tips is then about 24 cm, the plank is 18 cm wide */
-  JOINT_RATE: 1.15,     /* rad/s, every joint */
+  JOINT_RATE: 2.2,      /* rad/s, every joint */
   FINGER_RATE: .9,      /* rad/s */
   HOVER: .16,           /* metres above the grip point where the arm waits before it reaches down */
   DESCEND: .10,         /* m/s of the reach down */
   LIFT: .12,            /* m: the plank is lifted this much off the sand ("slightly") */
+  CARRY_RATE: .4,       /* m/s: how fast the arm raises or lowers the plank while the robot walks (the walk is 1.5 m/s: the ground ahead is looked at, not just under) */
+  AHEAD_MAX: .3,        /* m: never raised more than this over what is under it for the ground ahead (the arm's reach is limited)  */
   CLEAR: .10,           /* m: the plank's underside stays this far above the highest ground under it while it is carried */
   LOWER: .08,           /* m/s when the plank is set down */
   LIM: [[-1.1, 1.1], [-.2, 3.4], [-3.2, .4], [-1.2, 2.7]],   /* psi (yaw swing), base, mid, tip */
@@ -149,6 +151,10 @@ function rig(node) {
 /* ---- the plank's own numbers ---- */
 const gripAnchor = () => { S.mesh.updateMatrixWorld(true); return S.mesh.getObjectByName('grip_tab').getWorldPosition(new T.Vector3()); };   /* where along the plank the fingers close (the old strap's place; the strap itself is hidden) */
 const plankAxis = () => { S.mesh.updateMatrixWorld(true); const u = new T.Vector3(1, 0, 0).transformDirection(S.mesh.matrixWorld); u.y = 0; return u.normalize(); };
+function carryGoal(y0) { const u = groundUnder(); return Math.min(carryY(y0, Math.max(u, groundAhead()), PLANK.th), u + ARM.CLEAR + PLANK.th / 2 + ARM.AHEAD_MAX); }
+function groundAhead() {   /* the highest ground in the next 2.4 m on the way to the socket: the plank is raised before the slope, not after it */
+  const k = I.socketPose(); if (!k || !k.p) return -9; S.mesh.updateMatrixWorld(true); const c = S.mesh.getWorldPosition(new T.Vector3()), dx = k.p.x - c.x, dz = k.p.z - c.z, d = Math.hypot(dx, dz) || 1; let m = -9; for (const t of [.8, 1.6, 2.4]) m = Math.max(m, I.gy(c.x + dx / d * Math.min(t, d), c.z + dz / d * Math.min(t, d))); return m;
+}
 function groundUnder(maxOnly) {   /* the highest ground under the plank (sampled along its length) */
   S.mesh.updateMatrixWorld(true); let m = -9; for (let k = -3; k <= 3; k++) { const p = new T.Vector3(k * PLANK.len / 6, 0, 0).applyMatrix4(S.mesh.matrixWorld); m = Math.max(m, I.gy(p.x, p.z)); } return m;
 }
@@ -159,6 +165,7 @@ function restYat(x, z, yaw) {   /* centre height of a plank lying on two sleeper
 }
 const lowApi = {
   on: true,
+  liftedClear: () => { const cc = S.job && I.simRobot(S.job.i) && I.simRobot(S.job.i).armCtl; const need = groundUnder() + ARM.CLEAR - .01; return I.plankGeom().bottom >= need && !!cc && Math.abs(cc.carryY - carryGoal(cc.y0)) < .01; },   /* the robot does not start walking until the plank is measured clear of the ground on its way */
   restY: rk => restYat(rk.x, rk.z, rk.yaw),
   sockY: k => { const g = Math.max(I.gy(k.p.x + k.ro[0] * .6, k.p.z + k.ro[1] * .6), I.gy(k.p.x + k.ro[0] * 1.4, k.p.z + k.ro[1] * 1.4)); return g + ARM.SLEEPER + PLANK.th / 2; },
   rig,
@@ -192,7 +199,7 @@ function goalFor(j, node, c, n, dt) {
   if (ph === 'carry' || ph === 'dest' || ph === 'open' || ph === 'putback') {
     if (!c.carry) { const rel = yawFrame(node, pad.x - node.position.x, pad.z - node.position.z); c.carry = { lat: rel.lat, fwd: rel.fwd }; c.y0 = pad.y; c.carryY = pad.y; }
     const w = fromYawFrame(node, c.carry.lat, c.carry.fwd), P = new T.Vector3(node.position.x + w.x, c.carryY, node.position.z + w.z);
-    if (ph === 'carry') { c.carryY = approach(c.carryY, carryY(c.y0, groundUnder(), PLANK.th), ARM.LIFT * 1.2, dt); c.lowered = false; c.lowering = false; }
+    if (ph === 'carry') { c.carryY = approach(c.carryY, carryGoal(c.y0), ARM.CARRY_RATE, dt); c.lowered = false; c.lowering = false; }
     else if (ph === 'dest' || ph === 'putback') {
       const pg = I.plankGeom(); let ty, over;   /* ty: where the plank's centre rests; over: it is above that place */
       if (ph === 'dest') { const m = j.m || {}; ty = lowApi.sockY(j.sk); over = num(m.horiz) && m.horiz <= .02 && Math.abs(m.yawErr) <= .05; }
@@ -348,5 +355,5 @@ lowApi.unloadCause = Lnd => (L.unl && L.unl.cause) || ('the tender is at the ' +
 lowApi.dockPose = () => (S.sh.pose && S.sh.pose.dock) || null;
 lowApi.reset = () => { L.unl = null; L.carryRaft = false; };
 CU.low = lowApi;
-root.__custodyArm = { core: CORE, unl: () => L.unl && Object.assign({}, L.unl), hoist: () => L.h && { phi: L.h.phi, hookY: L.h.hookY }, measure: () => { const q = measure(); return { eyeDist: q.eyeDist, rise: q.rise, bottomRaft: q.bottomRaft, horizRaft: q.horizRaft, slack: q.slack }; }, raft: () => L.raft && Object.assign({ top: raftTop() }, L.raft), HO, HOL, phiRaft, support: () => { const pg = I.plankGeom(), tops = S.bracket.children.map(c => new T.Box3().setFromObject(c).max.y); return { bottom: pg.bottom, tops, vis: S.bracket.visible, ty: lowApi.sockY(I.socketPose()), c: pg.c.toArray(), nz: pg.nz.toArray(), ux: pg.ux.toArray(), tip: (() => { const t = rigNodes(I.nodeOf(0)).tip; t.updateWorldMatrix(true, false); const e = t.matrixWorld.elements; return [e.slice(0, 3), e.slice(4, 7), e.slice(8, 11)]; })() }; }, errs: () => L.errs.slice(), ctl: () => { const j = S.job; const sr = j && I.simRobot(j.i); const c = sr && sr.armCtl; return c ? { q: c.q.slice(), qg: c.qg.slice(), f: c.f.slice(), blocked: c.blocked.slice(), stage: c.stage, off: c.off, err: c.err, lowered: c.lowered, carryY: c.carryY } : null; }, rig: i => { const q = rig(I.nodeOf(i)); return q && { pad: q.pad.toArray(), gap: q.gap, dL: q.dL, dR: q.dR }; }, cal: () => L.cal, grip: () => gripAnchor().toArray(), clearance: () => { const n = rigNodes(I.nodeOf(0)); const inv = plankInv(); return { l: clearance(n.fl, -1, inv, PLANK.wid), r: clearance(n.fr, 1, inv, PLANK.wid) }; } };
+root.__custodyArm = { core: CORE, unl: () => L.unl && Object.assign({}, L.unl), hoist: () => L.h && { phi: L.h.phi, hookY: L.h.hookY }, measure: () => { const q = measure(); return { eyeDist: q.eyeDist, rise: q.rise, bottomRaft: q.bottomRaft, horizRaft: q.horizRaft, slack: q.slack }; }, raft: () => L.raft && Object.assign({ top: raftTop() }, L.raft), HO, HOL, phiRaft, support: () => { const pg = I.plankGeom(), tops = S.bracket.children.map(c => new T.Box3().setFromObject(c).max.y); return { bottom: pg.bottom, tops, vis: S.bracket.visible, ty: lowApi.sockY(I.socketPose()), c: pg.c.toArray(), nz: pg.nz.toArray(), ux: pg.ux.toArray(), tip: (() => { const t = rigNodes(I.nodeOf(0)).tip; t.updateWorldMatrix(true, false); const e = t.matrixWorld.elements; return [e.slice(0, 3), e.slice(4, 7), e.slice(8, 11)]; })() }; }, errs: () => L.errs.slice(), tab: () => { const t = S.mesh && S.mesh.getObjectByName('grip_tab'); return t ? t.visible : null; }, ground: (x, z) => I.gy(x, z), rackTop: () => { const bb = new T.Box3().setFromObject(S.rackMesh.children[0]); return bb.max.y; }, ctl: () => { const j = S.job; const sr = j && I.simRobot(j.i); const c = sr && sr.armCtl; return c ? { q: c.q.slice(), qg: c.qg.slice(), f: c.f.slice(), blocked: c.blocked.slice(), stage: c.stage, off: c.off, err: c.err, lowered: c.lowered, carryY: c.carryY } : null; }, rig: i => { const q = rig(I.nodeOf(i)); return q && { pad: q.pad.toArray(), gap: q.gap, dL: q.dL, dR: q.dR }; }, cal: () => L.cal, grip: () => gripAnchor().toArray(), clearance: () => { const n = rigNodes(I.nodeOf(0)); const inv = plankInv(); return { l: clearance(n.fl, -1, inv, PLANK.wid), r: clearance(n.fr, 1, inv, PLANK.wid) }; } };
 })(typeof window !== 'undefined' ? window : globalThis);
