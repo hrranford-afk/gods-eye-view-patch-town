@@ -72,6 +72,14 @@ def test_legacy():
     check(r['wear']['age_f'] == 1.0 and r['wear']['salt'] == r['wear']['rust'] == r['wear']['chips'] == 1.0, 'seed 1 wear multipliers are 1.0')
     check(r['lamp']['search'] == [1.0, 0.62, 0.08] and r['lamp']['found'] == [0.30, 0.95, 0.32], 'seed 1 lamp code is the committed amber and green')
 
+def test_pontoon_dropped():
+    """owner decision: the water robot is dropped from the mix (its code stays); the default family, the legacy seed and the committed hero seeds do not change"""
+    check(all(RR.plan_for_seed(s) != 'pontoon' for s in range(1, 2001)), 'no seed from 1 to 2000 gets the pontoon plan')
+    check('pontoon' in RR.RADICAL_PLANS and RR.PLAN_NAMES['pontoon'] and RR.robot_recipe_for(3, radical=True, plan='pontoon')['plan'] == 'pontoon', 'the pontoon code is kept: naming the plan still gives a pontoon recipe')
+    check(all(RR.plan_for_seed(s) == RR._bag_plan(s) for s in range(1, 400) if RR._bag_plan(s) != 'pontoon'), 'every other seed keeps the plan of the old bag')
+    ref = json.load(open(os.path.join(HERE, 'robot_legacy_hashes.json')))
+    check(all(hashlib.sha256(json.dumps(RR.robot_recipe_for(s), sort_keys=True).encode()).hexdigest()[:20] == ref['recipes'][str(s)] for s in range(1, 121)), 'default recipes of seeds 1 to 120 (the legacy seed 1 included) are unchanged')
+
 def test_spread():
     rs = [rec(s) for s in SEEDS60]; cnt = lambda fn: collections.Counter(fn(x) for x in rs)
     roles = cnt(lambda x: x['role']); drives = cnt(lambda x: x['body']['drive']['type']); pals = cnt(lambda x: x['paint']['palette']); nq = cnt(lambda x: len(x['quirks']) if not x['legacy'] else -1)
@@ -185,7 +193,7 @@ def test_models():
     return P
 
 def main():
-    for fn in (test_determinism, test_legacy, test_spread, test_clean, test_batch_driver, test_models):
+    for fn in (test_determinism, test_legacy, test_pontoon_dropped, test_spread, test_clean, test_batch_driver, test_models):
         fn()
     print('\n%s: %d failure(s)' % ('FAILED' if _fails else 'ALL PASSED', len(_fails)))
     return 1 if _fails else 0

@@ -20,6 +20,9 @@ PLAN_NODE_EXPECT = {'walker': ['leg_1', 'leg_2', 'leg_3', 'leg_4'], 'pontoon': [
 PLAN_CLIP_EXPECT = {'walker': 'walk', 'pontoon': 'paddle_spin', 'roller': 'roll', 'crab': 'claw_sort'}
 _fails = []
 _CACHE = {}
+def hero_rec(name, seed):
+    """the recipe of a hero sample: the dropped pontoon is built by naming its plan (no seed picks it any more)"""
+    return RR.robot_recipe_for(seed, radical=True, plan='pontoon') if name == 'pontoon' else rec(seed)
 def rec(seed):
     if seed not in _CACHE: _CACHE[seed] = RR.robot_recipe_for(seed, radical=True)
     return _CACHE[seed]
@@ -35,9 +38,9 @@ def parse_glb(path):
 
 def _build(args):
     """worker: (seed, lod, outdir) -> path, through the radical writer (the scout goes through the ordinary builder inside it)"""
-    seed, lod, outdir = args
+    seed, lod, outdir = args[:3]; plan = args[3] if len(args) > 3 else None
     import robot_radical as RAD
-    r = RR.robot_recipe_for(seed, radical=True); p = os.path.join(outdir, 'rad%d_%s.glb' % (seed, lod))
+    r = RR.robot_recipe_for(seed, radical=True, plan=plan); p = os.path.join(outdir, 'rad%d_%s%s.glb' % (seed, lod, '_' + plan if plan else ''))
     RAD.write_radical(r, p, lod, 'rest')
     return p
 
@@ -82,11 +85,18 @@ def test_legacy_unchanged():
 def test_spread():
     recs = [rec(s) for s in SEEDS60]; plans = collections.Counter(r['plan'] for r in recs)
     print('PLANS', dict(plans))
-    check(set(plans) == set(RR.RADICAL_PLANS), 'all seven plans (the ear scout and six new ones) appear over 60 seeds: %s' % dict(plans))
-    check(all(plans[p] >= 6 for p in RR.NEW_PLANS), 'each new plan appears at least 6 times in 60 seeds: %s' % {p: plans[p] for p in RR.NEW_PLANS})
+    LIVE_PLANS = [p for p in RR.RADICAL_PLANS if p not in RR.DROPPED_PLANS]
+    check(set(plans) == set(LIVE_PLANS) and 'pontoon' not in plans, 'six plans (the ear scout and five new ones) appear over 60 seeds and the dropped pontoon never: %s' % dict(plans))
+    check(all(plans[p] >= 6 for p in LIVE_PLANS if p != 'scout'), 'each live new plan appears at least 6 times in 60 seeds: %s' % {p: plans[p] for p in LIVE_PLANS})
+    check(all(RR.plan_for_seed(s) != 'pontoon' for s in range(1, 2001)), 'no seed from 1 to 2000 picks the pontoon plan')
     check(12 <= plans['scout'] <= 18 and plans['scout'] == max(plans.values()), 'the ear scout is the most frequent plan, about a quarter (%d of 60)' % plans['scout'])
-    blocks_ok = all(collections.Counter(RR.plan_for_seed(s) for s in range(b, b + 16)) == collections.Counter(RR.PLAN_WEIGHTS) for b in (1, 17, 33, 49, 65, 81, 97))
-    check(blocks_ok, 'mix rule: every block of 16 seeds holds 4 scouts and 2 of each new plan')
+    blocks_ok = all(collections.Counter(RR.plan_for_seed(s) for s in range(b, b + 16))['scout'] == 4 and sum(1 for s in range(b, b + 16) if RR.plan_for_seed(s) == 'pontoon') == 0 for b in (1, 17, 33, 49, 65, 81, 97))
+    check(blocks_ok, 'mix rule: every block of 16 seeds holds 4 scouts and no pontoon (its two slots go to the other new plans)')
+    kept = [s for s in range(1, 400) if RR._bag_plan(s) != 'pontoon']
+    check(all(RR.plan_for_seed(s) == RR._bag_plan(s) for s in kept) and len(kept) > 300, 'every seed that the old bag gave to another plan keeps that plan (committed hero seeds 2, 5, 7, 8, 11, 20, 21 unchanged)')
+    check(all(RR.plan_for_seed(s) == p for s, p in {5: 'spotter', 8: 'walker', 7: 'roller', 11: 'snail', 20: 'crab', 2: 'scout', 21: 'spotter'}.items()), 'the hero seeds still have their plans (spotter 5 and 21, walker 8, roller 7, snail 11, crab 20, scout 2)')
+    pn = [s for s in range(1, 400) if RR._bag_plan(s) == 'pontoon']
+    check(pn and all(json.dumps(RR.robot_recipe_for(s, radical=True, plan='pontoon'), sort_keys=True) and RR.robot_recipe_for(s, radical=True, plan='pontoon')['plan'] == 'pontoon' for s in pn), 'the pontoon code is intact: naming the plan still gives a pontoon recipe')
     check(all(r['role'] == RR.PLAN_ROLE[r['plan']] for r in recs), 'role mapping: every recipe has the role of its plan %s' % RR.PLAN_ROLE)
     check(len(set(r['role'] for r in recs)) >= 5, 'the plans cover at least five of the six roles: %s' % sorted(set(r['role'] for r in recs)))
     pals = collections.Counter(r['paint']['palette'] for r in recs)
@@ -100,7 +110,8 @@ def test_spread():
     check(len(set(q for r in recs for q in r['quirks'])) >= 7, 'at least seven of the eight quirk slots appear')
     D = lambda p: [r['body']['dims'] for r in recs if r['plan'] == p]
     check({d['legs'] for d in D('walker')} == {4, 6}, 'walkers have 4 or 6 legs (both appear)')
-    check({d['drive'] for d in D('pontoon')} == {'paddle', 'prop'}, 'pontoons have paddle wheels or props (both appear)')
+    pdims = [RR.robot_recipe_for(s, radical=True, plan='pontoon')['body']['dims'] for s in range(1, 40)]
+    check({d['drive'] for d in pdims} == {'paddle', 'prop'}, 'forced pontoon recipes still have paddle wheels or props (both appear)')
     check({d['variant'] for d in D('spotter')} == {'stilts', 'mast'}, 'spotters stand on stilts or a mast (both appear)')
     check({d['style'] for d in D('roller')} == {'banded', 'tyre'}, 'rollers have a banded or a bare lugged ball (both appear)')
     check({d['coil_style'] for d in D('snail')} == {'spiral', 'rings'}, 'snail shells are spirals or rings (both appear)')
@@ -142,12 +153,12 @@ def test_builds():
     import robot_radical as RAD
     seeds = list(HERO_SAMPLE.values())
     with tempfile.TemporaryDirectory() as td, ProcessPoolExecutor(4) as ex:
-        jobs = [(s, 'hero', td) for s in seeds] + [(s, 'live', td) for s in SEEDS60]
+        jobs = [(s, 'hero', td, 'pontoon' if n == 'pontoon' else None) for n, s in HERO_SAMPLE.items()] + [(s, 'live', td) for s in SEEDS60]
         paths = list(ex.map(_build, jobs, chunksize=1))
         heroes = dict(zip(seeds, paths[:len(seeds)])); lives = dict(zip(SEEDS60, paths[len(seeds):]))
         # sizes
         hs = {s: os.path.getsize(p) for s, p in heroes.items()}; ls = {s: os.path.getsize(p) for s, p in lives.items()}
-        print('HERO_KB', {rec(s)['plan'] + str(s): round(v / 1024.0) for s, v in hs.items()}); print('LIVE_KB min %d max %d' % (min(ls.values()) / 1024, max(ls.values()) / 1024))
+        print('HERO_KB', {n + str(s): round(hs[s] / 1024.0) for n, s in HERO_SAMPLE.items()}); print('LIVE_KB min %d max %d' % (min(ls.values()) / 1024, max(ls.values()) / 1024))
         check(all(v < HERO_MAX for v in hs.values()), 'hero GLBs of the eight sample machines are under 1.5 MB (largest %d KB)' % (max(hs.values()) / 1024))
         check(all(v < LIVE_MAX for v in ls.values()), 'all 60 live GLBs are under 400 KB (largest %d KB)' % (max(ls.values()) / 1024))
         by_plan = collections.defaultdict(list)
@@ -155,7 +166,7 @@ def test_builds():
         print('LIVE_KB_BY_PLAN', {p: (round(min(v)), round(max(v))) for p, v in by_plan.items()})
         # structure of the hero GLBs
         for name, s in HERO_SAMPLE.items():
-            js, bn, raw = parse_glb(heroes[s]); r = rec(s); plan = r['plan']; names = [n['name'] for n in js['nodes']]
+            js, bn, raw = parse_glb(heroes[s]); r = hero_rec(name, s); plan = r['plan']; names = [n['name'] for n in js['nodes']]
             check(raw[:4] == b'glTF' and struct.unpack('<I', raw[8:12])[0] == len(raw), '%s (seed %d): a well-formed GLB' % (name, s))
             check(all(n in names for n in CORE_NODES), '%s (seed %d): the 16 committed node names are present' % (name, s))
             check(all(n in names for n in PLAN_NODE_EXPECT[plan]), '%s (seed %d): the plan nodes are present (%s)' % (name, s, PLAN_NODE_EXPECT[plan]))
