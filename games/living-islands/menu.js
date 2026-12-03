@@ -228,6 +228,7 @@ body #gd .gd-card.mn-card .mn-bar button{min-height:56px;font-size:20px;font-wei
 #gd .mn-job{margin:6px 0;padding:8px 12px;border:2px solid #5a4a30;border-radius:10px;background:#f4ecd6;font-size:20px;font-weight:700}
 @media (max-width:600px){#gd .mn-row{flex-wrap:wrap}#gd .mn-act{flex-basis:100%}}
 `;
+const HK = () => root.LI_MENU.hooks || {};   /* optional add-ons (drones_map.js, &drones=1) set LI_MENU.hooks: tabLabel, mapView, goal. None set = the menu is exactly as before. */
 const U = () => root.__giftUi || null;
 const CG = () => (root.LI_GIFT && root.LI_GIFT.core) || null;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -288,14 +289,15 @@ function rowEl(r, u) {
 function render() {
   const u = U(), core = CG(); if (!u || !core) return false;
   const c = u.card('menu', '<h2>What to build</h2>', 'mn-card'); c.appendChild(u.xbtn());
-  const tabs = el('div', 'mn-tabs'); [['now', 'NOW'], ['next', 'NEXT'], ['paths', 'PATHS']].forEach(t => { const b = u.btn(t[1], () => { M.tab = t[0]; M.mode = 'idle'; render(); }, M.tab === t[0] ? 'pri' : ''); b.dataset.tab = t[0]; tabs.appendChild(b); }); c.appendChild(tabs);
+  const tabs = el('div', 'mn-tabs'); [['now', 'NOW'], ['next', 'NEXT'], ['paths', HK().tabLabel ? HK().tabLabel('PATHS') : 'PATHS']].forEach(t => { const b = u.btn(t[1], () => { M.tab = t[0]; M.mode = 'idle'; render(); }, M.tab === t[0] ? 'pri' : ''); b.dataset.tab = t[0]; tabs.appendChild(b); }); c.appendChild(tabs);
   if (M.tab === 'now') {
     c.appendChild(el('p', 'mn-line', 'The game can build these.'));
     rowsNow().forEach(r => c.appendChild(rowEl(r, u)));
   } else if (M.tab === 'next') {
     c.appendChild(el('p', 'mn-line', 'Not yet. Here is why.'));
     nextRows(u.state()).forEach(r => c.appendChild(rowEl(r, u)));
-  } else pathsView(c, u);
+  } else if (HK().mapView) HK().mapView(c, u, { el, esc, icon, buildGrid, plainPathWhy, jobLines, wornRoutes, state: M });
+  else pathsView(c, u);
   M.shown = M.tab; return true;
 }
 function open() { try { if (!U() || !CG() || !U().ready()) return false; return render(); } catch (e) { return false; } }
@@ -356,7 +358,8 @@ function goalNow() {
   const u = U(), core = CG(); if (!u || !core || !u.state()) return null;
   const s = u.state(), ctx = ctxOf(u, core), rows = buildRows(core, s, ctx);
   let jobs = 0; try { jobs = M.ledger ? M.ledger.paths().length : 0; if (!M.ledger && root.localStorage) { const o = JSON.parse(root.localStorage.getItem(KEY) || 'null'); if (o && o.seed === u.seed()) jobs = o.snap.paths.length; } } catch (e) { jobs = 0; }
-  return nextGoal(s, { stage: u.stage(), marker: markerOf(), rows, jobs, core });
+  const hg = HK().goal ? HK().goal(s, { stage: u.stage(), marker: markerOf() }) : null;   /* an optional add-on (the drone map, &drones=1) may speak first; no add-on = nothing here */
+  return hg || nextGoal(s, { stage: u.stage(), marker: markerOf(), rows, jobs, core });
 }
 function chipTick() {
   const u = U(); if (!u || !u.ready() || !u.root()) return;
