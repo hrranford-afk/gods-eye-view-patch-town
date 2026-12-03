@@ -24,7 +24,7 @@ A small island. Old worn robots help you turn washed-up junk into a place worth 
 ## 4. Where every piece fits
 | Step | Piece | Folder or file | Status (3 Dec) |
 |---|---|---|---|
-| Survey | Drones, commander map, fog of war | drones.js, menu.js (builder running) | building |
+| Survey | Drones (old-world artifacts, survey only, never weapons), commander map, fog of war | drones/, drones_map.js, menu.js (&drones=1) | built on branch g-drones, merge pending |
 | Survey | Paths ledger (routes) | paths/ | built, tested, in menu |
 | Survey | Soil ledger | soil/ | built, not in page |
 | Clear | Clearing crew, tracked junk pieces | crew.js (builder running) | building |
@@ -49,7 +49,7 @@ A small island. Old worn robots help you turn washed-up junk into a place worth 
 | Supply | Spare-parts supply panel so robots can be fixed | (none yet) | added from ledger: asked M26, not started |
 | Sea | The boat to zip around, parcel boat, selling | parcel/, market/ | added from ledger: standalone only |
 | Weather | Storm types and damage | storm.js | added from ledger: see IDEAS_LEDGER themes 6 |
-| Robots | Upgrades, parts, one or many eyes, first-robot question | polish_robots.js | added from ledger: eyes rule unresolved (C2) |
+| Robots | Upgrades, parts, one or many eyes, first-robot question | polish_robots.js | added from ledger: eyes depend on the robot (owner, 3 Dec); order rails still to be updated |
 | Sound | Sound and island clock | soundcheck/ | added from ledger: not wired |
 | End of level 1 | Blowhole and 4 to 5 island outcomes | orders/ORDER_1 | added from ledger: paper only |
 | Look | Graphics promise: highest quality, player can turn it down, up to a 5090 | tiers.js, ultra.js | added from ledger: conflicts with iPad budget (C9) |
