@@ -218,7 +218,7 @@ function kin(B, dt) {
   }
   /* the tool head: hangs along the wrist's down direction, turned about it by the tool's yaw */
   const tg = B.tools[B.mounted];
-  if (B.shown !== B.mounted) { for (const k in B.tools) B.tools[k].visible = k === B.mounted; B.shown = B.mounted; }
+  if (B.shown !== B.mounted) { for (const k in B.tools) B.tools[k].visible = k === B.mounted && !B.hid; B.shown = B.mounted; }
   if (tg) { tg.position.copy(B.pad); tg.quaternion.setFromUnitVectors(DOWN, B.down).multiply(_q2.setFromAxisAngle(YAX, B.toolYaw)); tg.updateMatrixWorld(true); drawTool(B); }
   B.contact.copy(B.pad).addScaledVector(B.down, DROP[B.mounted] || .12); if (B.P && B.P.held === B.rid && B.ikErr > B.ikMax) B.ikMax = B.ikErr;
   /* the held piece moves only because the tool moved */
@@ -285,7 +285,7 @@ function newBot(m) {
 }
 function bind(B) {
   const r = rt(), node = r && r.node(B.i); if (!node) return false;
-  if (node !== B.node) { B.node = node; B.n = B.cfg.arm === 'rig' ? rigNodes(node) : null; if (B.cfg.arm === 'rig' && !B.n) B.cfg = CFG.crab; if (B.cfg.arm === 'boom' && !B.boom) B.boom = buildBoom(B); B.hasW = false;
+  if (node !== B.node) { B.node = node; B.n = B.cfg.arm === 'rig' ? rigNodes(node) : null; if (B.cfg.arm === 'rig' && !B.n) B.cfg = CFG.crab; if (B.cfg.arm === 'boom' && !B.boom) B.boom = buildBoom(B); if (B.cfg.arm === 'rig') B.hasW = false;   /* the boom's wrist point is kept in metres in the robot's frame: a new node (tier change) does not move it */
     B.sh = null; if (B.cfg.arm === 'boom') { const a = node.getObjectByName('shell_l'), b = node.getObjectByName('shell_r'); if (a && b) B.sh = { a, b, za: a.rotation.z, zb: b.rotation.z }; } }
   const sr = r.sim().robots[B.i]; if (!B.hook) B.hook = () => { try { kin(B, 0); } catch (e) { ERR('pose', e); } };   /* the camp calls this after it has placed the robot and played its clip: arm, tool and held piece are set on the robot as drawn */
   if (sr && sr.armPose !== B.hook) sr.armPose = B.hook;
@@ -441,7 +441,7 @@ function shotPos(B, a, out) { const n = B.node, base = Math.atan2(B.pad.x - n.po
 function shotClear(B, a) { const from = shotPos(B, a, _v2), dx = from.x - B.pad.x, dz = from.z - B.pad.z, d = hyp(dx, dz); if (from.y < gy(from.x, from.z) + .5) return false;   /* nothing solid (tree, rock, hut) on the ground line from the tool to the camera, and the ground itself does not rise into the view */
   for (let t = 1.2; t < d + .4; t += .5) { const x = B.pad.x + dx * t / d, z = B.pad.z + dz * t / d; if (!A.free(x, z, .3)) return false; if (gy(x, z) > B.pad.y - .12 + (from.y - B.pad.y + .12) * t / d - .15) return false; } return true; }
 function shotCam(c, B, cam) {
-  { const tf = Math.tan((cam.fov || 30) * PI / 360); SHOT_D = Math.max(.75 / tf, (cam.near || .1) * 1.6); if (root.__sdOn) root.__sd = [cam.fov, cam.near, SHOT_D]; }
+  { const tf = Math.tan((cam.fov || 30) * PI / 360); SHOT_D = Math.max(.75 / tf, (cam.near || .1) * 1.6); if (SHOT_D * tf > .8) { if (c.fov0 === undefined) c.fov0 = cam.fov; cam.fov = 2 * Math.atan(.8 / SHOT_D) * 180 / PI; cam.updateProjectionMatrix(); } }   /* the lens cannot come nearer than its near plane: for the tool shot it is zoomed instead (put back when the shot ends) */
   const key = B.st === 'over' || B.st === 'lowering' || B.st === 'open' ? 2 : B.st === 'carry' ? 1 : 0;
   if (c.sKey !== key || c.sA === undefined || V.t - (c.sChk || 0) > 1) { const fresh = c.sKey !== key || c.sA === undefined; c.sKey = key; c.sChk = V.t; if (fresh || !shotClear(B, c.sA)) { let pick = c.sA === undefined ? SHOT[0] : c.sA; for (let i = 0; i < SHOT.length; i++) if (shotClear(B, SHOT[i])) { pick = SHOT[i]; break; } c.sA = pick; } }
   const dts = clamp(V.t - (c.sT === undefined ? V.t : c.sT), 0, .5); c.sT = V.t; c.sAng = c.sAng === undefined ? c.sA : c.sAng + wrap(c.sA - c.sAng) * Math.min(1, dts * 2.5);
@@ -534,7 +534,7 @@ const api = {
   cam: () => { const c = V.cam, B = V.bots[c.follow]; if (!c.on || !B || !B.node) return { on: c.on, follow: c.follow, btn: V.ui.btn ? V.ui.btn.style.display !== 'none' : false }; const k = B.k, a = screenOf(new T.Vector3(B.node.position.x, B.node.position.y, B.node.position.z)), b = screenOf(new T.Vector3(B.node.position.x, B.node.position.y + .68 * k, B.node.position.z)), h = screenOf(B.pad), P = B.P, pp = P ? screenOf(P.mesh.position) : null; return { on: true, follow: c.follow, frames: V.frames, w: innerWidth, h: innerHeight, feet: a, top: b, hand: h, piece: pp, caption: V.ui.cap ? V.ui.cap.textContent : '', btn: V.ui.btn ? V.ui.btn.style.display !== 'none' : false }; },
   /* test hook: can the family arm put its wrist at (dist metres out along its working side, h metres over its origin) with the tool axis down? returns the error in metres and the tool axis */
   rigProbe: (rid, dist, h, ang) => { const B = V.bots[rid]; if (!B || !B.n) return null; frame(B); const a = ang === undefined ? B.cfg.turn : ang, P = new T.Vector3(B.node.position.x + Math.sin(B.fy + a) * dist, B.node.position.y + h, B.node.position.z + Math.cos(B.fy + a) * dist), q = RIG.Q0.slice(); rigSolve(B.n, q, P, 80); rigApply(B.n, q); const pad = new T.Vector3(0, 0, K.PADL).applyMatrix4(B.n.tip.matrixWorld), dn = new T.Vector3(0, 0, 1).transformDirection(B.n.tip.matrixWorld); rigApply(B.n, B.q); return { err: +pad.distanceTo(P).toFixed(3), down: +dn.y.toFixed(3), q: q.map(v => +v.toFixed(2)) }; },
-  shot: on => { V.cam.shot = !!on; V.cam.sA = undefined; V.cam.sAng = undefined; }, solo: rid => { V.solo = rid || null; },
+  shot: on => { if (!on && V.cam.fov0 !== undefined) { const cm = A.C().camera; cm.fov = V.cam.fov0; cm.updateProjectionMatrix(); V.cam.fov0 = undefined; } V.cam.shot = !!on; V.cam.sA = undefined; V.cam.sAng = undefined; }, solo: rid => { V.solo = rid || null; },
   caption: () => { V.uiT = 0; uiTick(0); return V.ui.cap ? V.ui.cap.textContent : ''; }, pickRobot,
   tris: () => { const o = { pieces: 0, tools: 0, booms: 0 }; for (const id in V.pieces) o.pieces += trisOf(V.pieces[id].mesh); for (const b of V.beamList) o.pieces += trisOf(b.mesh); for (const rid in V.bots) { const B = V.bots[rid]; for (const k in B.tools) o.tools += trisOf(B.tools[k]); if (B.boom) o.booms += trisOf(B.boom); } return o; },
   toolTris: () => { const o = {}; const B = V.botList[0]; for (const k in B.tools) o[k] = trisOf(B.tools[k]); return o; }, K, CFG
