@@ -15,10 +15,10 @@ A fixed number of junk pieces lie on the shore, each a tracked object with an id
 | file | what |
 |---|---|
 | `crew/crew_model.js` | the pure model (no DOM, no clock): places, routes, reservations, separation, the sorter, the team ledger, battery, shelter, the heap stacks and the stock bridge, save and load, `audit()` |
-| `crew/tests/test_crew.js` | locked model test (FAIL:/PASS: lines, ends "ALL PASS"), 45 PASS lines, about one minute |
-| `crew/mutants.py` | 107 mutants of the model; each must make the test print FAIL: |
+| `crew/tests/test_crew.js` | locked model test (FAIL:/PASS: lines, ends "ALL PASS"), 46 PASS lines, about one minute |
+| `crew/mutants.py` | 108 mutants of the model; each must make the test print FAIL: |
 | `crew.js` | the page layer: plans the junk, lends robots to the model, draws pieces, calls the stock bridge, saves, HUD, end card |
-| `tests/crew-page-test.js` | page test (slow: allow 30 minutes) |
+| `tests/crew-page-test.js` | page test, 57 checks (slow: allow 40 minutes). Last run: 47 pass, 10 fail (see the open flaw below) |
 | `capture/crew_footage/run_crew.js` | stepped capture driver (made before the review fixes; not re-run) |
 | `CREW_AUDIT.md` | what each robot could do before this, with file:line proof |
 
@@ -47,6 +47,9 @@ REAL: the walking, picking, carrying and setting down are the camp sim robots (`
 HANDLE (tests only): `__crew.start()`, `__crew.advance(s)` (the same step, faster), `__gift.setHour`, `__gift.stockSet` (stands in for a build spending stock, and for a nearly full stock), `__gift.save`, `__gift.clickBtn`.
 
 ## NOT REAL, simplified, or not proven
+
+- **OPEN FLAW: after a reload in mid-job the crew does not finish on the page.** The pieces and the stock are right after the reload (same ids, none back on the shore, nothing counted twice: page test passes). But the robots then stall: in the last page run 2 of 24 were cleared an hour of game time after the reload (19 of 24 in the run before). Without a reload the same job finishes (24 of 24 in about 1000 s, seen in a one-off check, not in the locked page test). In node the job finishes after every reload. Cause not found yet. The page checks that need a finished job after a reload (end card, heap picture at the end, reload after the end) fail for this reason: 47 of 57 pass.
+- The first and the last leg of a route are tested as straight legal lines. A leg between two grid cells can still clip a round edge (3 in 323 routes in the test); the walk tests every step and looks again.
 
 - `walkable` on the page is the game's own `free()`. What `free()` does not know (some trees) does not stop a robot.
 - A strip of bad ground thinner than one robot step (about 7 cm) does not stop a robot: the route finder samples the ground every 5 cm, a step lands every 7 to 9 cm. Found on the page at the edge of the yard; before the fix it trapped the sorter.
