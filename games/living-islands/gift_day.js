@@ -1446,6 +1446,7 @@ function readLetter2() {
   c.appendChild(row(btn(first ? 'Keep it' : 'Close', () => { closeCard(); if (first) { setS({ letter2: true }); afterChange(); toast('The build menu is open. Choose one thing for the year ahead.', 6000); pulse('build'); setTimeout(buildCard, 700); } }, 'pri')));
 }
 function buildCard() {
+  if (MENU_ON && root.LI_MENU && root.LI_MENU.open()) return;   /* &menu=1: the plain build menu (menu.js) takes this button; no flag, this line does nothing */
   const s = G.s, L = s.ledger, c = card('build', '<h2>What do you build first?</h2><p><small>One thing for the year ahead. Materials come by boat on delivery credit (80 percent), local work is paid in cash (20 percent). You have ' + pound(L.cash) + ' cash and ' + pound(L.credit) + ' credit.</small></p>'); c.appendChild(xbtn());
   BUILDS.filter(b => !(PHYS() && b.id === 'jetty')).forEach(b => {
     const ok = PHYS() ? PHYS().canCommit(s, b.id) : canBuild(s, b.id), d = h('div', 'gd-item'); const done = s.build === b.id;
@@ -1782,4 +1783,7 @@ function init(ctx) {
   return G;
 }
 root.LI_GIFT.init = init;
+/* ==== MENU HOOK (&menu=1 only, menu.js, MENU.md): this page's own card helpers and a few read-only handles for the build menu; with no flag, none of it runs ==== */
+const MENU_ON = GIFT && Q0.get('menu') === '1';
+if (MENU_ON) root.__giftUi = { card, closeCard, btn, row, xbtn, toast, h, pound, state: () => G.s, stage: () => stageOf(G.s), phys: PHYS, confirmBuild, root: () => G.ui.root, cardOpen: () => G.cardOpen, H: (x, z) => C.H(x, z), seed: () => C.seed, seals: () => (G.objs.seals || []).map(o => ({ x: o.position.x, z: o.position.z })), yard: () => { try { const rt = C.li().campstart.rt(); return { apron: rt.yard().points.apron, work: rt.plan().work, worn: rt.paths() }; } catch (e) { return null; } }, ready: () => !!G.ready };
 })(typeof window !== 'undefined' ? window : globalThis);
