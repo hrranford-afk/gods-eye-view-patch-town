@@ -92,10 +92,10 @@ function holdReason(f) {
 }
 /* the glue's own check on top of the engine's (belt and braces): the first-storm rule and the Great Wash gate */
 function guard(e, st, facts) {
+  if (isWash(e)) return st.day >= GW_FROM && st.day <= GW_TO ? 'the Great Wash is never shown in step one (storm.js owns it)' : 'the Great Wash gate: day ' + st.day + ' is outside days ' + GW_FROM + ' to ' + GW_TO;
   if (exclusion(e)) return 'not an event step one shows';
   const firstStormDone = !!(facts.storm && facts.storm.n > 0 && facts.storm.phase === 'none');
   if (!firstStormDone && /storm|gale|wrack/i.test(e.text + ' ' + e.cause)) return 'it speaks of a storm before the first storm has happened';
-  if (isWash(e) && !(st.day >= GW_FROM && st.day <= GW_TO)) return 'the Great Wash gate';
   return '';
 }
 const isLetterEv = e => e.kind === 'letter' && e.act >= 1;                       /* these open as a paper card; a note is a toast and a Notebook line */
@@ -124,7 +124,7 @@ function step(story, deck, facts) {
       if (!n) break;
     }
   };
-  if (story.lastDay() === 0 && story.fired('p0_P1') === 0 && story.fired('p0_P2') === 0) run(Object.assign({}, st, { day: 0, time: 'any', location: undefined }), 'the papers in the satchel, before the first day');
+  if (story.lastDay() === 0 && story.fired('p0_P1') === 0 && story.fired('p0_P2') === 0) run(Object.assign({}, st, { day: 0 }), 'the papers in the satchel, before the first day');
   run(st, 'day ' + st.day + (facts.place ? ', looking at ' + facts.place : ''));
   return out;
 }
@@ -148,7 +148,7 @@ function papers(story, deck) {
   for (const en of story.log()) { if (en.type !== 'fire') continue; const e = deck.byId.get(en.id); if (!e) continue; const p = story.panel(en.id); out.push({ id: en.id, n: en.n, day: en.day, letter: isLetterEv(e), title: titleOf(e, p.title), lines: p.lines }); }
   return out.reverse();
 }
-const CORE = { VERSION, SAVE_KEY_NAME, GW_FROM, GW_TO, CALLER_EFFECTS, SHOWN_ACTS, BUILT_ELSEWHERE, NOT_DRAWN, exclusion, pickDeck, hourOf, dayOfGh, timeOf, tideOf, placeOf, stateOf, holdReason, guard, isLetterEv, esc, step, sanitize, openStory, papers, WEATHER };
+const CORE = { VERSION, SAVE_KEY_NAME, GW_FROM, GW_TO, CALLER_EFFECTS, SHOWN_ACTS, BUILT_ELSEWHERE, NOT_DRAWN, exclusion, pickDeck, titleOf, hourOf, dayOfGh, timeOf, tideOf, placeOf, stateOf, holdReason, guard, isLetterEv, esc, step, sanitize, openStory, papers, WEATHER };
 root.LI_STORY_GLUE = root.LI_STORY_GLUE || {}; root.LI_STORY_GLUE.core = CORE; root.LI_STORY_GLUE.sanitize = sanitize;
 
 /* ====================================================================== PART B: the page layer ====================================================================== */
