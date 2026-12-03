@@ -27,6 +27,8 @@ const shot = async (p, name) => {   /* the page's panels are hidden for the pict
   await S(p, () => { (window.__hid || []).forEach(([e, v]) => { e.style.visibility = v; }); __gift.speedUp(1); });
 };
 const view = (p, x, z, dist, phi, theta) => S(p, v => { __li.setView(v); __gift.focus(v.tx, v.tz, v.dist, v.theta, v.phi); }, { tx: x, tz: z, dist, phi, theta });
+/* the page's camera always looks at sea level (y = 0) from a height of sin(phi) x dist; the sites are on high ground, so the look-at point is moved back along the view so that the line of sight passes through the point P we want to see */
+const at = (p, P, d, phi, th) => view(p, P[0] - Math.sin(th) * P[1] / Math.tan(phi), P[2] - Math.cos(th) * P[1] / Math.tan(phi), d, phi, th);
 const BASE = '?game=gift&q=low&device=desktop&giftsave=1&custody=1&arm=low&dev=1';
 const errsOf = p => S(p, () => __custody.state().errs.concat(__gift.phys().state().errs, __gift.err(), __custodyArm.errs()));
 
@@ -82,8 +84,8 @@ const errsOf = p => S(p, () => __custody.state().errs.concat(__gift.phys().state
     const o = await S(p, () => { __gift.phys().advance(.25); const j = __custody.job(), a = __custodyArm.ctl(), s = __custodyArm.support(); return { cx: s.c[0], cz: s.c[2], gr: __custodyArm.ground(s.c[0], s.c[2]), clr: s.bottom - __custodyArm.ground(s.c[0], s.c[2]), ph: j && j.phase, st: j && j.stuck, m: j && j.m, a, y: s.c[1], ux: s.ux[1], bottom: s.bottom, tab: __custodyArm.tab(), place: __custody.state().place, errs: __custodyArm.errs() }; });
     if (o.ph && o.ph !== lastPh) { lastPh = o.ph; console.log('  phase ' + o.ph + ' at step ' + k); }
     if (o.st) { console.log('  STUCK ' + o.st); break; }
-    if (o.ph === 'engage' && o.a && o.a.blocked.every(Boolean) && !engaged) { engaged = o; const g = await S(p, () => __custodyArm.grip()); for (const [ph, th] of [[.3, .9], [.3, 3.6], [.45, 2.2]]) { await view(p, g[0], g[2], 9, ph, th); await shot(p, 'grab-from-sand-' + ph + '-' + th); } }
-    if (o.ph === 'carry' && o.a && o.m && o.m.grip >= .3 && o.place.startsWith('gripper')) { if (!carried) { carried = o; } nCar++; if (nCar > 8) { maxCarry = Math.max(maxCarry, o.clr); minCarry = Math.min(minCarry, o.clr); tilt = Math.max(tilt, Math.abs(o.ux)); } if (o.clr > .1 && !T0.carryShot) { T0.carryShot = 1; const g = await S(p, () => __custodyArm.grip()); for (const [ph, th] of [[.3, .9], [.3, 3.6], [.45, 2.2]]) { await view(p, g[0], g[2], 9, ph, th); await shot(p, 'carry-' + ph + '-' + th); } } }
+    if (o.ph === 'engage' && o.a && o.a.blocked.every(Boolean) && !engaged) { engaged = o; const g = await S(p, () => __custodyArm.grip()); for (const th of [.9, 3.6]) { await at(p, g, 14, .6, th); await shot(p, 'grab-from-sand-' + th); } }
+    if (o.ph === 'carry' && o.a && o.m && o.m.grip >= .3 && o.place.startsWith('gripper')) { if (!carried) { carried = o; } nCar++; if (nCar > 8) { maxCarry = Math.max(maxCarry, o.clr); minCarry = Math.min(minCarry, o.clr); tilt = Math.max(tilt, Math.abs(o.ux)); } if (o.clr > .1 && !T0.carryShot) { T0.carryShot = 1; const g = await S(p, () => __custodyArm.grip()); for (const th of [.9, 3.6]) { await at(p, g, 14, .6, th); await shot(p, 'carry-' + th); } } }
     if (o.ph === 'return' || (!o.ph && lastPh === 'return')) done = true;
   }
   ok(engaged && engaged.a.blocked[0] && engaged.a.blocked[1] && !engaged.tab, 'engage: both fingers stopped at contact on the two sides (blocked ' + (engaged && engaged.a.blocked) + '), strap hidden');
@@ -94,11 +96,11 @@ const errsOf = p => S(p, () => __custody.state().errs.concat(__gift.phys().state
   ok(done && fin.place === 'site:cistern:lining1' && fin.b.placed[2] === 1 && fin.probs.length === 0, 'set down on the bracket and released: ledger place ' + fin.place + ', one unit placed, audit ok');
   const sup = await S(p, () => __custodyArm.support());
   ok(Math.abs(sup.bottom - Math.max(...sup.tops)) < .01, 'the plank underside rests on the bracket tops within 1 cm (' + ((sup.bottom - Math.max(...sup.tops)) * 1000).toFixed(1) + ' mm)');
-  await S(p, () => __gift.phys().advance(20));
-  await view(p, ...await S(p, () => { const k = __custody.sock(); return [k.p.x, k.p.z]; }), 9, .55, .9); await shot(p, 'set-on-bracket');
+  await S(p, () => __gift.phys().advance(20)); const kp0 = await S(p, () => { const k = __custody.sock(); return [k.p.x, __custodyArm.ground(k.p.x, k.p.z) + .3, k.p.z]; });
+  await at(p, kp0, 14, .6, .9); await shot(p, 'set-on-bracket');
   const ins = await S(p, () => { __gift.phys().startAct('site', true); __gift.phys().advance(3); return { place: __custody.state().place, b: __gift.phys().state().ph.b, probs: __custody.state().probs }; });
   ok(ins.place === 'installed:cistern:lining1' && ins.b.stage === 4 && ins.probs.length === 0, 'the held press fastens it: ' + ins.place + ', build stage ' + ins.b.stage);
-  for (const [ph, th] of [[.3, .9], [.3, 3.6], [.9, 2.2]]) { await view(p, ...await S(p, () => { const k = __custody.sock(); return [k.p.x, k.p.z]; }), 9, ph, th); await shot(p, 'fitted-' + ph + '-' + th); }
+  const kp = await S(p, () => { const k = __custody.sock(); return [k.p.x, __custodyArm.ground(k.p.x, k.p.z) + .3, k.p.z]; }); for (const th of [.9, 3.6]) { await at(p, kp, 14, .6, th); await shot(p, 'fitted-' + th); }
   const e = await errsOf(p); ok(e.length === 0 && errs.length === 0, 'zero console errors, zero custody, physical, page and arm errors' + (errs[0] ? ' ' + errs[0] : '') + (e[0] ? ' ' + e[0] : ''));
   await p.close();
 }
