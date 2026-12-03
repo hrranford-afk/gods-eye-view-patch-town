@@ -264,6 +264,7 @@ function State(o) {
   s.robots = Array.isArray(o.robots) ? o.robots.slice(0, 4).map(bool) : [];
   s.boat = o.boat && typeof o.boat === 'object' ? boatOf(o.boat) : null;   /* the boat's part of the save (boat_drive.js sanitises it; absent = no boat yet) */
   s.storm = o.storm && typeof o.storm === 'object' ? (root.LI_STORM && root.LI_STORM.sanitize ? root.LI_STORM.sanitize(o.storm) : null) : null;   /* the storm and the haul's part of the save (storm.js sanitises it; absent = no storm yet) */
+  { const SG = root.LI_STORY_GLUE, sy = SG && SG.sanitize && o.story ? SG.sanitize(o.story) : null; if (sy) s.story = sy; }   /* &story=1 only (story_glue.js): the story engine's part of the save; flag off, the glue is not on the page and the key never exists */
   s.opening = bool(o.opening); s.dockDone = bool(o.dockDone);
   s.boards = BOARDS_STATES.includes(o.boards) ? o.boards : null; s.boardsGh = num(o.boardsGh, 0, 0, 24 * 1500); s.declinedGift = bool(o.declinedGift) && (s.boards === 'declined' || s.boards === 'tender');   /* the soft flag only exists after a decline */
   s.easy = bool(o.easy); s.spares = { open: !!(o.spares && o.spares.open === true) && s.easy }; s.sp = { battery: Math.round(num(o.sp && o.sp.battery, 0, 0, 9)), track: Math.round(num(o.sp && o.sp.track, 0, 0, 9)), lamp: Math.round(num(o.sp && o.sp.lamp, 0, 0, 9)) };
@@ -608,7 +609,7 @@ const dayNo = () => Math.floor(G.s.gh / 24) + 1;
 /* ---------------- save and load ---------------- */
 function save(force) {
   if (!SAVE_OK() && !force) return false;
-  try { if (PHYS()) G.s.phys = PHYS().snapshot(); localStorage.setItem(SAVE_KEY, serialize(G.s)); G.savedAt = Date.now(); return true; } catch (e) { return false; }
+  try { if (PHYS()) G.s.phys = PHYS().snapshot(); if (STY()) { const sn = STY().snapshot(); if (sn) G.s.story = sn; } localStorage.setItem(SAVE_KEY, serialize(G.s)); G.savedAt = Date.now(); return true; } catch (e) { return false; }
 }
 function load() {
   if (!SAVE_OK()) return null;
@@ -880,6 +881,7 @@ function loadStump(p, y) {   /* the kit's lighthouse stump (live level) from its
 /* ---------------- targets and taps ---------------- */
 const PHYS = () => root.LI_PHYS && root.LI_PHYS.page && G.physOn ? root.LI_PHYS.page : null;   /* the physical layer (physical.js), when it is on the page */
 const SHP = () => root.LI_STORM && root.LI_STORM.page && G.stormOn ? root.LI_STORM.page : null;   /* the storm and haul layer (storm.js), when it is on the page */
+const STY = () => root.LI_STORY_GLUE && root.LI_STORY_GLUE.page && G.storyOn ? root.LI_STORY_GLUE.page : null;   /* the story glue (story_glue.js), only with &story=1 */
 const SPT = () => root.LI_SPOTTER && root.LI_SPOTTER.page && G.spotOn ? root.LI_SPOTTER.page : null;   /* the lookout robot (spotter.js), only with &spotter=1 */
 const BDP = () => root.LI_BOAT_DRIVE && root.LI_BOAT_DRIVE.page;   /* the boat layer, when boat_drive.js is on the page */
 const _v = () => new THREE.Vector3();
@@ -1178,6 +1180,7 @@ function notebook() {
   if (s.boards === 'offered') job(false, 'Dry boards at the landing', 'Left by the tender after the storm. Take them or hand them back.', btn('Decide', boardsCard));
   if (s.boards && s.boards !== 'offered') job(true, 'Dry boards', boardsText(s)[s.boards === 'taken' ? 'taken' : 'declined'], null);
   if (s.letter1) { const k = keyOf(s); c.appendChild(h('div', 'gd-item', '<div><b>' + k.name + '</b><small>' + k.use + '</small></div>')); }
+  try { if (STY()) STY().notebook(c); } catch (e) { G.err.push('story notebook ' + e.message); }   /* &story=1 only: the Papers */
   { const L = stopLines(10); if (L.length) { c.appendChild(h('p', '', '<b>Recent stops</b> <small>(the last ' + L.length + ')</small>')); L.forEach(q => c.appendChild(h('div', 'gd-stopline', '<small>' + q.text + '</small>'))); } }
   c.appendChild(xbtn()); c.appendChild(row(btn('Close', closeCard, 'pri')));
 }
@@ -1570,7 +1573,7 @@ function applyWorldToState() {
 }
 function clockSet(gh) { const c = ck(); if (!c) return; if (G.clk0 === undefined) G.clk0 = clk0(); c.setHours(G.clk0 + gh); c.freeze(true); G.clockMode = 'hold'; }
 function skipTo(v) {
-  if (!v) return; if (v === 'new') { wipeSave(); G.s = newState(G.s.seed, { easy: G.easyNext === undefined ? EASY_ON : G.easyNext }); closeCard(); applyWorldToState(); toast('A new start. The save is forgotten.', 4000); return; }
+  if (!v) return; if (v === 'new') { wipeSave(); if (STY()) STY().reset(); G.s = newState(G.s.seed, { easy: G.easyNext === undefined ? EASY_ON : G.easyNext }); closeCard(); applyWorldToState(); toast('A new start. The save is forgotten.', 4000); return; }
   closeCard(); let st;
   if (v === 'storm') { closeCard(); if (SHP()) SHP().start(); return; }
   if (v === 'day2') { st = canned('done', G.s.seed); st.gh = 31.2; st.orders.forEach(o => { o.delivered = true; }); st.delivered = st.orders.map(o => o.item); st.stock = Object.assign({}, st.stock, { planks: (st.stock.planks || 0) + 4 }); }   /* the night shift brought a few more */
@@ -1587,7 +1590,7 @@ function tick(dt) {
   if (!G.ready || !G.root) return;
   const s = G.s; G.idle += dt; try { inspectTick(dt); } catch (e) { if (G.err.length < 20) G.err.push('inspect ' + e.message); }
   if (G.root.parent !== C.scene) C.scene.add(G.root);
-  waitTick(dt); ambientTick(dt); clockTick(dt); weatherTick(); try { if (SHP()) SHP().tick(dt * (G.fast || 1)); } catch (e) { if (G.err.length < 20) G.err.push('storm ' + e.message); } holdRobots(); chargePost(); try { storageBays(); } catch (e) { if (G.err.length < 20) G.err.push('bays ' + e.message); } try { boardsTick(); } catch (e) { if (G.err.length < 20) G.err.push('boards ' + e.message); } handTick(dt);  plankWatch(); try { if (PHYS()) PHYS().tick(dt * (G.fast || 1)); } catch (e) { if (G.err.length < 20) G.err.push('phys ' + e.message); } deliveriesTick(); deliveryTick(dt); nightTick(dt); focusTick(dt);
+  waitTick(dt); ambientTick(dt); clockTick(dt); weatherTick(); try { if (SHP()) SHP().tick(dt * (G.fast || 1)); } catch (e) { if (G.err.length < 20) G.err.push('storm ' + e.message); } holdRobots(); chargePost(); try { if (STY()) STY().tick(dt); } catch (e) { if (G.err.length < 20) G.err.push('story ' + e.message); } try { storageBays(); } catch (e) { if (G.err.length < 20) G.err.push('bays ' + e.message); } try { boardsTick(); } catch (e) { if (G.err.length < 20) G.err.push('boards ' + e.message); } handTick(dt);  plankWatch(); try { if (PHYS()) PHYS().tick(dt * (G.fast || 1)); } catch (e) { if (G.err.length < 20) G.err.push('phys ' + e.message); } deliveriesTick(); deliveryTick(dt); nightTick(dt); focusTick(dt);
   try { const bd = BDP(); if (bd && bd.tick) { bd.tick(dt); if (!G.boatRev && s.ordered) { G.boatRev = true; if (bd.reveal) bd.reveal(); } } } catch (e) { if (G.err.length < 20) G.err.push('boat ' + e.message); }
   try { if (SPT()) SPT().tick(dt); } catch (e) { if (G.err.length < 20) G.err.push('spotter ' + e.message); }
   try { exploreTick(dt); } catch (e) { if (G.err.length < 20) G.err.push('explore ' + e.message); }
@@ -1727,6 +1730,11 @@ function attachStorm() {
     cardOpen: () => !!G.cardOpen, addStock: addStockUnits, STOCK_CAP, crateAdd });
   G.stormOn = !!ok;
 }
+function attachStory() {   /* &story=1 only: the story glue gets a handle on the page's own records and UI helpers (no stock, ledger or custody function is handed over) */
+  const K = root.LI_STORY_GLUE; if (!K || !K.attach || G.storyOn) return;
+  const ok = K.attach({ S: () => G.s, save: () => save(), toast, card, closeCard, btn, row, xbtn, mark, cardOpen: () => !!G.cardOpen, stage: () => stageOf(G.s), weather: weatherState, tide: () => C.tide(), cam: () => C.cam, spots: () => G.spots });
+  G.storyOn = !!ok;
+}
 /* ---------------- start ---------------- */
 function start() {
   if (!G.s) { G.s = newState(C.seed); G.crates = []; G.barrel = 0; }
@@ -1739,7 +1747,7 @@ function start() {
   else if (loaded) G.s = loaded;
   G.s.seed = seed >>> 0; G.s.stage = stageOf(G.s);
   if (!qs && !qd && !loaded && Q0.get('physical') !== '0' && root.LI_PHYS && root.LI_PHYS.attach) G.s.opening = true;   /* the physical opening: arrive by boat, the dock half built */
-  G.ready = true; attachBoat(); attachStorm(); attachPhys(); attachSpotter(); applyWorldToState();
+  G.ready = true; attachBoat(); attachStorm(); attachPhys(); attachSpotter(); attachStory(); applyWorldToState();
   const sp = G.spots, dd = C.W.camp.dir, th = Math.atan2(-dd[0], -dd[1]) + .55, portPhi = innerHeight > innerWidth * 1.1 ? .22 : 0;   /* portrait: a higher pitch keeps the table's rim off the horizon */ if (!qs && !loaded && Q0.get('glide') === '0') Object.assign(C.cam, { tx: sp.crate.x, tz: sp.crate.z, dist: 30, phi: .5 + portPhi, theta: th });
   else if (!qs && !loaded) { /* BOLD-1 dawn glide: the view starts out over the water and settles on the crate (switch off: &glide=0) */ Object.assign(C.cam, { tx: sp.shore.x + (sp.shore.x - sp.crate.x) * 1.2, tz: sp.shore.z + (sp.shore.z - sp.crate.z) * 1.2, dist: 85, phi: .95, theta: th }); focus(sp.crate.x, sp.crate.z, 30, th, .5 + portPhi); G.focusT.slow = true; } else focus(sp.crate.x, sp.crate.z, 36, th, .55 + portPhi);
   if (G.s.stage === 'night' && !G.s.bottle) startNight();
