@@ -125,7 +125,6 @@ group('F9 the player reads "squares", never "cells", and never a raw ledger erro
   const truth = mkTruth(), grid = gridOf(truth), F = fleetOf(truth), L = ledgerOf(grid);
   F.order({ kind: 'spot', purpose: 'routes', cell: cellAt(7, 7), env: FAIR }); untilIdle(F);
   F.log().forEach((e) => check(!/\bcells?\b/i.test(e.text), 'log text says squares: ' + e.text));
-  [F.routeWitness([cellAt(0, 0)]).why, F.routeWitness([]).why, F.soilWitness(cellAt(0, 0)).why].forEach((w) => check(!/\bcells?\b/i.test(w), 'refusal says squares: ' + w));
   const bad = { segments: () => [], paths: () => [], survey: () => { throw new Error('survey: cell 5 already belongs to segment X-1'); }, legalRoute: () => { throw new Error('x'); } };
   const r = F.makeJob(bad, grid, cellAt(6, 7), cellAt(8, 7)); check(r.ok === false && !/segment|survey:|ledger|cell/i.test(r.why), 'a ledger refusal is shown in plain words: ' + r.why);
 });

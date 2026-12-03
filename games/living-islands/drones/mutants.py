@@ -136,11 +136,11 @@ M = [
  ('say_wait_reason', JS, "return w ? 'Waiting. ' + w.why.split('.')[0] + '.' :", "return w ? 'Waiting.' :"),
  ('say_survey_seconds', JS, "return SAY[m.purpose] + '. ' + rest() + ' s left.';", "return SAY[m.purpose] + '.';"),
  # ---- witnesses, routes and jobs
- ('witness_no_check', JS, "if (!r) return { ok: false, why: 'No drone has surveyed square ' + k + ' for routes.' };", ""),
+ ('witness_no_check', JS, "if (!r) return { ok: false, why: 'No drone has surveyed cell ' + k + ' for routes.' };", ""),
  ('witness_any_purpose', JS, "const r = S.known[k] && S.known[k].routes;\n          if (!r)", "const r = S.known[k] && (S.known[k].routes || S.known[k].soil);\n          if (!r)"),
  ('witness_truthy_extra', JS, "witness: { surveyorAtSite: true }, by:", "witness: { surveyorAtSite: true, toolAtSegment: true, routeClear: true }, by:"),
  ('witness_no_names', JS, "by: Array.from(by).sort(), sorties:", "by: [], sorties:"),
- ('soil_witness_any', JS, "if (!r) return { ok: false, why: 'No drone has taken a soil sample at square ' + cell + '.' };", ""),
+ ('soil_witness_any', JS, "if (!r) return { ok: false, why: 'No drone has taken a soil sample at cell ' + cell + '.' };", ""),
  ('soil_witness_extra_facts', JS, "witness: { groundExcavatable: true }, by: r.by", "witness: { groundExcavatable: true, toolTouchesGround: true, withinReach: true }, by: r.by"),
  ('soil_mass_density', JS, "const per = { sand: 1500, topsoil: 1100,", "const per = { sand: 1500, topsoil: 1000,"),
  ('soil_mass_unsampled', JS, "if (!r) return null;\n        const per", "if (false) return null;\n        const per"),

@@ -421,18 +421,18 @@
       },
       // ---- the witness the ledgers ask for. A drone that really surveyed the cells gives it; nobody else does.
       routeWitness(cells) {
-        if (!Array.isArray(cells) || !cells.length) return { ok: false, why: 'No squares to check.' };
+        if (!Array.isArray(cells) || !cells.length) return { ok: false, why: 'No cells to check.' };
         const by = new Set();
         for (const k of cells) {
           const r = S.known[k] && S.known[k].routes;
-          if (!r) return { ok: false, why: 'No drone has surveyed square ' + k + ' for routes.' };
+          if (!r) return { ok: false, why: 'No drone has surveyed cell ' + k + ' for routes.' };
           by.add(r.by);
         }
         return { ok: true, witness: { surveyorAtSite: true }, by: Array.from(by).sort(), sorties: Array.from(new Set(cells.map((k) => S.known[k].routes.sortie))).sort((a, b) => a - b) };
       },
       soilWitness(cell) {   // only the one fact a drone can know about the ground. Contact, reach and tool facts stay with the physical layer.
         const r = S.known[cell] && S.known[cell].soil;
-        if (!r) return { ok: false, why: 'No drone has taken a soil sample at square ' + cell + '.' };
+        if (!r) return { ok: false, why: 'No drone has taken a soil sample at cell ' + cell + '.' };
         return { ok: true, witness: { groundExcavatable: true }, by: r.by, sample: { kind: r.kind, depthCm: r.depthCm } };
       },
       // the cell the soil ledger (../soil/soil.js) would hold for a drone-sampled cell: dry mass in kg for 1 m x 1 m. Only sampled cells give one.

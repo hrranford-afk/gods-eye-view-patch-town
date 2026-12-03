@@ -77,7 +77,7 @@
   function price(u) {
     if (!u || typeof u !== 'object') fail('price: a unit is required');
     if (u.status === 'waste' || u.grade === 'scrap' || u.grade === 'offcut') return 0;
-    if (u.level === 0) return u.kg * PRICE.perKgRaw;
+    if (u.level === 0) return Math.min(u.kg * PRICE.perKgRaw, PRICE.sorted[u.kind] - 1);   // by weight, but never as much as the sorted price: sorting must always pay more
     if (u.level === 1) return PRICE.sorted[u.kind];
     if (u.level === 2) return Math.round(PRICE.sorted[u.kind] * (u.grade === 'good' ? PRICE.goodPct : PRICE.poorPct) / 100);
     if (u.level === 3) return PRICE.part[u.kind];
