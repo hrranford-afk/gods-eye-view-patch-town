@@ -177,12 +177,32 @@ eq(withRestore.s.ledger.log(), straight.s.ledger.log(), 'and the identical log')
   advance(s.ledger, 'approach', { jobId: 'job2' });
   eq([s.ledger.job('job2').status, s.ledger.job('job2').phase], ['active', 'approach'], 'putback: a new job can start for the same robot and plank and its first step is accepted');
   const r = K.unpack(J(K.pack(s))); ok(r.ledger.where(K.ID) === 'yard_bay', 'putback: save and load keeps the one plank in the yard bay');
-  /* the bridge: the refused travel makes a real putback errand (not a bare phase flag), and a putback with no or wrong errand is planned again with dt-counted limits */
-  const src = (await import('node:fs')).readFileSync(new URL('../custody_bridge.js', import.meta.url), 'utf8');
-  const dt = src.slice(src.indexOf('function doTransfer'), src.indexOf('function destStep')), pb = src.slice(src.indexOf('function putbackStep'), src.indexOf('/* the stage gate'));
-  ok(/travel refused[^\n]*startPutback\(j,/.test(dt) && !/j\.phase = 'putback'; j\.t = 0; return; }/.test(dt), 'bridge: a refused travel after the transfer starts a real putback errand');
-  ok(/function startPutback[\s\S]*?cputback[\s\S]*?X\.borrow/.test(src) && /retryPutback\(j, dt\)/.test(pb) && /j\.t > 90/.test(pb), 'bridge: a putback with a missing or wrong errand is planned again every second, and a stalled walk after 90 s (seconds counted with dt)');
-  ok(/pl\.indexOf\('gripper:'\) === 0\) \{ if \(j\.phase !== 'putback'\) startPutback[^\n]*else retryPutback/.test(src), 'bridge: lostErrand no longer skips the putback phase');
+}
+/* the putback clocks (putbackDecide is pure and is the very function the bridge's pbTick runs), driven here with frames of dt = 1/60 s and the same reset the bridge does on a new plan */
+{
+  const D = K.putbackDecide, PB = K.PB, dt = 1 / 60;
+  /* a driver that mimics pbTick: j.t counts the walk and is reset when a plan is made, pbTotal is never reset; planOk says whether a robot could be lent */
+  function drive(hasPutLegAfterPlan, planOk, walkS) {
+    const j = { total: 0, retry: 0, t: 0, hasPut: false, plans: 0, replans: 0 }; let frames = 0, ended = null;   /* the errand starts at cgrab: no putback leg yet */
+    while (frames < 60 * 400 && !ended) { frames++; j.t += dt; const d = D({ total: j.total, retry: j.retry, t: j.t, hasPutLeg: j.hasPut }, dt); j.total = d.total; j.retry = d.retry;
+      if (d.act === 'terminal') ended = 'terminal'; else if (d.act === 'replan') { j.replans++; if (planOk) { j.hasPut = hasPutLegAfterPlan; j.t = 0; j.retry = 0; } }
+      else if (d.act === 'go' && j.hasPut && j.t >= walkS) ended = 'arrived'; }
+    return { ended, seconds: frames * dt, replans: j.replans };
+  }
+  const a = drive(true, true, 60); eq([a.ended, a.replans], ['arrived', 1], 'putback clocks: errand at cgrab is replaced once (after 1 s) and then a 60 s walk is left alone (no re-plan every second)');
+  const b = drive(true, true, 85); ok(b.ended === 'arrived' && b.replans === 1, 'putback clocks: an 85 s walk (under the 90 s limit) is never re-planned');
+  const c = drive(true, true, 1e9); ok(c.ended === 'terminal' && c.seconds <= PB.TOTAL_S + 1, 'putback clocks: a putback that never succeeds ends in the terminal path within ' + PB.TOTAL_S + ' s of dt (' + c.seconds.toFixed(1) + ' s)');
+  const d2 = drive(true, false, 5); ok(d2.ended === 'terminal' && d2.seconds <= PB.TOTAL_S + 1, 'putback clocks: no robot can ever be lent: still the terminal path within ' + PB.TOTAL_S + ' s (' + d2.seconds.toFixed(1) + ' s)');
+  eq(D({ total: 0, retry: 0, t: 5, hasPutLeg: true }, dt).act, 'go', 'putback clocks: a walking errand with a putback leg is quiet');
+  eq(D({ total: 0, retry: 0, t: 0, hasPutLeg: false }, dt).act, 'wait', 'putback clocks: a wrong errand waits under a second before it is planned again');
+  eq(D({ total: PB.TOTAL_S, retry: 0, t: 0, hasPutLeg: true }, dt).act, 'terminal', 'putback clocks: the total clock wins over a walk that looks fine');
+  /* the bridge wiring, read from the code with comments removed */
+  const src = (await import('node:fs')).readFileSync(new URL('../custody_bridge.js', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const fn = n => { const a0 = src.indexOf('function ' + n + '('); return src.slice(a0, src.indexOf('\nfunction ', a0 + 5)); };
+  ok(/travel refused[^\n]*\n?[^\n]*if \(!startPutback\(j,/.test(fn('doTransfer')) && !/startPutback\(j,[^\n]*\|\|/.test(fn('doTransfer')), 'bridge: a refused travel after the transfer calls startPutback, and a failed plan falls into the putback phase where the clocks run');
+  ok(/act: 'cputback'[\s\S]*X\.borrow/.test(fn('startPutback')), 'bridge: startPutback builds a cputback leg and borrows the robot for it');
+  ok(/pbTick\(j, dt, e\.legs\.some\(l => l\.act === 'cputback'\)\) !== 'go'/.test(fn('putbackStep')) && /putbackDecide\(/.test(fn('pbTick')) && /abortJob\([\s\S]*X\.release\(j\.i\)/.test(fn('putbackTerminal')), 'bridge: putbackStep runs the clocks with "has a putback leg" (walking legs are quiet), and the terminal path ends the job with abortJob and releases the robot');
+  ok(/lostErrand\(j, o, dt\)/.test(fn('jobTick')) && /else pbTick\(j, dt, false\)/.test(fn('lostErrand')), 'bridge: lostErrand gets the real dt and a lost putback errand goes through the same clocks');
 }
 
 /* ---- 7. rails ---- */
