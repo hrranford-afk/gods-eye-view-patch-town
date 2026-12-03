@@ -74,3 +74,8 @@ Tuning (40 kg per cell, cost numbers, slope and wetness limits, 3 passes) are il
 - One short path (up to 12 cells, segments of up to 4). No junctions, no shared or reused cells between paths, no widening, no repair of a blocked segment. A blocked segment keeps its cells for good.
 - Rubble suitability is a flag on a source, not a test of the stones. Dry mass is not tied to the soil ledger (`../soil/`); the two are separate counts.
 - Grid size is at most 16 x 16; the 256 m window and finer overlay are not modelled.
+
+## Slope unit (3 Dec 2026)
+- This game measures slope in PERCENT (rise over run times 100). The refusal limit is 15 percent, about 8.5 degrees. terrain.js SLOPE_MAX, menu.js and these docs all use percent.
+- The engineering atlas (Sheet 05) says "over about 15 degrees", which is about 27 percent. The game is stricter than the atlas. Not a bug, but the two must not be mixed: always write the unit.
+- If the owner wants the atlas value, change SLOPE_MAX to 27 and re-run the paths tests and mutants. Open taste question.

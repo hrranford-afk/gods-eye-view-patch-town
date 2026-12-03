@@ -76,3 +76,6 @@ Open problem: the story clock runs in game days up to day 842, but a game hour i
 - Work list: the numbered list in chat.
 - Town orders: orders/ (T-01 to T-07 and three design orders).
 - Every flag and its link: the Lab page (living-islands-lab).
+
+## The water robot STAYS (owner's correction, 3 Dec)
+Earlier note here said it was retired. That was a misreading. The owner wants the water (pontoon) robot kept, but its drive must be ARCHIMEDES SCREWS (atlas Sheet 02, no. 6: dual screws, land, mud, marsh and shallow water, about 1.0 m/s, 350 kg) and NOT paddle wheels on the sides ("pedal boat" look). Work: change the model and its clip from paddle_spin to a screw spin, re-allow the plan in the default camp choice, keep the water rules (shallow water, not on cliffs, beached on land), re-run the robot-world tests. The pontoon floats and the screws are the drive. Atlas Sheet 06 pattern 4 (amphibious handoff) stays valid.
