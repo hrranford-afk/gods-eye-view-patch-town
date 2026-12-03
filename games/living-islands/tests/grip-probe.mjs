@@ -11,7 +11,7 @@ await p.goto('file://' + ROOT + '/islands_look.html?game=gift&q=high&device=desk
 await p.waitForFunction(() => window.__li && window.__li.ready && window.__liFrames > 2, null, { timeout: 900000 });
 await p.waitForFunction(() => window.__gift && window.__gift.spots()); await p.waitForFunction(() => __li.campstart.rt().ready());
 console.log('grip', await p.evaluate(() => typeof window.__grip + ' ' + (window.__grip && __grip.on)));
-await p.evaluate(() => __crew.start());
+await p.evaluate(() => { __crew.start(); if (!window.__live) __crew.tick = () => __grip.rebind(); });
 console.log('skipped', await p.evaluate(() => { let n = 0; while (n < 600 && Object.values(__grip.state()).every(b => b.st === 'idle')) { __crew.advance(.25); n++; } return n * .25; }), 's of walking');
 const steps = +(process.argv[3] || 60), dt = +(process.argv[4] || .1);
 let last = '';
