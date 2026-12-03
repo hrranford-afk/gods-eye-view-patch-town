@@ -55,7 +55,7 @@ const HELPER = () => {
       const dist = Math.hypot(r, H), phi = Math.atan2(H, r);
       const ph = Math.min(phi, 1.45);
       /* the boat's own camera follow (boat_drive.js line 723) pulls cam.tx/tz onto the boat every tick unless the gift is "focusing"; __gift.focus with the SAME values keeps that follow off for the tick and agrees with setView, so nothing fights */
-      try { __gift.focus(s.x + .7, s.z, dist, th, ph); } catch (e) { }   /* 0.7 m off on purpose: focusTick clears the focus at once if the camera is already within 0.2 m of it, which would let the boat follow back in mid-tick; setView below puts the camera exactly on the subject each frame */
+      try { const bm = __boat.state().mode; if (bm === 'drive' || bm === 'errand' || bm === 'docking') __gift.focus(s.x + .7, s.z, dist, th, ph); } catch (e) { }   /* 0.7 m off on purpose: focusTick clears the focus at once if the camera is already within 0.2 m of it, which would let the boat follow back in mid-tick; setView below puts the camera exactly on the subject each frame */
       __li.setView({ tx: s.x, tz: s.z, ty: s.y, dist, phi: ph, theta: th, fov: spec.fov || 30 });
       return { s, dist, phi, theta: th };
     },
@@ -177,9 +177,9 @@ let frameNo = 0;
   await act('button', '__custody.startCarryUp(true): handler of the "Carry it up" card button (card not opened on screen)', () => { __custody.startCarryUp(true); return { place: __custody.state().place, carry: !!__custody.state().carry }; });
   setNote('BUTTON (__custody.startCarryUp = Carry it up) then REAL: the game walks the plank up the path');
   const inBay = async () => (await place()) === 'yard_bay';
-  await seq(200, 4, i => ({ subj: 'plank', r: 11, h: 6, theta: .9 + i * .006, fov: 30 }), inBay);
+  await seq(200, 4, i => ({ subj: 'plank', r: 5, h: 8, theta: .9 + i * .006, fov: 20 }), inBay);
   setNote('REAL: arrived on the yard bench (ledger place: yard_bay)');
-  await seq(14, 1, i => ({ subj: 'plank', r: 9, h: 4.5, theta: 1.2 + i * .02, fov: 30 }), null);
+  await seq(30, 1, i => ({ subj: 'plank', r: 5, h: 8, theta: 1.2 + i * .03, fov: 20 }), null);
   if (done('3')) return fin();
 
   /* ================= CLIP 4: robot walks to the bench, arm unfolds, fingers close on the strap, lifts, carries ================= */
@@ -217,7 +217,7 @@ let frameNo = 0;
   await act('button', 'second held press on the site (__gift.phys().startAct "site"): the stage after lining is Lid and gutter, which finishes the cistern', () => { __gift.phys().startAct('site', true); __gift.phys().advance(3); const b = __gift.phys().state().ph.b; return { build: b && b.id, stage: b && b.stage, catching: __custody.state().water.catching, done: __gift.state().build }; });
   const saved = await p.evaluate(() => { __gift.save(); return { build: __gift.state().build, catching: __custody.state().water.catching }; });
   log.notes.push('clip 6: finished cistern state ' + JSON.stringify(saved) + '; saved with __gift.save(), the page reloaded with &weather=rain (the game URL parameter; weather cannot be switched at run time on this page, __gift.userWeather reads the URL), fake clock installed again');
-  await openPage(URLQ + '&weather=rain&glide=0'); await clockOn();
+  await p.clock.resume(); await openPage(URLQ + '&weather=rain&glide=0'); { const fnow = await p.evaluate(() => Date.now()); await p.clock.pauseAt(fnow + 500); for (let i = 0; i < 40; i++) await p.clock.fastForward(100); }   /* the fake clock is context-level: do not install it twice; run it free while the page loads, then pause again */
   await p.evaluate(() => __gift.setHour(8));
   const w0 = await p.evaluate(() => ({ weather: __gift.weather(), user: __gift.userWeather(), water: __custody.state().water, build: __gift.state().build, wm: __custody.waterMeshes() && __custody.waterMeshes().visible }));
   log.notes.push('clip 6 after reload: ' + JSON.stringify(w0)); console.log(JSON.stringify(w0));

@@ -67,6 +67,14 @@ def caption(im, clip, fr, i, n):
 
 
 info = {}
+# the arm's set-down (job phase dest) was photographed by the clip 4 loop (it ran until the plank was registered on the bracket); those frames belong to part 5
+c4 = meta['clips'].get('4', {}).get('frames', [])
+cut = next((k for k, f in enumerate(c4) if f.get('job') == 'dest'), None)
+for f in c4: f['clip'] = '4'
+if cut is not None:
+    tail = c4[cut:]; meta['clips']['4']['frames'] = c4[:cut]
+    for f in meta['clips']['5']['frames']: f['clip'] = '5'
+    meta['clips']['5']['frames'] = tail + meta['clips']['5']['frames']
 for clip in sorted(meta['clips']):
     C = meta['clips'][clip]
     fr = C['frames']
@@ -75,7 +83,7 @@ for clip in sorted(meta['clips']):
     for f in os.listdir(tmp): os.remove(os.path.join(tmp, f))
     n = len(fr)
     for i, f in enumerate(fr, 1):
-        im = Image.open(os.path.join(run, 'frames', 'clip' + clip, f['file'])).convert('RGB')
+        im = Image.open(os.path.join(run, 'frames', 'clip' + f.get('clip', clip), f['file'])).convert('RGB')
         caption(im, clip, f, i, n).save(os.path.join(tmp, '%04d.png' % i))
     for k in range(6):   # hold the last frame half a second
         os.link(os.path.join(tmp, '%04d.png' % n), os.path.join(tmp, '%04d.png' % (n + 1 + k)))
