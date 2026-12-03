@@ -24,7 +24,7 @@ function options(search) {
   const q = new URLSearchParams(String(search || '').replace(/^\?/, ''));
   const num = (k, d) => { const v = parseFloat(q.get(k)); return isFinite(v) ? v : d; };
   const gift = q.get('game') === 'gift', st = q.get('storm');
-  return { on: gift && st !== '0', test: gift && st === '1', buildSec: clamp(num('stormsec', st === '1' ? 45 : 150), 8, 600), debris: q.has('debris') ? clamp(Math.round(num('debris', 0)), MIN_COUNT, 100000) : null, seedAdd: Math.round(num('sseed', 0)), panel: q.get('stormpanel') === '1', fast: clamp(num('stormfast', 1), .25, 20) };
+  return { on: gift && st !== '0', test: gift && st === '1', buildSec: clamp(num('stormsec', st === '1' ? 45 : 150), 8, 600), debris: q.has('debris') ? clamp(Math.round(num('debris', 0)), MIN_COUNT, 100000) : null, t53: q.get('storm53') === '1', seedAdd: Math.round(num('sseed', 0)), panel: q.get('stormpanel') === '1', fast: clamp(num('stormfast', 1), .25, 20) };
 }
 function tierCap(tier, ar, device) { if (ar) return TIER_CAP.ar; if (device === 'radeon') return TIER_CAP.radeon; return TIER_CAP[tier] || TIER_CAP.high; }
 function effectiveCount(req, tier, ar, device) { return Math.min(clamp(Math.round(req), MIN_COUNT, 100000), tierCap(tier, ar, device)); }
@@ -69,6 +69,16 @@ const STOCK_W = [['planks', .4], ['metal', .25], ['rope', .2], ['glass', .15]];
 /* STORY V2 (Job 6e item 1): the first storm and the storms of the first seasons are SMALL (8 heaps, about 35 units, no hulk); only the Great Wash (autumn of year three, day 842 or later, once) is the big one */
 const NHEAP_SMALL = 8, HEAP_SMALL_MIN = 3, HEAP_SMALL_MAX = 5, GW_DAY0 = 842, GW_SPAN = 45, GW_END = 1080;
 const NHEAP = 24, HEAP_SHARE = .4, HAND_TAKE = 3, TRIP_TAKE = 2;
+/* STORM53 (&storm53=1, off by default): Harry chose the first storm to wash up 53 pieces in all, some left over for later. The 53 are the three wrecks of the standalone wrack ledger (wrack/story_haul.js, same
+   24 / 14 / 15 shares, same places), counted in the page's four stock kinds. Mapping (a choice, not a measurement): plank and tin/metal stay planks and metal; net counts as rope; float and shell count as glass.
+   place beach = lies on the shore this storm (heaps, gatherable now); adrift = still out at sea, can come ashore on a later tide or storm; sunk = on the bottom, stays there until something can recover it.
+   Rows: wreck -> place -> stock -> units. Checked against wrack/story_haul.js by tests/storm53-test.js (no copy of the numbers is trusted without that check). */
+const T53_TOTAL = 53, T53_HEAP_MAX = 5, T53_SOURCES = ['boathouse', 'pier_line', 'barge'];
+const T53_TABLE = {
+  boathouse: { beach: { planks: 14, metal: 9 }, adrift: {}, sunk: { metal: 1 } },
+  pier_line: { beach: { planks: 2, rope: 7, glass: 4 }, adrift: { rope: 1 }, sunk: {} },
+  barge: { beach: { glass: 11 }, adrift: { glass: 4 }, sunk: {} }
+};
 /* weights per zone: 0 wrack line (the highest water mark), 1 the beach below it, 2 inland tail, 3 drift against something */
 const KW = [
   /*          0    1    2    3    4    5    6    7    8    9   10   11   12   13   14   15   16   17   18   19 */
@@ -193,17 +203,52 @@ function samplePoint(F, env, key, salt, wantDrift) {
   return null;
 }
 const pickW = (list, r) => { let t = 0; for (const e of list) t += e[1]; r *= t; for (const e of list) { r -= e[1]; if (r <= 0) return e[0]; } return list[list.length - 1][0]; };
+/* STORM53, pure. The heap specs for the pieces lying ashore: per stock, units in wreck order, cut into heaps of at most T53_HEAP_MAX (even sizes, bigger ones first), then put in a seeded order.
+   Each spec keeps which wrecks its units came from (a tag, data only). */
+function t53Specs(seed) {
+  const specs = [];
+  for (const stock of STOCK_IDS) {
+    const units = []; for (const w of T53_SOURCES) for (let i = 0; i < (T53_TABLE[w].beach[stock] || 0); i++) units.push(w);
+    if (!units.length) continue;
+    const nh = Math.ceil(units.length / T53_HEAP_MAX), base = Math.floor(units.length / nh), extra = units.length % nh; let a = 0;
+    for (let j = 0; j < nh; j++) { const n = base + (j < extra ? 1 : 0), src = {}; for (let k = 0; k < n; k++) src[units[a + k]] = (src[units[a + k]] || 0) + 1; a += n; specs.push({ stock, n0: n, src }); }
+  }
+  return specs.map((sp, i) => ({ sp, k: hash(i, 94, seed), i })).sort((x, y) => x.k - y.k || x.i - y.i).map(e => e.sp);
+}
+/* the pieces that are not heaps now, one row each: { stock, src (a wreck), place (adrift | sunk | unplaced), n }. unplaced = a heap that found no ground (nothing is lost: it is carried over like adrift). */
+function reserve53(heaps) {
+  const r = [];
+  for (const w of T53_SOURCES) for (const pl of ['adrift', 'sunk']) for (const stock of STOCK_IDS) { const n = T53_TABLE[w][pl][stock] || 0; if (n > 0) r.push({ stock, src: w, place: pl, n }); }
+  for (const u of (heaps && heaps.unplaced) || []) for (const w of T53_SOURCES) if (u.src[w] > 0) r.push({ stock: u.stock, src: w, place: 'unplaced', n: u.src[w] });
+  return r;
+}
+/* the account of the 53: what lies in heaps, what is left over; throws if it is not exactly 53 */
+function ledger53(heaps) {
+  const out = { total: 0, heaps: 0, leftover: 0, byStock: {}, byPlace: { heaps: 0, adrift: 0, sunk: 0, unplaced: 0 } }; STOCK_IDS.forEach(k => { out.byStock[k] = 0; });
+  for (const h of heaps) { out.byPlace.heaps += h.n0; out.byStock[h.stock] += h.n0; }
+  for (const e of reserve53(heaps)) { out.byPlace[e.place] += e.n; out.byStock[e.stock] += e.n; }
+  out.heaps = out.byPlace.heaps; out.leftover = out.byPlace.adrift + out.byPlace.sunk + out.byPlace.unplaced; out.total = out.heaps + out.leftover;
+  if (out.total !== T53_TOTAL) throw new Error('storm53: ' + out.total + ' pieces, not ' + T53_TOTAL);
+  return out;
+}
+/* what a later storm can use: adrift and unplaced pieces may arrive; sunk ones stay down (no recovery tool exists today) */
+function carryOver(res) {
+  const arrive = {}, stay = {}; STOCK_IDS.forEach(k => { arrive[k] = 0; stay[k] = 0; });
+  for (const e of Array.isArray(res) ? res : []) (e.place === 'sunk' ? stay : arrive)[e.stock] += e.n;
+  return { arrive, stay };
+}
 /* the heaps: tier independent, a function of the field and the seed only. A heap is a stock, a count of units, a place and how many pieces draw it. */
 function planHeaps(env) {
-  const F = buildField(env), seed = F.seed, out = []; if (F.total <= 0) return out;
+  const F = buildField(env), seed = F.seed, out = []; if (F.total <= 0) { if (env.t53) out.unplaced = t53Specs(seed).map(sp => ({ stock: sp.stock, src: Object.assign({}, sp.src), n: sp.n0 })); return out; }
   const focus = env.focus;
-  const nh = env.small ? NHEAP_SMALL : NHEAP;
+  const t53 = env.t53 ? t53Specs(seed) : null, nh = t53 ? t53.length : env.small ? NHEAP_SMALL : NHEAP;
+  if (t53) out.unplaced = [];
   for (let h = 0; h < nh; h++) {
     let best = null, bd = 1e18;
     for (let c = 0; c < (focus ? 4 : 1); c++) { const P = samplePoint(F, env, 5000 + h, 100 + c * 41, hash(h, 90 + c, seed) < .3); if (!P) continue; const d = focus ? Math.hypot(P.x - focus.x, P.z - focus.z) : 0; if (d < bd) { bd = d; best = P; } }
-    if (!best) continue;
-    const st = pickW(STOCK_W, hash(h, 91, seed)), rg = HEAP_N[st], n0 = env.small ? HEAP_SMALL_MIN + Math.floor(hash(h, 92, seed) * (HEAP_SMALL_MAX - HEAP_SMALL_MIN + 1)) : rg[0] + Math.floor(hash(h, 92, seed) * (rg[1] - rg[0] + 1));
-    out.push({ id: out.length, stock: st, n0, x: best.x, z: best.z, y: F.G.h(best.x, best.z), zone: best.zone, hwc: best.hwc, drift: best.drift, ox: best.ox, oz: best.oz, orad: best.orad, m: best.m, pile: best.pile, jit: hash(h, 93, seed) });
+    if (!best) { if (t53) out.unplaced.push({ stock: t53[h].stock, src: Object.assign({}, t53[h].src), n: t53[h].n0 }); continue; }
+    const st = t53 ? t53[h].stock : pickW(STOCK_W, hash(h, 91, seed)), rg = HEAP_N[st], n0 = t53 ? t53[h].n0 : env.small ? HEAP_SMALL_MIN + Math.floor(hash(h, 92, seed) * (HEAP_SMALL_MAX - HEAP_SMALL_MIN + 1)) : rg[0] + Math.floor(hash(h, 92, seed) * (rg[1] - rg[0] + 1));
+    out.push({ id: out.length, stock: st, n0, x: best.x, z: best.z, y: F.G.h(best.x, best.z), zone: best.zone, hwc: best.hwc, drift: best.drift, ox: best.ox, oz: best.oz, orad: best.orad, m: best.m, pile: best.pile, jit: hash(h, 93, seed) }); if (t53) out[out.length - 1].src = { storm: 1, wrecks: Object.assign({}, t53[h].src) };
   }
   return out;
 }
@@ -358,6 +403,7 @@ function sanitize(o) {
   s.n = Math.round(num(o.n, 0, 0, 999)); s.phase = ['none', 'run', 'haul'].includes(o.phase) ? o.phase : 'none'; s.ts = num(o.ts, 0, 0, 3000); s.build = num(o.build, 150, 8, 600);
   s.startGh = num(o.startGh, 0, 0, 1e6); s.endGh = num(o.endGh, 0, 0, 1e6); s.hulk = Math.round(num(o.hulk, HULK_UNITS, 0, HULK_UNITS)); s.l9 = Math.round(num(o.l9, 0, 0, 2)); s.warn = Math.round(num(o.warn, 0, 0, 9)); s.big = o.big === true; s.gw = o.gw === true || s.big;
   if (o.taken && typeof o.taken === 'object') for (const k of Object.keys(o.taken).slice(0, 200)) { const i = parseInt(k, 10); if (i >= 0 && i < 200) { const v = Math.round(num(o.taken[k], 0, 0, 99)); if (v > 0) s.taken[i] = v; } }
+  if (o.t53 === true) { s.t53 = true; const ok = e => e && typeof e === 'object' && STOCK_IDS.includes(e.stock) && T53_SOURCES.includes(e.src) && ['adrift', 'sunk', 'unplaced'].includes(e.place) && Number.isInteger(e.n) && e.n >= 1 && e.n <= 99; if (Array.isArray(o.res)) s.res = o.res.filter(ok).slice(0, 60).map(e => ({ stock: e.stock, src: e.src, place: e.place, n: e.n })); }   /* STORM53: only present when the flag started this storm */
   if (s.phase === 'haul' && !(s.n > 0)) s.phase = 'none';
   return s;
 }
@@ -534,6 +580,7 @@ const HULK_PLACEHOLDER = 'placeholder: a ribbed half hull built from boxes and s
 const geometryStats = lite => { const o = []; for (let i = 0; i < NK; i++) { const g = buildKind(i, lite); o.push({ id: i, name: KINDS[i].name, tris: g ? g.tris : 0 }); } return o; };
 const api = { TIER_CAP, MIN_COUNT, BENCH_STEPS, LITE_SET, KINDS, NK, KW, HEAP_POOL, HEAP_LIGHT, HEAP_LABEL, HEAP_N, STOCK_IDS, NHEAP, NHEAP_SMALL, GW_DAY0, gwDay, gwAt, isGreat, HEAP_SHARE, HAND_TAKE, TRIP_TAKE, SURGE, SURGE_HW, STORM_SEC, TAKE, KNEE, FIRST_GH, SEASON_DAYS, GAP_DAYS, HULK_UNITS, HULK_PLACEHOLDER,
   options, tierCap, effectiveCount, defaultCount, isLite, makeGround, vnoise, buildField, samplePoint, planHeaps, plan, planHulk, planSwirl, visibility, surgeEnv, surgeLift, stormAt, stormEnd, baro, baroTrend, nextDue, stormDue, lostFrac, remaining, sceneryGone, l9Due, pickUnits, letterOf,
+  T53_TOTAL, T53_TABLE, T53_SOURCES, t53Specs, reserve53, ledger53, carryOver,
   newStorm, sanitize, stormSeed, buildKind, buildHulk, geometryStats, benchSteps, kneeHit, percentile, stepStats, holds, benchVerdict, benchReport, hash, upper, planHash };
 if (typeof module === 'object' && module && module.exports) module.exports = api;
 root.LI_STORM = Object.assign(root.LI_STORM || {}, api);
@@ -644,7 +691,7 @@ function envFrom() {
   try { const sp = S.A.spots(); if (sp) { if (sp.crate) avoid.push({ x: sp.crate.x, z: sp.crate.z, r: 3 }); if (sp.tender) avoid.push({ x: sp.tender.drop.x, z: sp.tender.drop.z, r: 4 }); if (sp.hut) avoid.push({ x: sp.hut.x, z: sp.hut.z, r: 5 }); }
     const rt = C.li().campstart && C.li().campstart.rt(); if (rt) { const y = rt.yard(); avoid.push({ x: y.x, z: y.z, r: 10 }); } } catch (e) { S.err.push('avoid ' + e.message); }
   const half = Math.min(R + 2, 130);
-  return { seed: stormSeed(C.seed, Math.max(1, st.n), S.opts.seedAdd), H: C.H, half, step: .8, tableR: R, hw: SURGE_HW, obstacles: ob, cell: 1.0, dir: [Math.cos(ang), Math.sin(ang)], focus: f ? { x: f.x, z: f.z } : null, avoid, small: !S.st.big };
+  return { seed: stormSeed(C.seed, Math.max(1, st.n), S.opts.seedAdd), H: C.H, half, step: .8, tableR: R, hw: SURGE_HW, obstacles: ob, cell: 1.0, dir: [Math.cos(ang), Math.sin(ang)], focus: f ? { x: f.x, z: f.z } : null, avoid, small: !S.st.big, t53: S.st.t53 === true };
 }
 function scatter(n) {
   const t0 = performance.now(); S.env = envFrom(); S.plan = plan(S.env, n, liteNow()); S.planN = n; S.planMs = performance.now() - t0;
@@ -785,7 +832,8 @@ function start(opts) {
   opts = opts || {}; const st = S.st; if (st.phase === 'run') return false; const gh = S.A.S().gh;
   st.n += 1; st.phase = 'run'; st.ts = 0; st.startGh = gh; st.build = opts.build || (S.opts.test ? S.opts.buildSec : S.opts.buildSec); st.endGh = 0; st.taken = {}; st.hulk = HULK_UNITS; st.l9 = 0; st.warn = 0; st.big = opts.big === true || (opts.big !== false && isGreat(st, gh)); if (st.big) st.gw = true; S.ts = 0; S.warned = {}; S.baroHist = []; FOCUS_ON.swirl = FOCUS_ON.haul = false;
   S.plan = null; S.lastVis = ''; S.sites = []; S.siteHeap = {}; S.pend = {}; S.shown = 0;
-  ensurePlan(countNow()); S.shown = S.plan.n; applyCount(); S.group.visible = false; if (S.hulk) S.hulk.visible = false; commit();
+  if (S.opts.t53 && st.n === 1 && !st.big) st.t53 = true; else delete st.t53; delete st.res;   /* STORM53: the first small storm only, and only when the flag asked */
+  ensurePlan(countNow()); if (st.t53) st.res = reserve53(S.plan.heaps); S.shown = S.plan.n; applyCount(); S.group.visible = false; if (S.hulk) S.hulk.visible = false; commit();
   S.A.toast('The glass is dropping. Weather is coming in from the sea.', 6500); return true;
 }
 function endRun() {
