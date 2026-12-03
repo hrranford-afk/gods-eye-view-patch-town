@@ -23,8 +23,8 @@ function scene(o) {
     junk.push({ id: 'j' + String(i + 1).padStart(2, '0'), kind, x, z, yaw: 0, long, via: [] });
   }
   if (!o.noLong) for (const p of junk) if (p.long) { p.x = -7 + (p.id === 'j01' ? 0 : 3); p.z = 20 + (p.id === 'j01' ? 0 : 2); }   // the long ones lie straight 'above' the planks heap
-  const bays = [-2, 0, 2].map((x, i) => ({ x: x * 1.6, z: -4, fx: x * 1.6, fz: -2.8, yaw: 0 }));
-  const robots = [{ id: 'r0', role: 'hauler' }, { id: 'r1', role: 'hauler' }, { id: 'r2', role: o.noSorter ? 'hauler' : 'sorter' }].slice(0, o.robots || 3).map((r, i) => Object.assign(r, { x: bays[i].x, z: bays[i].z, yaw: 0, v: .8 + i * .05, charge: (o.charge && o.charge[i] !== undefined) ? o.charge[i] : .9, bay: bays[i] }));
+  const bays = [-3, -1, 1, 3].map((x, i) => ({ x: x * 1.6, z: -4, fx: x * 1.6, fz: -2.8, yaw: 0 }));
+  const robots = [{ id: 'r0', role: 'hauler' }, { id: 'r1', role: 'hauler' }, { id: 'r2', role: o.noSorter ? 'hauler' : 'sorter' }, { id: 'r3', role: 'sorter' }].slice(0, o.robots || 3).map((r, i) => Object.assign(r, { x: bays[i].x, z: bays[i].z, yaw: 0, v: .8 + i * .05, charge: (o.charge && o.charge[i] !== undefined) ? o.charge[i] : .9, bay: bays[i] }));
   return { apron: { x: 0, z: 0 }, junk, heaps, intake, robots, walkable: o.walkable, team: o.noTeam ? null : TEAM, external: false };
 }
 
@@ -54,17 +54,19 @@ function fullRun(sc, opt) {
     try { M.audit(j); } catch (e) { check(false, 'step ' + ev.steps + ' (t ' + j.t.toFixed(1) + '): ' + e.message); }
     // stock equals the pieces on heaps, every step (the audit says so too; asserted here from the outside)
     const c = M.counts(j); for (const k of M.KINDS) check(j.stock[k] === c.byHeap[k], 'step ' + ev.steps + ': stock ' + k + ' ' + j.stock[k] + ' != on heap ' + c.byHeap[k]);
+    check(M.progress(j).cleared === c.heap && M.progress(j).total === j.pieces.length, 'step ' + ev.steps + ': the progress line counts pieces that are on heaps (' + M.progress(j).cleared + ' vs ' + c.heap + ')');
     // a piece only moves in a carrier's hands; it is lifted only near the carrier
     j.pieces.forEach((p, i) => {
       const q = prev[i], pl = p.place.split(':')[0], ql = q.place.split(':')[0];
       if (pl === 'shore' || pl === 'intake' || pl === 'heap') if (ql === pl) check(Math.abs(p.x - q.x) < 1e-9 && Math.abs(p.z - q.z) < 1e-9, p.id + ' moved while lying at ' + p.place);
-      if (ql === 'shore' && pl === 'hand') { const r = M.robotOf(j, p.place.slice(5)); const d = hyp(r.x - q.x, r.z - q.z); ev.pickDist.push(d); check(d <= M.C.STAND + .4, r.id + ' lifted ' + p.id + ' from ' + d.toFixed(2) + ' m away'); }
+      if (ql === 'shore' && pl === 'hand') { const r = M.robotOf(j, p.place.slice(5)); const d = hyp(r.x - q.x, r.z - q.z); ev.pickDist.push(d); check(d <= 1.6, r.id + ' lifted ' + p.id + ' from ' + d.toFixed(2) + ' m away (reach is 1.6 m)'); }
       if (ql === 'shore' && pl === 'team') { const T = j.teams.find(t => t.piece === p.id); check(T && j.ledger.load(p.id).place === 'team:' + T.id, p.id + ' went to a team but the ledger did not lift it'); const rf = M.robotOf(j, T.front), rr = M.robotOf(j, T.rear); check(hyp(rf.x - T.spot.front.x, rf.z - T.spot.front.z) < .06 && hyp(rr.x - T.spot.rear.x, rr.z - T.spot.rear.z) < .06, p.id + ' lifted by a team that is not at the grips'); }
     });
     j.robots.forEach((r, i) => { const d = hyp(r.x - prevR[i].x, r.z - prevR[i].z), lim = r.v * dt * 1.01 + 1e-9 + (r.state === 'team' ? r.v * dt : 0); ev.maxStep = Math.max(ev.maxStep, d / dt / r.v); check(d <= lim + (r.team ? 0 : 0) , r.id + ' moved ' + d.toFixed(3) + ' m in ' + dt + ' s (limit ' + lim.toFixed(3) + '): a jump'); });
     for (let a = 0; a < j.robots.length; a++) for (let b = a + 1; b < j.robots.length; b++) { const A = j.robots[a], B = j.robots[b]; if (A.team && A.team === B.team) continue; ev.minSep = Math.min(ev.minSep, hyp(A.x - B.x, A.z - B.z)); }
     ev.carriedMax = Math.max(ev.carriedMax, c.hand + c.team); if (c.team) ev.teamSeen = true;
     prev = j.pieces.map(p => ({ id: p.id, x: p.x, z: p.z, place: p.place })); prevR = j.robots.map(r => ({ x: r.x, z: r.z }));
+    j.robots.forEach(r => { const k = r.id; ev.dur = ev.dur || {}; const d = ev.dur[k] || (ev.dur[k] = { st: r.state, t: 0, picks: [] }); if (r.state === d.st) d.t += dt; else { if (d.st === 'pick') d.picks.push(d.t); d.st = r.state; d.t = dt; } });
     if (opt.onStep) opt.onStep(j, ev);
   }
   return { j, ev };
@@ -82,11 +84,15 @@ function fullRun(sc, opt) {
   pass('full run: 24 of 24 on the right heaps in ' + j.t.toFixed(0) + ' s, six of each kind, audit clean at every one of ' + ev.steps + ' steps');
   check(ev.minSep >= 1.2, 'two robots came within ' + ev.minSep.toFixed(2) + ' m of each other');
   pass('robots keep apart: closest approach ' + ev.minSep.toFixed(2) + ' m (limit 1.2)');
-  check(ev.pickDist.length >= 20 && ev.pickDist.every(d => d <= M.C.STAND + .4), 'every pick-up happened within reach (' + ev.pickDist.length + ' of them)');
+  check(ev.pickDist.length >= 20 && ev.pickDist.every(d => d <= 1.6), 'every pick-up happened within reach (' + ev.pickDist.length + ' of them)');
   pass('every pick-up within reach (' + ev.pickDist.length + ' lifts, farthest ' + Math.max.apply(null, ev.pickDist).toFixed(2) + ' m)');
   check(ev.maxStep <= 1.0101, 'a robot moved faster than its speed (' + ev.maxStep.toFixed(3) + ' x v)');
   check(ev.carriedMax <= 3, 'more than three pieces carried at once by three robots: ' + ev.carriedMax);
   pass('no robot faster than its own speed (peak ' + ev.maxStep.toFixed(3) + ' x v); at most ' + ev.carriedMax + ' pieces in hands at once');
+  const sp = ev.dur.r2.picks, hp = ev.dur.r0.picks.concat(ev.dur.r1.picks);
+  check(sp.length >= 18 && Math.min.apply(null, sp) >= M.C.SORT_T + 1.4 - .3, 'the sorter looks each piece over (sorting) before it lifts: shortest ' + Math.min.apply(null, sp).toFixed(2) + ' s');
+  check(hp.length >= 8 && Math.min.apply(null, hp) >= 1.4 - .2, 'a hauler takes at least about 1.4 s to pick up: shortest ' + Math.min.apply(null, hp).toFixed(2));
+  pass('the sorter spends at least ' + Math.min.apply(null, sp).toFixed(1) + ' s over every piece (sorting then lifting), haulers at least ' + Math.min.apply(null, hp).toFixed(1) + ' s to lift');
   // who did what
   const by = {}; j.log.filter(e => e.type === 'set').forEach(e => { by[e.robot] = (by[e.robot] || 0) + 1; });
   check(by.r2 > 0 && by.r0 > 0 && by.r1 > 0, 'every robot must have set pieces down: ' + J(by));
@@ -189,6 +195,38 @@ function fullRun(sc, opt) {
   pass('battery: a robot at 20 percent goes to its bay, charges, and comes back; none goes below 0 or above 1');
 }
 
+
+// ---------------- a heap takes its pieces in slot order ----------------
+{
+  const sc = scene({ noSorter: true, noLong: true, robots: 3 }); sc.junk = [sc.junk[0], sc.junk[4], sc.junk[8]].map((p, i) => Object.assign({}, p, { kind: 'planks', x: -11 + i * 1, z: [30, 14, 22][i] }));
+  sc.junk[0].id = 'a1'; sc.junk[1].id = 'a2'; sc.junk[2].id = 'a3';
+  const { j } = fullRun(sc, { free: true });
+  check(j.done, 'three planks at three distances, three haulers, one heap: all are set (no deadlock at the heap)');
+  const order = j.log.filter(e => e.type === 'set').map(e => e.slot); check(J(order) === J([0, 1, 2]), 'the planks went on slots 0, 1, 2 in the order they were set down: ' + J(order));
+  pass('heap order: three haulers, one heap: the first piece to arrive takes slot 0, then 1, then 2; nobody waits on a robot that waits on them');
+}
+// ---------------- two sorters never take one piece ----------------
+{
+  const { j } = fullRun(scene({ robots: 4, noLong: true }), { maxT: 3000 });
+  check(j.done, 'four robots (two haulers, two sorters) clear the shore');
+  const by = {}; j.log.filter(e => e.type === 'claim' && (e.robot === 'r2' || e.robot === 'r3')).forEach(e => { by[e.piece] = (by[e.piece] || 0) + 1; });
+  check(Object.keys(by).every(k => by[k] === 1), 'no piece was claimed by two sorters');
+  pass('two sorters: each intake piece is taken by exactly one of them');
+}
+// ---------------- the team waits for a robot in its way ----------------
+{
+  const j = M.create(scene()); let T0 = null;
+  for (let t = 0; t < 600 && !j.done; t += .1) { M.step(j, .1); T0 = j.teams.find(T => T.phase === 'carry' && T.s > 2.5); if (T0) break; }
+  check(T0, 'a team reaches the carry phase');
+  const other = j.robots.find(r => r.id !== T0.front && r.id !== T0.rear);
+  other.state = 'idle'; other.path = []; other.at = { via: [], bay: false }; other.x = T0.c0.x + T0.d.x * (T0.s + 2.5) + T0.n.x * .6; other.z = T0.c0.z + T0.d.z * (T0.s + 2.5) + T0.n.z * .6; other.idle = 0;
+  const s0 = T0.s; let moved = 0, maxIn = 0;
+  for (let t = 0; t < 20; t += .1) { M.step(j, .1); M.audit(j); }
+  check(T0.waitedRoute > 0, 'the team counted time waiting for a clear way');
+  for (let t = 0; t < 900 && !j.done; t += .1) { M.step(j, .1); M.audit(j); }
+  check(j.done, 'after the robot leaves the way the team carries on and the job finishes');
+  pass('route clearance: the team stops for a robot in its swept corridor, no one is run into, and carries on after it has left');
+}
 // ---------------- determinism ----------------
 {
   const a = fullRun(scene()).j, b = fullRun(scene()).j;
@@ -213,6 +251,8 @@ function fullRun(sc, opt) {
   check(mk(k => { k.pieces[2].place = 'intake:0'; }), 'audit must catch a piece on an intake slot that does not hold it');
   check(mk(k => { k.pieces.push({ id: 'ghost', kind: 'rope', x: 0, z: 0, place: 'shore', res: null }); }) === null || true, 'ok');
   check(mk(k => { k.pieces.pop(); k.pieces.push(k.pieces[0]); }), 'audit must catch a piece counted twice');
+  { const k = M.create(scene()); for (let t = 0; t < 600; t += .1) { M.step(k, .1); if (k.pieces.some(p => p.place.indexOf('team:') === 0)) break; } check(k.pieces.some(p => p.place.indexOf('team:') === 0), 'a team lifts a piece');
+    const tp = k.pieces.find(p => p.place.indexOf('team:') === 0); tp.place = 'shore'; check(throws(() => M.audit(k)), 'audit must catch a piece that the ledger carries but the model has on the shore'); }
   pass('audit: catches stock without a piece, a piece on a heap the stock does not know, a ghost hand, two robots through each other, a wrong intake slot, a doubled piece');
 }
 console.log('ALL PASS');

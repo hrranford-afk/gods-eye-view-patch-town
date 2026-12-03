@@ -289,7 +289,7 @@ function dustTick(dt) {
 function heapsTick(dt) {
   const V = P.V, L = layout(); if (!V || !L) return; const st = stockOf(), yaw = Math.atan2(L.tan[0], L.tan[1]) + 1.57, cy = Math.cos(yaw), sy = Math.sin(yaw);
   KINDS.forEach((k, ki) => {
-    const im = V.heaps[k], cnt = (st[k] || 0) - (CU() ? CU().heldInBay(k) : 0), np = heapPieces(cnt, V.cap), sc = heapScale(cnt, V.cap), base = L.stores[ki], prev = P.shownPieces[k] || 0, gH = gy(base.x, base.z);
+    const im = V.heaps[k], cnt = (st[k] || 0) - (CU() ? CU().heldInBay(k) : 0) /* CREW HOOK: &crew=1 only */ - (root.__crewDrawn ? (root.__crewDrawn[k] || 0) : 0), np = heapPieces(cnt, V.cap), sc = heapScale(cnt, V.cap), base = L.stores[ki], prev = P.shownPieces[k] || 0, gH = gy(base.x, base.z);
     if (np > prev) for (let i = prev; i < np; i++) P.anim.push({ k, i, t: -(i - prev) * .18 });
     if (np < prev) P.anim = P.anim.filter(a => !(a.k === k && a.i >= np)); P.shownPieces[k] = np;
     const falling = P.anim.some(a => a.k === k), sig = np + ':' + sc.toFixed(2); if (!falling && P.sig[k] === sig && im.count === np) return; P.sig[k] = sig;

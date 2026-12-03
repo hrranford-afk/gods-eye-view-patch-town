@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""Mutant check for crew_model.js. Copies crew/ and team/ to a temp dir, applies one deliberate break at a time to crew_model.js,
+and demands a plain 'FAIL:' line from the locked test (tests/test_crew.js). Every mutant must be caught.
+Run: python3 mutants.py   (takes about two minutes; four at a time)"""
+import os, shutil, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+TEAM = os.path.join(HERE, '..', 'team')
+
+# (name, old text (must occur exactly once), new text)
+M = [
+ # ---- stock is the pieces on heaps, no more, no less ----
+ ('stock_not_counted', "p.place = 'heap:' + k + ':' + slotN; h.n++; h.pend--; J.stock[k]++;", "p.place = 'heap:' + k + ':' + slotN; h.n++; h.pend--;"),
+ ('stock_counted_twice', "h.pend--; J.stock[k]++;", "h.pend--; J.stock[k] += 2;"),
+ ('stock_counted_at_pick', "say(J, 'pick', r.id, p.id, r.id + ' lifts '", "J.stock[p.kind]++; say(J, 'pick', r.id, p.id, r.id + ' lifts '"),
+ ('stock_wrong_kind', "h.pend--; J.stock[k]++;", "h.pend--; J.stock[k === 'glass' ? 'rope' : k]++;"),
+ ('heap_count_not_bumped', "p.place = 'heap:' + k + ':' + slotN; h.n++;", "p.place = 'heap:' + k + ':' + slotN;"),
+ ('heap_slot_fixed', "const h = J.heaps[k], slotN = h.n;", "const h = J.heaps[k], slotN = 0;"),
+ ('piece_set_on_wrong_heap', "else placeOnHeap(J, r, p, r.slot.heap, r.slot.n);", "else placeOnHeap(J, r, p, 'planks', r.slot.n);"),
+ # ---- reservations: no two robots take one piece ----
+ ('piece_reservation_ignored_hauler', "const shorts = J.pieces.filter(p => p.place === 'shore' && !p.res && !p.long);", "const shorts = J.pieces.filter(p => p.place === 'shore' && !p.long);"),
+ ('claim_does_not_reserve', "function claimPiece(J, r, p) { if (p.res) fail('piece ' + p.id + ' is already taken by ' + p.res); p.res = r.id; r.piece = p.id; }", "function claimPiece(J, r, p) { r.piece = p.id; }"),
+ ('intake_slot_not_reserved', "function freeIntake(J) { return J.intake.find(s => !s.piece && !s.res) || null; }", "function freeIntake(J) { return J.intake.find(s => !s.piece) || null; }"),
+ ('piece_reservation_kept', "p.res = null; r.piece = null; r.slot = null; r.trips++; r.state = 'idle';", "r.piece = null; r.slot = null; r.trips++; r.state = 'idle';"),
+ ('sorter_takes_reserved_slot', "const cand = J.intake.filter(s => s.piece && !s.res && heapRoom(J, pieceOf(J, s.piece).kind));", "const cand = J.intake.filter(s => s.piece && heapRoom(J, pieceOf(J, s.piece).kind));"),
+ # ---- real motion: reach, speed, separation ----
+ ('lift_from_afar', "STAND: 1.15,", "STAND: 3.0,"),
+ ('robot_speed_doubled', "sp = r.v * (vk || 1) * dt;", "sp = r.v * (vk || 1) * dt * 2;"),
+ ('robots_walk_through_each_other', "const blocker = blockerAt(J, r, nx, nz);", "const blocker = null;"),
+ ('hard_floor_removed', "if (side || dn < C.HARD || o.ord < r.ord || !o.moving) return o;", "if (side || o.ord < r.ord || !o.moving) return o;"),
+ ('separation_shrunk', "ARRIVE: .05, SEP: 1.5, HARD: 1.3,", "ARRIVE: .05, SEP: .6, HARD: .5,"),
+ ('piece_moves_while_lying', "const tg = r.path[0], dx = tg[0] - r.x, dz = tg[1] - r.z, d = hyp(dx, dz),", "if (r.piece && r.state === 'to_pick') { const q = pieceOf(J, r.piece); q.x = r.x; q.z = r.z; }\n  const tg = r.path[0], dx = tg[0] - r.x, dz = tg[1] - r.z, d = hyp(dx, dz),"),
+ ('pick_without_timer', "r.state = 'pick'; r.arm = 'reach'; r.timer = (r.role === 'sorter' ? C.SORT_T : 0) + C.PICK_T;", "r.state = 'pick'; r.arm = 'reach'; r.timer = 0;"),
+ ('sorter_does_not_sort', "r.timer = (r.role === 'sorter' ? C.SORT_T : 0) + C.PICK_T;", "r.timer = C.PICK_T;"),
+ ('piece_appears_at_pick_place', "p.place = 'hand:' + r.id; p.x = r.x; p.z = r.z; r.arm = 'carry';", "p.place = 'hand:' + r.id; p.x = r.x; p.z = r.z; r.arm = 'carry'; J.pieces.push({ id: p.id + 'c', kind: p.kind, x: p.x, z: p.z, yaw: 0, long: false, via: [], place: 'shore', res: null, lift: 0 });"),
+ # ---- roles and routes ----
+ ('direct_haul_always', "const hasSorter = J => J.robots.some(r => r.role === 'sorter');", "const hasSorter = J => false;"),
+ ('sorter_never_assumed', "const hasSorter = J => J.robots.some(r => r.role === 'sorter');", "const hasSorter = J => true;"),
+ ('hauler_takes_long_alone', "const shorts = J.pieces.filter(p => p.place === 'shore' && !p.res && !p.long);", "const shorts = J.pieces.filter(p => p.place === 'shore' && !p.res);"),
+ # ---- team carry on the real ledger ----
+ ('team_lift_not_told_to_ledger', "if (adv('lift')) { T.ledgerPhase = 'lift'; T.lifted = true;", "if (true) { T.ledgerPhase = 'lift'; T.lifted = true;"),
+ ('team_speed_over_limit', "const teamV = (J, T) => Math.min(robotOf(J, T.front).v, robotOf(J, T.rear).v) * C.TEAM_V;", "const teamV = (J, T) => Math.min(robotOf(J, T.front).v, robotOf(J, T.rear).v) * 1.6;"),
+ ('team_refusal_ignored', "function ledgerDo(J, T, fn, why) { try { fn(); return true; } catch (e) {", "function ledgerDo(J, T, fn, why) { try { try { fn(); } catch (e0) { /* ignored */ } return true; } catch (e) {"),
+ ('corridor_never_measured', "function corridor(J, T) {\n  let width = 3.0;", "function corridor(J, T) {\n  return 3.0;\n  let width = 3.0;"),
+ ('team_route_always_clear', "function routeClear(J, T) { for (const o of J.robots) {", "function routeClear(J, T) { return true; for (const o of J.robots) {"),
+ ('team_alone', "if (r.charge >= C.JOIN && mates.length && first === r && heapRoom(J, 'planks'))", "if (false && r.charge >= C.JOIN && mates.length && first === r && heapRoom(J, 'planks'))"),
+ ('team_piece_not_set_on_heap', "T.ledgerPhase = 'lower'; T.lifted = false; placeOnHeap(J, rf, p, 'planks', T.slot); p.lift = 0;", "T.ledgerPhase = 'lower'; T.lifted = false; p.lift = 0;"),
+ ('team_wrong_anchor_side', "T.spot = { front: spot(rf, C.HALF), rear: spot(rr, -C.HALF) };", "T.spot = { front: spot(rf, C.HALF), rear: spot(rr, C.HALF * .2) };"),
+ ('team_carry_not_stepped', "if (pend >= C.CARRY_STEP - 1e-9 || (T.s >= T.len - 1e-9 && pend > 1e-9)) {", "if (false) {"),
+ # ---- battery ----
+ ('low_battery_ignored', "if (r.charge < C.LOW && (r.bay || J.external)) { goHome(J, r); return; }", "if (false) { goHome(J, r); return; }"),
+ ('recharge_never_ends', "if (r.charge >= C.FULL) { r.state = 'idle';", "if (r.charge >= 9) { r.state = 'idle';"),
+ # ---- the end, the line, the audit ----
+ ('done_too_early', "J.pieces.every(p => p.place.indexOf('heap:') === 0)) { J.done = true;", "J.pieces.some(p => p.place.indexOf('heap:') === 0)) { J.done = true;"),
+ ('progress_line_changed', "return 'Cleared ' + p.cleared + ' of ' + p.total;", "return 'Done ' + p.cleared + ' of ' + p.total;"),
+ ('progress_counts_carried', "return { cleared: c.heap, total: c.total,", "return { cleared: c.heap + c.hand, total: c.total,"),
+ ('audit_stock_check_removed', "if (J.stock[k] !== c.byHeap[k]) fail('stock of '", "if (false) fail('stock of '"),
+ ('audit_separation_removed', "const d = dist(a, b); if (d < C.SEP * .8) fail(", "const d = dist(a, b); if (false) fail("),
+ ('audit_ledger_agreement_removed', "if (l.place !== want) fail('team ledger has '", "if (false) fail('team ledger has '"),
+ ('time_not_deterministic', "J.t += dt;\n  for (const r of J.robots) if (r.state !== 'team') update(J, r, dt);", "J.t += dt + Math.random() * 1e-6;\n  for (const r of J.robots) if (r.state !== 'team') update(J, r, dt);"),
+]
+
+def run_one(m):
+    name, old, new = m
+    d = tempfile.mkdtemp(prefix='crewmut_')
+    try:
+        shutil.copytree(HERE, os.path.join(d, 'crew'), ignore=shutil.ignore_patterns('mutants.py', '__pycache__'))
+        shutil.copytree(TEAM, os.path.join(d, 'team'), ignore=shutil.ignore_patterns('mutants.py', '__pycache__'))
+        f = os.path.join(d, 'crew', 'crew_model.js')
+        s = open(f).read()
+        if s.count(old) != 1:
+            return (name, 'BADMUTANT', 'old text occurs %d times' % s.count(old))
+        open(f, 'w').write(s.replace(old, new))
+        try:
+            p = subprocess.run(['node', os.path.join('tests', 'test_crew.js')], cwd=os.path.join(d, 'crew'), capture_output=True, text=True, timeout=600)
+        except subprocess.TimeoutExpired:
+            return (name, 'CAUGHT', 'FAIL: (timeout: the run never finished)')
+        out = (p.stdout + p.stderr)
+        fails = [l for l in out.splitlines() if l.startswith('FAIL:')]
+        if p.returncode != 0 and fails:
+            return (name, 'CAUGHT', fails[0][:110])
+        return (name, 'SURVIVED', 'exit %d' % p.returncode)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+def main():
+    only = sys.argv[1:]
+    todo = [m for m in M if not only or m[0] in only]
+    # the unmutated copy must pass first
+    base = subprocess.run(['node', os.path.join(HERE, 'tests', 'test_crew.js')], capture_output=True, text=True, timeout=600)
+    if base.returncode != 0:
+        print('the unmutated test fails:', base.stdout[-300:], base.stderr[-300:]); sys.exit(2)
+    caught = 0
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        for name, res, why in ex.map(run_one, todo):
+            print('%-36s %-9s %s' % (name, res, why))
+            if res == 'CAUGHT': caught += 1
+    print('MUTANTS CAUGHT %d of %d' % (caught, len(todo)))
+    sys.exit(0 if caught == len(todo) else 1)
+
+if __name__ == '__main__':
+    main()

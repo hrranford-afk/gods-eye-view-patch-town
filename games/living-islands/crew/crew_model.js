@@ -44,6 +44,7 @@ function create(o) {
     if (!r || typeof r.id !== 'string' || ['hauler', 'sorter'].indexOf(r.role) < 0) fail('bad robot ' + (r && r.id));
     J.robots.push({ id: r.id, role: r.role, v: r.v || .8, x: r.x, z: r.z, yaw: r.yaw || 0, charge: num(r.charge) ? r.charge : 1, bay: r.bay || null, state: 'idle', path: [], timer: 0, piece: null, slot: null, at: { via: [], bay: !!r.bay }, moving: false, working: false, wait: 0, why: 'ready', trips: 0, team: null, arm: 'rest', phase: 0, ord: J.robots.length, sortingNow: false });
   }
+  if (J.external) for (const r of J.robots) if (r.bay && r.charge < C.JOIN) { r.state = 'recharge'; r.why = 'charging first: ' + Math.round(r.charge * 100) + ' percent'; }
   if (J.lib && J.pieces.some(p => p.long)) {
     const L = J.ledger = J.lib.createTeamLedger();
     for (const r of J.robots) if (r.role === 'hauler') L.registerCarrier({ carrierId: r.id, tool: 'saddle', capacity: 5, maxSpeed: r.v, cause: r.id + ' is on duty' });
@@ -150,8 +151,9 @@ function decide(J, r) {
     say(J, 'claim', r.id, p.id, r.id + ' takes ' + p.id + ' from the intake pad and reserves ' + p.kind + ' heap slot ' + r.slot.n);
   }
 }
-function placeOnHeap(J, r, p, k, slotN) {
-  const h = J.heaps[k]; p.place = 'heap:' + k + ':' + slotN; h.n++; h.pend--; J.stock[k]++; p.lift = 0;
+function placeOnHeap(J, r, p, k, reserved) {
+  const h = J.heaps[k], slotN = h.n;   /* a piece goes on the next free slot of the heap: the reservation (pend) only keeps room for it */
+  p.place = 'heap:' + k + ':' + slotN; h.n++; h.pend--; J.stock[k]++; p.lift = 0;
   say(J, 'set', r.id, p.id, r.id + ' sets ' + p.id + ' on the ' + k + ' heap (slot ' + slotN + ')', { kind: k, slot: slotN });
 }
 function update(J, r, dt) {
@@ -198,7 +200,6 @@ function update(J, r, dt) {
     case 'drop': {
       r.charge = Math.max(0, r.charge - C.DRAIN_WORK * dt); r.working = true;
       const p = pieceOf(J, r.piece), toIntake = r.role === 'hauler' && r.slot.intake !== undefined;
-      if (!toIntake) { const h = J.heaps[r.slot.heap]; if (r.slot.n !== h.n) { r.why = 'waiting for the heap: slot ' + h.n + ' first'; break; } }   /* a heap takes pieces in slot order */
       r.timer -= dt;
       if (r.timer <= 0) {
         if (toIntake) { const s = J.intake[r.slot.intake]; s.piece = p.id; s.res = null; p.place = 'intake:' + s.i; p.x = s.x; p.z = s.z; say(J, 'set', r.id, p.id, r.id + ' sets ' + p.id + ' on the intake pad (slot ' + s.i + ')'); }
@@ -313,8 +314,7 @@ function updateTeam(J, T, dt) {
     return;
   }
   if (ph === 'align_dest') {
-    const h = J.heaps.planks; rf.why = rr.why = 'at the heap: waiting for its turn';
-    if (T.slot !== h.n) return;                                 /* the heap takes pieces in slot order */
+    rf.why = rr.why = 'at the heap: lining up the timber';
     if (adv('align_dest')) { T.ledgerPhase = 'align_dest'; T.phase = 'lower'; T.timer = C.LOWER_T; rf.arm = rr.arm = 'lower'; }
     return;
   }
