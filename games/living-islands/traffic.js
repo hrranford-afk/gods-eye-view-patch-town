@@ -122,14 +122,35 @@ const yieldStep = (robots, dt) => _default.step(robots, dt);
 /* ---- glue the page hooks talk to (inactive until physical.js hands it a world: only with &traffic=1) ---- */
 const glue = { world: null, head: null, radius: .42, f: null, ids: null, stats: { plans: 0, fallback: 0, frames: 0 }, Y: createYield({ free: (x, z, r) => glue.free(x, z, r) }),
   on() { return typeof glue.world === 'function'; },
-  free(x, z, r) { try { const w = glue.world(); if (!w) return true; if (w.walkable && !w.walkable(x, z)) return false; return !w.circles.some(c => !c.own && hypot(c.x - x, c.z - z) < c.r + r - .05); } catch (e) { return true; } },
+  free(x, z, r) { try { const w = glue.world(); if (!w) return true; if (w.walkable && !w.walkable(x, z)) return false; return !w.circles.some(c => hypot(c.x - x, c.z - z) < c.r + r - .05); } catch (e) { return true; } },
   route(p0, pts) { /* pts: [[x,z],...] or [{x,z}] -> same shape, planned leg by leg; a leg with no way stays straight */
     if (!glue.on()) return pts; let w; try { w = glue.world(); } catch (e) { return pts; } if (!w) return pts; const out = []; let cur = { x: p0.x, z: p0.z };
     for (const q of pts) { const to = Array.isArray(q) ? { x: q[0], z: q[1] } : q, pl = plan(cur, to, glue.radius, w); glue.stats.plans++; if (!pl) { glue.stats.fallback++; out.push(q); } else for (let k = 0; k < pl.length; k++) { const last = k === pl.length - 1; out.push(last ? q : (Array.isArray(q) ? [pl[k].x, pl[k].z] : { x: pl[k].x, z: pl[k].z })); } cur = to; }
     return out; },
-  frame(robots, dt) { /* once per frame, from the camp routine: all robots; the physical errands read the result */
-    if (!glue.on()) return null; const list = robots.map((r, i) => ({ id: i, x: r.x, z: r.z, r: glue.radius, ord: r.id !== undefined ? r.id : i, next: glue.head ? glue.head(r, i) : null, v: r.v })); const f = _stepOn(list, dt); if (!f) return null; glue.f = f; glue.stats.frames++; return f; },
-  errand(i, e, dt) { const f = glue.f; if (!glue.on() || !f || !(i in f)) return dt; if (f.nudge[i] && (f.nudge[i].dx || f.nudge[i].dz)) { e.x += f.nudge[i].dx; e.z += f.nudge[i].dz; } return dt * f[i]; }
+  /* a robot that waited too long: the rest of its way planned afresh with the other robots as small buildings (null when there is no way: it keeps waiting) */
+  detour(r, pts, robots) { let w; try { w = glue.world(); } catch (e) { return null; } if (!w) return null; const others = robots.filter(o => o !== r).map(o => ({ x: o.x, z: o.z, r: glue.radius + .1 })), W = { circles: w.circles.concat(others), walkable: w.walkable }, out = []; let cur = { x: r.x, z: r.z };
+    for (const q of pts) { const to = Array.isArray(q) ? { x: q[0], z: q[1] } : q, pl = plan(cur, to, glue.radius, W); if (!pl) return null; pl.forEach((p, k) => out.push(k === pl.length - 1 ? q : (Array.isArray(q) ? [p.x, p.z] : { x: p.x, z: p.z }))); cur = to; } return out; },
+  frame(robots, dt, nextOf) { /* once per frame, from the camp routine: all robots; the physical errands read the result */
+    if (!glue.on()) return null; const list = robots.map((r, i) => ({ id: i, x: r.x, z: r.z, r: glue.radius, ord: i, next: (nextOf && nextOf(r, i)) || (glue.head ? glue.head(r, i) : null), v: r.v })); const f = _stepOn(list, dt); if (!f) return null; glue.f = f; glue.stats.frames++; return f; },
+  errand(i, e, dt) { /* a lent-out robot: its next leg is routed once (extra legs spliced in front of it), then it is nudged and slowed by this frame's yielding */
+    if (!glue.on()) return dt; const L = e.legs[e.i]; let w = null;
+    if (L && !L.tr) { try { w = glue.world(); } catch (x) { w = null; } L.tr = true; if (w) { const pl = plan({ x: e.x, z: e.z }, L, glue.radius, w); glue.stats.plans++; if (!pl) glue.stats.fallback++; else if (pl.length > 1) e.legs.splice(e.i, 0, ...pl.slice(0, -1).map(p => ({ x: p.x, z: p.z, tr: true }))); } }
+    const f = glue.f; if (!f || !(i in f)) return dt; const nd = f.nudge[i]; if (nd && (nd.dx || nd.dz)) { e.x += nd.dx; e.z += nd.dz; } return dt * f[i]; },
+};
+/* the page world: the page's own exclusion circles (S.ex) minus the one big "keep building out of the yard" circle, plus the yard's real footprints: each bay shed (r .95, its door faces the open front), each heap pile (r .55),
+   the bench (r .8), each stock store (r .9) and the lantern post (r .3). They are also appended to S.ex once, so every later reader of S.ex (custody routes, placement scans) sees them. */
+glue.attach = function (api) {
+  let key = '', cache = null;
+  glue.head = api.head || null;
+  glue.world = function () {
+    const S = api.spots(), L = api.layout(); if (!S || !S.S || !L || !L.YP) return null; const ex = S.S.ex, YP = L.YP, Y = L.Y || {}, k = ex.length + ':' + (L.stores ? L.stores.length : 0); if (cache && key === k) return cache;
+    if (!glue._pushed) { glue._pushed = true; const own = [];
+      YP.bays.forEach(b => own.push({ x: b.x, z: b.z, r: .95, exit: { x: b.fx - b.x, z: b.fz - b.z }, own: 'bay' })); (YP.piles || []).forEach(p => own.push({ x: p.x, z: p.z, r: .55, own: 'heap' }));
+      if (YP.bench) own.push({ x: YP.bench.x, z: YP.bench.z, r: .8, own: 'bench' }); (L.stores || []).forEach(s => own.push({ x: s.x, z: s.z, r: .9, own: 'store' })); if (L.post) own.push({ x: L.post.x, z: L.post.z, r: .3, own: 'post' });
+      own.forEach(o => ex.push(o)); }
+    const circles = ex.filter(c => !(c.r === 8.5 && Y.x !== undefined && Math.abs(c.x - Y.x) < .01 && Math.abs(c.z - Y.z) < .01));
+    cache = { circles, walkable: (x, z) => api.H(x, z) >= api.tide() + .25 }; key = k; return cache; };
+  return true;
 };
 function _stepOn(list, dt) { const f = glue.Y.step(list, dt); if (!f) return null; const m = {}; for (let k = 0; k < list.length; k++) m[list[k].id] = f[k]; m.nudge = {}; for (let k = 0; k < list.length; k++) m.nudge[list[k].id] = f.nudge[k]; m.replan = {}; for (let k = 0; k < list.length; k++) m.replan[list[k].id] = f.replan[k]; return m; }
 
