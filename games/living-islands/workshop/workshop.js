@@ -321,7 +321,7 @@ function droneStage(D) {
     const d = st.F.drones()[0];
     return { empty: false, n: N, at: AT, pad: PAD, t: r1(st.F.time()), known: st.F.knownAll(), drone: { x: d.x, z: d.z, agl: d.agl, phase: d.phase, battery: d.battery, tx: d.tx, tz: d.tz }, say: st.F.say('D1', env()), spotA: SPOT_A };
   }
-  const BECAUSE = { create: '', order: 'the order was checked: weather, reach of the radio link, battery, something new to find', launch: 'the order was accepted and the battery is enough for the trip', arrive: 'it flew the straight leg at 4 m/s', survey: 'it hovered over the spot for the survey time', abort: 'the weather or the battery said turn back', land: 'it flew home and came down', upload: 'it is on the pad: only now do its measurements reach the map', charged: 'its battery is full' };
+  const BECAUSE = { create: '', order: 'the order was checked: weather, reach of the radio link, battery, something new to find', launch: 'the order was accepted and the battery is enough for the trip', arrive: 'it flew the straight leg at 4 m/s', survey: 'it hovered over the spot for the survey time', abort: 'the weather said turn back', land: 'it flew home and came down', upload: 'it is on the pad: only now do its measurements reach the map', charged: 'its battery is full' };
   const stage = {
     id: 'drones', title: 'Drone survey', module: 'drones/drones.js (the real fleet model)', view2d: 'A 2D top-down map of the model state: fog is every cell no drone has reported. The game\'s 3D drone meshes (drones_world.js) need the whole island page, so they are not used here.',
     intro: 'The map starts as fog. A drone must really fly out, hover, fly home and land before the fog lifts. Watch the battery and the clock.',

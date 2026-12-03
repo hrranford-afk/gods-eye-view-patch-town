@@ -22,5 +22,21 @@ group('F8 workshop: storm after docking leaves a Send the boat away button; unit
   check(S.view().sale && S.view().sale.state === 'docked', 'a new boat is docked');
 });
 
+// ---- finding 11: text is 18 px or more, buttons 48 px or more, and no outside font or service
+group('F11 workshop page: every font size is at least 18 px, buttons at least 48 px, no outside font, no outside link', () => {
+  const html = require('fs').readFileSync(require('path').join(__dirname, '..', 'index.html'), 'utf8');
+  const small = (html.match(/font-size:\s*\d+(\.\d+)?px/g) || []).filter((m) => parseFloat(m.split(':')[1]) < 18);
+  check(small.length === 0, 'font sizes under 18 px: ' + small.join(', '));
+  check(!/googleapis|gstatic|https?:\/\/(?!www\.w3\.org)/.test(html), 'the page loads nothing from outside');
+  const mh = (html.match(/min-height:\s*(\d+)px/g) || []).map((m) => parseInt(m.split(':')[1], 10));
+  check(/button\{[^}]*min-height:56px/.test(html) && mh.every((v) => v >= 48 || v === 84), 'buttons are at least 48 px tall');
+  check(/font-family:[^;]*system-ui/.test(html) && !/Lexend/.test(html), 'a system font stack is used');
+});
+// ---- finding 9: the drone stage must not blame a battery abort that does not exist
+group('F9 workshop drone stage: no text blames a battery abort', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'workshop.js'), 'utf8');
+  check(!/weather or the battery said turn back/.test(src), 'the stage says why a drone turns back truthfully (weather only)');
+});
+
 console.log((fails ? 'FAILED ' + fails + ' OF ' : 'ALL ') + (passes + fails) + ' GROUPS' + (fails ? '' : ' PASSED'));
 process.exit(fails ? 1 : 0);
