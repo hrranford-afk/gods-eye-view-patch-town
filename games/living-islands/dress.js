@@ -353,17 +353,20 @@
     for (const c of pl.clearAll || []) if (c.corridor) add(c.x, c.z, c.r + .15, 'corridor');
     for (const w of pl.work || []) add(w.x, w.z, 2.2, 'work');
     const yp = Y.points || {}; for (const b of yp.bays || []) { add(b.x, b.z, 1.7, 'bay'); if (b.fx !== undefined) add(b.fx, b.fz, 1.2, 'bay'); } for (const p of yp.piles || []) add(p.x, p.z, 1.3, 'heap'); for (const p of yp.drops || []) add(p.x, p.z, 1.1, 'heap'); if (yp.heap) add(yp.heap.x, yp.heap.z, 1.6, 'heap'); if (yp.bench) add(yp.bench.x, yp.bench.z, 1.4, 'building'); if (yp.apron) add(yp.apron.x, yp.apron.z, yp.apron.r || 2.4, 'apron');
-    try { for (const b of G.bays()) add(b.x, b.z, 1.5, 'heap'); } catch (e) { /* no stock bays yet */ }
+    /* the Gift builds its stock bays and its post a few frames after the page starts. The plan must not depend on which frame it was made in, so it waits for them (settled()); only static
+       things are read here: nothing that moves (robots, boats, seals) and no clock. */
+    let nb = 0; try { for (const b of G.bays()) { add(b.x, b.z, 1.5, 'heap'); nb++; } } catch (e) { /* none */ }
     /* the stock bays stand in a row: the gaps between them count too */
     { const hb = keep.filter(k => k.what === 'heap'); for (let i = 0; i + 1 < hb.length; i++) if (hypot(hb[i].x - hb[i + 1].x, hb[i].z - hb[i + 1].z) < 3.2) keep.push({ ax: hb[i].x, az: hb[i].z, bx: hb[i + 1].x, bz: hb[i + 1].z, r: 1.4, what: 'heap' }); }
     add(S.crate && S.crate.x, S.crate && S.crate.z, 1.6, 'building'); if (S.tender && S.tender.drop) add(S.tender.drop.x, S.tender.drop.z, 1.8, 'heap'); if (S.hut) add(S.hut.x, S.hut.z, 4.5, 'building'); if (S.stump) add(S.stump.x, S.stump.z, 3.2, 'building'); if (S.wreck) add(S.wreck.x, S.wreck.z, 5.5, 'building'); if (S.barrel) add(S.barrel.x, S.barrel.z, 2.2, 'building'); if (S.shore) add(S.shore.x, S.shore.z, 2.5, 'shore');
     for (const k in (S.build || {})) add(S.build[k].x, S.build[k].z, 4.6, 'building'); for (const f of S.finds || []) add(f.x, f.z, 1.3, 'heap');
-    try { const o = G.objs(); if (o.post) add(o.post.position.x, o.post.position.z, 1.2, 'building'); } catch (e) { /* none */ }
+    let hasPost = false; try { const o = G.objs(); if (o.post) { add(o.post.position.x, o.post.position.z, 1.2, 'building'); hasPost = true; } } catch (e) { /* none */ }
+    if ((!nb || !hasPost) && !C.giveUp) return null;   /* not settled yet */
     keep.push({ ax: J.ox - J.dx * 2.2, az: J.oz - J.dz * 2.2, bx: J.ox + J.dx * 13, bz: J.oz + J.dz * 13, r: 2.6, what: 'jetty' });
     /* the page's own scenery (rocks, trees, tents, the fire): anything in its lists with a place */
     const W = C.W || {}, each = (a, f) => { if (Array.isArray(a)) for (const o of a) if (o && typeof o.x === 'number' && typeof o.z === 'number') f(o); };
     each(W.rocks, o => add(o.x, o.z, clamp(Math.max(o.sx || .3, o.sz || .3) + .15, .3, 6), 'rock')); each(W.conifers, o => add(o.x, o.z, 1.1, 'tree')); each(W.broad, o => add(o.x, o.z, 1.4, 'tree')); each(W.shrubs, o => add(o.x, o.z, .6, 'shrub'));
-    each(W.houses, o => add(o.x, o.z, 3.4, 'building')); each(W.tents, o => add(o.x, o.z, 2.4, 'building')); each(W.logs, o => add(o.x, o.z, (o.len || 2) * .5 + .2, 'log')); each(W.crates, o => add(o.x, o.z, .9, 'building')); each(W.boats, o => add(o.x, o.z, 2.6, 'boat'));
+    each(W.houses, o => add(o.x, o.z, 3.4, 'building')); each(W.tents, o => add(o.x, o.z, 2.4, 'building')); each(W.logs, o => add(o.x, o.z, (o.len || 2) * .5 + .2, 'log')); each(W.crates, o => add(o.x, o.z, .9, 'building'));   /* boats are left out: they move, and they are on the water, where nothing is placed anyway */
     if (W.camp) { for (const kk in W.camp) { const o = W.camp[kk]; if (o && typeof o.x === 'number' && typeof o.z === 'number') add(o.x, o.z, 2.2, 'building'); else each(o, q => add(q.x, q.z, 2.2, 'building')); } }
     return { H: C.H, keep, yard: { x: Y.x, z: Y.z, yaw: Y.yaw, apron: yp.apron ? { x: yp.apron.x, z: yp.apron.z, r: yp.apron.r || 2.4 } : null }, jetty: { x: J.ox, z: J.oz, dx: J.dx, dz: J.dz } };
   }
@@ -422,7 +425,8 @@
   function frame(dt) {
     if (!C) return; const scene = C.scene();
     if (D && (D.group.parent !== scene || D.tier !== tierNow())) dispose();   /* a tier change makes a new scene: build again for the new tier */
-    if (!D) { C.wait = (C.wait || 0) + 1; if (C.wait % 20 !== 1) return; try { if (!build()) return; } catch (e) { C.err = String(e && e.stack || e); C = null; return; } }
+    if (!D) { C.wait = (C.wait || 0) + 1; if (C.wait % 5 !== 1) return; C.giveUp = C.wait > 3000;   /* after about a minute of frames with no bays or post (a page that never makes them) it is built from what there is, and says so */
+      try { if (!build()) return; if (C.giveUp) D.unsettled = true; } catch (e) { C.err = String(e && e.stack || e); C = null; return; } }
     dt = Math.min(.1, dt || 0); D.t += dt; const t = D.t;
     if (!D.weathered && (Math.round(t * 2) % 4 === 0)) { try { D.weathered = weatherBarge(); } catch (e) { D.weathered = true; } }
     let elev = 30; try { const e = C.sunElev(); if (e !== null && e !== undefined && isFinite(e)) elev = e; } catch (e) { /* no clock: day */ } if (D.forceElev !== undefined && D.forceElev !== null) elev = D.forceElev; D.elev = elev;
@@ -448,7 +452,7 @@
   function attach(ctx) {
     if (!wanted(location.search)) return null; C = ctx; C.wait = 0;
     root.__dress = {
-      ready: () => !!D, err: () => (C && C.err) || null, plan: () => D && D.P, counts: () => D && Object.assign({}, D.P.counts), tris: () => D ? D.tris : 0, parts: () => D && D.parts, meshes: () => D ? D.meshes : 0, tier: () => D && D.tier, hash: () => D && planHash(D.P), estimate: () => D && D.P.tris,
+      ready: () => !!D, settled: () => !!(D && !D.unsettled), err: () => (C && C.err) || null, plan: () => D && D.P, counts: () => D && Object.assign({}, D.P.counts), tris: () => D ? D.tris : 0, parts: () => D && D.parts, meshes: () => D ? D.meshes : 0, tier: () => D && D.tier, hash: () => D && planHash(D.P), estimate: () => D && D.P.tris,
       lamps: () => D ? D.lamps.map(l => ({ kind: l.kind, x: l.x, y: l.y, z: l.z, lvl: l.lvl })) : [], lit: () => D ? D.lamps.filter(l => l.lvl > .5).length : 0, elev: () => D && D.elev, forceElev: v => { if (D) D.forceElev = v; }, settle: () => { if (D) for (let i = 0; i < 80; i++) frame(.1); },
       bench: () => D && D.P.bench, jetty: () => D && D.env.jetty, yard: () => D && D.env.yard, posts: () => D ? D.P.posts.map(p => ({ x: p.x, z: p.z })) : [], path: () => D ? D.P.path.map(p => ({ x: p.x, z: p.z, dry: p.dry })) : [], keep: () => D ? D.env.keep : [],
       gull: () => D && D.gull ? { at: D.gull.at, to: D.gull.to, hops: D.gull.hops, x: D.gull.m.position.x, y: D.gull.m.position.y, z: D.gull.m.position.z } : null, shoo: () => { if (D) { D.shoo = true; if (D.gull) { D.gull.calm = 9; D.gull.chk = 0; } } },

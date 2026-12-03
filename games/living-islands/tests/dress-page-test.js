@@ -4,7 +4,8 @@
    2 the Gift without the flag, and with &dress=0 on level one: not fetched
    3 level one on Low (&game=gift&level=1&crew=1&moods=1&water=1&traffic=1): fetched, built, zero console errors; the cost measured by drawing the scene with and without it is inside the Low budget
      (8,000 triangles, 12 draw calls); the lamps light one after another when the sun goes down and go out when it comes up; the gull changes post when it is shooed; the water robot is weathered
-   4 High (&dress=1): inside the High budget (25,000 triangles); the same plan on a second load (same hash) */
+   4 High (&dress=1): inside the High budget (25,000 triangles); the same plan on five loads (four with crew, moods, water and traffic, one plain): the plan waits for the Gift's stock bays and post,
+     and reads nothing that moves */
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -60,14 +61,14 @@ const none = async (q, name) => { const { p, reqs } = await open(q); const r = a
   await p.close(); }
 /* 4 */
 { const hashes = [];
-  for (let k = 0; k < 2; k++) { const { p, errs } = await open('?game=gift&dress=1&q=high&giftsave=0&ui=0');
-    await p.waitForFunction(() => window.__dress && (__dress.ready() || __dress.err()), null, { timeout: 300000 }); hashes.push(await p.evaluate(() => __dress.hash()));
+  for (let k = 0; k < 5; k++) { const { p, errs } = await open(k === 4 ? '?game=gift&dress=1&q=high&giftsave=0&ui=0' : '?game=gift&dress=1&crew=1&moods=1&water=1&traffic=1&q=high&giftsave=0&ui=0');
+    await p.waitForFunction(() => window.__dress && (__dress.ready() || __dress.err()), null, { timeout: 300000 }); hashes.push(await p.evaluate(() => __dress.hash() + (__dress.settled() ? '' : ' (not settled)')));
     if (k === 0) { await p.evaluate(() => { const b = __dress.bench() || __dress.posts()[0]; __li.setView({ tx: b.x, tz: b.z, dist: 60, phi: .9, theta: 0, fov: 45, ty: 0 }); try { __gift.focus(b.x, b.z, 60, 0, .9); } catch (e) { /* set */ } }); await p.waitForTimeout(3000);
       const m = await p.evaluate(() => __dress.measure()), b = await p.evaluate(() => ({ tris: __dress.tris(), est: __dress.estimate(), light: __dress.light() }));
       ok(m && m.tris > 8000 && m.tris <= 25000 && b.tris <= 25000 && b.est <= 25000, 'High: +' + (m && m.tris) + ' triangles drawn (built ' + b.tris + ', worst case ' + b.est + '), budget 25,000; +' + (m && m.calls) + ' draw calls; one real light: ' + b.light);
       ok(errs.length === 0, 'High: zero console errors' + (errs.length ? ' (' + errs[0].slice(0, 200) + ')' : '')); }
     await p.close(); }
-  ok(hashes[0] && hashes[0] === hashes[1], 'High: the same plan on a second load (hash ' + hashes[0] + ')'); }
+  ok(hashes[0] && hashes.every(h => h === hashes[0]) && !/not settled/.test(hashes[0]), 'High: the same plan on five loads, four with crew, moods, water and traffic and one plain (' + hashes.join(', ') + ')'); }
 
 console.log(`\n${n - fails} of ${n} passed`);
 await browser.close();
