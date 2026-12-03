@@ -55,7 +55,7 @@ body.noui #top,body.noui #bar,body.noui #info,body.noui #gpuInfo,body.noui #benc
 <div id="boot">Raising the islands...</div>
 <script src="where_from.js"></script>
 <script src="gift_day_gfx.js"></script>
-<script>if(/[?&]gfx=1/.test(location.search))document.write('<script src="graphics_auto.js"><\/script><script src="graphics_menu.js"><\/script>');if(/[?&](polish|gfx)=1/.test(location.search))document.write('<script src="polish.js"><\/script>');</script>   <!-- the Graphics setting and the look polish: only with &gfx=1 or &polish=1 (GRAPHICS_POLISH.md); absent = nothing loads -->
+<script>if(/[?&]gfx=1/.test(location.search))document.write('<script src="graphics_auto.js"><\/script><script src="graphics_menu.js"><\/script>');if(/[?&](polish|gfx)=1/.test(location.search))document.write('<script src="polish.js"><\/script>');if(/[?&]polish=1/.test(location.search))document.write('<script src="polish_props.js"><\/script><script src="polish_robots.js"><\/script><script src="polish_storm.js"><\/script>');</script>   <!-- the Graphics setting and the look polish: only with &gfx=1 or &polish=1 (GRAPHICS_POLISH.md); absent = nothing loads -->
 <script>if(/[?&]game=gift/.test(location.search)&&!/[?&]physical=0/.test(location.search))document.write('<script src="physical_gfx.js"><\/script>');</script>
 <script>if(/[?&]game=gift/.test(location.search))document.write('<script src="boat_drive_gfx.js"><\/script>');</script>
 <script>if(/[?&]game=gift/.test(location.search)&&/[?&]custody=1/.test(location.search)&&!/[?&]physical=0/.test(location.search))document.write('<script src="custody/custody.js"><\/script><script src="custody_bridge.js"><\/script>');</script>   <!-- G1 (CUSTODY_WIRING.md): one plank with an identity, only with &custody=1; the default page and the Gift without the flag load neither file -->
@@ -3114,7 +3114,7 @@ function init(){
       scale:{set:k=>{if(COSTK===k)return;COSTK=k;size();}},
       get bloom(){return(dsMat&&rtBig&&ULO&&ULO.bloom>0)?{get:()=>dsMat.uniforms.uBloom.value,set:v=>{dsMat.uniforms.uBloom.value=v;}}:null;}});}
   if(window.LI_GIFT&&LI_GIFT.on)LI_GIFT.init({THREE,scene,camera,renderer,cam,W,people:()=>people,seed:SEED,H:(x,z)=>H(x,z),tide:()=>tide,ui:()=>(window.__li.ultra&&window.__li.ultra.ui())||1,li:()=>window.__li,man:()=>WV&&WV.man,tableR:()=>TABLE_R});   /* the Gift first day (gift_day.js, GIFT_FIRST_DAY.md) */
-  if(window.LI_POLISH)LI_POLISH.attach({THREE,scene,camera,cam,cur,HOME,clock,CKON,W,postMat:()=>postMat,smoke:()=>smoke,li:()=>window.__li});if(window.LI_GFXMENU)LI_GFXMENU.attach({setQuality,tierName,ultraOk});   /* &polish=1 / &gfx=1 only: the look polish and the player's Graphics setting; absent = nothing runs */
+  if(window.LI_POLISH)LI_POLISH.attach({THREE,scene,sceneNow:()=>scene,camera,cam,cur,HOME,clock,CKON,W,postMat:()=>postMat,smoke:()=>smoke,li:()=>window.__li});if(window.LI_GFXMENU)LI_GFXMENU.attach({setQuality,tierName,ultraOk});   /* &polish=1 / &gfx=1 only: the look polish and the player's Graphics setting; absent = nothing runs */
 }
 setTimeout(init,40);
 })();
