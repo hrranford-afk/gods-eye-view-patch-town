@@ -300,6 +300,7 @@ const goalOf = (s, o) => K.nextGoal(s, Object.assign({ stage: G.stageOf(s), mark
   eq(K.loadMarks(JSON.stringify(good), 7, other), null, 'marks saved on other ground are dropped');
   const corrupt = JSON.parse(JSON.stringify(good)); corrupt.snap.paths[0].state = 'walked';
   eq(K.loadMarks(JSON.stringify(corrupt), 7, grid), null, 'corrupt marks (a path in an unknown state) are dropped, so the chip cannot count them');
+  ok(/jobs = pathsEnsure\(\) \? M\.ledger\.paths\(\)\.length : 0/.test(rd('menu.js')), 'the goal chip counts jobs through the same checked ledger the map uses, never raw storage');
   /* 12: the goal after a path job still names something the player can do */
   ok(/mark another/i.test(K.nextGoal({}, { stage: 'done', marker: null, rows: [], jobs: 3, core: G }).text), 'with a path waiting, the chip says what can be done next: ' + K.nextGoal({}, { stage: 'done', marker: null, rows: [], jobs: 3, core: G }).text);
   /* 11: the legend is true: the grey cross is steep ground AND animal ground */

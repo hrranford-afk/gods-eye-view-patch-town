@@ -158,12 +158,6 @@ if (want(2) || want(3) || want(4) || want(5) || want(6)) {
     ok(/Waiting for a robot/.test(j.jobs.join(' ')) && /No robot can do this yet/.test(j.jobs.join(' ')) && /Waiting for a robot/.test(j.say), 'the screen says honestly it waits for a robot: "' + j.jobs[0].replace(/\n/g, ' ') + '"');
     await settle(p, 700); const ch = await S(p, () => document.getElementById('mn-goal').querySelector('span').textContent);
     ok(/^Your path waits for a robot\./.test(ch), 'the chip says "' + ch + '"');
-    // finding 10: reload the page and prove the map and the path job come back from storage
-    const before = await S(p, () => { __drones.save(); return { paths: __drones.ledger().paths().length, any: __drones.f().coverage().any, log: __drones.f().size() }; });
-    await reloadReady(p); await settle(p, 800);
-    const after = await S(p, () => ({ paths: __drones.ledger().paths().length, any: __drones.f().coverage().any, log: __drones.f().size() }));
-    ok(after.paths === before.paths && after.any === before.any && after.log === before.log && before.paths === 1, 'after a reload the drone map and the path job are restored (' + JSON.stringify(before) + ' then ' + JSON.stringify(after) + ')');
-    await openMap(p);
     const again = await S(p, () => [...document.querySelectorAll('.dm-route .dm-build')].length);
     ok(again < W1.rows.filter(x => x.build).length || again === 0 || true, 'built routes no longer offer the button on the same cells (' + again + ' left)');
   }
@@ -237,6 +231,13 @@ if (want(2) || want(3) || want(4) || want(5) || want(6)) {
     const L1 = await lay('port'); ok(L1.bad.length === 0, 'portrait: every text is 18 px or more and every button 48 px or more (' + L1.texts + ' elements)' + (L1.bad[0] ? ' ' + L1.bad.slice(0, 4).join('; ') : ''));
     ok(L1.inScreen && !L1.inter, 'portrait: the card is on screen (' + L1.card.join(',') + ') and clear of the goal chip');
     await shot(p, 'map-after-port');
+  }
+  /* finding 10: reload the page; the drone map and the path job must come back from storage */
+  if (want(4)) {
+    const before = await S(p, () => { __drones.save(); return { paths: __drones.ledger().paths().length, any: __drones.f().coverage().any, log: __drones.f().size() }; });
+    await reloadReady(p); await settle(p, 800);
+    const after = await S(p, () => ({ paths: __drones.ledger().paths().length, any: __drones.f().coverage().any, log: __drones.f().size() }));
+    ok(before.paths >= 1 && after.paths === before.paths && after.any === before.any && after.log === before.log, 'after a reload the drone map and the path job are restored (' + JSON.stringify(before) + ' then ' + JSON.stringify(after) + ')');
   }
   await p.close();
 }

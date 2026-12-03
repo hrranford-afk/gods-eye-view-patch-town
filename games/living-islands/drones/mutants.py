@@ -176,7 +176,7 @@ M = [
  ('restore_witness_unchecked', JS, "|| typeof rec.by !== 'string' || !isInt(rec.sortie) || rec.sortie < 1 || !isNum(rec.t)) fail('map cell ' + i + ' ' + p + ' has no witness');", "|| false) fail('map cell ' + i + ' ' + p + ' has no witness');"),
  ('restore_extra_fields_ok', JS, "if (Object.keys(rec).length !== Object.keys(want).length + 3) fail('map cell ' + i + ' ' + p + ' has extra fields');", ""),
  ('restore_battery_unchecked', JS, "if (!isNum(d.battery) || d.battery < -EPS || d.battery > 1 + EPS) fail(", "if (!isNum(d.battery)) fail("),
- ('restore_home_unchecked', JS, "if (d.phase !== 'upload' && d.battery + 1e-7 < returnCost(dist(d.x, d.z, d.hx, d.hz), d.agl) + CFG.reserve ) fail(", "if (false) fail("),
+ ('restore_home_unchecked', JS, "if (d.phase !== 'upload' && d.battery + 1e-7 < returnCost(dist(d.x, d.z, d.hx, d.hz), d.agl) + CFG.reserve + (d.phase === 'survey' ? d.left * CFG.hoverDrain : 0)) fail(", "if (false) fail("),
  ('restore_log_gap_ok', JS, "e.n !== i + 1 || LOG_TYPES.indexOf(e.type) < 0", "LOG_TYPES.indexOf(e.type) < 0"),
  ('restore_dup_drone_ok', JS, "typeof d.id !== 'string' || ids.has(d.id)) fail('bad or duplicate drone');", "typeof d.id !== 'string') fail('bad or duplicate drone');"),
  ('restore_pad_air_ok', JS, "if (d.mission !== null || d.agl > EPS || dist(d.x, d.z, d.hx, d.hz) > 1e-6 || d.carry.length) fail(", "if (false) fail("),
@@ -199,7 +199,7 @@ M = [
  ('goal_any_stage', JS, "{ id: 'D06', when: (x) => x.stage === 'done',", "{ id: 'D06', when: (x) => true,"),
  ('goal_text_changed', JS, "text: () => 'Send a drone to survey.' }", "text: () => 'Send a drone.' }"),
  ('table_row_text', MD, "| D04 | the quiet time, a drone found a route | A drone found a route. Build it. |", "| D04 | the quiet time, a drone found a route | A drone found a route. |"),
- ('table_row_order', MD, "| D02 | the quiet time, a drone is in the air | A drone is out. Watch the map. |\n| D03 | the quiet time, a route job is made | Your path waits for a robot. |", "| D03 | the quiet time, a route job is made | Your path waits for a robot. |\n| D02 | the quiet time, a drone is in the air | A drone is out. Watch the map. |"),
+ ('table_row_order', MD, "| D02 | the quiet time, a drone is in the air | A drone is out. Watch the map. |\n| D03 | the quiet time, a route job is made | Your path waits for a robot. |", "| D03 | the quiet time, a route job is made | Your path waits for a robot. (then \"Build another route.\" if one is found, or \"Survey more ground.\" if ground in reach is unsurveyed) |\n| D02 | the quiet time, a drone is in the air | A drone is out. Watch the map. |"),
  ('table_row_missing', MD, "| D05 | the quiet time, ground surveyed, no route | No route yet. Survey more ground. |\n", ""),
 ]
 
