@@ -655,7 +655,7 @@ function floatsTick() {
 function markerPos() {
   const L = layout(), S = A.spots(), s = A.S(), op = ph().op; if (!L) return null; const b = ph().b, w = b ? siteWant() : null, bl = beachLanding() || S.tender.wp; let bd = null; try { bd = root.LI_BOAT_DRIVE.page.state(); } catch (e) { bd = null; }
   if (s.easy && !(s.spares && s.spares.open)) { const sp = sparesSpot(); if (sp) return { x: sp.x, z: sp.z, r: 1.7, tag: 'spares' }; }   /* easy start: the spares crate is the first thing that needs you */
-  if (op && op.on && !s.dockDone) { const loaded = bd && bd.b && bd.b.load ? Object.values(bd.b.load).reduce((a, c) => a + c, 0) : 0, left = op.floats.filter(f => !f.gone);
+  if (op && op.on && !s.dockDone && (!root.LI_GIFT || !root.LI_GIFT.levelRowOk || root.LI_GIFT.levelRowOk())) { const loaded = bd && bd.b && bd.b.load ? Object.values(bd.b.load).reduce((a, c) => a + c, 0) : 0, left = op.floats.filter(f => !f.gone);
     if (loaded > 0 && (!left.length || loaded >= 4)) return { x: bl.x, z: bl.z, r: 3.2, tag: 'unload' }; const bx = bd && bd.b ? bd.b.x : 0, bz = bd && bd.b ? bd.b.z : 0, f = left.slice().sort((p, q) => hypot(p.x - bx, p.z - bz) - hypot(q.x - bx, q.z - bz))[0]; if (f) return { x: f.x, z: f.z, r: 2.4, tag: 'float' }; if (loaded > 0) return { x: bl.x, z: bl.z, r: 3.2, tag: 'unload' }; }
   if (P.beam && P.beam.robotAt) { const e = beamEnds(P.beam.pos, P.beam.yaw, P.beam.len); return { x: e.A.x, z: e.A.z, r: 1.6, tag: 'beamA' }; }   /* Job 6c: no glow while no robot is at its end (the card and the hint say why) */
   if (b && (w === 'stake' || w === 'hold')) { const sp = siteOf(b.id); return { x: sp.mark.x, z: sp.mark.z, r: 2.4, tag: 'site' }; }
@@ -799,6 +799,7 @@ function restore(saved) {
 }
 /* the arrival camera: the dock and the stalled robots fill the upper half, the rowing boat and the floating plank the lower left (targets/look/07_First_day.jpg). A short glide in (off with &glide=0). */
 function frameDock() {
+  if (/[?&]level=1(&|$)/.test(location.search)) return;   /* level 1: the goal camera (gift_day.js levelTick) frames the first goal */
   const L = layout(), bl = beachLanding() || A.spots().tender.wp; if (!L || !L.dock) return; const d = L.dock, dd = C.W.camp.dir, portrait = innerHeight > innerWidth * 1.1;
   const bo = P.boatAt || bl, v = { tx: d.mid.x * .6 + bo.x * .4, tz: d.mid.z * .6 + bo.z * .4, dist: portrait ? 30 : 22, phi: portrait ? .74 : .62, theta: .7 };   /* theta .7 looks along the shore from the sea: the dock upper left, your boat lower right (this world is fixed) */
   if (Q0.get('glide') === '0') { try { C.li().setView(v); } catch (e) { Object.assign(C.cam, v); } return; }
@@ -811,7 +812,7 @@ function boatStart() {   /* a few strokes off the dock, in water deep enough for
   return best;
 }
 function placeBoat() {   /* your little rowing boat lies near the dock from the first minute, ready to row */
-  const bd = root.LI_BOAT_DRIVE.page, l = boatStart() || beachLanding(); if (!bd || !l) return; if (bd.reveal) bd.reveal(); bd.teleport(l.x, l.z, l.yaw, 'drive'); bd.set({ at: null, avail: true }); bd.setMode('drive'); P.boatAt = { x: l.x, z: l.z };
+  const bd = root.LI_BOAT_DRIVE.page, l = boatStart() || beachLanding(); if (!bd || !l) return; if (bd.reveal) bd.reveal(); bd.teleport(l.x, l.z, l.yaw, 'drive'); bd.set({ at: null, avail: true }); bd.setMode(/[?&]level=1(&|$)/.test(location.search) ? 'idle' : 'drive'); P.boatAt = { x: l.x, z: l.z };
 }
 /* the handles custody_bridge.js (&custody=1) is given: the page layer's own helpers, read and used, nothing new decided here */
 const CX = { A: () => A, T: () => T, C: () => C, P, V: () => buildKit(), ph, simR, rt, layout, gy, storeOf, siteOf, planFor, stockOf, puff, surfAt, setI, errandNew, borrow, release, freeRobots, atHold, applyRobot, takeUnit, placeUnit, abortUnit, wantUnit, needsPlayer, advance, isDone, activeIdx, carryNew, carryStep, pathAt, piecesFor, finishCheck, HOLD, KINDS, BUILD_NAME, structSigReset: () => { P.structSig = null; }, hashI };

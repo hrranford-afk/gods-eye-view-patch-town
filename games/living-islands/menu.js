@@ -378,7 +378,8 @@ function goalNow() {
   const s = u.state(), ctx = ctxOf(u, core), rows = buildRows(core, s, ctx);
   let jobs = 0; try { jobs = pathsEnsure() ? M.ledger.paths().length : 0; } catch (e) { jobs = 0; }
   const hg = HK().goal ? HK().goal(s, { stage: u.stage(), marker: markerOf() }) : null;   /* an optional add-on (the drone map, &drones=1) may speak first; no add-on = nothing here */
-  return hg || nextGoal(s, { stage: u.stage(), marker: markerOf(), rows, jobs, core });
+  const lv = root.LI_GIFT && root.LI_GIFT.levelGoalNow ? root.LI_GIFT.levelGoalNow() : null;   /* &level=1: the one goal speaks (gift_day.js levelGoal); no flag = null */
+  return lv || hg || nextGoal(s, { stage: u.stage(), marker: markerOf(), rows, jobs, core });
 }
 function chipTick() {
   const u = U(); if (!u || !u.ready() || !u.root()) return;
