@@ -2,7 +2,7 @@
 
 (Not the tool-swap ledger described in `WORKSHOP.md`, which is untouched. This is the page `workshop/index.html`, its driver `workshop/workshop.js`, and tests. The name clash is why this file is `WORKSHOP_PAGE.md`.)
 
-Open `workshop/index.html` (Lab index links to it). Add `?stage=drones` to open a stage; `?nofont=1` skips the Lexend web font; `?fast=1` skips the replay (tests use both).
+Open `workshop/index.html` (Lab index links to it). Add `?stage=drones` to open a stage; `?nofont=1` is still accepted but does nothing: the page uses system fonts and loads nothing from outside; `?fast=1` skips the replay (tests use both).
 
 ## What it is
 Four stages. Each runs ONE REAL game module with big step buttons. Nothing moves unless a button is pressed. Every press says in short lines what happened and "Because: ...", then a green "Checked" line (the driver's own check that the counts changed as the sentence says) or a red "DOES NOT MATCH". A refused press shows the module's own words and changes nothing. Each stage has Reset, Auto-play slowly, a collapsible log, and a replay of the model's own frames (slow or quick).

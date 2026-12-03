@@ -13,6 +13,7 @@ FILES = ['custody_bridge.js']
 
 # (name, old text, new text), each old text must occur exactly once in workshop.js
 MUTANTS = [
+    ('market: a storm at the dock does not suggest sending the boat away', "if (s && s.state === 'docked' && st.weather === 'storm') return 'away';", ""),
     ('crew: pickup waits for a set, not a pick', "fresh.some(e => e.type === 'pick' && e.robot === hauler.id), 300)", "fresh.some(e => e.type === 'set' && e.robot === hauler.id), 300)"),
     ('crew: carry runs even when nothing is carried', "if (hauler.state !== 'to_drop') return refuse(id, label, hauler.state", "if (false) return refuse(id, label, hauler.state"),
     ('crew: the wait is too short to ever finish', "'pick' && e.robot === hauler.id), 300)", "'pick' && e.robot === hauler.id), 1)"),
@@ -49,16 +50,21 @@ def run_one(m):
         if src.count(old) != 1:
             return name, 'BADMUTANT', 'old text found %d times' % src.count(old)
         open(p, 'w').write(src.replace(old, new))
-        r = subprocess.run(['node', 'tests/test_workshop_driver.js'], cwd=os.path.join(tmp, 'workshop'), capture_output=True, text=True, timeout=300)
-        out = (r.stdout + r.stderr)
-        fl = [l for l in out.splitlines() if l.startswith('FAIL:')]
-        return name, ('KILLED' if r.returncode != 0 and fl else 'SURVIVED'), (fl[0][:110] if fl else '')
+        os.makedirs(os.path.join(tmp, 'workshop', 'tests'), exist_ok=True)
+        shutil.copy(os.path.join(HERE, 'tests', 'test_workshop_cmd.js'), os.path.join(tmp, 'workshop', 'tests'))
+        for t in ['test_workshop_driver.js', 'test_workshop_cmd.js']:
+            r = subprocess.run(['node', 'tests/' + t], cwd=os.path.join(tmp, 'workshop'), capture_output=True, text=True, timeout=300)
+            out = (r.stdout + r.stderr)
+            fl = [l for l in out.splitlines() if l.startswith('FAIL:')]
+            if r.returncode != 0 and fl: return name, 'KILLED', fl[0][:110]
+        return name, 'SURVIVED', ''
 
 
 def main():
     # the unmutated copy must pass first
     base = subprocess.run(['node', 'tests/test_workshop_driver.js'], cwd=HERE, capture_output=True, text=True)
-    if base.returncode != 0:
+    base2 = subprocess.run(['node', 'tests/test_workshop_cmd.js'], cwd=HERE, capture_output=True, text=True)
+    if base.returncode != 0 or base2.returncode != 0:
         print('the unmutated test fails:\n' + base.stdout + base.stderr); sys.exit(2)
     with ThreadPoolExecutor(max_workers=4) as ex:
         res = list(ex.map(run_one, MUTANTS))

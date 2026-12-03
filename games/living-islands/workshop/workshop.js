@@ -321,7 +321,7 @@ function droneStage(D) {
     const d = st.F.drones()[0];
     return { empty: false, n: N, at: AT, pad: PAD, t: r1(st.F.time()), known: st.F.knownAll(), drone: { x: d.x, z: d.z, agl: d.agl, phase: d.phase, battery: d.battery, tx: d.tx, tz: d.tz }, say: st.F.say('D1', env()), spotA: SPOT_A };
   }
-  const BECAUSE = { create: '', order: 'the order was checked: weather, reach of the radio link, battery, something new to find', launch: 'the order was accepted and the battery is enough for the trip', arrive: 'it flew the straight leg at 4 m/s', survey: 'it hovered over the spot for the survey time', abort: 'the weather or the battery said turn back', land: 'it flew home and came down', upload: 'it is on the pad: only now do its measurements reach the map', charged: 'its battery is full' };
+  const BECAUSE = { create: '', order: 'the order was checked: weather, reach of the radio link, battery, something new to find', launch: 'the order was accepted and the battery is enough for the trip', arrive: 'it flew the straight leg at 4 m/s', survey: 'it hovered over the spot for the survey time', abort: 'the weather said turn back', land: 'it flew home and came down', upload: 'it is on the pad: only now do its measurements reach the map', charged: 'its battery is full' };
   const stage = {
     id: 'drones', title: 'Drone survey', module: 'drones/drones.js (the real fleet model)', view2d: 'A 2D top-down map of the model state: fog is every cell no drone has reported. The game\'s 3D drone meshes (drones_world.js) need the whole island page, so they are not used here.',
     intro: 'The map starts as fog. A drone must really fly out, hover, fly home and land before the fog lifts. Watch the battery and the clock.',
@@ -419,6 +419,7 @@ function marketStage(MK) {
         { id: 'offer', label: '7  Offer units to the boat', hint: 'at most 24' },
         { id: 'load', label: '8  Load them aboard', hint: 'carried on' },
         { id: 'depart', label: '9  The boat sails (cash)', hint: 'you are paid' },
+        { id: 'away', label: '10  Send the boat away', hint: 'a storm, or you changed your mind: all comes back' },
         { id: 'haul', label: '+  Receive a big haul (26 raw)', hint: 'to test the 24 cap' }
       ];
     },
@@ -435,6 +436,7 @@ function marketStage(MK) {
       if (!st.M) return 'receive';
       const c = flat(), s = sale();
       if (s && s.state === 'sailed') return null;
+      if (s && s.state === 'docked' && st.weather === 'storm') return 'away';
       if (s && s.state === 'docked') { if (c.aboard === 0 && c.offered === 0) return 'offer'; if (c.offered > 0) return 'load'; return 'depart'; }
       if (c.L0_raw > 0 && c.L1_sorted + c.L2_graded + c.L3_part < 4) return 'sort';
       if (c.L1_sorted > 0 && c.L2_graded + c.L3_part < 3) return 'clean';
@@ -496,6 +498,11 @@ function marketStage(MK) {
           curSale = sid; const s = st.M.sale(sid), a = flat();
           if (s.state === 'cancelled') return result(id, label, before, a, [S('A storm: the boat for day ' + st.day + ' is cancelled.', 'only a storm cancels the boat'), S('Nothing was sold. Try the next boat day.', '')], { ok: a.log === before.log + 1 && a.cash === before.cash, text: 'the cancel is logged, cash unchanged' }, null, []);
           return result(id, label, before, a, [S('The boat docks (day ' + st.day + ', ' + st.weather + ').', 'day ' + st.day + ' is a boat day and the boat is at the dock (a witness says so)'), S('It holds ' + MK.SCHEDULE.capacity + ' units.', '')], { ok: s.state === 'docked' && a.log === before.log + 1, text: 'the boat is docked' }, null, []);
+        }
+        if (id === 'away') {
+          const s = sale(); if (!s || s.state !== 'docked') throw new Error('no boat is at the dock');
+          const r = st.M.abort({ op: op('away'), cause: 'the boat is sent away', sale: s.id, witness: { unloadedFromBoat: true } }), a = flat();
+          return result(id, label, before, a, [S('The boat goes away. ' + r.returned + ' units come back to stock.', 'everything was unloaded first (a witness says so)'), S('Nothing was sold. The next boat can dock.', '')], { ok: a.aboard === 0 && a.offered === 0 && a.cash === before.cash, text: 'aboard 0, offered 0, cash unchanged' }, null, []);
         }
         if (id === 'offer' || id === 'load' || id === 'depart') {
           const s = sale(); if (!s || s.state !== 'docked') throw new Error('no boat is at the dock. Press "6 The boat arrives" on a boat day');

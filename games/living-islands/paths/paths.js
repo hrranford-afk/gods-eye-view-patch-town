@@ -179,7 +179,9 @@
       args(a, 'legalRoute');
       const p = getPath(a.path, 'legalRoute');
       if (p.state !== 'surveyed') fail('legalRoute: path ' + p.id + ' is already routed');
-      const r = R.planRoute(grid, p.from, p.to, { avoid: sortNum(Array.from(owner.keys())) });
+      if (a.avoid !== undefined && (!Array.isArray(a.avoid) || a.avoid.some((c) => !cellOk(c)))) fail('legalRoute: avoid must be a list of cells on the grid');
+      const keep = new Set(owner.keys()); (a.avoid || []).forEach((c) => keep.add(c));   // the caller may also rule cells out (a drone map keeps the route off the fog)
+      const r = R.planRoute(grid, p.from, p.to, { avoid: sortNum(Array.from(keep)) });
       if (!r.ok) fail('legalRoute: ' + r.reason);
       if (r.cells.length > MAX_PATH_CELLS) fail('legalRoute: the legal route is ' + r.cells.length + ' cells, longer than the short path limit of ' + MAX_PATH_CELLS);
       const ids = [];

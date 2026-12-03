@@ -113,7 +113,7 @@ function handleLog(from) {
   const lg = P.f.log(), u = U();
   for (let i = from; i < lg.length; i++) {
     const e = lg[i];
-    if (e.type === 'upload') { P.rev++; save(); if (e.fresh > 0) { P.toasts++; SOFT(() => u.toast(sayName(e.drone) + ' is back. ' + e.cells + ' cells are on the map.', 4200), 'toast'); } }
+    if (e.type === 'upload') { P.rev++; save(); if (e.fresh > 0) { P.toasts++; SOFT(() => u.toast(sayName(e.drone) + ' is back. ' + e.cells + ' squares are on the map.', 4200), 'toast'); } }
     else if (e.type === 'abort') { P.toasts++; SOFT(() => u.toast(e.text, 4200), 'toast'); }
     else if (e.type === 'campaign') { P.rev++; P.say = e.text; P.bad = false; save(); P.toasts++; SOFT(() => u.toast(e.text, 4200), 'toast'); }
     else if (e.type === 'launch' || e.type === 'land') P.rev++;
@@ -198,6 +198,7 @@ function cellInfo(k) {
 }
 function bigBtn(u, icon, label, fn, cls, dis) { const b = u.btn('', fn, cls || '', dis); b.innerHTML = '<span class="dm-bi">' + (icon ? svgIcon(icon, 40) : '') + '</span><span class="dm-bt">' + esc(label) + '</span>'; b.classList.add('dm-b'); return b; }
 function sayLine() {
+  if (P.mode === 'confirmSpot') return ['Is this the right square?', false];
   if (P.mode === 'pickSpot') return ['Tap a spot on the map.', false];
   if (P.mode === 'pickPurpose') return [P.kind === 'island' ? 'Survey the island. What to find out?' : 'What should the drone find out?', false];
   return [P.say, P.bad];
@@ -217,7 +218,7 @@ function mapView(c, u, X) {
   const air = P.f.drones().some(d => d.phase !== 'pad');
   bar.appendChild(bigBtn(u, 'island', 'Survey the island', () => { P.kind = 'island'; P.mode = 'pickPurpose'; P.say = ''; P.bad = false; rerender(); }, P.mode === 'pickPurpose' && P.kind === 'island' ? 'pri' : ''));
   bar.appendChild(bigBtn(u, 'here', 'Send a drone here', () => { P.kind = 'spot'; P.say = ''; P.bad = false; P.mode = P.sel >= 0 ? 'pickPurpose' : 'pickSpot'; rerender(); }, P.mode === 'pickSpot' || (P.mode === 'pickPurpose' && P.kind === 'spot') ? 'pri' : ''));
-  if (air) bar.appendChild(bigBtn(u, 'home', 'Bring them home', () => { const r = P.f.recall(env()); P.say = r.ok ? 'Calling them home.' : 'Nothing is in the air.'; P.bad = !r.ok; P.rev++; rerender(); }, ''));
+  if (air) bar.appendChild(bigBtn(u, 'home', 'Bring them home', () => { const r = P.f.recall(env()); P.say = r.n > 0 ? 'Calling them home.' : r.ok ? 'They are already coming home.' : 'Nothing is in the air.'; P.bad = !r.ok; P.rev++; rerender(); }, ''));
   rootEl.appendChild(bar);
   const sl = sayLine(), say = X.el('p', 'mn-line dm-say' + (sl[1] ? ' mn-why bad' : '')); say.id = 'dm-say'; say.textContent = sl[0]; rootEl.appendChild(say);
   if (P.mode === 'pickPurpose') {
@@ -229,7 +230,12 @@ function mapView(c, u, X) {
   const body = X.el('div', 'dm-body'), mapc = X.el('div', 'dm-mapcol'), info = X.el('div', 'dm-info'); body.appendChild(mapc); body.appendChild(info); rootEl.appendChild(body);
   const holder = X.el('div'); holder.innerHTML = mapSvg(); mapc.appendChild(holder);
   const svg = holder.querySelector('svg');
-  svg.addEventListener('click', e => { e.stopPropagation(); const r = svg.getBoundingClientRect(), k = root.LI_MENU.core.cellOfXZ(P.at, P.at.x0 + (e.clientX - r.left) / r.width * P.at.n * P.at.cell, P.at.z0 + (e.clientY - r.top) / r.height * P.at.n * P.at.cell); if (k >= 0) tap(k); });
+  svg.addEventListener('click', e => { e.stopPropagation(); const r = svg.getBoundingClientRect(), k = root.LI_MENU.core.cellOfXZ(P.at, P.at.x0 + (e.clientX - r.left) / r.width * P.at.n * P.at.cell, P.at.z0 + (e.clientY - r.top) / r.height * P.at.n * P.at.cell); if (k >= 0) pick(k); });   /* a square is only about 27 px: a tap picks the nearest one, the big buttons below confirm it */
+  if (P.mode === 'confirmSpot' && P.sel >= 0) {
+    const cf = X.el('div', 'dm-confirm'); cf.id = 'dm-confirm';
+    const go = bigBtn(u, 'here', 'Send a drone to this square', () => { P.kind = 'spot'; P.mode = 'pickPurpose'; P.say = ''; P.bad = false; rerender(); }, 'pri'); go.classList.add('go'); cf.appendChild(go);
+    const no = bigBtn(u, '', 'Pick another', () => { P.sel = -1; P.mode = 'pickSpot'; P.say = ''; rerender(); }, ''); no.classList.add('no'); cf.appendChild(no); mapc.appendChild(cf);
+  }
   const lay = X.el('div', 'mn-bar dm-layers');
   [['ground', 'Ground'], ['soil', 'Soil'], ['water', 'Water']].forEach(l => { const b = u.btn(l[1], () => { P.layer = l[0]; rerender(); }, P.layer === l[0] ? 'pri' : ''); b.dataset.layer = l[0]; lay.appendChild(b); }); mapc.appendChild(lay);
   const lg = X.el('div', 'mn-legend'); lg.innerHTML = legendHtml(); mapc.appendChild(lg);
@@ -245,8 +251,10 @@ function mapView(c, u, X) {
   const spec = P.f.cfg(); info.appendChild(X.el('p', 'dm-fine', 'A drone flies ' + spec.speed + ' m a second. It reaches ' + spec.link + ' m from the pad.'));
   /* the routes the drones found */
   const rs = P.routes;
-  info.appendChild(X.el('p', 'mn-line dm-h', rs.length ? 'Routes the drones found' : 'No route found yet.'));
-  if (!rs.length) info.appendChild(X.el('p', 'dm-fine', 'A route needs drone data all along it. Send drones to survey the ground between the yard and a place.'));
+  const ownedNow = []; P.ledger.segments().forEach(sg => sg.cells.forEach(c => ownedNow.push(c.cell)));
+  const hint = D.routeHint({ found: rs.length, jobs: P.ledger.paths().length, free: P.places.filter(p => ownedNow.indexOf(p.cell) < 0).length, sides: ownedNow.indexOf(P.from) >= 0 ? D.startsOf({ w: P.at.n, h: P.at.n }, P.from, ownedNow).length : -1, reach: P.at.n * P.at.n - P.f.coverage().far, seen: P.f.coverage().routes });
+  info.appendChild(X.el('p', 'mn-line dm-h', hint.head));
+  if (hint.fine) info.appendChild(X.el('p', 'dm-fine', hint.fine));
   rs.forEach((r, i) => {
     const row = X.el('div', 'dm-route'); row.dataset.route = r.id;
     const buildable = r.steps <= 12;
@@ -261,12 +269,13 @@ function legendHtml() {
   const chip = (t, bg, fg) => '<span class="mn-chip dm-chip" style="background:' + bg + ';color:' + fg + ';border-color:#2b2118">' + t + '</span>';
   if (P.layer === 'soil') return chip('Sand', SOIL_FILL.sand, '#2b2118') + chip('Topsoil', SOIL_FILL.topsoil, '#fff') + chip('Clay', SOIL_FILL.clay, '#2b2118') + chip('Gravel', SOIL_FILL.gravel, '#1d1a14') + chip('Number: cm deep', '#fff', '#2b2118') + chip('? Not seen', '#3a4047', '#fff');
   if (P.layer === 'water') return chip('Dry', WET_FILL[0], '#12303f') + chip('Damp', WET_FILL[1], '#12303f') + chip('Wet', WET_FILL[2], '#fff') + chip('Standing', WET_FILL[3], '#fff') + chip('~ Floods in a storm', '#fff', '#12303f') + chip('? Not seen', '#3a4047', '#fff');
-  return chip('Green or sand: ok', '#d6f5dc', '#0a5a22') + chip('&#10007; Blue: wet', '#ffdede', '#8f0f0f') + chip('&#10007; Grey: steep', '#ffdede', '#8f0f0f') + chip('? Not seen', '#3a4047', '#fff');
+  return chip('Green or sand: ok', '#d6f5dc', '#0a5a22') + chip('&#10007; Blue: wet', '#ffdede', '#8f0f0f') + chip('&#10007; Grey: steep or animals', '#ffdede', '#8f0f0f') + chip('? Not seen', '#3a4047', '#fff');
 }
 function rerender() {
   const card = document.querySelector('.mn-card'), st = card ? card.scrollTop : 0;
   SOFT(() => root.LI_MENU.render(), 'render'); const c2 = document.querySelector('.mn-card'); if (c2) c2.scrollTop = st;
 }
+function pick(k) { P.sel = k; P.say = ''; P.bad = false; P.mode = 'confirmSpot'; rerender(); }
 function tap(k) {
   if (P.mode === 'pickSpot') { P.sel = k; P.mode = 'pickPurpose'; P.say = ''; P.bad = false; rerender(); return; }
   P.sel = k; P.say = ''; P.bad = false; if (P.mode === 'pickPurpose' && P.kind === 'island') P.mode = 'idle'; rerender();
@@ -308,7 +317,7 @@ function live() {
 function goalHook(s, x) {
   if (!P.ready || !x || x.stage !== 'done') return null;
   routesNow(); const cov = P.f.coverage(), out = P.f.drones().filter(d => d.phase !== 'pad').length;
-  return D.nextGoal({ stage: x.stage, dark: env().dark, out, known: cov.any, found: P.routes.filter(r => r.steps <= 12).length, jobs: P.ledger.paths().length });
+  return D.nextGoal({ stage: x.stage, dark: env().dark, out, known: cov.any, found: P.routes.filter(r => r.steps <= 12).length, jobs: P.ledger.paths().length, more: cov.routes < P.at.n * P.at.n - cov.far });
 }
 root.LI_MENU.hooks = Object.assign(root.LI_MENU.hooks || {}, { tabLabel: () => 'MAP', mapView, goal: goalHook });
 
@@ -329,6 +338,7 @@ body #gd .gd-card.mn-card .dm-pick .dm-b{min-height:76px;width:100%}
 @media (orientation:landscape) and (min-width:900px){#gd .dm-body{flex-direction:row-reverse;align-items:flex-start;gap:16px}#gd .dm-mapcol{flex:0 0 430px}#gd .dm-info{flex:1;min-width:0}}
 #gd .dm-map{display:block;width:100%;max-width:440px;margin:6px auto;border:3px solid #5a4a30;border-radius:8px;background:#222;touch-action:manipulation}
 #gd .dm-layers button{flex:1}
+#gd .dm-confirm{display:flex;flex-direction:column;gap:8px;margin:6px 0}
 #gd .dm-chip{font-size:18px}
 #gd .dm-drone{display:flex;gap:12px;align-items:center;padding:8px 0;border-top:2px solid #d9cba8}
 #gd .dm-dico{flex:0 0 52px}
@@ -362,7 +372,7 @@ root.__drones = {
   places: () => P.places.slice(), routes: () => { routesNow(); return P.routes.slice(); }, ledger: () => P.ledger, pad: () => Object.assign({}, P.pad), grid: () => P.grid, truth: () => P.truth, from: () => P.from,
   mesh: id => P.meshes[id] || null, padMesh: () => P.padMesh, group: () => P.group, scene: () => P.scene,
   pos: id => { const m = P.meshes[id]; return m ? { x: m.position.x, y: m.position.y, z: m.position.z } : null; },
-  tap, send, buildRoute, layer: l => { P.layer = l; rerender(); }, kind: k => { P.kind = k; }, mode: m => { P.mode = m; }, sel: k => { P.sel = k; },
+  tap, pick, send, buildRoute, layer: l => { P.layer = l; rerender(); }, kind: k => { P.kind = k; }, mode: m => { P.mode = m; }, sel: k => { P.sel = k; },
   goal: () => (root.LI_MENU.goal ? root.LI_MENU.goal() : null), save, render: rerender, env
 };
 root.LI_DRONES_PAGE = root.__drones;

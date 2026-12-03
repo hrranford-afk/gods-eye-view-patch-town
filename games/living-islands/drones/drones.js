@@ -85,6 +85,40 @@
   }
   const unknownFor = (K, purpose) => (cell) => NEED[purpose].some((p) => !(K[cell] && K[cell][p]));   // does this cell still lack something this purpose needs?
 
+  // the squares a route may start on: the start itself, or - when it is on a path already - its free neighbours (a cell is never on two paths)
+  function startsOf(grid, from, taken) {
+    const w = grid.w;
+    if (!isInt(from) || from < 0 || from >= w * grid.h) return [];
+    if (taken.indexOf(from) < 0) return [from];
+    const x = from % w, nb = [];
+    if (from - w >= 0) nb.push(from - w);
+    if (x > 0) nb.push(from - 1);
+    if (x < w - 1) nb.push(from + 1);
+    if (from + w < w * grid.h) nb.push(from + w);
+    return nb.filter((k) => taken.indexOf(k) < 0);
+  }
+  // the cheapest plan from any of the starts (then fewer cells, then the lower start), or null
+  function bestPlan(Rt, grid, starts, to, avoid) {
+    let best = null;
+    starts.forEach((s) => {
+      if (s === to) return;
+      const r = Rt.planRoute(grid, s, to, { avoid }); if (!r.ok) return;
+      if (!best || r.cost < best.cost || (r.cost === best.cost && r.cells.length < best.cells.length)) best = { from: s, cells: r.cells, cost: r.cost };
+    });
+    return best;
+  }
+
+  // the longest a drone can honestly still have to wait in its phase
+  function maxLeft(d) {
+    const m = d.mission;
+    if (d.phase === 'pad') return d.charging ? (1 - d.battery) / CFG.chargeRate : 0;
+    if (d.phase === 'climb') return CFG.agl / CFG.climb;
+    if (d.phase === 'fly' || d.phase === 'home') return dist(d.x, d.z, d.phase === 'home' ? d.hx : d.tx, d.phase === 'home' ? d.hz : d.tz) / CFG.speed;
+    if (d.phase === 'survey') return m && CFG.survey[m.purpose] !== undefined ? CFG.survey[m.purpose] : 0;
+    if (d.phase === 'descend') return d.agl / CFG.climb;
+    return CFG.uploadT;
+  }
+
   // ---------------------------------------------------------------- the one rule set used by create and restore
   function validate(S) {
     if (!S || typeof S !== 'object' || S.version !== 1) fail('bad snapshot');
@@ -132,6 +166,9 @@
       if (!isNum(d.x) || !isNum(d.z) || !isNum(d.agl) || d.agl < -EPS || d.agl > CFG.agl + EPS) fail('drone ' + d.id + ' has a bad place');
       if (!isNum(d.battery) || d.battery < -EPS || d.battery > 1 + EPS) fail('drone ' + d.id + ' has a bad battery');
       if (!(isNum(d.left) && d.left >= 0) && d.left !== null) fail('drone ' + d.id + ' has a bad timer');   // null stands for "no end" (JSON has no Infinity)
+      if (!isNum(d.tx) || !isNum(d.tz)) fail('drone ' + d.id + ' has a bad target');
+      if (d.phase !== 'pad' && d.left === null) fail('drone ' + d.id + ' is in the air with a timer that never ends');
+      if (d.left !== null && d.left > maxLeft(d) + 1e-6) fail('drone ' + d.id + ' has a timer longer than its phase can last');
       if (d.campaign !== null && !campIds.has(d.campaign)) fail('drone ' + d.id + ' follows an unknown campaign');
       if (typeof d.charging !== 'boolean' || !isInt(d.sortie) || d.sortie < 0) fail('drone ' + d.id + ' has bad counts');
       if (!Array.isArray(d.carry)) fail('bad carried data');
@@ -140,10 +177,10 @@
         if (d.mission !== null || d.agl > EPS || dist(d.x, d.z, d.hx, d.hz) > 1e-6 || d.carry.length) fail('drone ' + d.id + ' is on the pad but is not');
       } else {
         if (!sameKeys(d.mission, ['order', 'campaign', 'purpose', 'stops', 'i', 'sortie', 'abort']) || PURPOSES.indexOf(d.mission.purpose) < 0 || !Array.isArray(d.mission.stops) || !isInt(d.mission.i) || d.mission.i < 0 || d.mission.i > d.mission.stops.length) fail('drone ' + d.id + ' is in the air with no mission');
-        d.mission.stops.forEach((q) => { if (!sameKeys(q, ['cell', 'x', 'z']) || !isInt(q.cell) || q.cell < 0 || q.cell >= N) fail('bad mission spot'); });
+        d.mission.stops.forEach((q) => { if (!sameKeys(q, ['cell', 'x', 'z']) || !isInt(q.cell) || q.cell < 0 || q.cell >= N) fail('bad mission spot'); const c = centre(at, q.cell); if (!isNum(q.x) || !isNum(q.z) || dist(q.x, q.z, c.x, c.z) > 1e-6) fail('a mission spot is not on its square'); });
         if (d.battery < -EPS) fail('drone ' + d.id + ' has a flat battery in the air');
         // the one rule that keeps a drone out of the sea: in the air it always holds the battery to get home, plus the reserve
-        if (d.phase !== 'upload' && d.battery + 1e-7 < returnCost(dist(d.x, d.z, d.hx, d.hz), d.agl) + CFG.reserve ) fail('drone ' + d.id + ' cannot get home on its battery');
+        if (d.phase !== 'upload' && d.battery + 1e-7 < returnCost(dist(d.x, d.z, d.hx, d.hz), d.agl) + CFG.reserve + (d.phase === 'survey' ? d.left * CFG.hoverDrain : 0)) fail('drone ' + d.id + ' cannot get home on its battery');
       }
       if (d.charging && d.phase !== 'pad' && d.phase !== 'upload') fail('drone ' + d.id + ' charges in the air');
     });
@@ -244,7 +281,7 @@
       if (d.phase === 'survey') {
         const s = m.stops[m.i], cells = footprint(S.at, s.x, s.z);
         cells.forEach((k) => NEED[m.purpose].forEach((p) => d.carry.push({ cell: k, purpose: p, sortie: m.sortie, t: r6(S.t) })));
-        note('survey', d.name + ' surveyed ' + cells.length + ' cells. The data is in the drone.', { drone: d.id, cell: s.cell });
+        note('survey', d.name + ' surveyed ' + cells.length + ' squares. The data is in the drone.', { drone: d.id, cell: s.cell });
         m.i++;
         if (m.i < m.stops.length) enter(d, 'fly'); else enter(d, 'home');
         return;
@@ -259,7 +296,7 @@
           if (!S.known[q.cell][q.purpose]) fresh++;
           S.known[q.cell][q.purpose] = rec; touched.add(q.cell);
         });
-        note('upload', d.name + ' sent its data. ' + touched.size + ' cells on the map.' + (m && m.abort ? ' (A short trip.)' : ''), { drone: d.id, cells: touched.size, fresh });
+        note('upload', d.name + ' sent its data. ' + touched.size + ' squares on the map.' + (m && m.abort ? ' (A short trip.)' : ''), { drone: d.id, cells: touched.size, fresh });
         d.carry = []; d.mission = null; d.charging = false;
         enter(d, 'pad');
         closeCampaigns();
@@ -309,6 +346,7 @@
         if (PURPOSES.indexOf(a.purpose) < 0) return { ok: false, code: 'purpose', why: 'Pick what to find out: routes, soil, water or everything.' };
         const w = weatherWhy(a.env); if (w) return { ok: false, code: w.code, why: w.why };
         const idle = S.drones.filter((d) => d.phase === 'pad' && d.campaign === null);
+        const joiners = S.drones.filter((d) => d.campaign === null);   // a drone that is away on a spot trip joins the sweep when it lands
         if (a.kind === 'spot') {
           if (!isInt(a.cell) || a.cell < 0 || a.cell >= S.truth.length) return { ok: false, code: 'cell', why: 'That is off the map.' };
           const c = centre(S.at, a.cell), dd = dist(S.pad.x, S.pad.z, c.x, c.z);
@@ -332,17 +370,18 @@
         S.campaigns.push({ id: cid, purpose: a.purpose, queue: reach, total: reach.length, abandoned: 0, status: 'active', started: r6(S.t), ended: null, stopped: false });
         if (S.campaigns.length > 24) { const k = S.campaigns.findIndex((c) => c.status === 'done'); if (k >= 0) S.campaigns.splice(k, 1); }
         note('order', 'Survey the island: ' + a.purpose + '. ' + reach.length + ' spots.', { order: S.orders });
-        idle.forEach((d) => { d.campaign = cid; });
+        joiners.forEach((d) => { d.campaign = cid; });
         S.drones.forEach((d) => tryLaunch(d, envOf(a.env)));
-        return { ok: true, order: S.orders, campaign: cid, spots: reach.length, drones: idle.map((d) => d.id) };
+        return { ok: true, order: S.orders, campaign: cid, spots: reach.length, drones: joiners.map((d) => d.id) };
       },
       recall(env) {   // bring every drone in the air home now. Nothing happens if none is flying.
         let n = 0;
         S.drones.forEach((d) => { if (d.phase === 'climb' || d.phase === 'fly' || d.phase === 'survey') { abort(d, 'recalled', 'Called home.'); n++; } });
         S.campaigns.forEach((c) => { if (c.status === 'active') { c.queue = []; c.stopped = true; } });
         S.drones.forEach((d) => { if (d.phase === 'pad') d.campaign = null; });
+        const homing = S.drones.filter((d) => d.phase === 'home' || d.phase === 'descend').length;   // already on their way back: that is not "nothing in the air"
         closeCampaigns();
-        return { ok: n > 0, n };
+        return { ok: n > 0 || homing > 0, n, homing };
       },
       // ---- what the page and the ledgers read (copies)
       drones() { return cp(S.drones); },
@@ -405,37 +444,42 @@
         return mass;
       },
       // the routes the drones' own data allows: cheapest legal route over cells a drone surveyed for routes. opts.places = [{id, name, cell}], from = a cell, avoid = cells to keep off.
+      // If `from` is on a path already (the yard cell after the first job) a route starts on the cheapest free square beside it: a cell is never on two paths.
       routes(from, places, avoid) {
         const Rt = typeof module !== 'undefined' && module.exports ? require('../paths/route.js') : root.Paths.route;
         const n = S.at.n, cells = S.truth.map((t, k) => { const r = S.known[k] && S.known[k].routes; return r ? { slope: r.slope, wetness: r.wetness, protectedHabitat: r.protectedHabitat, surface: r.surface } : { slope: 0, wetness: 0, protectedHabitat: false, surface: 'grass' }; });
         const hide = []; for (let k = 0; k < cells.length; k++) if (!(S.known[k] && S.known[k].routes)) hide.push(k);
-        const avoidAll = hide.concat((avoid || []).filter((k) => hide.indexOf(k) < 0)), out = [];
+        const taken = (avoid || []).filter((k) => hide.indexOf(k) < 0), avoidAll = hide.concat(taken), out = [];
         if (!isInt(from) || from < 0 || from >= n * n) return out;
+        const grid = { w: n, h: n, cells }, starts = startsOf(grid, from, taken);
         (places || []).forEach((p) => {
           if (!isInt(p.cell) || p.cell < 0 || p.cell >= n * n || p.cell === from) return;
-          const r = Rt.planRoute({ w: n, h: n, cells }, from, p.cell, { avoid: avoidAll });
-          if (r.ok) out.push({ id: p.id, name: p.name, from, to: p.cell, cells: r.cells, cost: r.cost, steps: r.cells.length });
+          const best = bestPlan(Rt, grid, starts, p.cell, avoidAll);
+          if (best) out.push({ id: p.id, name: p.name, from: best.from, to: p.cell, cells: best.cells, cost: best.cost, steps: best.cells.length });
         });
         return out;
       },
-      // Build a drone-found route as a job in the paths ledger (../paths/paths.js). The ledger plans its own cheapest legal route, so first
-      // make sure that every cell of THAT route has been surveyed by a drone; if a shorter way is still in the fog, say so and touch nothing.
+      // Build a drone-found route as a job in the paths ledger (../paths/paths.js). It plans on SURVEYED ground only (the ground routes() uses) and tells the ledger
+      // to keep off the fog, so the job is the route the list showed and every cell of it was surveyed by a drone. If the way needs fog, say so and touch nothing.
       // grid = the real ground as a paths grid { w, h, cells }; ledger = a paths ledger. Only a drone's measurements give the survey witness.
       makeJob(ledger, grid, from, to) {
         const Rt = typeof module !== 'undefined' && module.exports ? require('../paths/route.js') : root.Paths.route;
         const owned = []; ledger.segments().forEach((sg) => sg.cells.forEach((c) => owned.push(c.cell)));
-        if (owned.indexOf(from) >= 0 || owned.indexOf(to) >= 0) return { ok: false, why: 'That route is on a path already.' };
-        const plan = Rt.planRoute(grid, from, to, { avoid: owned });
-        if (!plan.ok) return { ok: false, why: 'No safe way between them.' };
+        if (owned.indexOf(to) >= 0) return { ok: false, why: 'That route is on a path already.' };
+        const starts = startsOf(grid, from, owned);
+        if (!starts.length) return { ok: false, why: owned.indexOf(from) >= 0 ? 'Every side of the yard has a path already. No room for another.' : 'That start is off the map.' };
+        const fog = []; for (let k = 0; k < S.truth.length; k++) if (!(S.known[k] && S.known[k].routes) && owned.indexOf(k) < 0) fog.push(k);
+        const plan = bestPlan(Rt, grid, starts, to, owned.concat(fog));
+        if (!plan) return { ok: false, why: bestPlan(Rt, grid, starts, to, owned) ? 'The way is still in the fog. Survey more first.' : 'No safe way between them.' };
         if (plan.cells.length > 12) return { ok: false, why: 'Too far. A path is up to 12 steps.' };
         const w = api.routeWitness(plan.cells);
-        if (!w.ok) return { ok: false, why: 'A shorter way is still in the fog. Survey more first.' };
+        if (!w.ok) return { ok: false, why: 'The way is still in the fog. Survey more first.' };
         const name = 'path' + (ledger.paths().length + 1);
         try {
-          ledger.survey({ path: name, from, to, cause: 'A drone surveyed this route: ' + w.by.join(' and ') + ', trips ' + w.sorties.join(', '), witness: w.witness });
-          const r = ledger.legalRoute({ path: name, cause: 'Cheapest legal route over cells the drones surveyed' });
-          return { ok: true, path: name, cells: r.cells, segments: r.segments, cost: r.cost, by: w.by };
-        } catch (e) { return { ok: false, why: 'The ledger said no: ' + e.message }; }
+          ledger.survey({ path: name, from: plan.from, to, cause: 'A drone surveyed this route: ' + w.by.join(' and ') + ', trips ' + w.sorties.join(', '), witness: w.witness });
+          const r = ledger.legalRoute({ path: name, cause: 'Cheapest legal route over cells the drones surveyed', avoid: fog });
+          return { ok: true, path: name, from: plan.from, cells: r.cells, segments: r.segments, cost: r.cost, by: w.by };
+        } catch (e) { return { ok: false, why: 'The path book said no. Nothing was changed.' }; }
       },
       log() { return cp(S.log); },
       snapshot() { return cp(S); },
@@ -446,11 +490,11 @@
   }
 
   // the pure NEXT GOAL rules for the drone map, used by menu.js through the page hook. First match wins. Only at stage 'done' (the quiet time after the first day).
-  // x = { stage, dark, out (drones in the air), known (cells surveyed), found (routes a drone found that can be built), jobs (route jobs made) }
+  // x = { stage, dark, out (drones in the air), known (cells surveyed), found (routes a drone found that can be built), jobs (route jobs made), more (ground in reach is still unsurveyed) }
   const GOAL_RULES = [
     { id: 'D01', when: (x) => x.stage === 'done' && !!x.dark, text: () => 'Drones fly by day. Wait for light.' },
     { id: 'D02', when: (x) => x.stage === 'done' && x.out > 0, text: () => 'A drone is out. Watch the map.' },
-    { id: 'D03', when: (x) => x.stage === 'done' && x.jobs > 0, text: () => 'Your path waits for a robot.' },
+    { id: 'D03', when: (x) => x.stage === 'done' && x.jobs > 0, text: (x) => 'Your path waits for a robot.' + (x && x.found > 0 ? ' Build another route.' : x && x.more ? ' Survey more ground.' : '') },
     { id: 'D04', when: (x) => x.stage === 'done' && x.found > 0, text: () => 'A drone found a route. Build it.' },
     { id: 'D05', when: (x) => x.stage === 'done' && x.known > 0, text: () => 'No route yet. Survey more ground.' },
     { id: 'D06', when: (x) => x.stage === 'done', text: () => 'Send a drone to survey.' }
@@ -460,7 +504,18 @@
     return null;
   }
 
-  const api = { CFG, PURPOSES, NEED, PHASES, GOAL_RULES, createFleet, restoreFleet, nextGoal, footprint, lattice, centre, cellOf, weatherWhy, legCost, climbCost, landCost, hoverCost, returnCost, measure, envOf };
+  // the words under the route list of the map. x = { found (routes listed), jobs (route jobs made), free (places with no path yet), sides (free squares beside the yard, or -1 if the yard is free), reach (squares a drone can see, in all), seen (squares surveyed) }
+  // Only says what is true: it never says "send drones" when every square in reach is surveyed, and never "no route" as if nothing was built when the paths are all used.
+  function routeHint(x) {
+    x = x || {};
+    if (x.found > 0) return { head: 'Routes the drones found', fine: '' };
+    if (x.jobs > 0 && x.sides === 0) return { head: 'No more routes.', fine: 'Every side of the yard has a path already. No room for another.' };
+    if (x.jobs > 0 && x.free === 0) return { head: 'Every place has a path.', fine: 'There is no place left to build a route to.' };
+    if (x.reach > 0 && x.seen >= x.reach) return { head: 'No route found.', fine: 'All the ground in reach is surveyed. Steep or wet ground is in the way.' };
+    return { head: 'No route found yet.', fine: 'A route needs drone data all along it. Send drones to survey the ground between the yard and a place.' };
+  }
+
+  const api = { CFG, PURPOSES, NEED, PHASES, GOAL_RULES, createFleet, restoreFleet, nextGoal, routeHint, startsOf, footprint, lattice, centre, cellOf, weatherWhy, legCost, climbCost, landCost, hoverCost, returnCost, measure, envOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.LI_DRONES = Object.assign(root.LI_DRONES || {}, api);
 })(typeof window !== 'undefined' ? window : globalThis);

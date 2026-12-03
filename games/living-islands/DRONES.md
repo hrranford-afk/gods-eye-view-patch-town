@@ -58,10 +58,20 @@ The chip is checked in this order, after the camp is set up (stage done). The fi
 |---|---|---|
 | D01 | the quiet time, and it is dark | Drones fly by day. Wait for light. |
 | D02 | the quiet time, a drone is in the air | A drone is out. Watch the map. |
-| D03 | the quiet time, a route job is made | Your path waits for a robot. |
+| D03 | the quiet time, a route job is made | Your path waits for a robot. (then "Build another route." if one is found, or "Survey more ground." if ground in reach is unsurveyed) |
 | D04 | the quiet time, a drone found a route | A drone found a route. Build it. |
 | D05 | the quiet time, ground surveyed, no route | No route yet. Survey more ground. |
 | D06 | the quiet time, nothing surveyed | Send a drone to survey. |
+
+## Command layer (review g-fix-cmd)
+
+- More than one route can be built. The first job owns the yard square, so later routes start on the cheapest free square beside it. A square is never on two paths. When all four sides are used the map says so.
+- Build plans on surveyed ground only (the ground the list uses) and tells the path book to keep off the fog, so the job is exactly the route the list showed.
+- `recall` says "They are already coming home." when drones are flying home. It says "Nothing is in the air." only when that is true.
+- "Survey the island" also signs up a drone that is away on a spot trip: it joins the sweep when it lands. (If every drone is away the order is still refused: "Every drone is busy.")
+- A saved fleet is refused if a timer is longer than its phase can last, a target or a stop is off its square, or a drone cannot pay for the rest of its survey and the way home.
+- A soil sample does NOT feed the soil ledger from this page. `soilWitness` and `soilMass` exist and are tested in `test_drones_ledgers.js`, but `drones_map.js` never calls them. The soil layer on the map only shows what the drones measured.
+- The goal after a job is "Your path waits for a robot." plus "Build another route." or "Survey more ground." when either is true. When neither is true it is only the plain sentence: that is a dead end and the top remaining gap (no robot job exists).
 
 ## Tests
 
@@ -69,8 +79,9 @@ The chip is checked in this order, after the camp is set up (stage done). The fi
 |---|---|
 | model, 29 groups | `node drones/tests/test_drones.js` |
 | model with the paths and soil ledgers, 3 groups | `node drones/tests/test_drones_ledgers.js` |
-| mutants, 161 of 161 caught | `JOBS=8 python3 drones/mutants.py` |
-| page, 58 checks | `NODE_PATH=$(npm root -g) node tests/drones-page-test.js` (add `DRONES_SHOTS=dir` for pictures) |
+| command layer (review g-fix-cmd), 10 groups | `node drones/tests/test_drones_cmd.js` |
+| mutants, 179 of 179 caught | `JOBS=8 python3 drones/mutants.py` |
+| page, 61 checks (adds the confirm buttons and a reload that restores the map and the job) | `NODE_PATH=$(npm root -g) node tests/drones-page-test.js` (add `DRONES_SHOTS=dir` for pictures) |
 
 The page test runs headless Chromium on software GL (swiftshader). It proves: flag off unchanged; flag on zero console errors; a survey order sends drones that fly, return and reveal squares; the 3D bodies sit where the model says and never fly faster than 4 m/s; the map changes only at a landing; refused orders say why and change nothing; a route job exists only after a drone found the route.
 

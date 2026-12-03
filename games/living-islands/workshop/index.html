@@ -11,7 +11,7 @@
  --plank:#d19a5c;--rope:#e2c34b;--glass:#55c4d8;--metal:#a3a8b2;--fog:#4b463b;--robot:#7fb0ff;--sorter:#d28bf0}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:"Lexend","Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:19px;line-height:1.55;text-align:left;letter-spacing:.01em;padding:0 16px 40px}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:19px;line-height:1.55;text-align:left;letter-spacing:.01em;padding:0 16px 40px}
 h1{font-size:26px;margin:16px 0 4px;line-height:1.25}
 h2{font-size:22px;margin:0 0 6px;line-height:1.3}
 p{margin:6px 0 10px;max-width:46em}
@@ -19,7 +19,7 @@ button,select,summary{font-family:inherit;font-size:19px}
 button{min-height:56px;min-width:56px;padding:10px 18px;border:3px solid var(--ink);border-radius:14px;background:var(--panel);color:var(--ink);cursor:pointer;text-align:left;line-height:1.3;touch-action:manipulation}
 button:focus-visible,summary:focus-visible,select:focus-visible{outline:4px solid var(--focus);outline-offset:2px}
 button.step{width:100%;display:block}
-button.step small{display:block;font-size:17px;color:var(--ink2);margin-top:2px}
+button.step small{display:block;font-size:18px;color:var(--ink2);margin-top:2px}
 button.next{background:var(--accent);color:var(--accentInk);border-color:var(--accent)}
 button.next small{color:var(--accentInk);opacity:.9}
 button[disabled]{opacity:.55;cursor:not-allowed}
@@ -31,7 +31,7 @@ button.on{background:var(--ink);color:var(--bg)}
 .grid{display:block}
 .card{background:var(--panel);border:3px solid var(--line);border-radius:16px;padding:14px;margin:12px 0}
 canvas{display:block;width:100%;background:var(--canvas);border:3px solid var(--line);border-radius:12px;touch-action:none}
-.note{font-size:17px;color:var(--ink2)}
+.note{font-size:18px;color:var(--ink2)}
 .steps{display:grid;grid-template-columns:1fr;gap:10px}
 .ctl{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
 .ctl button,.ctl label.tg{flex:1 1 220px}
@@ -40,7 +40,7 @@ label.tg input{width:28px;height:28px;flex:none;accent-color:var(--accent)}
 #said{margin:0;padding:0;list-style:none}
 #said li{margin:0 0 10px;padding:0 0 10px 12px;border-left:6px solid var(--accent)}
 #said li .t{display:block;font-weight:600}
-#said li .b{display:block;font-size:17px;color:var(--ink2)}
+#said li .b{display:block;font-size:18px;color:var(--ink2)}
 #said li.err{border-left-color:var(--bad)}
 .claim{padding:10px 14px;border-radius:12px;margin:8px 0;font-weight:600}
 .claim.ok{background:var(--goodBg);color:var(--good);border:2px solid var(--good)}
@@ -52,18 +52,18 @@ table.counts td.num{font-variant-numeric:tabular-nums}
 table.counts tr.chg td{background:var(--soft);font-weight:700}
 details{margin:10px 0}
 summary{min-height:56px;display:flex;align-items:center;cursor:pointer;font-weight:600;padding:8px 4px}
-pre.log{margin:0;white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:16px;line-height:1.5;max-height:320px;overflow:auto;background:var(--soft);padding:10px;border-radius:10px}
+pre.log{margin:0;white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:18px;line-height:1.5;max-height:320px;overflow:auto;background:var(--soft);padding:10px;border-radius:10px}
 .chain{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
 .chain .pl{flex:1 1 130px;min-height:84px;border:3px solid var(--line);border-radius:12px;padding:8px;background:var(--canvas)}
 .chain .pl.here{border-color:var(--accent);background:var(--accent);color:var(--accentInk)}
 .chain .pl b{display:block}
-table.units{border-collapse:collapse;width:100%;font-size:17px}
+table.units{border-collapse:collapse;width:100%;font-size:18px}
 table.units th,table.units td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left}
 .days{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .days span{min-width:44px;padding:6px 4px;text-align:center;border:2px solid var(--line);border-radius:10px;background:var(--canvas)}
 .days span.boat{border-color:var(--accent);font-weight:700}
 .days span.today{background:var(--ink);color:var(--bg)}
-.badge{display:inline-block;padding:2px 10px;border-radius:99px;border:2px solid var(--line);font-size:16px}
+.badge{display:inline-block;padding:2px 10px;border-radius:99px;border:2px solid var(--line);font-size:18px}
 @media (min-width:900px) and (min-aspect-ratio:1/1){
  body{padding:0 24px 40px}
  .grid{display:grid;grid-template-columns:minmax(380px,52%) 1fr;gap:18px;align-items:start}
@@ -93,7 +93,6 @@ table.units th,table.units td{padding:5px 6px;border-bottom:1px solid var(--line
 (function(){
 'use strict';
 var Q=new URLSearchParams(location.search), FAST=Q.get('fast')==='1';
-if(Q.get('nofont')!=='1'){ try{ var l=document.createElement('link'); l.rel='stylesheet'; l.href='https://fonts.googleapis.com/css2?family=Lexend:wght@400;600&display=swap'; document.head.appendChild(l);}catch(e){} }
 var W=window.WorkshopPage.create(), ORDER=['crew','plank','drones','market'].filter(function(k){return W[k];});
 var cur=null, busy=false, auto=false, autoTimer=null, slow=true, last={};
 try{ var th=localStorage.getItem('ws_theme'); if(th) document.documentElement.setAttribute('data-theme',th);}catch(e){}
@@ -183,7 +182,7 @@ function redraw(){ if(cur&&lastView) drawView(lastView); }
 window.addEventListener('resize',redraw);
 function drawView(v){ lastView=v; if(cur==='crew') drawCrew(v); else if(cur==='drones') drawDrones(v); else if(cur==='plank') drawPlank(v); else if(cur==='market') drawMarket(v); }
 var KC={planks:'--plank',rope:'--rope',glass:'--glass',metal:'--metal'};
-function txt(x,s,px,py,size,col,al){ x.font='600 '+size+'px Lexend, system-ui, sans-serif'; x.fillStyle=col; x.textAlign=al||'left'; x.textBaseline='middle'; x.fillText(s,px,py); }
+function txt(x,s,px,py,size,col,al){ x.font='600 '+size+'px system-ui, sans-serif'; x.fillStyle=col; x.textAlign=al||'left'; x.textBaseline='middle'; x.fillText(s,px,py); }
 function drawCrew(v){
  var cv=$('#cv'); if(!cv) return; var XMIN=-11,XMAX=11,ZMIN=-6,ZMAX=(v.part==='B'?30:21), ar=(ZMAX-ZMIN)/(XMAX-XMIN); var o=fitCanvas(cv,Math.min(ar,1.3)), x=o.x, W0=o.w, H0=o.h;
  var sx=function(a){return (a-XMIN)/(XMAX-XMIN)*W0;}, sy=function(b){return H0-(b-ZMIN)/(ZMAX-ZMIN)*H0;}, sc=W0/(XMAX-XMIN);

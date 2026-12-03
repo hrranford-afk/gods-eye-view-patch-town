@@ -60,7 +60,16 @@ M = [
  ('goal_short_farthest', S, "sort((a, b) => missingTotal(a) - missingTotal(b))[0] || null;", "sort((a, b) => missingTotal(b) - missingTotal(a))[0] || null;"),
  ('goal_bottle_wrong', S, "x.stage === 'night' && !s.bottle,", "x.stage === 'night' && s.bottle,"),
  ('goal_done_jobs_wrong', S, "x.stage === 'done' && !(x.jobs > 0),", "x.stage === 'done' && (x.jobs > 0),"),
- ('goal_says_built', S, "text: () => 'Your path waits for a robot.' }", "text: () => 'Your path is finished.' }"),
+ ('goal_says_built', S, "text: () => 'Your path waits for a robot. You can mark another.' }", "text: () => 'Your path is finished.' }"),
+ ('goal_dead_end', S, "text: () => 'Your path waits for a robot. You can mark another.' }", "text: () => 'Your path waits for a robot.' }"),
+ ('float_made_by_workshop', S, "SHORE_FIND.indexOf(p) >= 0 ? 'Find it on the shore.' : ", ""),
+ ('shore_find_empty', S, "const SHORE_FIND = ['float'];", "const SHORE_FIND = [];"),
+ ('marks_other_island_ok', S, "if (o && o.seed === seed && o.snap &&", "if (o && o.snap &&"),
+ ('marks_other_ground_ok', S, "&& JSON.stringify(o.snap.grid) === JSON.stringify(grid)) return P.restorePaths(o.snap); } catch (e) { /* no usable marks */ }", ") return P.restorePaths(o.snap); } catch (e) { /* no usable marks */ }"),
+ ('marks_corrupt_counted', S, "return P.restorePaths(o.snap); } catch (e) { /* no usable marks */ }", "return { paths: () => o.snap.paths }; } catch (e) { /* no usable marks */ }"),
+ ('chip_reads_raw_storage', S, "jobs = pathsEnsure() ? M.ledger.paths().length : 0;", "jobs = M.ledger ? M.ledger.paths().length : 0;"),
+ ('legend_grey_steep_only', S, "Grey: steep or animals", "Grey: steep"),
+ ('md_g27_old_text', S, "'Open the build menu, then Paths. Mark a path.'", "'Open Build, then Paths. Mark a path.'"),
  ('goal_rule_dropped', S, "  { id: 'G12', when: (s, x) => x.stage === 'jobs' && !s.dry, text: () => 'Find a dry place to sleep.' },\n", ""),
  ('goal_easy_ignored', S, "(s.fault || []).some(Boolean)), text:", "false), text:"),
  # paths
@@ -115,7 +124,7 @@ def main():
     ok = 0; missed = []
     with tempfile.TemporaryDirectory() as td:
         os.makedirs(os.path.join(td, 'tests'))
-        for f in (S, G, H, D, 'camp_start.js', 'where_from.js'):
+        for f in (S, G, H, D, 'camp_start.js', 'where_from.js', 'drones_map.js'):
             shutil.copy(os.path.join(ROOT, f), os.path.join(td, f))
         shutil.copytree(os.path.join(ROOT, 'paths'), os.path.join(td, 'paths'), ignore=shutil.ignore_patterns('tests', '__pycache__'))
         os.makedirs(os.path.join(td, 'buildpack', 'cards')); os.makedirs(os.path.join(td, 'buildpack', 'pictures'))

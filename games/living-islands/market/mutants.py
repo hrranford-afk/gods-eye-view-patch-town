@@ -6,7 +6,7 @@ import os, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TESTS = ['test_market.js', 'test_market_trace.js']
+TESTS = ['test_market.js', 'test_market_trace.js', 'test_market_cmd.js']
 
 # (name, old text (must occur exactly once), new text)
 M = [
@@ -99,7 +99,9 @@ M = [
  ('build_id_unchecked', "if (!isId(a.build)) fail('useInBuild: the build needs a plain id');", ""),
  ('built_thing_is_sellable', "for (const id of ids) { getUnit(d, id, 'offer', 'stock');", "for (const id of ids) { getUnit(d, id, 'offer');"),
  # --- prices
- ('price_raw_ignores_weight', "if (u.level === 0) return u.kg * PRICE.perKgRaw;", "if (u.level === 0) return PRICE.perKgRaw * 4;"),
+ ('price_raw_ignores_weight', "if (u.level === 0) return Math.min(u.kg * PRICE.perKgRaw, PRICE.sorted[u.kind] - 1);", "if (u.level === 0) return PRICE.perKgRaw * 4;"),
+ ('price_raw_uncapped', "if (u.level === 0) return Math.min(u.kg * PRICE.perKgRaw, PRICE.sorted[u.kind] - 1);", "if (u.level === 0) return u.kg * PRICE.perKgRaw;"),
+ ('price_raw_cap_equal', "PRICE.sorted[u.kind] - 1);", "PRICE.sorted[u.kind]);"),
  ('price_sorted_by_weight', "if (u.level === 1) return PRICE.sorted[u.kind];", "if (u.level === 1) return PRICE.sorted[u.kind] * u.kg;"),
  ('price_good_poor_swapped', "(u.grade === 'good' ? PRICE.goodPct : PRICE.poorPct)", "(u.grade === 'good' ? PRICE.poorPct : PRICE.goodPct)"),
  ('price_part_ignores_kind', "if (u.level === 3) return PRICE.part[u.kind];", "if (u.level === 3) return PRICE.part.sawn_timber;"),

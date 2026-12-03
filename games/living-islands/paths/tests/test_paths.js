@@ -878,4 +878,22 @@ for (let k = 0; k < 8; k++) randomRun(31337 + k * 977, 400);
   pass('3200 random-looking calls on 8 islands (with wrong witnesses and bad arguments mixed in): rubble always adds up, refusals change nothing, every replay refused, restores identical');
 }
 
+// ---- legalRoute may be told to keep off more cells (the drone map keeps a route off fog); owned cells are still always avoided
+{
+  const g = T.makeGrid({ w: 6, h: 3, cells: Array.from({ length: 18 }, () => ({ slope: 0, wetness: 0, protectedHabitat: false, surface: 'grass' })) });
+  const mk = () => { const L = P.createPaths({ grid: g, sources: [], cause: 'avoid test' }); L.survey({ path: 'a', from: 6, to: 11, cause: 'x', witness: { surveyorAtSite: true } }); return L; };
+  const plain = mk().legalRoute({ path: 'a', cause: 'y' }).cells;
+  check(J(plain) === J([6, 7, 8, 9, 10, 11]), 'the plain route runs straight along the row: ' + J(plain));
+  const L2 = mk(), r2 = L2.legalRoute({ path: 'a', cause: 'y', avoid: [8] });
+  check(!r2.cells.includes(8) && r2.cells[0] === 6 && r2.cells[r2.cells.length - 1] === 11 && r2.cells.length === 8, 'an avoided cell is kept off and the route goes round it: ' + J(r2.cells));
+  const L3 = mk(), before = J(L3.snapshot());
+  for (const bad of ['x', 5, [1.5], [-1], [18], [null], [[1]]]) { let e = null; try { L3.legalRoute({ path: 'a', cause: 'y', avoid: bad }); } catch (x) { e = x; } check(e && /avoid must be a list of cells/.test(e.message) && J(L3.snapshot()) === before, 'a bad avoid list ' + J(bad) + ' is refused and changes nothing'); }
+  const L4 = mk(), r4 = L4.legalRoute({ path: 'a', cause: 'y', avoid: [] }); check(J(r4.cells) === J(plain), 'an empty avoid list changes nothing');
+  const L5 = P.createPaths({ grid: g, sources: [], cause: 'avoid test' });
+  L5.survey({ path: 'a', from: 0, to: 5, cause: 'x', witness: { surveyorAtSite: true } }); L5.legalRoute({ path: 'a', cause: 'y' });
+  L5.survey({ path: 'b', from: 6, to: 11, cause: 'x', witness: { surveyorAtSite: true } }); const rb = L5.legalRoute({ path: 'b', cause: 'y', avoid: [7] });
+  check(rb.cells.every((c) => c >= 6) && !rb.cells.includes(7), 'owned cells and avoided cells both stay off');
+  pass('legalRoute avoid: extra cells are kept off, bad lists are refused and change nothing, owned cells are still avoided');
+}
+
 console.log('PASS: ' + groups + ' test groups passed');
