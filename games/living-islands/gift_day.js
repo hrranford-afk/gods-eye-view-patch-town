@@ -1713,7 +1713,7 @@ function addStockUnits(id, n) { if (!stockById(id) || !(n > 0)) return; const st
 function crateAdd(tag, msg) { const n = G.crates.length + 1; addDeliveryCrate(n, true); G.crates[n - 1][tag] = true; if (msg) { toast(msg, 7000); focus(G.crates[n - 1].pos.x, G.crates[n - 1].pos.z, 22); } }
 function stormCtx() {
   const l = C.li(), U = () => l.ultra;
-  return { THREE, scene: C.scene, camera: C.camera, renderer: C.renderer, cam: C.cam, W: C.W, H: C.H, tableR: () => C.tableR(), tier: () => U().tier(), device: () => U().device(), ar: isAR(), search: location.search, seed: C.seed, li: C.li,
+  return { THREE, get scene() { return C.scene; }, camera: C.camera, renderer: C.renderer, cam: C.cam, W: C.W, H: C.H, tableR: () => C.tableR(), tier: () => U().tier(), device: () => U().device(), ar: isAR(), search: location.search, seed: C.seed, li: C.li,
     autoReset: () => !(U().on() || U().panelVisible()), setView: v => l.setView(v), getCam: () => Object.assign({}, C.cam),
     info: () => { const g = U().gpu(), r = C.renderer.domElement; return { gpu: g.name || g.raw, gpuKind: g.kind, screen: innerWidth + 'x' + innerHeight, canvas: r.width + 'x' + r.height }; } };
 }
