@@ -135,9 +135,13 @@ if (want(2) || want(3) || want(4) || want(5) || want(6)) {
     // choose two cells to tap from the ledger's own grid
     const pick = await S(p, () => { const g = __menu.grid(), L = __menu.core, T = window.Paths.terrain, ok = k => T.legality(g.cells[k]).legal, n = 16; const row = []; for (let j = 0; j < n; j++) for (let i = 0; i + 4 < n; i++) { const a = j * n + i; if ([0, 1, 2, 3, 4].every(d => ok(a + d))) { row.push(a); } } const wet = g.cells.findIndex(c => c.wetness >= 2); return { a: row[0], b: row[0] + 4, wet, free: row.length }; });
     ok(pick.free > 0 && pick.wet >= 0, 'the map has legal ground to mark and wet ground to refuse (' + pick.free + ' starts)');
-    const tapCell = async k => { const box = await S(p, () => { const r = document.getElementById('mn-map').getBoundingClientRect(); return { l: r.left, t: r.top, w: r.width, h: r.height }; }); await p.mouse.click(box.l + ((k % 16) + .5) / 16 * box.w, box.t + (Math.floor(k / 16) + .5) / 16 * box.h); await settle(p, 250); };
+    const tapCell = async k => { const box = await S(p, () => { const r = document.getElementById('mn-map').getBoundingClientRect(); return { l: r.left, t: r.top, w: r.width, h: r.height }; }); await p.mouse.click(box.l + ((k % 16) + .5) / 16 * box.w, box.t + (Math.floor(k / 16) + .5) / 16 * box.h); await settle(p, 250); if (await S(p, () => !!document.querySelector('#mn-confirm .go'))) { await p.click('#mn-confirm .go'); await settle(p, 250); } };
     await p.click('#gd-card-menu .mn-bar button'); await settle(p, 250);
     ok((await S(p, () => document.getElementById('mn-say').textContent)) === 'Tap the START on the map.', 'Mark a path says "Tap the START on the map."');
+    { const box = await S(p, () => { const r = document.getElementById('mn-map').getBoundingClientRect(); return { l: r.left, t: r.top, w: r.width, h: r.height }; }); await p.mouse.click(box.l + ((pick.a % 16) + .5) / 16 * box.w, box.t + (Math.floor(pick.a / 16) + .5) / 16 * box.h); await settle(p, 250);
+      const cb = await S(p, () => [...document.querySelectorAll('#mn-confirm button')].map(b => ({ t: b.textContent.trim(), h: Math.round(b.getBoundingClientRect().height) })));
+      ok(cb.length === 2 && /Start on this square/.test(cb[0].t) && /Pick another/.test(cb[1].t) && cb.every(b => b.h >= 48), 'a tap on the small map only picks a square; two big buttons confirm it (' + cb.map(b => b.t + ' ' + b.h + ' px').join(', ') + ')');
+      await p.click('#mn-confirm .no'); await settle(p, 250); ok((await S(p, () => document.getElementById('mn-say').textContent)) === 'Tap the START on the map.', 'Pick another leaves the start still to choose'); }
     await tapCell(pick.wet); const wetSay = await S(p, () => document.getElementById('mn-say').textContent);
     ok(/Too wet there/.test(wetSay) && (await S(p, () => __menu.ledger().paths().length)) === 0, 'a tap on wet ground is refused in plain words ("' + wetSay + '") and nothing is marked');
     await tapCell(pick.a); ok((await S(p, () => document.getElementById('mn-say').textContent)) === 'Now tap the END.', 'then "Now tap the END."');
@@ -157,7 +161,16 @@ if (want(2) || want(3) || want(4) || want(5) || want(6)) {
     ok((await S(p, () => __menu.ledger().segments().map(s => s.state).join())) === job.segs.join(), 'five game minutes later the job is still waiting: no robot touches it');
     // the goal chip moves on to the path goal only at the end of the day, and says waiting
     const g2 = await S(p, () => __menu.core.nextGoal(Object.assign({}, __gift.state(), { bottle: true }), { stage: 'done', jobs: 1 }).text);
-    ok(g2 === 'Your path waits for a robot.', 'at the end of the day the goal says "' + g2 + '"');
+    ok(g2 === 'Your path waits for a robot. You can mark another.', 'at the end of the day the goal says "' + g2 + '"');
+    // finding 10: the LIVE chip (not the pure rule) agrees with the live goal, and counts the marked path
+    await settle(p, 900); const lv = await S(p, () => ({ goal: __menu.goal(), chip: document.querySelector('#mn-goal span').textContent, jobs: __menu.ledger().paths().length }));
+    ok(lv.jobs === 1 && lv.goal && lv.chip === lv.goal.text, 'the live chip says what the live goal says: "' + lv.chip + '" (rule ' + (lv.goal && lv.goal.id) + ')');
+    // finding 10: reload the page; the marked path must come back from storage and the chip must still count it
+    await S(p, () => { try { __menu.ledger().snapshot(); } catch (e) { /* none */ } });
+    await p.reload(); await p.waitForFunction(() => window.__li && window.__li.ready && window.__liFrames > 2, null, { timeout: 900000 }); await p.waitForFunction(() => window.__gift && window.__gift.spots(), null, { timeout: 300000 }); await p.waitForFunction(() => __li.campstart.rt().ready(), null, { timeout: 300000 }); await settle(p, 1500);
+    const rl = await S(p, () => ({ stored: !!localStorage.getItem('li.menu.paths.v1'), paths: __menu.ledger() ? __menu.ledger().paths().length : -1 }));
+    ok(rl.stored && rl.paths === 1, 'after a reload the marked path is restored from storage (' + JSON.stringify(rl) + ')');
+    await p.click('#gd-build-btn').catch(() => { }); await settle(p, 300); if (await S(p, () => __gift.card()) !== 'menu') await S(p, () => __menu.open()); await p.click('.mn-tabs button[data-tab="paths"]'); await settle(p, 500);
     // clear
     await p.click('#gd-card-menu .mn-bar button:nth-child(2)'); await settle(p, 300);
     ok((await S(p, () => __menu.ledger().paths().length)) === 0 && (await S(p, () => localStorage.getItem('li.menu.paths.v1'))) === null, 'Clear my marks forgets the job and the stored copy');

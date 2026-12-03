@@ -31,7 +31,7 @@ So extra value is earned. It is never free.
 
 | level | what it is | what the boat pays |
 |---|---|---|
-| 0 | raw junk | by weight only |
+| 0 | raw junk | by weight (1 pound a kg), but never as much as the sorted price of its kind: sorting always pays more, for every weight from 1 to 40 kg |
 | 1 | sorted by kind | by kind |
 | 2 | cleaned and graded: good or poor | by kind, times a grade percent |
 | 3 | a refined part | by part |
@@ -157,7 +157,7 @@ Extra keys: refused. The ledger never changes a witness it is given.
 | asked for a boat on the wrong day | there is no parcel boat on day 3 (the next one is day 5) |
 | asked for a boat out of order | a later boat has already come |
 | a second boat on the same day | the boat for that day has already come |
-| a boat while one is docked | the last boat has not left yet |
+| a boat while one is docked | the last boat has not left yet (the player sends it away with `abort`; the workshop page has a button for it, and it is the one clear step when a storm comes after docking) |
 | unknown weather | the weather is not known |
 | offered to a cancelled or sailed boat | the boat is not at the dock |
 | offered more than 24 | the boat holds 24 units |

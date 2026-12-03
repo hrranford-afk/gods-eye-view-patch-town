@@ -124,7 +124,7 @@ function drawBeams() {
   for (let i = 0; i < V.beamList.length; i++) {
     const b = V.beamList[i], p = b.p, pl = p.place;
     if (pl.charCodeAt(0) === 116 /* team */) { let T0 = null; for (let j = 0; j < J.teams.length; j++) if (J.teams[j].piece === p.id) T0 = J.teams[j]; if (T0) { const rf = MD.robotOf(J, T0.front), rr = MD.robotOf(J, T0.rear); b.x = (rf.x + rr.x) / 2 - T0.n.x * 1.25; b.z = (rf.z + rr.z) / 2 - T0.n.z * 1.25; b.yaw = Math.atan2(T0.d.x, T0.d.z) - PI / 2; } }
-    if (pl.charCodeAt(0) !== 104 /* heap */) { let under = 0; for (let j = 0; j < V.beamList.length; j++) { const o = V.beamList[j]; if (o !== b && o.set && hyp(o.x - b.x, o.z - b.z) < 1.2) under++; } b.base = gy(b.x, b.z) + under * .13; } else b.set = true;
+    if (pl.charCodeAt(0) !== 104 /* heap */) { let under = 0; for (let j = 0; j < V.beamList.length; j++) { const o = V.beamList[j]; if (o !== b && o.set && hyp(o.x - b.x, o.z - b.z) < 1.2) under++; } const tb = gy(b.x, b.z) + under * .13; b.base = b.baseSet && pl.charCodeAt(0) === 116 ? toward(b.base, tb, .05) : tb; b.baseSet = true; }   /* carried: the height follows the ground (and a beam already lying there) at no more than 5 cm a step, never in one jump */ else b.set = true;
     b.mesh.position.set(b.x, b.base + .12 + (b.set ? 0 : p.lift * K.BEAM_LIFT), b.z); b.mesh.rotation.y = b.yaw;
   }
 }
@@ -426,11 +426,19 @@ function stepClaw(B, dt, mr) {
   kin(B, dt);
 }
 
+/* the crew model can take a job back while the piece is in the tool (no legal way on: its own 'sets it back down on the shore'). The grip then sets the piece down properly where the robot stands:
+   the robot is held on its spot until the tool is open and folded, and the crew model is told where the piece really lies. */
 function stepBot(B, dt) {
-  if (!bind(B)) return; const mr = MD.robotOf(J, B.rid); if (!mr) return; B.moved = false; if (mr.parked) B.yawD = B.node.rotation.y;   /* on its charging post the camp turns it; the rate-limited heading starts again from where it stands */
+  stepBot0(B, dt); if (!B.back) return; const mr = MD.robotOf(J, B.rid); if (!mr) return; B.back.x = mr.x; B.back.z = mr.z; B.back.yaw = mr.yaw;
+  if (B.st === 'idle' || B.st === 'fold' && !B.P) { const cp = MD.pieceOf(J, B.back.pid), P = V.pieces[B.back.pid]; if (cp && P && cp.place === 'shore') { cp.x = P.mesh.position.x; cp.z = P.mesh.position.z; cp.yaw = pieceYaw(P); } if (B.st === 'idle') B.back = null; }
+}
+function stepBot0(B, dt) {
+  if (!bind(B)) return; const mr = MD.robotOf(J, B.rid); if (!mr) return; B.moved = false;
+  if (B.back) { mr.x = B.back.x; mr.z = B.back.z; mr.yaw = B.back.yaw; }
+  else if (B.P && B.P.held === B.rid && B.st === 'carry' && mr.piece !== B.P.id) { const cp = MD.pieceOf(J, B.P.id); if (cp && cp.place === 'shore') { const D = B.dest, pp = B.P.mesh.position; B.back = { x: mr.x, z: mr.z, yaw: mr.yaw, pid: B.P.id }; D.key = 'rest:shore'; D.x = pp.x; D.z = pp.z; D.sup = groundUnder(B.P); D.yaw = NaN; B.cw.yaw0 = mr.yaw; B.hov = B.pad.y; B.st = 'over'; V.setBacks = (V.setBacks || 0) + 1; } } if (mr.parked) B.yawD = B.node.rotation.y;   /* on its charging post the camp turns it; the rate-limited heading starts again from where it stands */
   const P = B.P, tool = B.mounted, T0 = GM.TOOLS[tool] || null;
   /* a new job: the tool head for the piece, the ledger's 'approach' */
-  if ((B.st === 'idle' || B.st === 'fold') && mr.state === 'to_pick' && mr.piece && V.pieces[mr.piece] && !mr.team) {
+  if (!B.back && (B.st === 'idle' || B.st === 'fold') && mr.state === 'to_pick' && mr.piece && V.pieces[mr.piece] && !mr.team) {
     const np = V.pieces[mr.piece], nt = GM.TOOL_FOR[np.kind];
     try { measureRobot(B); const own = !B.cl || Q0.get('claws') === '0' ? null : np.kind === 'planks' ? 'claws' : np.kind === 'rope' ? 'claw' : null;
       if (own) { const W = B.cw; B.gid = GM.begin(L, { robot: B.rid, piece: np.id, t: V.t, tool: own }); if (!W.on) for (let i = 0; i < 2; i++) { const c = B.cl[i]; W.X[i] = c.v.x; W.Y[i] = c.v.y; } W.on = true; W.tool = own; W.side = 0; W.unf = 0; W.use[1] = own === 'claws'; B.open = own === 'claw' ? B.cl[0].gap0 * B.k : 0; }
@@ -632,6 +640,7 @@ function watch(dt) {
 function tick(dt) {
   if (!V.started) return; V.t += dt; watch(V.wdt); V.wdt = dt;   /* what moved since the last look happened in the tick before this one (and in the frame's own robot placing after it) */
   if (V.grp.parent !== A.groot()) A.groot().add(V.grp);
+  if (V.botList.length < CS.map.length) for (const m of CS.map) if (!V.bots[m.id]) { const B = newBot(m); V.bots[m.id] = B; V.botList.push(B); }   /* a robot that joins the crew late */
   for (let i = 0; i < V.botList.length; i++) { try { stepBot(V.botList[i], dt); } catch (e) { ERR('step ' + V.botList[i].rid, e); } }
   drawBeams();
   if ((V.n = (V.n || 0) + 1) % 30 === 0) { try { GM.audit(L); } catch (e) { ERR('audit', e); } }

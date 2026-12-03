@@ -60,7 +60,16 @@ M = [
  ('goal_short_farthest', S, "sort((a, b) => missingTotal(a) - missingTotal(b))[0] || null;", "sort((a, b) => missingTotal(b) - missingTotal(a))[0] || null;"),
  ('goal_bottle_wrong', S, "x.stage === 'night' && !s.bottle,", "x.stage === 'night' && s.bottle,"),
  ('goal_done_jobs_wrong', S, "x.stage === 'done' && !(x.jobs > 0),", "x.stage === 'done' && (x.jobs > 0),"),
- ('goal_says_built', S, "text: () => 'Your path waits for a robot.' }", "text: () => 'Your path is finished.' }"),
+ ('goal_says_built', S, "text: () => 'Your path waits for a robot. You can mark another.' }", "text: () => 'Your path is finished.' }"),
+ ('goal_dead_end', S, "text: () => 'Your path waits for a robot. You can mark another.' }", "text: () => 'Your path waits for a robot.' }"),
+ ('float_made_by_workshop', S, "SHORE_FIND.indexOf(p) >= 0 ? 'Find it on the shore.' : ", ""),
+ ('shore_find_empty', S, "const SHORE_FIND = ['float'];", "const SHORE_FIND = [];"),
+ ('marks_other_island_ok', S, "if (o && o.seed === seed && o.snap &&", "if (o && o.snap &&"),
+ ('marks_other_ground_ok', S, "&& JSON.stringify(o.snap.grid) === JSON.stringify(grid)) return P.restorePaths(o.snap); } catch (e) { /* no usable marks */ }", ") return P.restorePaths(o.snap); } catch (e) { /* no usable marks */ }"),
+ ('marks_corrupt_counted', S, "return P.restorePaths(o.snap); } catch (e) { /* no usable marks */ }", "return { paths: () => o.snap.paths }; } catch (e) { /* no usable marks */ }"),
+ ('chip_reads_raw_storage', S, "jobs = pathsEnsure() ? M.ledger.paths().length : 0;", "jobs = M.ledger ? M.ledger.paths().length : 0;"),
+ ('legend_grey_steep_only', S, "Grey: steep or animals", "Grey: steep"),
+ ('md_g27_old_text', S, "'Open the build menu, then Paths. Mark a path.'", "'Open Build, then Paths. Mark a path.'"),
  ('goal_rule_dropped', S, "  { id: 'G12', when: (s, x) => x.stage === 'jobs' && !s.dry, text: () => 'Find a dry place to sleep.' },\n", ""),
  ('goal_easy_ignored', S, "(s.fault || []).some(Boolean)), text:", "false), text:"),
  # paths
@@ -91,7 +100,7 @@ M = [
  ('chip_catches_taps', S, "letter-spacing:.02em;pointer-events:none;z-index:1}", "letter-spacing:.02em;pointer-events:auto;z-index:1}"),
  ('row_font_small', S, "#gd .mn-does{margin:2px 0;font-size:18px}", "#gd .mn-does{margin:2px 0;font-size:13px}"),
  ('button_short', S, ".mn-act button{min-width:120px;min-height:56px;", ".mn-act button{min-width:120px;min-height:36px;"),
- ('flag_ignored', S, "if (!/[?&]menu=1/.test(location.search) || !/[?&]game=gift/.test(location.search)) return;", "if (false) return;"),
+ ('flag_ignored', S, "if (!/[?&](menu|level)=1/.test(location.search) || !/[?&]game=gift/.test(location.search)) return;", "if (false) return;"),
  ('part_a_random', S, "const lower = t => t.charAt(0).toLowerCase() + t.slice(1);", "const lower = t => t.charAt(0).toLowerCase() + t.slice(1) + (Math.random() > 2 ? '' : '');"),
  ('touch_handler_added', S, "function start() {", "function start() { document.addEventListener('touchstart', () => 0);"),
  ('hook_flag_ungated', G, "const MENU_ON = GIFT && Q0.get('menu') === '1';", "const MENU_ON = GIFT;"),
@@ -100,9 +109,14 @@ M = [
  ('hook_build_ungated', G, "if (MENU_ON && root.LI_MENU && root.LI_MENU.open()) return;", "if (root.LI_MENU && root.LI_MENU.open()) return;"),
  ('hook_block_unmarked', G, "MENU HOOK (&menu=1 only", "HOOK (only"),
  ('hook_extra_line', G, "const MENU_ON = GIFT && Q0.get('menu') === '1';", "const MENU_ON = GIFT && Q0.get('menu') === '1'; const MENU_A = root.LI_MENU, MENU_B = root.LI_MENU, MENU_C = root.LI_MENU;"),
- ('loader_without_flag', H, "&&/[?&]menu=1/.test(location.search))document.write('<script src=\"paths/terrain.js\">", ")document.write('<script src=\"paths/terrain.js\">"),
- ('loader_on_every_page', H, "if(/[?&]game=gift/.test(location.search)&&/[?&]menu=1/.test(location.search))document.write('<script src=\"paths/terrain.js\">", "if(/[?&]menu=1/.test(location.search))document.write('<script src=\"paths/terrain.js\">"),
+ ('loader_without_flag', H, "&&/[?&](menu|level)=1/.test(location.search))document.write('<script src=\"paths/terrain.js\">", ")document.write('<script src=\"paths/terrain.js\">"),
+ ('loader_on_every_page', H, "if(/[?&]game=gift/.test(location.search)&&/[?&](menu|level)=1/.test(location.search))document.write('<script src=\"paths/terrain.js\">", "if(/[?&](menu|level)=1/.test(location.search))document.write('<script src=\"paths/terrain.js\">"),
  ('loader_no_paths_files', H, "<script src=\"paths/route.js\"><\\/script>", ""),
+ ('level_no_longer_loads_page', H, "&&/[?&](menu|level)=1/.test(location.search))document.write('<script src=\"paths/terrain.js\">", "&&/[?&]menu=1/.test(location.search))document.write('<script src=\"paths/terrain.js\">"),
+ ('level_no_longer_loads_menu_js', S, "if (!/[?&](menu|level)=1/.test(location.search) || !/[?&]game=gift", "if (!/[?&]menu=1/.test(location.search) || !/[?&]game=gift"),
+ ('tester_sections_without_dev', G, "tester: lv ? dev : true", "tester: true"),
+ ('tester_skip_without_dev', G, "mn.appendChild(mk[k]); }); if (lvSec.tester) mn.appendChild(sk);", "mn.appendChild(mk[k]); }); mn.appendChild(sk);"),
+ ('tester_controls_without_dev', G, "if (lvSec.tester) mn.appendChild(dv);", "mn.appendChild(dv);"),
  # the table
  ('md_row_removed', D, "| G05 | the ring is on a crate to open | Open the crate. |\n", ""),
  ('md_rows_swapped', D, "| G02 | the ring is on a floating plank or rope | Row out and bring in the plank. |\n| G03 |", "| G03 |"),
@@ -112,10 +126,10 @@ M = [
 
 
 def main():
-    ok = 0; missed = []
+    ok = 0; missed = []; bad = []
     with tempfile.TemporaryDirectory() as td:
         os.makedirs(os.path.join(td, 'tests'))
-        for f in (S, G, H, D, 'camp_start.js', 'where_from.js'):
+        for f in (S, G, H, D, 'camp_start.js', 'where_from.js', 'drones_map.js'):
             shutil.copy(os.path.join(ROOT, f), os.path.join(td, f))
         shutil.copytree(os.path.join(ROOT, 'paths'), os.path.join(td, 'paths'), ignore=shutil.ignore_patterns('tests', '__pycache__'))
         os.makedirs(os.path.join(td, 'buildpack', 'cards')); os.makedirs(os.path.join(td, 'buildpack', 'pictures'))
@@ -129,7 +143,7 @@ def main():
         for name, f, old, new in M:
             src = open(os.path.join(ROOT, f)).read()
             if src.count(old) != 1:
-                print('%-34s BAD MUTANT (the text occurs %d times)' % (name, src.count(old))); missed.append(name); continue
+                print('%-34s ERROR: BAD MUTANT, the text occurs %d times (needs exactly 1), nothing was mutated' % (name, src.count(old))); bad.append(name); continue
             open(os.path.join(td, f), 'w').write(src.replace(old, new))
             r = subprocess.run(['node', os.path.join(td, 'tests', 'menu-test.js')], capture_output=True, text=True, timeout=300)
             fails = [l for l in r.stdout.splitlines() if l.startswith('FAIL ')]
@@ -141,7 +155,8 @@ def main():
             shutil.copy(os.path.join(ROOT, f), os.path.join(td, f))
     print('MUTANTS CAUGHT %d of %d' % (ok, len(M)))
     if missed: print('MISSED: ' + ', '.join(missed))
-    return 0 if ok == len(M) else 1
+    if bad: print('ERROR, mutants that match nothing: ' + ', '.join(bad))
+    return 0 if ok == len(M) and not bad else 1
 
 
 if __name__ == '__main__':

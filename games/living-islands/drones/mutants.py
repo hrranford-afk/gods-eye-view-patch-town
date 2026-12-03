@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-TESTS = ['test_drones.js', 'test_drones_ledgers.js']
+TESTS = ['test_drones.js', 'test_drones_ledgers.js', 'test_drones_cmd.js']
 JS, MD = 'drones.js', 'DRONES.md'
 
 # (name, file, old text (must occur exactly once), new text)
@@ -75,7 +75,7 @@ M = [
  ('climb_time_zero', JS, "else if (ph === 'climb') { d.charging = false; d.left = (CFG.agl - d.agl) / CFG.climb; }", "else if (ph === 'climb') { d.charging = false; d.left = 0; }"),
  ('survey_skipped', JS, "note('arrive', d.name + ' is over the spot.', { drone: d.id }); enter(d, 'survey'); return; }", "note('arrive', d.name + ' is over the spot.', { drone: d.id }); enter(d, 'home'); return; }"),
  ('upload_skipped_data_lost', JS, "d.carry.forEach((q) => {\n          const rec", "[].forEach((q) => {\n          const rec"),
- ('data_on_map_at_survey', JS, "note('survey', d.name + ' surveyed ' + cells.length + ' cells. The data is in the drone.', { drone: d.id, cell: s.cell });", "note('survey', d.name + ' surveyed ' + cells.length + ' cells. The data is in the drone.', { drone: d.id, cell: s.cell }); cells.forEach((k) => NEED[m.purpose].forEach((p) => { if (!S.known[k]) S.known[k] = {}; S.known[k][p] = Object.assign(measure(S.truth[k], p), { by: d.id, sortie: m.sortie, t: r6(S.t) }); }));"),
+ ('data_on_map_at_survey', JS, "note('survey', d.name + ' surveyed ' + cells.length + ' squares. The data is in the drone.', { drone: d.id, cell: s.cell });", "note('survey', d.name + ' surveyed ' + cells.length + ' squares. The data is in the drone.', { drone: d.id, cell: s.cell }); cells.forEach((k) => NEED[m.purpose].forEach((p) => { if (!S.known[k]) S.known[k] = {}; S.known[k][p] = Object.assign(measure(S.truth[k], p), { by: d.id, sortie: m.sortie, t: r6(S.t) }); }));"),
  ('data_on_map_at_launch_pad', JS, "function launch(d, mission, text) {\n      d.mission = mission;", "function launch(d, mission, text) {\n      mission.stops.forEach((s) => footprint(S.at, s.x, s.z).forEach((k) => { if (!S.known[k]) S.known[k] = {}; S.known[k].routes = Object.assign(measure(S.truth[k], 'routes'), { by: d.id, sortie: 1, t: 0 }); }));\n      d.mission = mission;"),
  ('upload_wrong_drone', JS, "{ by: d.id, sortie: q.sortie, t: q.t });", "{ by: 'D1', sortie: q.sortie, t: q.t });"),
  ('survey_collects_one_cell', JS, "cells.forEach((k) => NEED[m.purpose].forEach((p) => d.carry.push(", "cells.slice(0, 1).forEach((k) => NEED[m.purpose].forEach((p) => d.carry.push("),
@@ -126,7 +126,7 @@ M = [
  ('order_sweep_far_included', JS, "if (dist(S.pad.x, S.pad.z, c.x, c.z) > CFG.link) { far++; return; }", "if (false) { far++; return; }"),
  ('order_sweep_known_included', JS, "if (footprint(S.at, c.x, c.z).some(need)) reach.push", "if (true) reach.push"),
  ('order_sweep_empty_ok', JS, "if (!reach.length) return { ok: false, code: 'nothing_new',", "if (false) return { ok: false, code: 'nothing_new',"),
- ('order_sweep_one_drone', JS, "idle.forEach((d) => { d.campaign = cid; });", "idle.slice(0, 1).forEach((d) => { d.campaign = cid; });"),
+ ('order_sweep_one_drone', JS, "joiners.forEach((d) => { d.campaign = cid; });", "joiners.slice(0, 1).forEach((d) => { d.campaign = cid; });"),
  ('recall_leaves_sweep', JS, "S.campaigns.forEach((c) => { if (c.status === 'active') { c.queue = []; c.stopped = true; } });", ""),
  ('recall_only_one', JS, "S.drones.forEach((d) => { if (d.phase === 'climb' || d.phase === 'fly' || d.phase === 'survey') { abort(d, 'recalled', 'Called home.'); n++; } });", "S.drones.slice(0, 1).forEach((d) => { if (d.phase === 'climb' || d.phase === 'fly' || d.phase === 'survey') { abort(d, 'recalled', 'Called home.'); n++; } });"),
  ('campaign_closed_early', JS, "if (S.drones.some((d) => d.mission && d.mission.campaign === c.id)) return;", ""),
@@ -144,12 +144,30 @@ M = [
  ('soil_witness_extra_facts', JS, "witness: { groundExcavatable: true }, by: r.by", "witness: { groundExcavatable: true, toolTouchesGround: true, withinReach: true }, by: r.by"),
  ('soil_mass_density', JS, "const per = { sand: 1500, topsoil: 1100,", "const per = { sand: 1500, topsoil: 1000,"),
  ('soil_mass_unsampled', JS, "if (!r) return null;\n        const per", "if (false) return null;\n        const per"),
- ('routes_through_fog', JS, "const avoidAll = hide.concat((avoid || []).filter((k) => hide.indexOf(k) < 0)), out = [];", "const avoidAll = (avoid || []), out = [];"),
- ('routes_ignores_avoid', JS, "const avoidAll = hide.concat((avoid || []).filter((k) => hide.indexOf(k) < 0)), out = [];", "const avoidAll = hide, out = [];"),
- ('job_fog_check_off', JS, "if (!w.ok) return { ok: false, why: 'A shorter way is still in the fog. Survey more first.' };", ""),
+ ('routes_through_fog', JS, "avoidAll = hide.concat(taken), out = [];", "avoidAll = taken, out = [];"),
+ ('routes_ignores_avoid', JS, "avoidAll = hide.concat(taken), out = [];", "avoidAll = hide, out = [];"),
  ('job_length_unchecked', JS, "if (plan.cells.length > 12) return { ok: false, why: 'Too far. A path is up to 12 steps.' };", ""),
- ('job_owned_unchecked', JS, "if (owned.indexOf(from) >= 0 || owned.indexOf(to) >= 0) return { ok: false, why: 'That route is on a path already.' };", ""),
+ ('job_owned_unchecked', JS, "if (owned.indexOf(to) >= 0) return { ok: false, why: 'That route is on a path already.' };", ""),
  ('job_cause_no_drone', JS, "cause: 'A drone surveyed this route: ' + w.by.join(' and ') + ', trips ' + w.sorties.join(', ')", "cause: 'A route'"),
+ ('route_start_owned_ok', JS, "if (taken.indexOf(from) < 0) return [from];", "return [from];"),
+ ('route_start_any_side', JS, "return nb.filter((k) => taken.indexOf(k) < 0);", "return nb;"),
+ ('job_plans_on_truth', JS, "const plan = bestPlan(Rt, grid, starts, to, owned.concat(fog));", "const plan = bestPlan(Rt, grid, starts, to, owned);"),
+ ('job_ledger_not_told_fog', JS, "Cheapest legal route over cells the drones surveyed', avoid: fog }", "Cheapest legal route over cells the drones surveyed' }"),
+ ('job_no_room_unchecked', JS, "if (!starts.length) return", "if (false) return"),
+ ('hint_sides_ignored', JS, "x.jobs > 0 && x.sides === 0", "x.jobs > 99 && x.sides === 0"),
+ ('hint_surveyed_ignored', JS, "x.reach > 0 && x.seen >= x.reach", "false"),
+ ('hint_free_ignored', JS, "x.jobs > 0 && x.free === 0", "false"),
+ ('recall_homing_not_counted', JS, "return { ok: n > 0 || homing > 0, n, homing };", "return { ok: n > 0, n, homing };"),
+ ('sweep_ignores_away_drone', JS, "joiners.forEach((d) => { d.campaign = cid; });", "idle.forEach((d) => { d.campaign = cid; });"),
+ ('restore_left_unbounded', JS, "if (d.left !== null && d.left > maxLeft(d) + 1e-6) fail(", "if (false) fail("),
+ ('restore_air_timer_null', JS, "if (d.phase !== 'pad' && d.left === null) fail(", "if (false) fail("),
+ ('restore_target_unchecked', JS, "if (!isNum(d.tx) || !isNum(d.tz)) fail(", "if (false) fail("),
+ ('restore_stop_off_square', JS, "if (!isNum(q.x) || !isNum(q.z) || dist(q.x, q.z, c.x, c.z) > 1e-6) fail(", "if (false) fail("),
+ ('restore_survey_hover_unfunded', JS, "(d.phase === 'survey' ? d.left * CFG.hoverDrain : 0)", "0"),
+ ('ledger_error_raw', JS, "return { ok: false, why: 'The path book said no. Nothing was changed.' }", "return { ok: false, why: 'The ledger said no: ' + e.message }"),
+ ('goal_job_no_build_another', JS, "(x && x.found > 0 ? ' Build another route.' : x && x.more ? ' Survey more ground.' : '')", "''"),
+ ('goal_job_no_survey_more', JS, "x && x.more ? ' Survey more ground.' : ''", "''"),
+ ('goal_job_found_ignored', JS, "x && x.found > 0 ? ' Build another route.'", "false ? ' Build another route.'"),
  # ---- coverage, goal, restore
  ('coverage_far_zero', JS, "o.far = S.truth.length - cover.size;", "o.far = 0;"),
  ('coverage_counts_all', JS, "S.known.forEach((k) => { if (!k) return; o.any++;", "S.known.forEach((k) => { if (!k) { o.any++; return; } o.any++;"),
@@ -158,7 +176,7 @@ M = [
  ('restore_witness_unchecked', JS, "|| typeof rec.by !== 'string' || !isInt(rec.sortie) || rec.sortie < 1 || !isNum(rec.t)) fail('map cell ' + i + ' ' + p + ' has no witness');", "|| false) fail('map cell ' + i + ' ' + p + ' has no witness');"),
  ('restore_extra_fields_ok', JS, "if (Object.keys(rec).length !== Object.keys(want).length + 3) fail('map cell ' + i + ' ' + p + ' has extra fields');", ""),
  ('restore_battery_unchecked', JS, "if (!isNum(d.battery) || d.battery < -EPS || d.battery > 1 + EPS) fail(", "if (!isNum(d.battery)) fail("),
- ('restore_home_unchecked', JS, "if (d.phase !== 'upload' && d.battery + 1e-7 < returnCost(dist(d.x, d.z, d.hx, d.hz), d.agl) + CFG.reserve ) fail(", "if (false) fail("),
+ ('restore_home_unchecked', JS, "if (d.phase !== 'upload' && d.battery + 1e-7 < returnCost(dist(d.x, d.z, d.hx, d.hz), d.agl) + CFG.reserve + (d.phase === 'survey' ? d.left * CFG.hoverDrain : 0)) fail(", "if (false) fail("),
  ('restore_log_gap_ok', JS, "e.n !== i + 1 || LOG_TYPES.indexOf(e.type) < 0", "LOG_TYPES.indexOf(e.type) < 0"),
  ('restore_dup_drone_ok', JS, "typeof d.id !== 'string' || ids.has(d.id)) fail('bad or duplicate drone');", "typeof d.id !== 'string') fail('bad or duplicate drone');"),
  ('restore_pad_air_ok', JS, "if (d.mission !== null || d.agl > EPS || dist(d.x, d.z, d.hx, d.hz) > 1e-6 || d.carry.length) fail(", "if (false) fail("),
@@ -181,7 +199,7 @@ M = [
  ('goal_any_stage', JS, "{ id: 'D06', when: (x) => x.stage === 'done',", "{ id: 'D06', when: (x) => true,"),
  ('goal_text_changed', JS, "text: () => 'Send a drone to survey.' }", "text: () => 'Send a drone.' }"),
  ('table_row_text', MD, "| D04 | the quiet time, a drone found a route | A drone found a route. Build it. |", "| D04 | the quiet time, a drone found a route | A drone found a route. |"),
- ('table_row_order', MD, "| D02 | the quiet time, a drone is in the air | A drone is out. Watch the map. |\n| D03 | the quiet time, a route job is made | Your path waits for a robot. |", "| D03 | the quiet time, a route job is made | Your path waits for a robot. |\n| D02 | the quiet time, a drone is in the air | A drone is out. Watch the map. |"),
+ ('table_row_order', MD, "| D02 | the quiet time, a drone is in the air | A drone is out. Watch the map. |\n| D03 | the quiet time, a route job is made | Your path waits for a robot. (then \"Build another route.\" if one is found, or \"Survey more ground.\" if ground in reach is unsurveyed) |", "| D03 | the quiet time, a route job is made | Your path waits for a robot. (then \"Build another route.\" if one is found, or \"Survey more ground.\" if ground in reach is unsurveyed) |\n| D02 | the quiet time, a drone is in the air | A drone is out. Watch the map. |"),
  ('table_row_missing', MD, "| D05 | the quiet time, ground surveyed, no route | No route yet. Survey more ground. |\n", ""),
 ]
 
