@@ -194,9 +194,9 @@ let frameNo = 0;
   setNote('REAL: the arm unfolds (job phase from the game) / grip close-up on the pad between the fingers');
   const phases = [];
   const ph = async () => { const j = await p.evaluate(() => __custody.job()); if (j && phases[phases.length - 1] !== j.phase) { phases.push(j.phase); log.actions.push({ clip: '4', frame: C.frames.length, kind: 'game', what: 'job phase now ' + j.phase, result: null }); } return j; };
-  const padView = (i, sgn) => ({ subj: 'pad', r: 9, h: 2.2, mode: 'padSide', sgn: sgn || 1, fov: 15 });
+  const padView = (i, sgn) => ({ subj: 'pad', r: 9, h: 2.6, mode: 'padSide', sgn: sgn || 1, fov: 11 });
   await seq(60, 1, i => padView(i), async () => { const j = await ph(); return !!(j && j.phase === 'carry'); });
-  await seq(160, 2, i => ({ subj: 'padplank', r: 10, h: 3.5, mode: 'padOver', fov: 22 }), async () => { await ph(); const pl = await place(); return pl.startsWith('site:') || pl.startsWith('installed'); });
+  await seq(160, 2, i => ({ subj: 'padplank', r: 6, h: 8, mode: 'padOver', fov: 24 }), async () => { await ph(); const pl = await place(); return pl.startsWith('site:') || pl.startsWith('installed'); });
   log.phases4 = phases.slice();
   /* clip 5 begins as the plank reaches the bracket; clip 4 ends when the carry ends */
   if (done('4')) return fin();
@@ -204,7 +204,7 @@ let frameNo = 0;
   /* ================= CLIP 5: robot sets the plank on the bracket; the held press fastens it ================= */
   startClip('5', 'set on the cistern bracket, held press fastens it (installed)');
   setNote('REAL: the plank is on the lining bracket (place site:...)');
-  await seq(40, 1, i => ({ subj: 'padplank', r: 10, h: 3.5, mode: 'padOver', fov: 22 }), async () => { await ph(); const j = await p.evaluate(() => __custody.job()); return !j; });
+  await seq(40, 1, i => ({ subj: 'padplank', r: 6, h: 8, mode: 'padOver', fov: 24 }), async () => { await ph(); const j = await p.evaluate(() => __custody.job()); return !j; });
   await act('button', '__gift.phys().startAct("site", true): the held press on the cistern site that fastens the plank', () => { __gift.phys().startAct('site', true); return null; });
   setNote('BUTTON (__gift.phys().startAct "site" = the held press) then REAL: the game fastens the plank');
   await seq(70, 1, i => ({ subj: 'plank', r: 8, h: 4, theta: 1.1 + i * .01, fov: 30 }), async () => (await place()).startsWith('installed'));
@@ -217,7 +217,7 @@ let frameNo = 0;
   await act('button', 'second held press on the site (__gift.phys().startAct "site"): the stage after lining is Lid and gutter, which finishes the cistern', () => { __gift.phys().startAct('site', true); __gift.phys().advance(3); const b = __gift.phys().state().ph.b; return { build: b && b.id, stage: b && b.stage, catching: __custody.state().water.catching, done: __gift.state().build }; });
   const saved = await p.evaluate(() => { __gift.save(); return { build: __gift.state().build, catching: __custody.state().water.catching }; });
   log.notes.push('clip 6: finished cistern state ' + JSON.stringify(saved) + '; saved with __gift.save(), the page reloaded with &weather=rain (the game URL parameter; weather cannot be switched at run time on this page, __gift.userWeather reads the URL), fake clock installed again');
-  await p.clock.resume(); await openPage(URLQ + '&weather=rain&glide=0'); { const fnow = await p.evaluate(() => Date.now()); await p.clock.pauseAt(fnow + 500); for (let i = 0; i < 40; i++) await p.clock.fastForward(100); }   /* the fake clock is context-level: do not install it twice; run it free while the page loads, then pause again */
+  await p.clock.resume(); await openPage(URLQ + '&weather=rain&glide=0'); { const fnow = await p.evaluate(() => Date.now()); await p.clock.pauseAt(fnow + 8000); for (let i = 0; i < 40; i++) await p.clock.fastForward(100); }   /* the fake clock is context-level: do not install it twice; run it free while the page loads, then pause again */
   await p.evaluate(() => __gift.setHour(8));
   const w0 = await p.evaluate(() => ({ weather: __gift.weather(), user: __gift.userWeather(), water: __custody.state().water, build: __gift.state().build, wm: __custody.waterMeshes() && __custody.waterMeshes().visible }));
   log.notes.push('clip 6 after reload: ' + JSON.stringify(w0)); console.log(JSON.stringify(w0));

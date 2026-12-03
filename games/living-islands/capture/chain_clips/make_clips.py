@@ -45,7 +45,7 @@ def caption(im, clip, fr, i, n):
     state = []
     if fr.get('place'): state.append('ledger place: ' + str(fr['place']))
     if fr.get('job'): state.append('robot job phase: ' + str(fr['job']))
-    if clip == '6': state = ['cistern %.1f of 12000 L' % ((fr.get('ml') or 0) / 1000.0) + (', overflow %.0f L' % (fr['overflow'] / 1000.0) if fr.get('overflow') else ''), 'game weather: ' + str(fr.get('weather'))]
+    if clip == '6': state = ['cistern %.1f of 12000 L' % ((fr.get('ml') or 0) / 1000.0) + (', overflow %.0f L' % (fr['overflow'] / 1000.0) if fr.get('overflow') else ''), 'game weather: rain (URL &weather=rain)']
     if clip == '4' and fr.get('gap') is not None and fr.get('job') in ('engage', 'carry', 'unfold', 'align'): state.append('finger gap %.3f m' % fr['gap'])
     adv = fr.get('adv')
     gs = (adv + 0.25) if adv else fr['stride'] * 0.25
@@ -54,7 +54,10 @@ def caption(im, clip, fr, i, n):
     l2 = fr['note'] + ('   [ring = plank position read from the game, drawn by the capture script: the software-GL sea draws black over the plank]' if mark else '')
     l3 = ' | '.join(state)
     l4 = 'STEPPED CAPTURE on a fake clock, software GL (no GPU). %.2f game-s per frame = %.1fx at 12 fps. Frame %d/%d.' % (gs, sp, i, n)
-    lines = [(l1, f1, (255, 255, 255, 255))]
+    PH = {'walk': 'robot 0 drives to the bench', 'unfold': 'the arm unfolds to its one grab pose', 'align': 'the page measures the strap against the pad and nudges the robot', 'engage': 'the fingers close on the strap (finger gap shrinks)', 'carry': 'plank lifted off the bench and carried on the arm', 'dest': 'at the cistern: the arm sets the plank on the bracket', 'open': 'fingers open, plank left on the bracket', 'return': 'arm returns'}
+    if clip in ('4', '5') and fr.get('job') in PH and not fr['note'].startswith('BUTTON'):
+        l2 = 'REAL game motion (job phase "%s"): %s' % (fr['job'], PH[fr['job']])
+    lines = [(t, f1, (255, 255, 255, 255)) for t in wrap(d, l1, f1, W - 28)]
     for t in wrap(d, l2, f2, W - 28): lines.append((t, f2, (255, 235, 140, 255)))
     if l3: lines.append((l3, f3, (190, 230, 255, 255)))
     lines.append((l4, f3, (210, 210, 210, 255)))
