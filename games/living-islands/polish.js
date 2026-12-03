@@ -50,6 +50,7 @@
   const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } };
   const GFX = Q.get('gfx') === '1';
   { const pw = parseFloat(Q.get('polwarm')), pg = parseFloat(Q.get('polgreen')); if (isFinite(pw)) CORE.GRADE.warm = clamp(pw, 0, 2); if (isFinite(pg)) CORE.GRADE.greenCut = clamp(pg, 0, .3); }   /* tune the grade from the URL, no rebuild */
+  const EXTRAS = ['LI_POLISH_PROPS'];   /* the polish2 files (props, robots, storm look): each is only loaded with &polish=1 and is handed the same handles */
   const S = { cinema: false, cam: 'overview', E: null, tiltWrote: null, tiltBase: 1, frames: 0, last: {} };
   /* the starting state: &polish=1 turns it on; with &gfx=1 the player's remembered switch wins */
   S.cinema = Q.get('polish') === '1';
@@ -64,6 +65,7 @@
     },
     attach: function (E) {
       S.E = E; this.uiCss();
+      EXTRAS.forEach(n => { try { root[n] && root[n].attach && root[n].attach(E); } catch (e) { /* an extra never stops the polish */ } });   /* polish_props.js, polish_robots.js, polish_storm.js: only loaded with &polish=1 */
       /* the page's own view handle: after any setView (the opening's frameDock included) the low camera is applied on top */
       const li = E.li && E.li(); if (li && li.setView && !li.setView.__polish) { const orig = li.setView; const w = function (o) { const r = orig.apply(this, arguments); if (S.cinema && S.cam === 'low') api.lowApply(); return r; }; w.__polish = true; li.setView = w; }
       if (S.cinema && S.cam === 'low') api.lowApply();
@@ -89,6 +91,7 @@
     /* once a frame, after the page set uTilt/uBlur/uBand for this frame */
     pre: function () {
       const E = S.E; if (!E) return; const m = E.postMat(); if (!m) return; const u = m.uniforms; S.frames++;
+      EXTRAS.forEach(n => { try { root[n] && root[n].tick && root[n].tick(S.cinema); } catch (e) { /* none */ } });
       if (!S.cinema) { if (u.uPol && u.uPol.value.w !== 0) u.uPol.value.set(0, 0, 0, 0); if (S.tiltWrote !== null) { u.uTilt.value = S.tiltBase; S.tiltWrote = null; } return; }
       const phi = E.cur.phi, k = CORE.tiltBlurK(phi);
       const cur = u.uTilt.value, base = (cur === S.tiltWrote) ? S.tiltBase : cur; S.tiltBase = base; S.tiltWrote = base * (k > 0 ? 1 : 0); u.uTilt.value = S.tiltWrote;

@@ -1,0 +1,55 @@
+/* polish round 2: the pure rules (no DOM, no GL). Run: node games/living-islands/tests/polish2-test.js
+   Step 1 polish_props.js (dock and shore props), step 2 polish_robots.js (bigger, lit robots), step 3 polish_storm.js (storm look), step 4 baked occlusion. Sections are added one commit at a time. */
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const here = path.dirname(fileURLToPath(import.meta.url));
+await import(path.join(here, '..', 'polish_props.js'));
+let n = 0, fails = 0;
+const ok = (c, m) => { n++; console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
+
+/* ================= step 1: the dock and shore props ================= */
+{
+  const C = globalThis.LI_POLISH_PROPS_CORE;
+  ok(!!C && !globalThis.LI_POLISH_PROPS, 'in node only the pure rules load (no page object)');
+  ok(C.LEVELS.low === null && C.planProps('low', {}) === null, 'step 1: Low shows none of the new geometry (no plan at all)');
+  ok(C.LEVELS.high && C.LEVELS.ultra && C.LEVELS.high.pilings < C.LEVELS.ultra.pilings && C.LEVELS.high.lanterns < C.LEVELS.ultra.lanterns && C.LEVELS.ultra.lanterns === 6 && C.LEVELS.ultra.moor === 3, 'step 1: High is the light version of Ultra (fewer pilings, lanterns, deck planks), Ultra has six lanterns and three mooring posts');
+  ok(C.LEVELS.ultra.halos === true && C.LEVELS.high.halos === false, 'step 1: the lantern halos are Ultra only; no real light exists anywhere in the module');
+  /* bays follow the stock: one drawn piece per real unit up to the cap, none for none, never fewer for more */
+  let mono = true, one = true; for (const k of C.KINDS) for (const lv of ['high', 'ultra']) { const cap = C.LEVELS[lv].cap[k]; let prev = -1; for (let c = 0; c <= 80; c++) { const v = C.bayPieces(c, cap); if (v < prev) mono = false; prev = v; if (c <= cap && v !== c) one = false; if (v > cap) one = false; } }
+  ok(mono && one, 'step 1: a bay shows one piece for each real unit up to its cap (planks, rope, glass, metal), never fewer for more');
+  ok(C.bayPieces(0, 15) === 0 && C.bayPieces(-3, 15) === 0 && C.bayPieces(4, 15) === 4 && C.bayPieces(99, 15) === 15, 'step 1: empty stock gives an empty bay, a huge stock is capped');
+  let inside = true, det = true; for (const k of C.KINDS) for (let i = 0; i < 20; i++) for (const half of [false, true]) { const a = C.baySlot(k, i, half), b = C.baySlot(k, i, half); if (JSON.stringify(a) !== JSON.stringify(b)) det = false; if (Math.abs(a.x) > .75 || a.z < -.5 || a.z > .5 || a.y < 0 || a.y > 1.2) inside = false; }
+  ok(inside && det, 'step 1: every piece of every kind lies inside its bay (x within the walls, z between the back wall and the open front) and the slots are deterministic');
+  /* a plan on a synthetic shore: dock at the origin facing +x; land to the west, water to the east */
+  const H = (x, z) => x < -2 ? 1.3 + (-2 - x) * .02 : (x < 4 ? 1.3 - (x + 2) * .26 : -.25);
+  const J = { ox: 0, oz: 0, psi: .4, deckY: 1.45 };
+  const F = C.frame(J);
+  const berth = F.W(7.4, 2.4), boat = F.W(6.8, 3.2);
+  const keep = [{ x: berth.x, z: berth.z, r: 1.7 }, { x: boat.x, z: boat.z, r: 1.8 }]; const st = F.W(1.2, 1.5); keep.push({ x: st.x, z: st.z, r: .8 });
+  const from = F.W(-14, 9), to = F.W(1.2, 1.5); const routes = [[from.x, from.z, to.x, to.z, 1.5]];
+  const ctx = { J, H, keep, routes, tide: 0 };
+  const U = C.planProps('ultra', ctx), Hh = C.planProps('high', ctx);
+  ok(U && Hh && JSON.stringify(U) === JSON.stringify(C.planProps('ultra', ctx)), 'step 1: the plan is deterministic (the same shore gives the same plan)');
+  ok(U.bays.length === 3 && U.lanterns.length === 6 && U.pilings.length >= 6 && U.moor.length >= 1 && U.deck.length >= 4, 'step 1: Ultra on a clear shore: 3 bays, lanterns, pilings, a deck extension, mooring posts (got ' + [U.bays.length, U.lanterns.length, U.pilings.length, U.deck.length, U.moor.length].join('/') + ')');
+  ok(Hh.pilings.length <= U.pilings.length && Hh.lanterns.length <= U.lanterns.length && Hh.deck.length <= U.deck.length && Hh.puddles.length <= U.puddles.length, 'step 1: High never has more of anything than Ultra');
+  let bad = 0; for (const f of U.footprints) { if (!C.clear(f.x, f.z, f.r * .5, keep, routes)) bad++; }
+  ok(bad === 0, 'step 1: no footprint (piling, lantern, mooring post, bay) sits on the berth, the boat, a robot stand or a route (' + bad + ' of ' + U.footprints.length + ' do)');
+  /* the deck extension stops short of the berth and the boat */
+  let nearest = 1e9; for (const d of U.deck) for (const k of keep) nearest = Math.min(nearest, Math.hypot(d.x - k.x, d.z - k.z) - k.r);
+  ok(nearest > 0, 'step 1: no deck plank reaches into a keep-out circle (clearest gap ' + nearest.toFixed(2) + ' m)');
+  const open = C.planProps('ultra', { J, H, keep: [], routes: [], tide: 0 }), blocked = C.planProps('ultra', { J, H, keep: [{ x: F.W(5.5, 0).x, z: F.W(5.5, 0).z, r: 1 }], routes: [], tide: 0 });
+  ok(open.deck.length === C.LEVELS.ultra.deckPlanks && blocked.deck.length < open.deck.length, 'step 1: a blocked sea end shortens the deck extension (' + open.deck.length + ' planks open, ' + blocked.deck.length + ' with the way blocked)');
+  const lanternPos = U.lanterns.map(l => [l.x, l.z]); let apart = true; for (let i = 0; i < lanternPos.length; i++) for (let j = i + 1; j < lanternPos.length; j++) if (Math.hypot(lanternPos[i][0] - lanternPos[j][0], lanternPos[i][1] - lanternPos[j][1]) < 1.4) apart = false;
+  ok(apart, 'step 1: lanterns are spread out (never closer than 1.4 m)');
+  let spaced = true; for (let i = 0; i < U.bays.length; i++) for (let j = i + 1; j < U.bays.length; j++) if (Math.hypot(U.bays[i].x - U.bays[j].x, U.bays[i].z - U.bays[j].z) < 2.3) spaced = false;
+  const kinds = U.bays.map(b => b.kinds.join('+')).join(',');
+  ok(spaced && kinds === 'planks,rope,glass+metal', 'step 1: bays are 2.3 m apart and hold planks, rope, and glass with metal (' + kinds + ')');
+  let dry = true; for (const b of U.bays) if (H(b.x, b.z) < 1.05) dry = false; for (const p of U.puddles) if (H(p.x, p.z) > .31 || H(p.x, p.z) < .03) dry = false;
+  ok(dry, 'step 1: bays stand on dry land and puddles only on the thin strip of wet sand at the water\'s edge');
+  /* triangle budget, counted from the geometry sizes used in the page (cylinder 6 sides closed 24, box 12, torus 3x8 48, circle 12 sides 12, plane 2, lantern box 12, drum 8 sides 32) */
+  const tris = U.pilings.length * 24 + U.lanternPosts.length * 24 + U.moor.length * 24 + (U.deck.length + U.stringers.length + 2 * U.lanterns.length + U.bays.length * 7) * 12 + U.moor.length * 2 * 48 + U.lanterns.length * 12 + U.puddles.length * 12 + U.lanterns.length * 2 + 15 * 12 + 9 * 48 + 10 * 24 + 6 * 32;
+  ok(tris <= 4000, 'step 1: the whole plan with full bays is at most 4,000 triangles by the geometry sizes (about ' + tris + ')');
+}
+
+console.log(`\n${n - fails}/${n} passed`);
+process.exit(fails ? 1 : 0);

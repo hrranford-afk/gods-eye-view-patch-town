@@ -1,0 +1,105 @@
+/* THE GIFT, POLISH ROUND 2, page test (headless chromium, software GL: not a device, no speed claim, the sea draws as bare sand here).
+   Run: NODE_PATH=$(npm root -g) node games/living-islands/tests/polish2-page-test.js [only=1,2]
+   1 flag off is unchanged: the default look page (hash 8d962c0c, 88,790 triangles), the Gift page, &gfx=1 alone: none of the polish2 scripts is loaded
+   2 dock and shore props (&polish=1): zero console errors, Low shows none, High and Ultra build, the bays follow the stock, nothing sits on the berth or the routes, the budget holds
+   3 robots bigger and lit; 4 storm look; 5 baked occlusion (added one commit at a time) */
+import { launch, ROOT } from './shoot.js';
+let fails = 0, n = 0;
+const ok = (c, m) => { n++; console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
+const onlyArg = (process.argv.find(a => a.startsWith('only=')) || '').split('=')[1], want = k => !onlyArg || onlyArg.split(',').includes(String(k));
+const { browser, ctx } = await launch(); const NOISE = /GL Driver|GPU stall|ReadPixels/;
+async function open(qs, o = {}) {
+  const p = await ctx.newPage(); p.setDefaultTimeout(300000); await p.setViewportSize({ width: o.w || 834, height: o.h || 1194 }); const errs = [];
+  p.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && !NOISE.test(m.text())) errs.push(m.type() + ': ' + m.text()); }); p.on('pageerror', e => errs.push('pageerror: ' + e.message));
+  await p.goto('file://' + ROOT + '/islands_look.html' + qs + (/glide=/.test(qs) ? '' : '&glide=0'));
+  await p.waitForFunction(() => window.__li && window.__li.ready && window.__liFrames > 2, null, { timeout: 900000 });
+  if (/game=gift/.test(qs)) { await p.waitForFunction(() => window.__gift && window.__gift.spots(), null, { timeout: 300000 }); await p.waitForFunction(() => __li.campstart.rt().ready(), null, { timeout: 300000 }).catch(() => {}); }
+  return { p, errs };
+}
+const S = (p, f, a) => p.evaluate(f, a);
+const GIFT = '?game=gift&device=ipad';
+const scripts = p => S(p, () => [...document.scripts].map(s => s.src).filter(s => /polish_/.test(s)).length);
+const settle = async (p, test, ms) => { const t0 = Date.now(); while (Date.now() - t0 < (ms || 60000)) { if (await S(p, test)) return true; await p.waitForTimeout(250); } return false; };
+const setTier = async (p, t) => { await S(p, t => __li.setQuality(t, false), t); await p.waitForTimeout(500); };
+
+/* ================= 1. flag off ================= */
+if (want(1)) {
+  const o = await open('?ui=0&q=high&seed=1122');
+  const r = await S(o.p, () => ({ hash: __li.hashStatic(), tris: __li.stats().tris, g: [typeof window.LI_POLISH_PROPS, typeof window.LI_POLISH, typeof window.LI_POLISH_ROBOTS, typeof window.LI_POLISH_STORM] }));
+  ok(r.hash === '8d962c0c' && r.tris === 88790, 'default look page: hash 8d962c0c and 88,790 triangles (' + r.hash + ', ' + r.tris + ')');
+  ok(r.g.every(x => x === 'undefined') && (await scripts(o.p)) === 0, 'default look page: no polish script of any kind is loaded');
+  ok(o.errs.length === 0, 'default look page: zero console errors' + (o.errs[0] ? ' ' + o.errs[0] : '')); await o.p.close();
+  const g = await open(GIFT);
+  const r2 = await S(g.p, () => ({ g: [typeof window.LI_POLISH_PROPS, typeof window.LI_POLISH_ROBOTS, typeof window.LI_POLISH_STORM], tris: __li.stats().tris, tier: __li.ultra.tier(), props: !!document.querySelector('script[src*="polish_props"]') }));
+  ok(r2.g.every(x => x === 'undefined') && (await scripts(g.p)) === 0 && !r2.props, 'Gift page without &polish: none of polish_props, polish_robots, polish_storm is loaded');
+  ok(g.errs.length === 0, 'Gift page without &polish: zero console errors'); await g.p.close();
+  const f = await open(GIFT + '&gfx=1');
+  ok((await scripts(f.p)) === 0 && (await S(f.p, () => typeof window.LI_POLISH_PROPS)) === 'undefined', '&gfx=1 alone (no &polish=1): the polish2 files are still not loaded');
+  await f.p.close();
+}
+
+/* ================= 2. dock and shore props ================= */
+if (want(2)) {
+  const base = await open(GIFT + '&q=high'); const baseTris = await S(base.p, () => __li.stats().tris); await base.p.close();
+  const { p, errs } = await open(GIFT + '&polish=1&q=high');
+  ok((await scripts(p)) >= 1 && (await S(p, () => typeof window.LI_POLISH_PROPS)) === 'object', '&polish=1: polish_props.js is loaded');
+  ok(await settle(p, () => LI_POLISH_PROPS.stats().built), 'High: the props build once the dock and the layout are ready');
+  const hi = await S(p, () => LI_POLISH_PROPS.stats());
+  ok(hi.level === 'high' && hi.plan.bays === 3 && hi.plan.lanterns >= 2 && hi.plan.halos === false, 'High: the light version (3 bays, ' + hi.plan.lanterns + ' lanterns, ' + hi.plan.pilings + ' pilings, ' + hi.plan.deck + ' deck planks, no halos)');
+  /* the bays follow the real stock */
+  const wait = ms => p.waitForTimeout(ms);
+  await S(p, () => __gift.stockSet({ planks: 0, rope: 0, glass: 0, metal: 0 })); await wait(900);
+  let r = await S(p, () => ({ sh: LI_POLISH_PROPS.stats().shown, st: __gift.state().stock })); ok(['planks', 'rope', 'glass', 'metal'].every(k => r.sh[k] === 0), 'stock all zero: the bays are empty (' + JSON.stringify(r.sh) + ')');
+  const counts = () => S(p, () => { const d = LI_POLISH_PROPS.stats().drawn; return { pl: d.planks, rp: d.rope, gl: d.glass, mt: d.metal }; });
+  await S(p, () => __gift.stockSet({ planks: 5, rope: 2, glass: 3, metal: 1 })); await wait(900);
+  r = await S(p, () => ({ sh: LI_POLISH_PROPS.stats().shown, st: __gift.state().stock })); let cn = await counts();
+  ok(r.sh.planks === 5 && r.sh.rope === 2 && r.sh.glass === 3 && r.sh.metal === 1 && cn.pl === 5 && cn.rp === 2 && cn.gl === 3 && cn.mt === 1, 'stock 5/2/3/1: the bays draw exactly 5 planks, 2 coils, 3 bottles, 1 drum (instances ' + JSON.stringify(cn) + ')');
+  await S(p, () => __gift.stockSet({ planks: 8, rope: 6, glass: 5, metal: 3 })); await wait(900); cn = await counts();
+  ok(cn.pl === 8 && cn.rp === 6 && cn.gl === 5 && cn.mt === 3, 'stock raised to 8/6/5/3: the piles grow to match (' + JSON.stringify(cn) + ')');
+  await S(p, () => __gift.stockSet({ planks: 2, rope: 0, glass: 5, metal: 3 })); await wait(900); cn = await counts();
+  ok(cn.pl === 2 && cn.rp === 0 && cn.gl === 5 && cn.mt === 3, 'stock lowered to 2/0/5/3: the piles shrink to match, the rope bay goes empty (' + JSON.stringify(cn) + ')');
+  await S(p, () => __gift.stockSet({ planks: 90, rope: 90, glass: 90, metal: 90 })); await wait(900); cn = await counts();
+  ok(cn.pl === 9 && cn.rp === 6 && cn.gl === 6 && cn.mt === 4, 'a huge stock is capped at the High tier\'s caps 9/6/6/4 (' + JSON.stringify(cn) + ')');
+  /* the real heaps (physical.js) still read the same stock: nothing in the game changed */
+  const heaps = await S(p, () => LI_PHYS.page.state().counts.heaps); ok(heaps.planks > 0, 'the game\'s own heaps still follow the same stock (' + JSON.stringify(heaps) + ')');
+  /* nothing on the berth, the boat, the stands or the routes */
+  const clr = await S(p, () => { const c = LI_POLISH_PROPS.ctx(), C = LI_POLISH_PROPS_CORE, fp = LI_POLISH_PROPS.footprints(); let bad = 0; fp.forEach(f => { if (!C.clear(f.x, f.z, f.r * .5, c.keep, c.routes)) bad++; }); const pl = LI_POLISH_PROPS.plan(); let deckBad = 0; pl.deck.forEach(d => { if (!C.clear(d.x, d.z, .2, c.keep, [])) deckBad++; }); let landings = 0; try { landings = LI_BOAT_DRIVE.page.landings().length; } catch (e) { /* none */ } return { fp: fp.length, bad, deckBad, keep: c.keep.length, routes: c.routes.length, landings }; });
+  ok(clr.fp >= 10 && clr.bad === 0 && clr.deckBad === 0 && clr.keep > 8 && clr.routes > 3 && clr.landings >= 1, 'nothing overlaps the berth, the boat, the robot stands, the heaps or a route: ' + clr.fp + ' footprints, ' + clr.keep + ' keep-outs, ' + clr.routes + ' route segments, ' + clr.landings + ' landings, 0 overlaps');
+  const sc = await S(p, () => { const g = LI_POLISH_PROPS.group(); let lights = 0, txt = 0; g.traverse(o => { if (o.isLight) lights++; }); return { lights, kids: g.children.length }; });
+  ok(sc.lights === 0, 'no new real-time light anywhere in the props (emissive only)');
+  /* Low: none */
+  await setTier(p, 'low'); await p.waitForTimeout(1500);
+  const lo = await S(p, () => ({ tier: __li.ultra.tier(), st: LI_POLISH_PROPS.stats(), grp: !!LI_POLISH_PROPS.group() }));
+  ok(lo.tier === 'low' && !lo.grp && lo.st.tris === 0 && lo.st.calls === 0 && !lo.st.built, 'Low: no new geometry at all (no group, 0 triangles, 0 draw calls)');
+  const lowTris = await S(p, () => __li.stats().tris); await setTier(p, 'high'); await settle(p, () => LI_POLISH_PROPS.stats().built);
+  /* Ultra: the full version, and the budget */
+  await setTier(p, 'ultra'); const okU = await settle(p, () => LI_POLISH_PROPS.stats().built && LI_POLISH_PROPS.stats().level === 'ultra');
+  await S(p, () => __gift.stockSet({ planks: 30, rope: 30, glass: 30, metal: 30 })); await p.waitForTimeout(1200);
+  const ul = await S(p, () => ({ st: LI_POLISH_PROPS.stats(), tier: __li.ultra.tier(), tris: __li.stats().tris }));
+  ok(okU && ul.tier === 'ultra' && ul.st.level === 'ultra' && ul.st.plan.halos && ul.st.plan.bays === 3, 'Ultra: the full version (' + ul.st.plan.lanterns + ' lanterns, ' + ul.st.plan.pilings + ' pilings, ' + ul.st.plan.deck + ' deck planks, ' + ul.st.plan.moor + ' mooring posts, ' + ul.st.plan.puddles + ' puddles, halos, full bays)');
+  console.log('INFO props at Ultra with full bays: ' + ul.st.tris + ' triangles, ' + ul.st.calls + ' draw calls (main pass; the shadow pass redraws the two shadow casters again); page scene triangles ' + ul.tris + ' (the page\'s own count at Ultra, software GL)');
+  ok(ul.st.tris <= 4000 && ul.st.calls <= 10, 'budget at Ultra with full bays (the props\' own count, main pass): ' + ul.st.tris + ' triangles (limit 4,000) and ' + ul.st.calls + ' draw calls (limit 10)');
+  const ulPage = ul.tris; await setTier(p, 'high'); await p.waitForTimeout(800);
+  ok(errs.length === 0, 'flag on: zero console errors through Low, High and Ultra' + (errs[0] ? ' ' + errs[0] : '')); await p.close();
+  /* the page's own counters at Ultra: its live scene triangle count (ultra.state().tris, the page's sceneTris) and the renderer's own calls and triangles for the frame, with the props shown and then hidden, on one page */
+  const w = await open(GIFT + '&polish=1&q=high'); await settle(w.p, () => LI_POLISH_PROPS.stats().built); await w.p.waitForTimeout(1200);
+  const frames = async k => S(w.p, k => new Promise(r => { const f0 = window.__liFrames; const f = () => (window.__liFrames - f0 >= k ? r(true) : requestAnimationFrame(f)); f(); }), k);
+  /* the page's own scene count is read twice in one synchronous step (children shown, then hidden), so nothing else can move between the two reads; the renderer's own call and triangle counters
+     are read over several frames and the median taken, because boats, robots and spray change them a little from frame to frame */
+  const sync = () => S(w.p, () => { const g = LI_POLISH_PROPS.group(), rd = () => __li.ultra.state().tris; const a = rd(); g.children.forEach(c => { c.visible = false; }); const b = rd(); g.children.forEach(c => { c.visible = true; }); return { on: a, off: b, mine: LI_POLISH_PROPS.stats().tris }; });
+  const real = async show => { const out = []; for (let k = 0; k < 5; k++) { await S(w.p, v => LI_POLISH.set({ cinema: v }), show); await frames(5); out.push(await S(w.p, () => { const u = __li.ultra.state(); return [u.calls, u.renderTris]; })); } await S(w.p, () => LI_POLISH.set({ cinema: true })); await frames(3); const med = i => out.map(o => o[i]).sort((a, b) => a - b)[2]; return { calls: med(0), rtris: med(1) }; };
+  const toggle = async () => { const a = await sync(); const on = await real(true), off = await real(false); return { a, on, off }; };
+  let t = await toggle();
+  ok(t.a.on - t.a.off === t.a.mine && t.a.mine > 300 && t.a.mine <= 4000, 'High: the page\'s own scene triangle count rises by ' + (t.a.on - t.a.off) + ' with the props shown (the props report ' + t.a.mine + ')');
+  await setTier(w.p, 'ultra'); await settle(w.p, () => LI_POLISH_PROPS.stats().built && LI_POLISH_PROPS.stats().level === 'ultra'); await S(w.p, () => __gift.stockSet({ planks: 30, rope: 30, glass: 30, metal: 30 })); await w.p.waitForTimeout(1500);
+  t = await toggle(); const dT = t.a.on - t.a.off, dC = t.on.calls - t.off.calls, dR = t.on.rtris - t.off.rtris;
+  console.log('INFO Ultra, real counters of the page (software GL, median of 5 frames, all passes): props on ' + t.on.calls + ' calls, ' + t.on.rtris + ' triangles; props off ' + t.off.calls + ' calls, ' + t.off.rtris + ' triangles; scene count rises by ' + dT + ' (props report ' + t.a.mine + ')');
+  ok(dT === t.a.mine && dT <= 4000, 'Ultra: the page\'s own scene triangle count rises by ' + dT + ' (inside +4,000)');
+  ok(dC > 0 && dC <= 10 && dR > 0 && dR <= 4000, 'Ultra: the renderer\'s own counters for a whole frame (main pass and the shadow pass) rise by about ' + dC + ' draw calls (limit 10) and ' + dR + ' triangles (limit 4,000)');
+  const l2 = await S(w.p, () => LI_POLISH_PROPS.stats().plan.lanterns); ok(l2 === 6, 'Ultra: six lanterns (' + l2 + ')');
+  await w.p.close();
+}
+
+await browser.close();
+console.log(`\n${n - fails}/${n} passed`);
+process.exit(fails ? 1 : 0);
