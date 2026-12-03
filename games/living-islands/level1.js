@@ -28,7 +28,7 @@ if (set.length) { try { history.replaceState(null, '', location.pathname + '?' +
 /* recipes of assets/collector/world_robots (camp_start.js DEFAULT_RECIPES), in bay order. Bays 0 and 1 are the day's two carriers, bay 2 is the tutorial robot (flat battery), bays 3 to 5 are the clearing crew. */
 const CAST = [
   { recipe_hash: '4dbef7cdea', kind: 'family' }, { recipe_hash: 'bf19c298c7', kind: 'scout' }, { recipe_hash: '4905097b64', kind: 'snail' },
-  { recipe_hash: '32f3f6f8c2', kind: 'walker' }, { recipe_hash: '4a928af14b', kind: 'roller' }, { recipe_hash: 'bb1ec8a239', kind: 'crab' }];
+  { recipe_hash: '32f3f6f8c2', kind: 'walker' }, { recipe_hash: 'bb1ec8a239', kind: 'crab' }, { recipe_hash: '4a928af14b', kind: 'roller' }];   /* the sorter's bay is between the two haulers' bays: side by side, the haulers crossed through each other on their way out to the first long timber */
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const NBOTS = clamp(parseInt(Q.get('l1bots') || '6', 10) || 6, 3, CAST.length);
 const S = { t: 0, errs: [], asked: false, askedAt: 0, refused: '', wrapped: false, chipBound: null, lookoutScaled: 0, css: false, ticks: 0, floored: 0, mo: null };
@@ -51,7 +51,10 @@ const L = root.LI_LEVEL1 = {
     const rank = q => q.role === 'sorter' ? 0 : q.role === 'hauler' ? 2 : 1;
     const sorter = free.slice().sort((a, b) => rank(a) - rank(b) || (a.kind === 'crab' ? -1 : b.kind === 'crab' ? 1 : 0) || a.i - b.i)[0];
     const haul = free.filter(q => q !== sorter).sort((a, b) => rank(b) - rank(a) || a.i - b.i).slice(0, 3);
-    return haul.map(q => Object.assign({}, q, { crew: 'hauler' })).concat([Object.assign({}, sorter, { crew: 'sorter' })]).sort((a, b) => a.i - b.i);
+    const crew = haul.map(q => Object.assign({}, q, { crew: 'hauler' })).concat([Object.assign({}, sorter, { crew: 'sorter' })]).sort((a, b) => a.i - b.i);
+    /* the level's own start: the crew's batteries are full. (The game holds a robot it has not switched on at 30 percent; a crew of those would spend its first minutes on the charging posts.) */
+    if (crew.every(q => sim.robots[q.i].state === 'bay' && !sim.robots[q.i].load)) crew.forEach(q => { const r = sim.robots[q.i]; if (r.charge < .95) r.charge = .95; });
+    return crew;
   }
 };
 
