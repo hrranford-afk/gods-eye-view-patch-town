@@ -46,6 +46,18 @@ A small island. Old worn robots help you turn washed-up junk into a place worth 
 | Look | Max-detail models | assets/*_max.glb | built, not wired |
 | Door | Title, how to play, settings, credits | frontdoor/ | prototype, words wanted |
 | Proof | Sound check, speed probe, Radeon bench | soundcheck/, probe/, gpubench/ | live in the Lab |
+| Supply | Spare-parts supply panel so robots can be fixed | (none yet) | added from ledger: asked M26, not started |
+| Sea | The boat to zip around, parcel boat, selling | parcel/, market/ | added from ledger: standalone only |
+| Weather | Storm types and damage | storm.js | added from ledger: see IDEAS_LEDGER themes 6 |
+| Robots | Upgrades, parts, one or many eyes, first-robot question | polish_robots.js | added from ledger: eyes rule unresolved (C2) |
+| Sound | Sound and island clock | soundcheck/ | added from ledger: not wired |
+| End of level 1 | Blowhole and 4 to 5 island outcomes | orders/ORDER_1 | added from ledger: paper only |
+| Look | Graphics promise: highest quality, player can turn it down, up to a 5090 | tiers.js, ultra.js | added from ledger: conflicts with iPad budget (C9) |
+| Film | Opening film from real gameplay, arrival by boat | capture/ | added from ledger: clips only |
+| Pictures | ChatGPT picture loop: no picture, no build | asks/ | added from ledger |
+| Town | Plug in new hardware, Claude API, voice recorder, music island | research/ | added from ledger: not started |
+| World | Chart, land buying, trees and farming first then holiday homes | gift/parcels.py | added from ledger: paper only |
+| Process | Plug in one at a time, hand-gather, playtest rules | IMPLEMENTATION_BOARD | added from ledger: see IDEAS_LEDGER |
 
 ## 5. How long it plays (to be confirmed with ChatGPT's timeline)
 - After about 2 hours: shore cleared, first builds, first sale, first project started.
