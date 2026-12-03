@@ -126,6 +126,13 @@ function mount(L, rid, tool, t) {
   need(r.tool !== tool, rid + ' already carries the ' + tool);
   r.tool = tool; say(L, 'mount', rid, null, null, rid + ' locks the ' + tool + ' head on its wrist coupler', t); return true;
 }
+/* the page measures the arm again when the robot's drawn size changes (display scale): only with an empty hand */
+function setReach(L, rid, lo, hi, t) {
+  const r = L.robots[rid]; need(r, 'no robot ' + rid);
+  need(num(lo) && num(hi) && lo >= 0 && hi > lo, 'robot ' + rid + ' needs a reach window in metres');
+  need(!r.grip, rid + ' is holding a piece: its reach cannot be measured again now');
+  r.reachMin = lo; r.reachMax = hi; say(L, 'robot', rid, null, null, rid + ' arm measured again: reach ' + f2(lo) + ' to ' + f2(hi) + ' m', t); return true;
+}
 function begin(L, o) {
   const r = L.robots[o && o.robot], p = L.pieces[o && o.piece]; need(r, 'no robot ' + (o && o.robot)); need(p, 'no piece ' + (o && o.piece));
   need(num(o.t), 'begin needs the time');
@@ -257,7 +264,7 @@ function audit(L) {
   return true;
 }
 function restore(s) { const L = JSON.parse(s); if (!L || L.v !== 1 || !Array.isArray(L.log)) throw new Error('grip: not a grip ledger'); audit(L); return L; }
-const API = { KINDS, PHASES, TOOL_FOR, TOOLS, SHAPES, C, create, addRobot, addPiece, plan, mount, begin, advance, NEXT, gripOf, counts, holdForce, snapshot, restore, audit };
+const API = { KINDS, PHASES, TOOL_FOR, TOOLS, SHAPES, C, create, addRobot, addPiece, plan, mount, setReach, begin, advance, NEXT, gripOf, counts, holdForce, snapshot, restore, audit };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 root.LI_GRIP_MODEL = API;
 })(typeof window !== 'undefined' ? window : globalThis);

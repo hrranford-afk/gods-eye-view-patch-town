@@ -194,6 +194,14 @@ for (const [pid, kind, dest] of [['p1', 'planks', 'rest:intake:0'], ['c1', 'rope
   refused(L, () => G.advance(L, a.id, 'seat', { handDist: .004, on: true, faceGap: .004 }, 5), 'does not hold', 'magnet: a heavy drum with a 4 mm gap is refused (not enough force), though the same gap holds a light one');
   G.advance(L, a.id, 'seat', { handDist: .004, on: true, faceGap: 0 }, 5); ok(L.pieces.hv.place === 'tool:r0', 'magnet: the same heavy drum with no gap is held'); }
 
+/* the arm measured again (display scale changed): only with an empty hand, and the new window is the one that counts */
+{ const L = world(); G.setReach(L, 'r0', .6, 2.0, 0); const a = walk(L, 'r0', 'p1', 'approach');
+  refused(L, () => G.setReach(L, 'r0', .5, 1.6, 1), 'holding', 'the reach cannot be measured again with a grip in hand');
+  refused(L, () => G.setReach(L, 'r1', 1.6, .5, 1), 'reach window', 'an upside-down reach window is refused when measured again');
+  refused(L, () => G.setReach(L, 'nobody', .5, 1.6, 1), 'no robot', 'measuring an unknown robot is refused');
+  refused(L, () => G.advance(L, a.id, 'reach', { standDist: .55, yawErr: 0 }, 2), 'too close', 'after measuring again the new near limit counts (0.55 m is now too close)');
+  G.advance(L, a.id, 'reach', { standDist: 1.9, yawErr: 0 }, 2); ok(L.grips[a.id].phase === 'reach' && /measured again/.test(L.log.filter(e => e.type === 'robot').pop().cause), 'after measuring again the new far limit counts (1.90 m is reached) and the log says so'); }
+
 /* ---------------- 4. a witness is never written to; the ledger keeps its own copy ---------------- */
 { const L = world(); const a = walk(L, 'r0', 'p1', 'reach'); const w = W.seat.grapple(); Object.freeze(w); Object.freeze(w.jaws); w.jaws.forEach(Object.freeze);
   G.advance(L, a.id, 'seat', w, 5); const kept = L.grips[a.id].w.seat; ok(kept !== w && kept.jaws !== w.jaws && kept.jaws[0].along === -.18, 'the ledger keeps its own copy of a witness and never writes to the one it is given'); }

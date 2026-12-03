@@ -27,6 +27,7 @@ const S = { on: false, ready: false, started: false, t: 0, errs: [], credited: {
 const SOFT = (f, tag) => { try { return f(); } catch (e) { if (S.errs.length < 30) S.errs.push(tag + ' ' + e.message); return undefined; } };
 const rt = () => { try { return A.li().campstart.rt(); } catch (e) { return null; } };
 const simR = () => { const r = rt(); try { return r && r.sim(); } catch (e) { return null; } };
+const GV = () => root.LI_GRIP_VIEW && root.LI_GRIP_VIEW.on ? root.LI_GRIP_VIEW : null;   /* &grip=1 (grip_view.js): the pieces are gripped by tools, see grip/GRIP.md; without the flag this is null */
 const PHYS = () => root.LI_PHYS && root.LI_PHYS.page && root.LI_PHYS.core ? root.LI_PHYS : null;
 const gy = (x, z) => A.groundY(x, z);
 function hashI(k, salt) { let h = Math.imul(k | 0, 374761393) + Math.imul(salt | 0, 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; }
@@ -92,7 +93,7 @@ function start() {
   S.map = roles.map(q => ({ i: q.i, id: 'r' + q.i, crew: q.crew }));
   S.base = Object.assign({}, A.stock()); S.credited = { planks: 0, rope: 0, glass: 0, metal: 0 }; S.started = true; S.t = 0;
   root.__crewDrawn = { planks: 0, rope: 0, glass: 0, metal: 0 };
-  buildViews(); buildHud();
+  buildViews(); buildHud(); if (GV()) SOFT(() => GV().begin({ A, T, J, S, MD }), 'grip');
   SOFT(() => A.toast('The robots are clearing the shore: haulers carry, the sorter stacks, two haulers lift the long timber together.', 7000), 'toast');
   if (Q0.get('crewcam') !== '0') SOFT(() => { const c = pl.intake[1] || pl.intake[0]; const mx = (c.x + pl.apron.x) / 2, mz = (c.z + pl.apron.z) / 2; A.focus(mx, mz, 40, undefined, .62); }, 'cam');
   return true;
@@ -114,7 +115,7 @@ function driveRobots(dt) {
       continue;
     }
     if (sr.state !== 'task') { if (sr.state === 'bay' || sr.state === 'out' || sr.state === 'home' || sr.state === 'sort') lend(sr); else continue; }
-    sr.x = mr.x; sr.z = mr.z; sr.yaw = mr.yaw; sr.tmove = !!mr.moving; sr.twork = !!mr.working; sr.tstall = false;
+    sr.x = mr.x; sr.z = mr.z; sr.yaw = GV() ? GV().yaw(m.id, mr.yaw, dt) : mr.yaw; sr.tmove = !!mr.moving; sr.twork = !!mr.working; sr.tstall = false;
     sr.why = mr.why && /^waiting/.test(mr.why) ? 'wait_player' : null;
     mr.charge = sr.charge;
   }
@@ -144,7 +145,9 @@ function drawPieces() {
   const V = S.view, PH = PHYS(); if (!V || !PH) return; const cnt = {}, cap = 30, core = PH.core, st = A.stock(), hy = S.plan.hy, cy = Math.cos(hy), sy = Math.sin(hy);
   KINDS.forEach(k => { cnt[k] = 0; }); let nb = 0;
   const baseNp = {}; KINDS.forEach((k, ki) => { baseNp[k] = core.heapPieces(Math.max(0, (st[k] || 0) - (root.__crewDrawn[k] || 0)), cap); });
+  const gv = GV();
   for (const p of J.pieces) {
+    if (gv && gv.draws(p)) continue;
     const pl = p.place.split(':')[0], k = p.kind; let x = p.x, z = p.z, y = 0, yaw = p.yaw || 0, rx = 0, rz = 0, sc = [1, 1, 1], col = PIECE_COL[k][p.id.charCodeAt(2) % 3];
     if (pl === 'shore' || pl === 'intake') { y = gy(x, z) + (k === 'planks' ? .06 : k === 'rope' ? .14 : k === 'glass' ? .1 : .24); if (pl === 'intake') y += .1; if (k === 'glass') rz = Math.PI / 2; }
     else if (pl === 'hand') { const r = MD.robotOf(J, p.place.slice(5)), h = hold(r, .95); x = h.x; z = h.z; y = h.y; yaw = r.yaw + Math.PI / 2; if (k === 'glass') rz = Math.PI / 2; if (k === 'rope') rx = 0; }
@@ -164,7 +167,7 @@ const ARMQ = { rest: [0, 0, 0], reach: [.9, -1.1, -.4], carry: [.35, -.6, -.2], 
 function poseArms(dt) {
   const r0 = rt(); if (!r0 || !r0.nodes) return;
   for (const m of S.map) {
-    const nd = r0.nodes(m.i), mr = MD.robotOf(J, m.id); if (!nd || !mr) continue;
+    const nd = r0.nodes(m.i), mr = MD.robotOf(J, m.id); if (!nd || !mr) continue; if (GV() && GV().drives(m.id)) continue;
     const b = nd.arm_base || nd.arm_1 || null, mid = nd.arm_mid || null, tip = nd.arm_tip || null; if (!b && !mid && !tip) { S.arm[m.id] = null; continue; }
     const st = S.arm[m.id] || (S.arm[m.id] = { q: [0, 0, 0], rest: null }); if (!st.rest) st.rest = [b, mid, tip].map(n => n ? n.rotation.x : 0);
     const goal = ARMQ[mr.arm] || ARMQ.rest;
@@ -197,7 +200,7 @@ function clearCard() {
 function tick(dt) {
   if (!S.on) return; dt = clamp(dt, 0, .25); S.t += dt;
   if (!S.started) { if (S.t > 2 && (S.calls++ % 10 === 0) && A.ready()) SOFT(start, 'start'); if (!S.started) return; }
-  SOFT(() => { driveRobots(dt); stepModel(dt); }, 'step');
+  SOFT(() => { driveRobots(dt); stepModel(dt); if (GV()) GV().tick(dt); }, 'step');
   SOFT(creditStock, 'stock'); SOFT(drawPieces, 'draw'); SOFT(() => poseArms(dt), 'arms'); SOFT(hudTick, 'hud');
   if (J.done && !S.cardShown) clearCard();
 }
@@ -208,7 +211,7 @@ function advance(sec) {
   while (t < sec - 1e-9) {
     const d = Math.min(.5, sec - t);
     if (!S.started) { if (A.ready()) SOFT(start, 'start'); if (!S.started) { SOFT(() => rt().advance(d), 'adv'); t += d; continue; } }
-    SOFT(() => { driveRobots(d); stepModel(d); }, 'step'); SOFT(creditStock, 'stock'); SOFT(() => rt().advance(d), 'adv');
+    SOFT(() => { driveRobots(d); stepModel(d); }, 'step'); SOFT(creditStock, 'stock'); SOFT(() => rt().advance(d), 'adv'); if (GV()) SOFT(() => GV().tick(d, true), 'grip');
     if (J.done && !S.cardShown) clearCard(); t += d;
   }
   SOFT(drawPieces, 'draw'); SOFT(() => poseArms(.1), 'arms'); SOFT(hudTick, 'hud'); return progress();

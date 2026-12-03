@@ -44,6 +44,11 @@ M = [
  ('unknown_tool_allowed', "need(TOOLS[tool], 'no tool called ' + tool);", ""),
  ('remount_same_tool_allowed', "need(r.tool !== tool, rid + ' already carries the ' + tool);", ""),
  ('wrong_tool_allowed', "need(r.tool === pl.tool,", "need(true,"),
+ ('remeasure_while_holding', "need(!r.grip, rid + ' is holding a piece: its reach cannot be measured again now');", ""),
+ ('remeasure_unchecked', "need(num(lo) && num(hi) && lo >= 0 && hi > lo, 'robot ' + rid + ' needs a reach window in metres');", ""),
+ ('remeasure_ignored_far', "r.reachMin = lo; r.reachMax = hi; say(L, 'robot', rid", "r.reachMin = lo; say(L, 'robot', rid"),
+ ('remeasure_ignored_near', "r.reachMin = lo; r.reachMax = hi; say(L, 'robot', rid", "r.reachMax = hi; say(L, 'robot', rid"),
+ ('remeasure_not_logged', "r.reachMin = lo; r.reachMax = hi; say(L, 'robot', rid, null, null, rid + ' arm measured again: reach ' + f2(lo) + ' to ' + f2(hi) + ' m', t); return true;", "r.reachMin = lo; r.reachMax = hi; return true;"),
  # ---- begin ----
  ('double_take', "need(!p.res, p.id + ' is already taken by ' + p.res);", ""),
  ('two_grips_one_robot', "need(!r.grip, r.id + ' already has a grip in hand');", ""),
