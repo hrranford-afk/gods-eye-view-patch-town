@@ -1,0 +1,4953 @@
+{
+ "harness": "run_chain.js on capture/capture.js",
+ "banner": "STEPPED CAPTURE, not real time",
+ "url": "islands_look.html?game=gift&device=ipad&custody=1&dev=1",
+ "size": "1024x768",
+ "stepMs": 250,
+ "glArgs": [
+  "--use-gl=swiftshader",
+  "--enable-unsafe-swiftshader",
+  "--no-sandbox"
+ ],
+ "started": "2026-12-03T08:31:47.266Z",
+ "actions": [
+  {
+   "frame": 0,
+   "kind": "setup",
+   "what": "__gift.setHour(8): daylight (the game arrival is 05:00)",
+   "result": 8
+  },
+  {
+   "frame": 30,
+   "kind": "state",
+   "what": "boat mode at start (no press needed if already driving: a press while driving means Dock)",
+   "result": {
+    "was": "drive",
+    "now": "drive"
+   }
+  },
+  {
+   "frame": 30,
+   "kind": "tap",
+   "what": "__boat.goTo(plank x,z): a tap on the water (the page re-tap equivalent), the boat autopilot rows",
+   "result": {
+    "ok": true,
+    "x": 68.11395531426233,
+    "z": -21.53854013708472
+   }
+  },
+  {
+   "frame": 60,
+   "kind": "tap",
+   "what": "__boat.goTo(beach berth): tap on the water at the beach landing",
+   "result": true
+  },
+  {
+   "frame": 84,
+   "kind": "button",
+   "what": "__boat.dockHere(): the Dock button (only called when the boat is at the beach landing; works when near and slow)",
+   "result": {
+    "dockHere": true,
+    "landNow": "beach",
+    "dist": 2.1,
+    "at": null,
+    "mode": "docking"
+   }
+  },
+  {
+   "frame": 96,
+   "kind": "button",
+   "what": "__boat.unload(): the Unload button on the dock card; __gift.closeCard()",
+   "result": {
+    "place": "dock",
+    "refusal": "",
+    "landing": "beach"
+   }
+  },
+  {
+   "frame": 120,
+   "kind": "button",
+   "what": "__custody.startCarryUp(true): the \"Carry it up\" card button handler (custody_bridge.js line 258)",
+   "result": {
+    "place": "dock",
+    "carry": true
+   }
+  },
+  {
+   "frame": 154,
+   "kind": "shortcut",
+   "what": "__gift.phys().forceBuild(\"cistern\",3) + placed[2]=0, hand=[]: jumps the cistern to the lining stage (same setup as the page test); NOT how the game gets there",
+   "result": {
+    "stage": 3
+   }
+  },
+  {
+   "frame": 236,
+   "kind": "game",
+   "what": "job phase now unfold",
+   "result": null
+  },
+  {
+   "frame": 270,
+   "kind": "game",
+   "what": "job phase now engage",
+   "result": null
+  },
+  {
+   "frame": 277,
+   "kind": "game",
+   "what": "job phase now carry",
+   "result": null
+  },
+  {
+   "frame": 337,
+   "kind": "game",
+   "what": "job phase now dest",
+   "result": null
+  },
+  {
+   "frame": 342,
+   "kind": "game",
+   "what": "job phase now open",
+   "result": null
+  },
+  {
+   "frame": 343,
+   "kind": "game",
+   "what": "job phase now return",
+   "result": null
+  },
+  {
+   "frame": 394,
+   "kind": "button",
+   "what": "__gift.phys().startAct(\"site\", true): the held press on the cistern site that fastens the placed plank",
+   "result": null
+  }
+ ],
+ "stages": [
+  {
+   "stage": "01-water",
+   "startFrame": 1,
+   "stride": 1,
+   "gameSecondsPerFrame": 0.25,
+   "speed": "3x at 12 fps",
+   "samples": [
+    {
+     "place": "water",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "drive",
+      "x": 62.3,
+      "z": -20.6,
+      "at": null,
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": null,
+      "y": null,
+      "z": null,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 40.4,
+      "z": 12.6
+     },
+     "build": {
+      "id": "jetty",
+      "stage": 2,
+      "placed": [
+       1,
+       0,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 0,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 1
+    },
+    {
+     "place": "water",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "drive",
+      "x": 62.3,
+      "z": -20.6,
+      "at": null,
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": null,
+      "y": null,
+      "z": null,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 40.7,
+      "z": 12.2
+     },
+     "build": {
+      "id": "jetty",
+      "stage": 2,
+      "placed": [
+       1,
+       0,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 0,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 7
+    },
+    {
+     "place": "water",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "drive",
+      "x": 62.4,
+      "z": -20.6,
+      "at": null,
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": null,
+      "y": null,
+      "z": null,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 40.9,
+      "z": 11.8
+     },
+     "build": {
+      "id": "jetty",
+      "stage": 2,
+      "placed": [
+       1,
+       0,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 0,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 13
+    },
+    {
+     "place": "water",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "drive",
+      "x": 62.4,
+      "z": -20.7,
+      "at": null,
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": null,
+      "y": null,
+      "z": null,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 40.9,
+      "z": 12.1
+     },
+     "build": {
+      "id": "jetty",
+      "stage": 2,
+      "placed": [
+       1,
+       0,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 0,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 19
+    },
+    {
+     "place": "water",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "drive",
+      "x": 62.4,
+      "z": -20.7,
+      "at": null,
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": null,
+      "y": null,
+      "z": null,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 40.7,
+      "z": 12.5
+     },
+     "build": {
+      "id": "jetty",
+      "stage": 2,
+      "placed": [
+       1,
+       0,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 0,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 25
+    },
+    {
+     "place": "water",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "drive",
+      "x": 62.4,
+      "z": -20.8,
+      "at": null,
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": null,
+      "y": null,
+      "z": null,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 40.5,
+      "z": 12.9
+     },
+     "build": {
+      "id": "jetty",
+      "stage": 2,
+      "placed": [
+       1,
+       0,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 0,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 30
+    }
+   ],
+   "endFrame": 30,
+   "conditionMet": false
+  },
+  {
+   "stage": "02-row-to-plank",
+   "startFrame": 31,
+   "stride": 2,
+   "gameSecondsPerFrame": 0.5,
+   "speed": "6x at 12 fps",
+   "samples": [
+    {
+     "place": "water",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "drive",
+      "x": 62.5,
+      "z": -20.8,
+      "at": null,
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": null,
+      "y": null,
+      "z": null,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 40.5,
+      "z": 13
+     },
+     "build": {
+      "id": "jetty",
+      "stage": 2,
+      "placed": [
+       1,
+       0,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 0,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 31
+    },
+    {
+     "place": "water",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "drive",
+      "x": 64,
+      "z": -21.3,
+      "at": null,
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": null,
+      "y": null,
+      "z": null,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 40,
+      "z": 14.1
+     },
+     "build": {
+      "id": "jetty",
+      "stage": 2,
+      "placed": [
+       1,
+       0,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 0,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 38
+    },
+    {
+     "place": "tender",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "drive",
+      "x": 65.4,
+      "z": -21.4,
+      "at": null,
+      "load": {
+       "planks": 1,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": null,
+      "y": null,
+      "z": null,
+      "vis": true,
+      "parent": ""
+     },
+     "job": null,
+     "robot0": {
+      "x": 39.6,
+      "z": 15
+     },
+     "build": {
+      "id": "jetty",
+      "stage": 2,
+      "placed": [
+       1,
+       0,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 0,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 44
+    },
+    {
+     "place": "tender",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "drive",
+      "x": 65.4,
+      "z": -21.4,
+      "at": null,
+      "load": {
+       "planks": 1,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": null,
+      "y": null,
+      "z": null,
+      "vis": true,
+      "parent": ""
+     },
+     "job": null,
+     "robot0": {
+      "x": 39.6,
+      "z": 15
+     },
+     "build": {
+      "id": "jetty",
+      "stage": 2,
+      "placed": [
+       1,
+       0,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 0,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 44,
+     "note": "until() met"
+    }
+   ],
+   "endFrame": 44,
+   "conditionMet": true,
+   "note": "loop of 14-frame blocks, re-tapping the plank position each block (the plank drifts)"
+  },
+  {
+   "stage": "03-on-tender",
+   "startFrame": 45,
+   "stride": 1,
+   "gameSecondsPerFrame": 0.25,
+   "speed": "3x at 12 fps",
+   "samples": [
+    {
+     "place": "tender",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "drive",
+      "x": 65.5,
+      "z": -21.4,
+      "at": null,
+      "load": {
+       "planks": 1,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": null,
+      "y": null,
+      "z": null,
+      "vis": true,
+      "parent": ""
+     },
+     "job": null,
+     "robot0": {
+      "x": 39.6,
+      "z": 15.1
+     },
+     "build": {
+      "id": "jetty",
+      "stage": 2,
+      "placed": [
+       1,
+       0,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 0,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 45
+    },
+    {
+     "place": "tender",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "drive",
+      "x": 66.1,
+      "z": -21.5,
+      "at": null,
+      "load": {
+       "planks": 1,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": null,
+      "y": null,
+      "z": null,
+      "vis": true,
+      "parent": ""
+     },
+     "job": null,
+     "robot0": {
+      "x": 39.3,
+      "z": 15.7
+     },
+     "build": {
+      "id": "jetty",
+      "stage": 2,
+      "placed": [
+       1,
+       0,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 0,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 53
+    },
+    {
+     "place": "tender",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "drive",
+      "x": 66.2,
+      "z": -21.6,
+      "at": null,
+      "load": {
+       "planks": 1,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": null,
+      "y": null,
+      "z": null,
+      "vis": true,
+      "parent": ""
+     },
+     "job": null,
+     "robot0": {
+      "x": 39.1,
+      "z": 16.2
+     },
+     "build": {
+      "id": "jetty",
+      "stage": 2,
+      "placed": [
+       1,
+       0,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 0,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 60
+    }
+   ],
+   "endFrame": 60,
+   "conditionMet": false
+  },
+  {
+   "stage": "04-row-to-beach",
+   "startFrame": 61,
+   "stride": 3,
+   "gameSecondsPerFrame": 0.75,
+   "speed": "9x at 12 fps",
+   "samples": [
+    {
+     "place": "tender",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "drive",
+      "x": 66.6,
+      "z": -21.5,
+      "at": null,
+      "load": {
+       "planks": 1,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": null,
+      "y": null,
+      "z": null,
+      "vis": true,
+      "parent": ""
+     },
+     "job": null,
+     "robot0": {
+      "x": 39,
+      "z": 16.5
+     },
+     "build": {
+      "id": "jetty",
+      "stage": 2,
+      "placed": [
+       1,
+       0,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 0,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 61
+    },
+    {
+     "place": "tender",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "drive",
+      "x": 68.4,
+      "z": -17.1,
+      "at": null,
+      "load": {
+       "planks": 1,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": null,
+      "y": null,
+      "z": null,
+      "vis": true,
+      "parent": ""
+     },
+     "job": null,
+     "robot0": {
+      "x": 38.4,
+      "z": 17.8
+     },
+     "build": {
+      "id": "jetty",
+      "stage": 2,
+      "placed": [
+       1,
+       0,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 0,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 67
+    },
+    {
+     "place": "tender",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "drive",
+      "x": 70,
+      "z": -11.9,
+      "at": null,
+      "load": {
+       "planks": 2,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": null,
+      "y": null,
+      "z": null,
+      "vis": true,
+      "parent": ""
+     },
+     "job": null,
+     "robot0": {
+      "x": 37.9,
+      "z": 19
+     },
+     "build": {
+      "id": "jetty",
+      "stage": 2,
+      "placed": [
+       1,
+       0,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 0,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 72
+    }
+   ],
+   "endFrame": 72,
+   "conditionMet": false
+  },
+  {
+   "stage": "04-row-to-beach",
+   "startFrame": 73,
+   "stride": 3,
+   "gameSecondsPerFrame": 0.75,
+   "speed": "9x at 12 fps",
+   "samples": [
+    {
+     "place": "tender",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "drive",
+      "x": 70.3,
+      "z": -11.2,
+      "at": null,
+      "load": {
+       "planks": 2,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": null,
+      "y": null,
+      "z": null,
+      "vis": true,
+      "parent": ""
+     },
+     "job": null,
+     "robot0": {
+      "x": 37.8,
+      "z": 19.2
+     },
+     "build": {
+      "id": "jetty",
+      "stage": 2,
+      "placed": [
+       1,
+       0,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 0,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 73
+    },
+    {
+     "place": "tender",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "drive",
+      "x": 71.1,
+      "z": -8.5,
+      "at": null,
+      "load": {
+       "planks": 2,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": null,
+      "y": null,
+      "z": null,
+      "vis": true,
+      "parent": ""
+     },
+     "job": null,
+     "robot0": {
+      "x": 37.3,
+      "z": 20.6
+     },
+     "build": {
+      "id": "jetty",
+      "stage": 2,
+      "placed": [
+       1,
+       0,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 0,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 79
+    },
+    {
+     "place": "tender",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "drive",
+      "x": 71.5,
+      "z": -7.5,
+      "at": null,
+      "load": {
+       "planks": 2,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": null,
+      "y": null,
+      "z": null,
+      "vis": true,
+      "parent": ""
+     },
+     "job": null,
+     "robot0": {
+      "x": 36.8,
+      "z": 21.7
+     },
+     "build": {
+      "id": "jetty",
+      "stage": 2,
+      "placed": [
+       1,
+       0,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 0,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 84
+    }
+   ],
+   "endFrame": 84,
+   "conditionMet": false
+  },
+  {
+   "stage": "05-docking",
+   "startFrame": 85,
+   "stride": 1,
+   "gameSecondsPerFrame": 0.25,
+   "speed": "3x at 12 fps",
+   "samples": [
+    {
+     "place": "tender",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docking",
+      "x": 71.5,
+      "z": -7.4,
+      "at": null,
+      "load": {
+       "planks": 2,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": null,
+      "y": null,
+      "z": null,
+      "vis": true,
+      "parent": ""
+     },
+     "job": null,
+     "robot0": {
+      "x": 36.8,
+      "z": 21.8
+     },
+     "build": {
+      "id": "jetty",
+      "stage": 2,
+      "placed": [
+       1,
+       0,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 0,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 85
+    },
+    {
+     "place": "tender",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docking",
+      "x": 71.9,
+      "z": -5.6,
+      "at": null,
+      "load": {
+       "planks": 2,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": null,
+      "y": null,
+      "z": null,
+      "vis": true,
+      "parent": ""
+     },
+     "job": null,
+     "robot0": {
+      "x": 36.6,
+      "z": 22.1
+     },
+     "build": {
+      "id": "jetty",
+      "stage": 2,
+      "placed": [
+       1,
+       0,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 0,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 89
+    },
+    {
+     "place": "tender",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 2,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": null,
+      "y": null,
+      "z": null,
+      "vis": true,
+      "parent": ""
+     },
+     "job": null,
+     "robot0": {
+      "x": 36.6,
+      "z": 22.2
+     },
+     "build": {
+      "id": "jetty",
+      "stage": 2,
+      "placed": [
+       1,
+       0,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 0,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 90,
+     "note": "until() met"
+    }
+   ],
+   "endFrame": 90,
+   "conditionMet": true
+  },
+  {
+   "stage": "05b-dock-card",
+   "startFrame": 91,
+   "stride": 1,
+   "gameSecondsPerFrame": 0.25,
+   "speed": "3x at 12 fps",
+   "samples": [
+    {
+     "place": "tender",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 2,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": null,
+      "y": null,
+      "z": null,
+      "vis": true,
+      "parent": ""
+     },
+     "job": null,
+     "robot0": {
+      "x": 36.6,
+      "z": 22.2
+     },
+     "build": {
+      "id": "jetty",
+      "stage": 2,
+      "placed": [
+       1,
+       0,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 0,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 91
+    },
+    {
+     "place": "tender",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 2,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": null,
+      "y": null,
+      "z": null,
+      "vis": true,
+      "parent": ""
+     },
+     "job": null,
+     "robot0": {
+      "x": 36.5,
+      "z": 22.5
+     },
+     "build": {
+      "id": "jetty",
+      "stage": 2,
+      "placed": [
+       1,
+       0,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 0,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 94
+    },
+    {
+     "place": "tender",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 2,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": null,
+      "y": null,
+      "z": null,
+      "vis": true,
+      "parent": ""
+     },
+     "job": null,
+     "robot0": {
+      "x": 36.4,
+      "z": 22.6
+     },
+     "build": {
+      "id": "jetty",
+      "stage": 2,
+      "placed": [
+       1,
+       0,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 0,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 96
+    }
+   ],
+   "endFrame": 96,
+   "conditionMet": false
+  },
+  {
+   "stage": "06-plank-on-dock",
+   "startFrame": 97,
+   "stride": 1,
+   "gameSecondsPerFrame": 0.25,
+   "speed": "3x at 12 fps",
+   "samples": [
+    {
+     "place": "dock",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": null,
+      "y": null,
+      "z": null,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 36.4,
+      "z": 22.4
+     },
+     "build": {
+      "id": "jetty",
+      "stage": 2,
+      "placed": [
+       1,
+       0,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 97
+    },
+    {
+     "place": "dock",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 63.1,
+      "y": 0.09,
+      "z": 3.38,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 36.5,
+      "z": 21.2
+     },
+     "build": {
+      "id": "jetty",
+      "stage": 2,
+      "placed": [
+       1,
+       0,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 103
+    },
+    {
+     "place": "dock",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 63.1,
+      "y": 0.09,
+      "z": 3.38,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 36.5,
+      "z": 19.9
+     },
+     "build": {
+      "id": "jetty",
+      "stage": 2,
+      "placed": [
+       1,
+       0,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 109
+    },
+    {
+     "place": "dock",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 63.1,
+      "y": 0.09,
+      "z": 3.38,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 36.6,
+      "z": 18.7
+     },
+     "build": {
+      "id": "jetty",
+      "stage": 2,
+      "placed": [
+       1,
+       0,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 115
+    },
+    {
+     "place": "dock",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 63.1,
+      "y": 0.09,
+      "z": 3.38,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 36.6,
+      "z": 17.7
+     },
+     "build": {
+      "id": "jetty",
+      "stage": 2,
+      "placed": [
+       1,
+       0,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 120
+    }
+   ],
+   "endFrame": 120,
+   "conditionMet": false
+  },
+  {
+   "stage": "07-carry-up-beach",
+   "startFrame": 121,
+   "stride": 4,
+   "gameSecondsPerFrame": 1,
+   "speed": "12x at 12 fps",
+   "samples": [
+    {
+     "place": "dock",
+     "carry": true,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 61.11,
+      "y": 0.86,
+      "z": 3.24,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 36.6,
+      "z": 16.8
+     },
+     "build": {
+      "id": "jetty",
+      "stage": 2,
+      "placed": [
+       1,
+       0,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 121
+    },
+    {
+     "place": "dock",
+     "carry": true,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 41.16,
+      "y": 2.33,
+      "z": 1.84,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 37,
+      "z": 8.6
+     },
+     "build": {
+      "id": "jetty",
+      "stage": 2,
+      "placed": [
+       1,
+       0,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 131
+    },
+    {
+     "place": "yard_bay",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 35.48,
+      "y": 3.17,
+      "z": 1.45,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 37.1,
+      "z": 6.1
+     },
+     "build": {
+      "id": "jetty",
+      "stage": 2,
+      "placed": [
+       1,
+       0,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 2,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 134,
+     "note": "until() met"
+    }
+   ],
+   "endFrame": 134,
+   "conditionMet": true
+  },
+  {
+   "stage": "08-in-yard-bay",
+   "startFrame": 135,
+   "stride": 1,
+   "gameSecondsPerFrame": 0.25,
+   "speed": "3x at 12 fps",
+   "samples": [
+    {
+     "place": "yard_bay",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 35.48,
+      "y": 3.17,
+      "z": 1.45,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 37.1,
+      "z": 5.9
+     },
+     "build": {
+      "id": "jetty",
+      "stage": 2,
+      "placed": [
+       1,
+       0,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 2,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 135
+    },
+    {
+     "place": "yard_bay",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 35.48,
+      "y": 3.17,
+      "z": 1.45,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 37.1,
+      "z": 4.9
+     },
+     "build": {
+      "id": "jetty",
+      "stage": 2,
+      "placed": [
+       1,
+       0,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 2,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 140
+    },
+    {
+     "place": "yard_bay",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 35.48,
+      "y": 3.17,
+      "z": 1.45,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 37.1,
+      "z": 3.9
+     },
+     "build": {
+      "id": "jetty",
+      "stage": 2,
+      "placed": [
+       1,
+       0,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 2,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 145
+    },
+    {
+     "place": "yard_bay",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 35.48,
+      "y": 3.17,
+      "z": 1.45,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 37.2,
+      "z": 3.1
+     },
+     "build": {
+      "id": "jetty",
+      "stage": 2,
+      "placed": [
+       1,
+       0,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 2,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 150
+    },
+    {
+     "place": "yard_bay",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 35.48,
+      "y": 3.17,
+      "z": 1.45,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 37.3,
+      "z": 3
+     },
+     "build": {
+      "id": "jetty",
+      "stage": 2,
+      "placed": [
+       1,
+       0,
+       0,
+       0
+      ],
+      "hand": [
+       "planks"
+      ]
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 154
+    }
+   ],
+   "endFrame": 154,
+   "conditionMet": false
+  },
+  {
+   "stage": "09-robot-reserves",
+   "startFrame": 155,
+   "stride": 4,
+   "gameSecondsPerFrame": 1,
+   "speed": "12x at 12 fps",
+   "samples": [
+    {
+     "place": "yard_bay",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 35.48,
+      "y": 3.17,
+      "z": 1.45,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 37.8,
+      "z": 2.4
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 155
+    },
+    {
+     "place": "yard_bay",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 35.48,
+      "y": 3.17,
+      "z": 1.45,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 42.1,
+      "z": -2.6
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 163
+    },
+    {
+     "place": "yard_bay",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 35.48,
+      "y": 3.17,
+      "z": 1.45,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 46.4,
+      "z": -7.6
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 171
+    },
+    {
+     "place": "yard_bay",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 35.48,
+      "y": 3.17,
+      "z": 1.45,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 50.7,
+      "z": -12.6
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 179
+    },
+    {
+     "place": "yard_bay",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 35.48,
+      "y": 3.17,
+      "z": 1.45,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 55,
+      "z": -17.7
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 187
+    },
+    {
+     "place": "yard_bay",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 35.48,
+      "y": 3.17,
+      "z": 1.45,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 57.3,
+      "z": -20.4
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 195
+    },
+    {
+     "place": "yard_bay",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 35.48,
+      "y": 3.17,
+      "z": 1.45,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": {
+      "phase": "walk",
+      "stuck": ""
+     },
+     "robot0": {
+      "x": 53.6,
+      "z": -16.9
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 2,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 203
+    },
+    {
+     "place": "yard_bay",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 35.48,
+      "y": 3.17,
+      "z": 1.45,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": {
+      "phase": "walk",
+      "stuck": ""
+     },
+     "robot0": {
+      "x": 48.6,
+      "z": -12.6
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 2,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 211
+    },
+    {
+     "place": "yard_bay",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 35.48,
+      "y": 3.17,
+      "z": 1.45,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": {
+      "phase": "walk",
+      "stuck": ""
+     },
+     "robot0": {
+      "x": 43.7,
+      "z": -8.2
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 2,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 219
+    },
+    {
+     "place": "yard_bay",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 35.48,
+      "y": 3.17,
+      "z": 1.45,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": {
+      "phase": "walk",
+      "stuck": ""
+     },
+     "robot0": {
+      "x": 38.7,
+      "z": -3.9
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 2,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 227
+    },
+    {
+     "place": "yard_bay",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 35.48,
+      "y": 3.17,
+      "z": 1.45,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": {
+      "phase": "unfold",
+      "stuck": ""
+     },
+     "robot0": {
+      "x": 34.2,
+      "z": 0.1
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 2,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 235
+    },
+    {
+     "place": "yard_bay",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 35.48,
+      "y": 3.17,
+      "z": 1.45,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": {
+      "phase": "unfold",
+      "stuck": ""
+     },
+     "robot0": {
+      "x": 34.2,
+      "z": 0.1
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 2,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 235,
+     "note": "until() met"
+    }
+   ],
+   "endFrame": 235,
+   "conditionMet": true
+  },
+  {
+   "stage": "10-arm-unfold-align",
+   "startFrame": 236,
+   "stride": 1,
+   "gameSecondsPerFrame": 0.25,
+   "speed": "3x at 12 fps",
+   "samples": [
+    {
+     "place": "yard_bay",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 35.48,
+      "y": 3.17,
+      "z": 1.45,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": {
+      "phase": "unfold",
+      "stuck": ""
+     },
+     "robot0": {
+      "x": 34.2,
+      "z": 0.1
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 2,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 236
+    },
+    {
+     "place": "yard_bay",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 35.48,
+      "y": 3.17,
+      "z": 1.45,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": {
+      "phase": "unfold",
+      "stuck": ""
+     },
+     "robot0": {
+      "x": 34.2,
+      "z": 0.1
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 2,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 240
+    },
+    {
+     "place": "yard_bay",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 35.48,
+      "y": 3.17,
+      "z": 1.45,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": {
+      "phase": "unfold",
+      "stuck": ""
+     },
+     "robot0": {
+      "x": 34.2,
+      "z": 0.1
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 2,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 244
+    },
+    {
+     "place": "yard_bay",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 35.48,
+      "y": 3.17,
+      "z": 1.45,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": {
+      "phase": "unfold",
+      "stuck": ""
+     },
+     "robot0": {
+      "x": 34.2,
+      "z": 0.1
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 2,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 248
+    },
+    {
+     "place": "yard_bay",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 35.48,
+      "y": 3.17,
+      "z": 1.45,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": {
+      "phase": "unfold",
+      "stuck": ""
+     },
+     "robot0": {
+      "x": 34.2,
+      "z": 0.1
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 2,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 252
+    },
+    {
+     "place": "yard_bay",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 35.48,
+      "y": 3.17,
+      "z": 1.45,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": {
+      "phase": "unfold",
+      "stuck": ""
+     },
+     "robot0": {
+      "x": 34.2,
+      "z": 0.1
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 2,
+      "rope": 0,
+      "glass": 0,
+      "metal": 0
+     },
+     "frame": 256
+    },
+    {
+     "place": "yard_bay",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 35.48,
+      "y": 3.17,
+      "z": 1.45,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": {
+      "phase": "unfold",
+      "stuck": ""
+     },
+     "robot0": {
+      "x": 34.2,
+      "z": 0.1
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 2,
+      "rope": 0,
+      "glass": 0,
+      "metal": 2
+     },
+     "frame": 260
+    },
+    {
+     "place": "yard_bay",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 35.48,
+      "y": 3.17,
+      "z": 1.45,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": {
+      "phase": "unfold",
+      "stuck": ""
+     },
+     "robot0": {
+      "x": 34.2,
+      "z": 0.1
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 2,
+      "rope": 0,
+      "glass": 0,
+      "metal": 2
+     },
+     "frame": 264
+    },
+    {
+     "place": "yard_bay",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 35.48,
+      "y": 3.17,
+      "z": 1.45,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": {
+      "phase": "unfold",
+      "stuck": ""
+     },
+     "robot0": {
+      "x": 34.2,
+      "z": 0.1
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 2,
+      "rope": 0,
+      "glass": 0,
+      "metal": 2
+     },
+     "frame": 268
+    },
+    {
+     "place": "yard_bay",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 35.48,
+      "y": 3.17,
+      "z": 1.45,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": {
+      "phase": "engage",
+      "stuck": ""
+     },
+     "robot0": {
+      "x": 34.2,
+      "z": 0.1
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 2,
+      "rope": 0,
+      "glass": 0,
+      "metal": 2
+     },
+     "frame": 272
+    },
+    {
+     "place": "yard_bay",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 35.48,
+      "y": 3.17,
+      "z": 1.45,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": {
+      "phase": "engage",
+      "stuck": ""
+     },
+     "robot0": {
+      "x": 34.2,
+      "z": 0.1
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       0,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 2,
+      "rope": 0,
+      "glass": 0,
+      "metal": 2
+     },
+     "frame": 276
+    },
+    {
+     "place": "gripper:carrier0",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 35.48,
+      "y": 3.17,
+      "z": 1.45,
+      "vis": true,
+      "parent": "arm_tip"
+     },
+     "job": {
+      "phase": "carry",
+      "stuck": ""
+     },
+     "robot0": {
+      "x": 34.2,
+      "z": 0.1
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       0,
+       0
+      ],
+      "hand": [
+       "planks"
+      ]
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 2
+     },
+     "frame": 277,
+     "note": "until() met"
+    }
+   ],
+   "endFrame": 277,
+   "conditionMet": true
+  },
+  {
+   "stage": "11-grip-and-carry",
+   "startFrame": 278,
+   "stride": 2,
+   "gameSecondsPerFrame": 0.5,
+   "speed": "6x at 12 fps",
+   "samples": [
+    {
+     "place": "gripper:carrier0",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 32.2,
+      "y": 3.23,
+      "z": 0.81,
+      "vis": true,
+      "parent": "arm_tip"
+     },
+     "job": {
+      "phase": "carry",
+      "stuck": ""
+     },
+     "robot0": {
+      "x": 33.8,
+      "z": 0
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       0,
+       0
+      ],
+      "hand": [
+       "planks"
+      ]
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 2
+     },
+     "frame": 278
+    },
+    {
+     "place": "gripper:carrier0",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 28.85,
+      "y": 4.23,
+      "z": -0.7,
+      "vis": true,
+      "parent": "arm_tip"
+     },
+     "job": {
+      "phase": "carry",
+      "stuck": ""
+     },
+     "robot0": {
+      "x": 30.7,
+      "z": -0.9
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       0,
+       0
+      ],
+      "hand": [
+       "planks"
+      ]
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 2
+     },
+     "frame": 286
+    },
+    {
+     "place": "gripper:carrier0",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 25.67,
+      "y": 4.96,
+      "z": -1.59,
+      "vis": true,
+      "parent": "arm_tip"
+     },
+     "job": {
+      "phase": "carry",
+      "stuck": ""
+     },
+     "robot0": {
+      "x": 27.5,
+      "z": -1.8
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       0,
+       0
+      ],
+      "hand": [
+       "planks"
+      ]
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 2
+     },
+     "frame": 294
+    },
+    {
+     "place": "gripper:carrier0",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 22.87,
+      "y": 5.09,
+      "z": -3.8,
+      "vis": true,
+      "parent": "arm_tip"
+     },
+     "job": {
+      "phase": "carry",
+      "stuck": ""
+     },
+     "robot0": {
+      "x": 24.6,
+      "z": -3.2
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       0,
+       0
+      ],
+      "hand": [
+       "planks"
+      ]
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 2
+     },
+     "frame": 302
+    },
+    {
+     "place": "gripper:carrier0",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 20.44,
+      "y": 5.08,
+      "z": -6.03,
+      "vis": true,
+      "parent": "arm_tip"
+     },
+     "job": {
+      "phase": "carry",
+      "stuck": ""
+     },
+     "robot0": {
+      "x": 22.1,
+      "z": -5.4
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       0,
+       0
+      ],
+      "hand": [
+       "planks"
+      ]
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 2
+     },
+     "frame": 310
+    },
+    {
+     "place": "gripper:carrier0",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 18,
+      "y": 4.92,
+      "z": -8.25,
+      "vis": true,
+      "parent": "arm_tip"
+     },
+     "job": {
+      "phase": "carry",
+      "stuck": ""
+     },
+     "robot0": {
+      "x": 19.7,
+      "z": -7.6
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       0,
+       0
+      ],
+      "hand": [
+       "planks"
+      ]
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 2
+     },
+     "frame": 318
+    },
+    {
+     "place": "gripper:carrier0",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 15.56,
+      "y": 4.41,
+      "z": -10.48,
+      "vis": true,
+      "parent": "arm_tip"
+     },
+     "job": {
+      "phase": "carry",
+      "stuck": ""
+     },
+     "robot0": {
+      "x": 17.3,
+      "z": -9.8
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       0,
+       0
+      ],
+      "hand": [
+       "planks"
+      ]
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 2
+     },
+     "frame": 326
+    },
+    {
+     "place": "gripper:carrier0",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 13.13,
+      "y": 3.91,
+      "z": -12.7,
+      "vis": true,
+      "parent": "arm_tip"
+     },
+     "job": {
+      "phase": "carry",
+      "stuck": ""
+     },
+     "robot0": {
+      "x": 14.8,
+      "z": -12.1
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       0,
+       0
+      ],
+      "hand": [
+       "planks"
+      ]
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 2
+     },
+     "frame": 334
+    },
+    {
+     "place": "gripper:carrier0",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 12.33,
+      "y": 3.81,
+      "z": -13.64,
+      "vis": true,
+      "parent": "arm_tip"
+     },
+     "job": {
+      "phase": "open",
+      "stuck": ""
+     },
+     "robot0": {
+      "x": 14,
+      "z": -12.8
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       0,
+       0
+      ],
+      "hand": [
+       "planks"
+      ]
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 2
+     },
+     "frame": 342
+    },
+    {
+     "place": "site:cistern:lining1",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 12.33,
+      "y": 3.81,
+      "z": -13.64,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": {
+      "phase": "return",
+      "stuck": ""
+     },
+     "robot0": {
+      "x": 14,
+      "z": -12.8
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       1,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 2
+     },
+     "frame": 343,
+     "note": "until() met"
+    }
+   ],
+   "endFrame": 343,
+   "conditionMet": true
+  },
+  {
+   "stage": "12-set-on-bracket",
+   "startFrame": 344,
+   "stride": 1,
+   "gameSecondsPerFrame": 0.25,
+   "speed": "3x at 12 fps",
+   "samples": [
+    {
+     "place": "site:cistern:lining1",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 12.33,
+      "y": 3.81,
+      "z": -13.64,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 14,
+      "z": -12.8
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       1,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 2
+     },
+     "frame": 344
+    },
+    {
+     "place": "site:cistern:lining1",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 12.33,
+      "y": 3.81,
+      "z": -13.64,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 14.3,
+      "z": -12.6
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       1,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 2
+     },
+     "frame": 349
+    },
+    {
+     "place": "site:cistern:lining1",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 12.33,
+      "y": 3.81,
+      "z": -13.64,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 14.6,
+      "z": -12.3
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       1,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 2
+     },
+     "frame": 354
+    },
+    {
+     "place": "site:cistern:lining1",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 12.33,
+      "y": 3.81,
+      "z": -13.64,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 14.9,
+      "z": -12
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       1,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 2
+     },
+     "frame": 359
+    },
+    {
+     "place": "site:cistern:lining1",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 12.33,
+      "y": 3.81,
+      "z": -13.64,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 15.2,
+      "z": -11.7
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       1,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 2
+     },
+     "frame": 364
+    },
+    {
+     "place": "site:cistern:lining1",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 12.33,
+      "y": 3.81,
+      "z": -13.64,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 15.5,
+      "z": -11.5
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       1,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 2
+     },
+     "frame": 369
+    },
+    {
+     "place": "site:cistern:lining1",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 12.33,
+      "y": 3.81,
+      "z": -13.64,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 15.8,
+      "z": -11.2
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       1,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 2
+     },
+     "frame": 374
+    },
+    {
+     "place": "site:cistern:lining1",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 12.33,
+      "y": 3.81,
+      "z": -13.64,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 16.1,
+      "z": -10.9
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       1,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 2
+     },
+     "frame": 379
+    },
+    {
+     "place": "site:cistern:lining1",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 12.33,
+      "y": 3.81,
+      "z": -13.64,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 16.4,
+      "z": -10.6
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       1,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 2
+     },
+     "frame": 384
+    },
+    {
+     "place": "site:cistern:lining1",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 12.33,
+      "y": 3.81,
+      "z": -13.64,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 16.7,
+      "z": -10.3
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       1,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 2
+     },
+     "frame": 389
+    },
+    {
+     "place": "site:cistern:lining1",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 12.33,
+      "y": 3.81,
+      "z": -13.64,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 17,
+      "z": -10.1
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       1,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 2
+     },
+     "frame": 393
+    }
+   ],
+   "endFrame": 393,
+   "conditionMet": false
+  },
+  {
+   "stage": "13-arm-return",
+   "startFrame": 394,
+   "stride": 1,
+   "gameSecondsPerFrame": 0.25,
+   "speed": "3x at 12 fps",
+   "samples": [
+    {
+     "place": "site:cistern:lining1",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 12.33,
+      "y": 3.81,
+      "z": -13.64,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 17,
+      "z": -10.1
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       1,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 2
+     },
+     "frame": 394
+    },
+    {
+     "place": "site:cistern:lining1",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 12.33,
+      "y": 3.81,
+      "z": -13.64,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 17,
+      "z": -10.1
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       1,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 2
+     },
+     "frame": 394,
+     "note": "until() met"
+    }
+   ],
+   "endFrame": 394,
+   "conditionMet": true
+  },
+  {
+   "stage": "14-install-press",
+   "startFrame": 395,
+   "stride": 1,
+   "gameSecondsPerFrame": 0.25,
+   "speed": "3x at 12 fps",
+   "samples": [
+    {
+     "place": "site:cistern:lining1",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 12.33,
+      "y": 3.81,
+      "z": -13.64,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 17.1,
+      "z": -10
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       1,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 2
+     },
+     "frame": 395
+    },
+    {
+     "place": "site:cistern:lining1",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 12.33,
+      "y": 3.81,
+      "z": -13.64,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 17.3,
+      "z": -9.8
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 3,
+      "placed": [
+       1,
+       1,
+       1,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 2
+     },
+     "frame": 399
+    },
+    {
+     "place": "installed:cistern:lining1",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 12.33,
+      "y": 3.81,
+      "z": -13.64,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 17.4,
+      "z": -9.7
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 4,
+      "placed": [
+       1,
+       1,
+       1,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 2
+     },
+     "frame": 400,
+     "note": "until() met"
+    }
+   ],
+   "endFrame": 400,
+   "conditionMet": true
+  },
+  {
+   "stage": "15-installed-hold",
+   "startFrame": 401,
+   "stride": 1,
+   "gameSecondsPerFrame": 0.25,
+   "speed": "3x at 12 fps",
+   "samples": [
+    {
+     "place": "installed:cistern:lining1",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 12.33,
+      "y": 3.81,
+      "z": -13.64,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 17.4,
+      "z": -9.7
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 4,
+      "placed": [
+       1,
+       1,
+       1,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 2
+     },
+     "frame": 401
+    },
+    {
+     "place": "installed:cistern:lining1",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 12.33,
+      "y": 3.81,
+      "z": -13.64,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 17.8,
+      "z": -9.3
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 4,
+      "placed": [
+       1,
+       1,
+       1,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 2
+     },
+     "frame": 407
+    },
+    {
+     "place": "installed:cistern:lining1",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 12.33,
+      "y": 3.81,
+      "z": -13.64,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 18.2,
+      "z": -9
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 4,
+      "placed": [
+       1,
+       1,
+       1,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 2
+     },
+     "frame": 413
+    },
+    {
+     "place": "installed:cistern:lining1",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 12.33,
+      "y": 3.81,
+      "z": -13.64,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 18.5,
+      "z": -8.7
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 4,
+      "placed": [
+       1,
+       1,
+       1,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 2
+     },
+     "frame": 419
+    },
+    {
+     "place": "installed:cistern:lining1",
+     "carry": false,
+     "errs": 0,
+     "probs": 0,
+     "boat": {
+      "mode": "docked",
+      "x": 71.9,
+      "z": -5.5,
+      "at": "beach",
+      "load": {
+       "planks": 0,
+       "rope": 0,
+       "glass": 0,
+       "metal": 0
+      }
+     },
+     "plank": {
+      "x": 12.33,
+      "y": 3.81,
+      "z": -13.64,
+      "vis": true,
+      "parent": "physical"
+     },
+     "job": null,
+     "robot0": {
+      "x": 18.8,
+      "z": -8.4
+     },
+     "build": {
+      "id": "cistern",
+      "stage": 4,
+      "placed": [
+       1,
+       1,
+       1,
+       0
+      ],
+      "hand": []
+     },
+     "stock": {
+      "planks": 1,
+      "rope": 0,
+      "glass": 0,
+      "metal": 2
+     },
+     "frame": 424
+    }
+   ],
+   "endFrame": 424,
+   "conditionMet": false
+  }
+ ],
+ "errors": [],
+ "phasesSeen": [
+  "unfold",
+  "engage",
+  "carry",
+  "dest",
+  "open",
+  "return"
+ ],
+ "final": {
+  "place": "installed:cistern:lining1",
+  "carry": false,
+  "errs": 0,
+  "probs": 0,
+  "boat": {
+   "mode": "docked",
+   "x": 71.9,
+   "z": -5.5,
+   "at": "beach",
+   "load": {
+    "planks": 0,
+    "rope": 0,
+    "glass": 0,
+    "metal": 0
+   }
+  },
+  "plank": {
+   "x": 12.33,
+   "y": 3.81,
+   "z": -13.64,
+   "vis": true,
+   "parent": "physical"
+  },
+  "job": null,
+  "robot0": {
+   "x": 18.8,
+   "z": -8.4
+  },
+  "build": {
+   "id": "cistern",
+   "stage": 4,
+   "placed": [
+    1,
+    1,
+    1,
+    0
+   ],
+   "hand": []
+  },
+  "stock": {
+   "planks": 1,
+   "rope": 0,
+   "glass": 0,
+   "metal": 2
+  }
+ },
+ "finished": "2026-12-03T08:39:59.270Z",
+ "totalFrames": 424
+}
