@@ -15,6 +15,15 @@ Open the game page with these flags:
 
 Clips of the real page are in `grip/clips/`. They were made by `tests/grip-clips.mjs` on software GL, not on a device.
 
+| Clip | Shows |
+|---|---|
+| `crab_grapple_planks_j09.mp4` | Timber grapple on a plank, carried, laid on the plank stack. |
+| `roller_pinch_rope_j02.mp4` | Padded gripper on a rope coil, carried, set on the intake pad. |
+| `family_suction_glass_j03.mp4` | Four cups on a glass pane, lift and carry. The recorder stopped before the set-down. |
+| `family_magnet_metal_j04.mp4` | Magnet on a metal drum, carried, set on the intake pad. |
+
+Known faults in the clips: other robots walk through the shot, the camera sometimes cuts into the roller's body, and there is no clip of the two-robot beam and none with `&polish=1`.
+
 ## The files
 
 | File | What it is |
@@ -82,7 +91,7 @@ The heads are built in code in real metres, so they fit the pieces at any robot 
 
 The page test takes about five minutes on software GL. It runs the whole job at the plain robot scale (2.08) and 420 model seconds with `&polish=1` (2.0).
 
-The last full run gave 58 of 60. The two failures were then fixed but the test was **not run again**:
+The last full run gave 58 of 60. The two failures were then fixed. Part 4 (camera, button, tier change, live frames) was run again and passes 14 of 14. Parts 2 and 3 were **not run again** after the fix:
 
 - The Island view button could not be clicked (it inherited `pointer-events: none`). Fixed with one style rule.
 - With `&polish=1` a held piece moved 0.457 m in one 0.1 s step. My first test limit was 0.45 m. The limit is now 0.58 m, the same as the layer's own jump rule. See the limits below.
