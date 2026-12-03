@@ -19,7 +19,11 @@ const C = {
   ARRIVE: .05, SEP: 1.5, HARD: 1.3, WAIT_SIDE: 1.2, SIDE_V: .6,
   LOW: .30, FULL: .85, JOIN: .5, CHARGE_RATE: .02, DRAIN_MOVE: .0046, DRAIN_WORK: .003,
   LONG: 3.0, HALF: 1.2, SIDE: 1.25, CARRY_STEP: .5, TEAM_V: .9, CORRIDOR_PAD: .0, ROUTE_AHEAD: 2.2,
-  INTAKE: 6, HEAP_MAX: 40, PARK_AFTER: 4
+  INTAKE: 6, HEAP_MAX: 40, PARK_AFTER: 4,
+  CELL: .5, LOS: .05, ROUTE_PAD: 12, ROUTE_CELLS: 160000, GRID_KEEP: 5,   /* the route finder: grid cell (m), sampling of a straight line (m), search box round the two ends (m), most cells in one search */
+  RETRY: 45,          /* s before a piece that could not be reached or moved is tried again (the tide may have gone out) */
+  CUT_RETRY: 5,       /* s between two tries of a robot whose way home is cut */
+  TEAM_REFUSE_MAX: 6, ASK_GAP: 2, TEAM_LOW: .22, TEAM_WALK_MAX: 300   /* a team gives up after this many refusals in a row (asked ASK_GAP s apart), or when a battery falls under TEAM_LOW, or after this long walking to the grips */
 };
 const hyp = Math.hypot, sq = v => v * v;
 const num = v => typeof v === 'number' && isFinite(v);
@@ -38,7 +42,7 @@ function create(o) {
   const seen = {};
   for (const p of o.junk) {
     if (!p || typeof p.id !== 'string' || seen[p.id] || KINDS.indexOf(p.kind) < 0 || !num(p.x) || !num(p.z)) fail('bad junk piece ' + (p && p.id));
-    seen[p.id] = 1; J.pieces.push({ id: p.id, kind: p.kind, x: p.x, z: p.z, yaw: p.yaw || 0, long: !!p.long, via: (p.via || []).map(v => v.slice()), place: 'shore', res: null, lift: 0, hx: null, hz: null });
+    seen[p.id] = 1; J.pieces.push({ id: p.id, kind: p.kind, x: p.x, z: p.z, yaw: p.yaw || 0, long: !!p.long, via: (p.via || []).map(v => v.slice()), place: 'shore', res: null, lift: 0, hx: null, hz: null, site: p.long ? 'shore_' + p.id : null, unreach: null, retryAt: 0, tries: 0 });
   }
   for (const k of KINDS) { const h = o.heaps[k]; if (!h) fail('heap for ' + k + ' missing'); J.heaps[k] = { kind: k, x: h.x, z: h.z, yaw: h.yaw || 0, stand: h.stand ? { x: h.stand.x, z: h.stand.z } : { x: h.x, z: h.z - C.STAND }, via: (h.via || []).map(v => v.slice()), n: 0, pend: 0 }; }
   o.intake.forEach((s, i) => J.intake.push({ i, x: s.x, z: s.z, stand: s.stand ? { x: s.stand.x, z: s.stand.z } : { x: s.x, z: s.z - C.STAND }, via: (s.via || []).map(v => v.slice()), piece: null, res: null }));
@@ -56,7 +60,7 @@ function create(o) {
     }
   }
   /* the conserved count: the pieces made at placement, by id. Nothing after this line may add to it or take from it (audit() compares J.pieces with it at every call). */
-  J.ids = J.pieces.map(p => p.id).sort(); J.made = J.ids.length;
+  J.ids = J.pieces.map(p => p.id).sort(); J.made = J.ids.length; J.box = boxOf(J);
   say(J, 'start', null, null, 'the job starts: ' + J.pieces.length + ' pieces on the shore');
   return J;
 }
@@ -66,16 +70,68 @@ const pieceOf = (J, id) => J.pieces.find(p => p.id === id);
 const hasSorter = J => J.robots.some(r => r.role === 'sorter');
 
 /* ---------------------------------------------------------------- walking ---------------------------------------------------------------- */
+/* Is the straight line from a to b all legal ground? Sampled every LOS metres (the start point is where the robot already stands). */
+function clearWay(J, ax, az, bx, bz) { const d = hyp(bx - ax, bz - az), n = Math.max(1, Math.ceil(d / C.LOS)); for (let i = 1; i <= n; i++) if (!J.walkable(ax + (bx - ax) * i / n, az + (bz - az) * i / n)) return false; return true; }
+/* A legal way from a to b as a list of points, or null when there is none. A straight line when it is clear; else A-star on a CELL grid inside a box round the two ends
+   (eight directions, no cutting of corners), pulled tight where the straight line between two points is clear. The method of planRoute in custody_bridge.js, on this model's own walkable(). */
+function boxOf(J) {
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; const add = (x, z) => { if (num(x) && num(z)) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } };
+  add(J.apron.x, J.apron.z); for (const p of J.pieces || []) add(p.x, p.z); for (const k of KINDS) if (J.heaps && J.heaps[k]) { add(J.heaps[k].x, J.heaps[k].z); add(J.heaps[k].stand.x, J.heaps[k].stand.z); }
+  for (const q of J.intake || []) { add(q.x, q.z); add(q.stand.x, q.stand.z); } for (const r of J.robots || []) { add(r.x, r.z); if (r.bay) { add(r.bay.x, r.bay.z); add(r.bay.fx, r.bay.fz); } }
+  return { x0: x0 - C.ROUTE_PAD, x1: x1 + C.ROUTE_PAD, z0: z0 - C.ROUTE_PAD, z1: z1 + C.ROUTE_PAD };
+}
+function route(J, ax, az, bx, bz) {
+  if (!num(ax) || !num(az) || !num(bx) || !num(bz)) return null;
+  if (clearWay(J, ax, az, bx, bz)) return [[bx, bz]];
+  if (!J.walkable(bx, bz)) return null;
+  /* the grid covers the whole job (J.box: every place of the job and ROUTE_PAD metres round it), so a way round a long obstacle is found; what each cell is, is remembered for GRID_KEEP seconds */
+  const B = J.box || boxOf(J), cs = C.CELL, minx = B.x0, minz = B.z0, W = Math.ceil((B.x1 - B.x0) / cs), H = Math.ceil((B.z1 - B.z0) / cs);
+  if (W * H > C.ROUTE_CELLS || ax < B.x0 || ax >= B.x1 || bx < B.x0 || bx >= B.x1 || az < B.z0 || az >= B.z1 || bz < B.z0 || bz >= B.z1) return null;
+  const cx = i => minx + (i + .5) * cs, cz = j => minz + (j + .5) * cs, si = Math.floor((ax - minx) / cs), sj = Math.floor((az - minz) / cs), ei = Math.floor((bx - minx) / cs), ej = Math.floor((bz - minz) / cs), S0 = sj * W + si, E0 = ej * W + ei;
+  if (!J._grid || J._grid.n !== W * H || !(J.t - J._grid.t < C.GRID_KEEP) || J._grid.t > J.t) J._grid = { t: J.t || 0, n: W * H, ok: new Int8Array(W * H) };
+  const okc = J._grid.ok, g = new Float64Array(W * H).fill(Infinity), from = new Int32Array(W * H).fill(-1), shut = new Uint8Array(W * H);
+  const ok = k => { if (k === S0 || k === E0) return true; if (!okc[k]) okc[k] = J.walkable(cx(k % W), cz((k / W) | 0)) ? 1 : 2; return okc[k] === 1; };
+  const heap = [], less = (a, b) => a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]);
+  const push = (f, k) => { heap.push([f, k]); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (!less(heap[i], heap[p])) break; const t = heap[p]; heap[p] = heap[i]; heap[i] = t; i = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && less(heap[l], heap[m])) m = l; if (r < heap.length && less(heap[r], heap[m])) m = r; if (m === i) break; const t = heap[m]; heap[m] = heap[i]; heap[i] = t; i = m; } } return top; };
+  const hh = k => { const dx = Math.abs(k % W - ei), dz = Math.abs(((k / W) | 0) - ej); return (Math.max(dx, dz) + .4142 * Math.min(dx, dz)) * cs; };
+  g[S0] = 0; push(hh(S0), S0); let found = false;
+  while (heap.length) {
+    const k = pop()[1]; if (shut[k]) continue; shut[k] = 1; if (k === E0) { found = true; break; }
+    const i = k % W, j = (k / W) | 0;
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const ni = i + di, nj = j + dj; if (ni < 0 || nj < 0 || ni >= W || nj >= H) continue; const nk = nj * W + ni; if (shut[nk] || !ok(nk)) continue;
+      if (di && dj && (!ok(j * W + ni) || !ok(nj * W + i))) continue;   /* no cutting of a corner */
+      const c = g[k] + (di && dj ? 1.4142 : 1) * cs; if (c < g[nk] - 1e-12) { g[nk] = c; from[nk] = k; push(c + hh(nk), nk); }
+    }
+  }
+  if (!found) return null;
+  const cells = []; for (let k = E0; k !== -1 && k !== S0; k = from[k]) cells.push([cx(k % W), cz((k / W) | 0)]); cells.reverse(); if (!cells.length) return [[bx, bz]]; cells[cells.length - 1] = [bx, bz];
+  const out = []; let cur = [ax, az], idx = 0;
+  while (idx < cells.length) { let far = idx; while (far + 1 < cells.length && clearWay(J, cur[0], cur[1], cells[far + 1][0], cells[far + 1][1])) far++; out.push(cells[far]); cur = cells[far]; idx = far + 1; }
+  return out;
+}
+/* the way through a list of way points, every leg a legal route; null when one leg has none */
+function legs(J, x, z, pts) { const out = []; let cx = x, cz = z; for (const p of pts) { const leg = route(J, cx, cz, p[0], p[1]); if (!leg) return null; for (const q of leg) out.push(q); cx = p[0]; cz = p[1]; } return out; }
+/* a piece that cannot be reached or moved stays where it lies, with the reason in plain words; it is tried again after RETRY seconds */
+function markUnreach(J, p, why) { const fresh = p.unreach !== why; p.unreach = why; p.retryAt = J.t + C.RETRY; p.tries = (p.tries || 0) + 1; if (fresh) say(J, 'cannot', null, p.id, p.id + ' stays on the shore: ' + why); }
+const ready = (J, p) => !p.unreach || J.t >= p.retryAt;
+/* the path of a robot to a place: the way points as before (out of the bay by its front and the apron), every leg a legal route. Returns null when there is no legal way. */
 function pathTo(J, r, loc, off) {
   const a = r.at || { via: [] }, pts = [];
   if (a.bay && r.bay) pts.push([r.bay.fx, r.bay.fz]);
   const rv = (a.via || []).slice().reverse(), lv = loc.via || [];
   if (a.bay || rv.length || lv.length) { rv.forEach(p => pts.push(p.slice())); pts.push([J.apron.x, J.apron.z]); lv.forEach(p => pts.push(p.slice())); }
-  if (loc.stand) pts.push([loc.stand.x, loc.stand.z]);
-  else { const pv = pts.length ? pts[pts.length - 1] : [r.x, r.z], dx = loc.x - pv[0], dz = loc.z - pv[1], d = hyp(dx, dz) || 1; pts.push([loc.x - dx / d * off, loc.z - dz / d * off]); }
-  return pts;
+  if (loc.stand) { pts.push([loc.stand.x, loc.stand.z]); return legs(J, r.x, r.z, pts); }
+  /* no fixed standing place: stand off metres from it, on the side the robot comes from; when that spot is not legal ground, the nearest legal spot round it */
+  const pv = pts.length ? pts[pts.length - 1] : [r.x, r.z], dx = loc.x - pv[0], dz = loc.z - pv[1], d = hyp(dx, dz) || 1, a0 = Math.atan2(-dx, -dz), cands = [[loc.x - dx / d * off, loc.z - dz / d * off]];
+  for (const q of [1, -1, 2, -2, 3, -3, 4]) cands.push([loc.x + Math.sin(a0 + q * Math.PI / 4) * off, loc.z + Math.cos(a0 + q * Math.PI / 4) * off]);
+  for (const c of cands) { if (!J.walkable(c[0], c[1])) continue; const p = legs(J, r.x, r.z, pts.concat([c])); if (p) return p; }
+  return null;
 }
-function pathHome(J, r) { const a = r.at || { via: [] }, pts = (a.via || []).slice().reverse().map(p => p.slice()); if (pts.length || !r.bay || hyp(r.x - r.bay.x, r.z - r.bay.z) > 8) pts.push([J.apron.x, J.apron.z]); if (r.bay) { pts.push([r.bay.fx, r.bay.fz]); pts.push([r.bay.x, r.bay.z]); } return pts; }
+function pathHome(J, r) { const a = r.at || { via: [] }, pts = (a.via || []).slice().reverse().map(p => p.slice()); if (pts.length || !r.bay || hyp(r.x - r.bay.x, r.z - r.bay.z) > 8) pts.push([J.apron.x, J.apron.z]); if (r.bay) { pts.push([r.bay.fx, r.bay.fz]); pts.push([r.bay.x, r.bay.z]); } return legs(J, r.x, r.z, pts) || pts; }   /* no legal way home right now: the plain way points, and walk() stops the robot at the first step that is not legal */
+/* EVERY step is tested: a robot never steps onto ground it may not walk (a robot the ground has closed over, a rising tide, may walk out of it) */
+const stepOk = (J, r, x, z) => J.walkable(x, z) || !J.walkable(r.x, r.z);
 /* one step along r.path at speed v. Returns true when the path is finished. A step that would bring the robot closer than SEP to another robot (that is not its team partner) is not taken. */
 function walk(J, r, dt, vk) {
   r.moving = false;
@@ -83,6 +139,11 @@ function walk(J, r, dt, vk) {
   const tg = r.path[0], dx = tg[0] - r.x, dz = tg[1] - r.z, d = hyp(dx, dz), sp = r.v * (vk || 1) * dt;
   if (d <= 1e-9) { r.path.shift(); return !r.path.length; }
   const stepL = Math.min(sp, d), nx = r.x + dx / d * stepL, nz = r.z + dz / d * stepL;
+  if (!stepOk(J, r, nx, nz)) {   /* the next step is not legal ground: look for another way to the end of this walk; none (three tries without a step) = the way is cut, and the caller decides */
+    const end = r.path[r.path.length - 1];
+    if ((r.replan || 0) < 3) { r.replan = (r.replan || 0) + 1; const alt = route(J, r.x, r.z, end[0], end[1]); if (alt) { r.path = alt; return false; } }
+    r.cut = true; r.why = 'the way is cut'; return false;
+  }
   const blocker = blockerAt(J, r, nx, nz);
   if (blocker) {
     r.wait += dt; r.why = 'waiting for ' + blocker.id;
@@ -94,7 +155,7 @@ function walk(J, r, dt, vk) {
     }
     return false;
   }
-  r.wait = 0; r.why = '';
+  r.wait = 0; r.why = ''; r.replan = 0; r.cut = false;
   if (d > .02) r.yaw = Math.atan2(dx, dz);
   r.x = nx; r.z = nz; r.moving = true;
   if (stepL >= d - 1e-9) { r.path.shift(); return !r.path.length; }
@@ -113,7 +174,7 @@ function yieldSpot(J, r, blk) {
 }
 function blockerAt(J, r, nx, nz, side) {
   for (const o of J.robots) {
-    if (o === r || (r.team && o.team === r.team)) continue;
+    if (o === r || (r.team && o.team === r.team && !J.teams.some(T => T.id === r.team && T.phase === 'walk'))) continue;   /* partners at the grips hold one beam; on the walk TO the grips they keep apart like any two robots */
     const dn = hyp(o.x - nx, o.z - nz), dc = hyp(o.x - r.x, o.z - r.z);
     if (dn >= C.SEP) continue;
     if (dn >= dc - 1e-9 && !side) continue;             /* not closer than now: allowed (it walks away) */
@@ -140,21 +201,25 @@ function decide(J, r) {
   if (r.charge < C.LOW && (r.bay || J.external)) { goHome(J, r); return; }
   if (r.role === 'hauler') {
     /* two haulers carry a long piece together */
-    const longs = J.ledger ? J.pieces.filter(p => p.long && p.place === 'shore' && !p.res) : [];
+    const longs = J.ledger ? J.pieces.filter(p => p.long && p.place === 'shore' && !p.res && ready(J, p)) : [];
     if (longs.length) {
       const mates = J.robots.filter(q => q !== r && q.role === 'hauler' && q.state === 'idle' && q.charge >= C.JOIN && !q.piece);
       const first = J.robots.filter(q => q.role === 'hauler' && q.state === 'idle' && q.charge >= C.JOIN && !q.piece)[0];
       if (r.charge >= C.JOIN && mates.length && first === r && heapRoom(J, 'planks')) { startTeam(J, r, nearest(r, longs), mates.sort((a, b) => dist(a, longs[0]) - dist(b, longs[0]))[0]); return; }
     }
-    const shorts = J.pieces.filter(p => p.place === 'shore' && !p.res && !p.long);
-    if (!shorts.length) { r.why = longs.length ? 'waiting for a second hauler' : 'nothing left on the shore'; r.free = true; return; }
+    const shorts = J.pieces.filter(p => p.place === 'shore' && !p.res && !p.long && ready(J, p));
+    if (!shorts.length) { const nc = J.pieces.filter(p => p.place === 'shore' && p.unreach).length; r.why = longs.length ? 'waiting for a second hauler' : nc ? nc + ' pieces cannot be reached yet' : 'nothing left on the shore'; r.free = true; return; }
     const direct = !hasSorter(J), p0 = nearest(r, shorts);
     let slot = null;
     if (direct) { if (!heapRoom(J, p0.kind)) { r.why = 'the ' + p0.kind + ' heap is full'; return; } }
     else { slot = freeIntake(J); if (!slot) { r.why = 'the intake pad is full: waiting'; return; } }
-    claimPiece(J, r, p0);
+    /* a legal way to the piece AND from it to where it goes, before the robot takes it: a piece with no way is refused, with the reason, and stays on the shore */
+    const way = pathTo(J, r, p0, C.STAND);
+    if (!way) { markUnreach(J, p0, 'there is no dry, open way to it'); r.why = 'no way to a piece: it stays on the shore'; return; }
+    { const dst = direct ? J.heaps[p0.kind] : slot, e = way.length ? way[way.length - 1] : [r.x, r.z]; if (!route(J, e[0], e[1], dst.stand.x, dst.stand.z)) { markUnreach(J, p0, 'there is no dry, open way from it to the sorting yard'); r.why = 'no way back from a piece: it stays on the shore'; return; } }
+    claimPiece(J, r, p0); p0.unreach = null;
     if (direct) { r.slot = { heap: p0.kind, n: reserveHeapSlot(J, p0.kind, r.id) }; } else { slot.res = r.id; r.slot = { intake: slot.i }; }
-    r.state = 'to_pick'; r.path = pathTo(J, r, p0, C.STAND); r.why = 'walking to ' + p0.id;
+    r.state = 'to_pick'; r.path = way; r.why = 'walking to ' + p0.id;
     say(J, 'claim', r.id, p0.id, r.id + ' takes ' + p0.id + ' (' + p0.kind + ') and reserves ' + (direct ? 'a ' + p0.kind + ' heap slot' : 'intake slot ' + slot.i));
     return;
   }
@@ -162,11 +227,24 @@ function decide(J, r) {
     const cand = J.intake.filter(s => s.piece && !s.res && heapRoom(J, pieceOf(J, s.piece).kind));
     if (!cand.length) { r.why = 'waiting for pieces on the intake pad'; r.free = J.pieces.every(p => p.place !== 'shore') && !J.robots.some(q => q.state !== 'idle' && q !== r); return; }
     const s = cand.sort((a, b) => dist(a, r) - dist(b, r) || a.i - b.i)[0], p = pieceOf(J, s.piece);
+    const way = pathTo(J, r, s, C.STAND); if (!way) { r.why = 'the way to the intake pad is cut: waiting'; return; }
     s.res = r.id; claimPiece(J, r, p); r.slot = { intake: s.i, heap: p.kind, n: reserveHeapSlot(J, p.kind, r.id) };
-    r.state = 'to_pick'; r.path = pathTo(J, r, s, C.STAND); r.why = 'walking to the intake pad';
+    r.state = 'to_pick'; r.path = way; r.why = 'walking to the intake pad';
     say(J, 'claim', r.id, p.id, r.id + ' takes ' + p.id + ' from the intake pad and reserves ' + p.kind + ' heap slot ' + r.slot.n);
   }
 }
+/* give up the slot a robot reserved (picked: it already holds the piece, so a sorter's intake slot is free already) */
+function freeSlot(J, r, picked) { const sl = r.slot; if (sl) { if (sl.heap !== undefined) J.heaps[sl.heap].pend--; if (sl.intake !== undefined && (r.role === 'hauler' || !picked)) J.intake[sl.intake].res = null; } r.slot = null; }
+/* a robot that has not lifted its piece yet lets it go: the piece stays where it lies */
+function unclaim(J, r, why) { const p = pieceOf(J, r.piece); freeSlot(J, r, false); p.res = null; r.piece = null; r.state = 'idle'; r.arm = 'rest'; r.path = []; r.cut = false; r.why = 'ready'; if (why && p.place === 'shore') markUnreach(J, p, why); }
+/* a robot that holds a piece and has no legal way on sets it down on the ground where it stands (a logged set-down, the piece is on the shore again) */
+function setBack(J, r, why) {
+  const p = pieceOf(J, r.piece); freeSlot(J, r, true);
+  p.place = 'shore'; p.x = r.x; p.z = r.z; p.res = null; p.lift = 0; r.piece = null; r.state = 'idle'; r.arm = 'rest'; r.path = []; r.cut = false; r.at = { via: [] }; r.why = 'ready';
+  say(J, 'back', r.id, p.id, r.id + ' sets ' + p.id + ' back down on the shore: ' + why); markUnreach(J, p, why);
+}
+/* a robot on its way home whose way is cut waits and looks again every CUT_RETRY seconds */
+function cutWait(J, r) { if (!r.cut) return; r.moving = false; if (J.t - (r.cutAt || -1e9) >= C.CUT_RETRY) { r.cutAt = J.t; r.replan = 0; r.cut = false; } r.why = 'the way home is cut: waiting'; }
 function placeOnHeap(J, r, p, k, reserved) {
   const h = J.heaps[k], slotN = h.n;   /* a piece goes on the next free slot of the heap: the reservation (pend) only keeps room for it */
   p.place = 'heap:' + k + ':' + slotN; h.n++; h.pend--; J.stock[k]++; p.lift = 0;
@@ -177,21 +255,23 @@ function update(J, r, dt) {
   switch (r.state) {
     case 'idle': {
       r.moving = false; r.arm = 'rest'; r.free = false; decide(J, r);
-      if (r.state === 'idle') { r.idle = (r.idle || 0) + dt; if (r.bay && !(r.at && r.at.bay) && (r.idle > C.PARK_AFTER || nearStand(J, r) || blocksTeam(J, r))) { r.state = 'park'; r.path = pathHome(J, r); r.why = 'nothing to do: back to the bay'; } } else r.idle = 0;
+      if (r.state === 'idle') { r.idle = (r.idle || 0) + dt; if (r.bay && !(r.at && r.at.bay) && J.t - (r.cutAt || -1e9) >= C.CUT_RETRY && (r.idle > C.PARK_AFTER || nearStand(J, r) || blocksTeam(J, r))) { r.state = 'park'; r.path = pathHome(J, r); r.why = 'nothing to do: back to the bay'; } } else r.idle = 0;
       break; }
     case 'park': {
       r.charge = Math.max(0, r.charge - C.DRAIN_MOVE * dt);
       if (walk(J, r, dt)) { r.state = 'idle'; r.at = { via: [], bay: r.homeBay !== false }; r.homeBay = true; r.idle = 0; r.moving = false; }
+      else if (r.cut) { r.cut = false; r.cutAt = J.t; r.state = 'idle'; r.path = []; r.at = { via: [] }; r.idle = 0; r.why = 'the way home is cut: waiting here'; }
       break; }
     case 'to_pick': {
       r.charge = Math.max(0, r.charge - C.DRAIN_MOVE * dt);
       if (walk(J, r, dt)) {
         const p = pieceOf(J, r.piece), src = r.role === 'sorter' ? J.intake[r.slot.intake] : p;
         face(r, src);
-        if (src.stand ? dist(r, src.stand) > .6 : dist(r, src) > C.STAND + .35) { r.path = pathTo(J, r, src, C.STAND); break; }   /* not at the piece yet: look again (never lifts from afar) */
+        if (src.stand ? dist(r, src.stand) > .6 : dist(r, src) > C.STAND + .35) { const again = pathTo(J, r, src, C.STAND); if (!again) { unclaim(J, r, 'the way to it is cut'); break; } r.path = again; break; }   /* not at the piece yet: look again (never lifts from afar) */
         r.state = 'pick'; r.arm = 'reach'; r.timer = (r.role === 'sorter' ? C.SORT_T : 0) + C.PICK_T; r.sortingNow = r.role === 'sorter'; r.why = r.role === 'sorter' ? 'sorting: looking the piece over' : 'reaching for ' + p.id;
         say(J, 'arrive', r.id, p.id, r.id + ' stands at ' + (r.role === 'sorter' ? 'the intake pad' : p.id));
       }
+      else if (r.cut) unclaim(J, r, 'the way to it is cut');
       break; }
     case 'pick': {
       r.charge = Math.max(0, r.charge - C.DRAIN_WORK * dt); r.working = true; r.timer -= dt;
@@ -200,8 +280,9 @@ function update(J, r, dt) {
         if (r.role === 'sorter') { const s = J.intake[r.slot.intake]; s.piece = null; s.res = null; r.at = { via: s.via }; } else r.at = { via: p.via };
         p.place = 'hand:' + r.id; p.x = r.x; p.z = r.z; r.arm = 'carry'; r.state = 'to_drop';
         const dst = r.role === 'sorter' ? J.heaps[r.slot.heap] : (r.slot.intake !== undefined ? J.intake[r.slot.intake] : J.heaps[r.slot.heap]);
-        r.path = pathTo(J, r, dst, C.STAND); r.why = 'carrying ' + p.id;
+        const way = pathTo(J, r, dst, C.STAND); r.path = way || []; r.why = 'carrying ' + p.id;
         say(J, 'pick', r.id, p.id, r.id + ' lifts ' + p.id + ' (' + p.kind + ')');
+        if (!way) setBack(J, r, 'the way to the sorting yard is cut');
       }
       break; }
     case 'to_drop': {
@@ -209,9 +290,10 @@ function update(J, r, dt) {
       if (walk(J, r, dt)) {
         const p = pieceOf(J, r.piece), dst = r.slot.intake !== undefined && r.role === 'hauler' ? J.intake[r.slot.intake] : J.heaps[r.slot.heap];
         face(r, dst);
-        if (dist(r, dst.stand || dst) > .6) { r.path = pathTo(J, r, dst, C.STAND); break; }
+        if (dist(r, dst.stand || dst) > .6) { const again = pathTo(J, r, dst, C.STAND); if (!again) { setBack(J, r, 'the way to the sorting yard is cut'); break; } r.path = again; break; }
         r.state = 'drop'; r.timer = C.PLACE_T; r.arm = 'lower'; r.why = 'setting ' + p.id + ' down';
       }
+      else if (r.cut) setBack(J, r, 'the way to the sorting yard is cut');
       break; }
     case 'drop': {
       r.charge = Math.max(0, r.charge - C.DRAIN_WORK * dt); r.working = true;
@@ -225,8 +307,8 @@ function update(J, r, dt) {
       }
       break; }
     case 'recharge': {
-      if (J.external) { if (r.path && r.path.length) { walk(J, r, dt); if (!r.path.length) { r.at = { via: [], bay: true }; r.parked = true; r.moving = false; } } else { r.moving = false; r.parked = true; } break; }   /* the page owns charging (the camp routine) once parked; it calls rejoin() */
-      if (r.path.length) { r.charge = Math.max(0, r.charge - C.DRAIN_MOVE * dt); walk(J, r, dt); if (!r.path.length) { r.at = { via: [], bay: true }; } }
+      if (J.external) { if (r.path && r.path.length) { walk(J, r, dt); cutWait(J, r); if (!r.path.length) { r.at = { via: [], bay: true }; r.parked = true; r.moving = false; } } else { r.moving = false; r.parked = true; } break; }   /* the page owns charging (the camp routine) once parked; it calls rejoin() */
+      if (r.path.length) { r.charge = Math.max(0, r.charge - C.DRAIN_MOVE * dt); walk(J, r, dt); cutWait(J, r); if (!r.path.length) { r.at = { via: [], bay: true }; } }
       else { r.moving = false; r.charge = Math.min(1, r.charge + C.CHARGE_RATE * dt); if (r.charge >= C.FULL) { r.state = 'idle'; r.why = 'ready'; say(J, 'ready', r.id, null, r.id + ' is charged and back at work'); } }
       break; }
     case 'team': r.moving = false; break;                       /* driven by the team job */
@@ -241,19 +323,41 @@ function checkDone(J) { if (!J.done && J.pieces.every(p => p.place.indexOf('heap
 /* ---------------------------------------------------------------- the team carry (one record in the team ledger) ---------------------------------------------------------------- */
 function unit(ax, az, bx, bz) { const d = hyp(bx - ax, bz - az) || 1; return { x: (bx - ax) / d, z: (bz - az) / d }; }
 function startTeam(J, rf, p, rr) {
-  const h = J.heaps.planks, d = unit(p.x, p.z, h.x, h.z), len = hyp(h.x - p.x, h.z - p.z), id = 'team' + (++J.nteam), slot = h.n + h.pend, dest = 'heap_planks_' + slot;
+  const h = J.heaps.planks, d = unit(p.x, p.z, h.x, h.z), len = hyp(h.x - p.x, h.z - p.z), n = { x: d.z, z: -d.x };   /* n: the left of the way */
+  /* BEFORE the team forms: the same corridor measure the carry is judged by, and a legal way for both robots to the grips. A beam with no way is refused here, in words, and nobody lifts it. */
+  const need = J.lib.sweptWidth ? J.lib.sweptWidth({ length: C.LONG, width: .4 }, false, [1, 1]) : 1.5, wide = corridorOf(J.walkable, p, d, n, len);
+  if (wide < need) { markUnreach(J, p, wide > 0 ? 'the way to the planks heap is too narrow for two robots and a long timber' : 'the way to the planks heap is blocked'); return false; }
+  const spot = (r, off) => ({ x: p.x + d.x * off + n.x * C.SIDE, z: p.z + d.z * off + n.z * C.SIDE }), spots = { front: spot(rf, C.HALF), rear: spot(rr, -C.HALF) }, ways = {};
+  for (const [r, key] of [[rf, 'front'], [rr, 'rear']]) { ways[key] = J.walkable(spots[key].x, spots[key].z) ? pathTo(J, r, { x: spots[key].x, z: spots[key].z, via: p.via, stand: spots[key] }, 0) : null; if (!ways[key]) { markUnreach(J, p, 'there is no dry, open way for two robots to its ends'); return false; } }
+  const id = 'team' + (++J.nteam), slot = h.n + h.pend, dest = 'heap_planks_' + slot + '_' + id;
   try {
     J.ledger.defineSite({ siteId: dest, cause: 'planks heap slot ' + slot });
     J.ledger.createTeamJob({ jobId: id, loadId: p.id, assign: { front: rf.id, rear: rr.id }, dest, route: { length: len, turns: 0 }, cause: rf.id + ' and ' + rr.id + ' will carry ' + p.id + ' together' });
-  } catch (e) { J.refused++; say(J, 'refused', rf.id, p.id, 'the team ledger refused: ' + e.message); return; }
-  p.res = id; h.pend++;
-  const n = { x: d.z, z: -d.x };   /* the left of the way */
+  } catch (e) { J.refused++; say(J, 'refused', rf.id, p.id, 'the team ledger refused: ' + e.message); markUnreach(J, p, 'the team ledger refused the job'); return false; }
+  p.res = id; h.pend++; p.unreach = null;
   const T = { id, piece: p.id, front: rf.id, rear: rr.id, phase: 'walk', ledgerPhase: 'request', d, n, c0: { x: p.x, z: p.z }, len, s: 0, sent: 0, slot, dest, timer: 0, refused: 0, waitedRoute: 0, done: false, hold: 0, openedF: false, openedR: false };
   J.teams.push(T); rf.team = id; rr.team = id; rf.state = 'team'; rr.state = 'team'; rf.piece = rr.piece = p.id;
-  const spot = (r, off) => ({ x: p.x + d.x * off + n.x * C.SIDE, z: p.z + d.z * off + n.z * C.SIDE });
   T.spot = { front: spot(rf, C.HALF), rear: spot(rr, -C.HALF) };
-  for (const [r, key] of [[rf, 'front'], [rr, 'rear']]) { r.path = pathTo(J, r, { x: T.spot[key].x, z: T.spot[key].z, via: p.via, stand: T.spot[key] }, 0); r.why = 'walking to the ' + key + ' end of ' + p.id; r.arm = 'rest'; }
+  for (const [r, key] of [[rf, 'front'], [rr, 'rear']]) { r.path = ways[key]; r.cut = false; r.why = 'walking to the ' + key + ' end of ' + p.id; r.arm = 'rest'; }
   say(J, 'team', rf.id, p.id, rf.id + ' and ' + rr.id + ' will carry the long piece ' + p.id + ' together (' + id + ')');
+  return true;
+}
+/* ---- a team that cannot go on stops SAFELY (team.js abortJob). Not lifted yet: the job is ended, the beam never left the ground. Lifted: both robots lower it to the ground where they stand,
+        the ledger records the set-down on a named ground site (its safe-lowering witness), and only then are the robots free. The beam is tried again after RETRY seconds. ---- */
+function teamStop(J, T, why) {
+  if (T.done || T.phase === 'release' || T.phase === 'setdown') return;
+  const p = pieceOf(J, T.piece), rf = robotOf(J, T.front), rr = robotOf(J, T.rear); T.stopWhy = why;
+  if (p.place === 'team:' + T.id) {
+    T.phase = 'setdown'; T.timer = C.LOWER_T * Math.max(.2, p.lift); rf.arm = rr.arm = 'lower'; rf.moving = rr.moving = false; rf.why = rr.why = 'setting the long timber down: ' + why;
+    say(J, 'team_stop', rf.id, p.id, rf.id + ' and ' + rr.id + ' set ' + p.id + ' down where they stand: ' + why); return;
+  }
+  try { J.ledger.abortJob({ jobId: T.id, cause: why }); } catch (e) { fail('the team ledger would not end ' + T.id + ': ' + e.message); }
+  endTeam(J, T, why);
+}
+function endTeam(J, T, why) {
+  const p = pieceOf(J, T.piece); p.lift = 0; p.res = null; J.heaps.planks.pend--; T.done = true; T.aborted = true; T.engaged = false; T.lifted = false;
+  for (const r of [robotOf(J, T.front), robotOf(J, T.rear)]) { r.state = 'idle'; r.team = null; r.piece = null; r.arm = 'rest'; r.at = { via: [] }; r.path = []; r.cut = false; r.moving = false; r.working = false; r.idle = 0; r.why = 'ready'; }
+  say(J, 'team_end', T.front, p.id, 'the team lets ' + p.id + ' be for now: ' + why + ' (it lies on the ground, nothing is lost)'); markUnreach(J, p, why);
 }
 function supW(T, J, phase, extra) {
   const w = { supports: {} };
@@ -274,10 +378,13 @@ function supW(T, J, phase, extra) {
 }
 const teamV = (J, T) => Math.min(robotOf(J, T.front).v, robotOf(J, T.rear).v) * C.TEAM_V;
 /* the corridor measured: walkable() sampled across the route (+/- half of the widest swept width) every metre; the width is the part that is clear on both sides, or 0 */
-function corridor(J, T) {
+function corridor(J, T) { return corridorOf(J.walkable, T.c0, T.d, T.n, T.len); }
+/* the one measure of a beam's way, used when the page lays the beams out, before a team forms and at every carry step (so the plan and the carry cannot disagree) */
+function beamWay(walkable, from, to) { const d = unit(from.x, from.z, to.x, to.z); return corridorOf(walkable, from, d, { x: d.z, z: -d.x }, hyp(to.x - from.x, to.z - from.z)); }
+function corridorOf(walkable, c0, d, n, len) {
   let width = 3.0;
-  for (let s = 0; s <= T.len + 1e-9; s += 1) {
-    const x = T.c0.x + T.d.x * s, z = T.c0.z + T.d.z * s, at = k => J.walkable(x + T.n.x * k, z + T.n.z * k);
+  for (let s = 0; s <= len + 1e-9; s += 1) {
+    const x = c0.x + d.x * s, z = c0.z + d.z * s, at = k => walkable(x + n.x * k, z + n.z * k);
     if (!at(0) || !at(C.SIDE) || !at(C.SIDE + .5)) return 0;   /* the beam's line or the robots' line is blocked */
     if (!at(.75) || !at(-.75)) width = Math.min(width, 1.25);
   }
@@ -286,13 +393,34 @@ function corridor(J, T) {
 /* a robot inside the swept corridor of a team, from a little behind the rear robot to a little past the front one at the end of the route */
 function inSwept(T, o) { const rx = o.x - T.c0.x, rz = o.z - T.c0.z, along = rx * T.d.x + rz * T.d.z, side = rx * T.n.x + rz * T.n.z; return along > T.s - C.HALF - 1 && along < Math.min(T.len, T.s + C.ROUTE_AHEAD) + C.HALF + 1 && Math.abs(side - C.SIDE * .5) < C.SIDE + C.SEP - .4; }
 function routeClear(J, T) { for (const o of J.robots) { if (o.id === T.front || o.id === T.rear) continue; if (inSwept(T, o)) return false; } return true; }
-function blocksTeam(J, r) { return J.teams.some(T => !T.done && T.phase !== 'walk' && inSwept(T, r)) || J.teams.some(T => !T.done && T.phase === 'walk' && false); }
-function ledgerDo(J, T, fn, why) { try { fn(); return true; } catch (e) { T.refused++; J.refused++; if (T.refused < 4 || T.refused % 50 === 0) say(J, 'refused', T.front, T.piece, 'the team ledger said wait: ' + e.message + (/terrainOk|sweptClear|routeClear|corridor/.test(e.message) ? ' (the way is blocked or too narrow)' : '')); return false; } }
+function blocksTeam(J, r) { return J.teams.some(T => !T.done && inSwept(T, r)); }
+/* ask the ledger. A refusal is counted and said once in words; the team asks again ASK_GAP seconds later, and after TEAM_REFUSE_MAX refusals in a row it stops safely (updateTeam). So refusals are bounded. */
+function ledgerDo(J, T, fn, why) { if (J.t < (T.askAt || 0)) return false; try { fn(); T.refRun = 0; return true; } catch (e) { T.refused++; J.refused++; T.refRun = (T.refRun || 0) + 1; T.askAt = J.t + C.ASK_GAP; T.lastNo = /terrainOk|sweptClear|corridor/.test(e.message) ? 'the way is blocked or too narrow' : /routeClear/.test(e.message) ? 'a robot stands in the way' : /battery/.test(e.message) ? 'a battery is too low' : 'the team rules said no'; if (T.refused < 4 || T.refused % 50 === 0) say(J, 'refused', T.front, T.piece, 'the team ledger said wait: ' + e.message + (/terrainOk|sweptClear|routeClear|corridor/.test(e.message) ? ' (the way is blocked or too narrow)' : '')); return false; } }
 function teamPlace(J, T, key) { const sp = T.spot[key]; return { x: sp.x + T.d.x * T.s, z: sp.z + T.d.z * T.s }; }
 function updateTeam(J, T, dt) {
   if (T.done) return;
   const rf = robotOf(J, T.front), rr = robotOf(J, T.rear), p = pieceOf(J, T.piece), L = J.ledger, ph = T.phase;
   for (const r of [rf, rr]) r.working = false;
+  if (ph !== 'release' && ph !== 'setdown') {
+    if ((T.refRun || 0) >= C.TEAM_REFUSE_MAX) teamStop(J, T, T.lastNo || 'the team rules said no');
+    else if (Math.min(rf.charge, rr.charge) < C.TEAM_LOW) teamStop(J, T, 'a battery is low');
+    else if (rf.cut || rr.cut) teamStop(J, T, 'the way to its ends is cut');
+    else if (ph === 'walk' && (T.walked = (T.walked || 0) + dt) > C.TEAM_WALK_MAX) teamStop(J, T, 'the robots could not get to its ends');
+    if (T.done || T.phase === 'setdown') return;
+  }
+  if (ph === 'setdown') {
+    for (const r of [rf, rr]) { r.charge = Math.max(0, r.charge - C.DRAIN_WORK * dt); r.working = true; }
+    T.timer -= dt; p.lift = Math.max(0, p.lift - dt / C.LOWER_T);
+    if (T.timer <= 0 && p.lift <= 0) {
+      const site = 'ground_' + p.id + '_' + T.id;
+      if (!T.siteMade) { L.defineSite({ siteId: site, cause: 'the ground under ' + p.id + ' where the team stands' }); T.siteMade = true; }
+      /* the safe-lowering witness: the site is the ground right under the beam (distance 0, the team stands on it), both grips still hold while it goes down */
+      if (ledgerDo(J, T, () => L.abortJob({ jobId: T.id, siteId: site, witness: { siteReachable: true, destSupport: true, stableTarget: true, supportedWhileLowering: T.engaged === true, siteDistance: 0 }, cause: 'set down on the ground: ' + T.stopWhy }))) {
+        p.place = 'shore'; p.site = site; p.yaw = Math.atan2(T.d.x, T.d.z); endTeam(J, T, T.stopWhy);
+      }
+    }
+    return;
+  }
   const adv = (phase, extra, cid) => ledgerDo(J, T, () => L.advance({ jobId: T.id, phase, witness: supW(T, J, phase, extra), completionId: cid, cause: 'team ' + phase + ' of ' + p.id }));
   if (ph === 'walk') {
     for (const r of [rf, rr]) { r.charge = Math.max(0, r.charge - C.DRAIN_MOVE * dt); if (r.path.length) walk(J, r, dt); else r.moving = false; }
@@ -317,16 +445,17 @@ function updateTeam(J, T, dt) {
   if (ph === 'carry0') { if (adv('carry')) { T.ledgerPhase = 'carry'; T.phase = 'carry'; } return; }
   if (ph === 'carry') {
     if (!routeClear(J, T)) { T.waitedRoute += dt; rf.moving = rr.moving = false; rf.why = rr.why = 'waiting: the way is not clear'; return; }
-    const v = teamV(J, T), step = Math.min(v * dt, T.len - T.s);
+    /* the next half metre is asked of the ledger BEFORE it is walked (with what the model measures now), so a refusal never means stepping back */
+    if (T.s >= T.sent - 1e-9 && T.sent < T.len - 1e-9) {
+      const dd = Math.min(C.CARRY_STEP, T.len - T.sent);
+      if (ledgerDo(J, T, () => J.ledger.step({ jobId: T.id, distance: dd, witness: supW(T, J, 'carry'), cause: 'carry ' + dd.toFixed(2) + ' m' }))) T.sent = T.len - (T.sent + dd) < 1e-9 ? T.len : T.sent + dd;
+      else { rf.moving = rr.moving = false; rf.why = rr.why = 'waiting: ' + (T.lastNo || 'the team rules said wait'); return; }
+    }
+    const v = teamV(J, T), step = Math.max(0, Math.min(v * dt, T.sent - T.s));
     T.s += step; rf.moving = rr.moving = step > 0; rf.why = rr.why = 'carrying ' + p.id + ' together';
     for (const [r, key] of [[rf, 'front'], [rr, 'rear']]) { const q = teamPlace(J, T, key); r.x = q.x; r.z = q.z; r.yaw = Math.atan2(T.d.x, T.d.z); r.charge = Math.max(0, r.charge - C.DRAIN_MOVE * dt); }
     p.x = T.c0.x + T.d.x * T.s; p.z = T.c0.z + T.d.z * T.s;
-    const pend = T.s - T.sent;
-    if (pend >= C.CARRY_STEP - 1e-9 || (T.s >= T.len - 1e-9 && pend > 1e-9)) {
-      const dd = T.s >= T.len - 1e-9 ? T.len - T.sent : pend;
-      if (ledgerDo(J, T, () => J.ledger.step({ jobId: T.id, distance: dd, witness: supW(T, J, 'carry'), cause: 'carry ' + dd.toFixed(2) + ' m' }))) T.sent += dd; else { T.s = T.sent; rf.moving = rr.moving = false; const q0 = (k) => teamPlace(J, T, k); for (const [r, key] of [[rf, 'front'], [rr, 'rear']]) { const q = q0(key); r.x = q.x; r.z = q.z; } p.x = T.c0.x + T.d.x * T.s; p.z = T.c0.z + T.d.z * T.s; }
-    }
-    if (T.sent >= T.len - 1e-9) { T.phase = 'align_dest'; rf.moving = rr.moving = false; }
+    if (T.s >= T.len - 1e-9) { T.s = T.len; T.phase = 'align_dest'; rf.moving = rr.moving = false; }
     return;
   }
   if (ph === 'align_dest') {
@@ -367,9 +496,9 @@ function run(J, seconds, h) { h = h || .1; let t = 0; while (t < seconds - 1e-9 
 
 /* ---------------------------------------------------------------- reads and the audit ---------------------------------------------------------------- */
 function counts(J) {
-  const c = { total: J.pieces.length, shore: 0, hand: 0, team: 0, intake: 0, heap: 0, byHeap: {}, byKind: {} };
+  const c = { total: J.pieces.length, shore: 0, hand: 0, team: 0, intake: 0, heap: 0, cannot: 0, byHeap: {}, byKind: {} };
   KINDS.forEach(k => { c.byHeap[k] = 0; c.byKind[k] = 0; });
-  for (const p of J.pieces) { c.byKind[p.kind]++; const pl = p.place.split(':')[0]; c[pl]++; if (pl === 'heap') c.byHeap[p.kind]++; }
+  for (const p of J.pieces) { c.byKind[p.kind]++; const pl = p.place.split(':')[0]; c[pl]++; if (pl === 'heap') c.byHeap[p.kind]++; if (pl === 'shore' && p.unreach && !p.res) c.cannot++; }
   return c;
 }
 /* throws a plain message at the first thing that is wrong. The tests call it after every step. */
@@ -397,8 +526,10 @@ function audit(J) {
   }
   for (const s of J.intake) if (s.piece && pieceOf(J, s.piece).place !== 'intake:' + s.i) fail('intake slot ' + s.i + ' holds a piece that is somewhere else');
   const claims = {}; for (const r of J.robots) if (r.piece) { const who = r.team || r.id; if (claims[r.piece] && claims[r.piece] !== who) fail('two robots took ' + r.piece); claims[r.piece] = who; }
-  for (const T of J.teams) if (!T.done) { const l = J.ledger.load(T.piece), p = pieceOf(J, T.piece), want = p.place === 'shore' ? 'shore_' + p.id : p.place.indexOf('team:') === 0 ? p.place : T.dest; if (l.place !== want) fail('team ledger has ' + T.piece + ' at ' + l.place + ' but the model has it at ' + p.place); }
-  for (const T of J.teams) if (T.done) { const l = J.ledger.load(T.piece); if (l.place !== T.dest) fail('finished team ledger has ' + T.piece + ' at ' + l.place); }
+  /* every long piece: the team ledger and the model name the same place (the shore or ground site it lies on, the team that holds it, the heap slot its finished team set it on) */
+  if (J.ledger) for (const p of J.pieces) if (p.long) { const l = J.ledger.load(p.id), fin = J.teams.filter(T => T.piece === p.id && T.done && !T.aborted).pop(), live = J.teams.find(T => T.piece === p.id && !T.done); if (!l) fail('the team ledger does not know ' + p.id);
+    const want = p.place === 'shore' ? p.site : p.place.indexOf('team:') === 0 ? p.place : p.place.indexOf('heap:') === 0 ? (fin ? fin.dest : live ? live.dest : 'no finished team') : l.place; if (l.place !== want) fail('team ledger has ' + p.id + ' at ' + l.place + ' but the model has it at ' + p.place); }
+  for (const T of J.teams) if (!T.done) { const p = pieceOf(J, T.piece); if (p.res !== T.id) fail(T.id + ' is live but ' + p.id + ' is not reserved by it'); }
   if (J.ledger) J.lib.audit(J.ledger);
   for (let i = 0; i < J.robots.length; i++) for (let j = i + 1; j < J.robots.length; j++) { const a = J.robots[i], b = J.robots[j]; const d = dist(a, b); if (d < C.SEP * .8) fail(a.id + ' and ' + b.id + ' are ' + d.toFixed(2) + ' m apart (walking through each other)'); }
   return true;
@@ -408,7 +539,7 @@ function audit(J) {
    restore(snap, o) builds the job again from it (o gives back what is not data: walkable, team, external). It REFUSES damaged data: every field is checked, the pieces must be
    exactly the ones placed at the start, and the full audit() must pass, or it throws and nothing is restored. */
 function snapshot(J) {
-  const o = JSON.parse(JSON.stringify(J, (k, v) => (k === 'walkable' || k === 'lib' || k === 'ledger' || typeof v === 'function') ? undefined : v));
+  const o = JSON.parse(JSON.stringify(J, (k, v) => (k === 'walkable' || k === 'lib' || k === 'ledger' || k === '_grid' || typeof v === 'function') ? undefined : v));
   o.log = o.log.slice(-200); o.version = 1; o.ledgerSnap = J.ledger ? J.ledger.snapshot() : null;
   return o;
 }
@@ -433,17 +564,17 @@ function restore(snap, o) {
     if (r.slot !== null && r.slot !== undefined) { if (!isO(r.slot) || (r.slot.intake !== undefined && !J.intake[r.slot.intake]) || (r.slot.heap !== undefined && KINDS.indexOf(r.slot.heap) < 0)) bad(r.id + ' has a slot that does not exist'); }
     if (r.state === 'team' && !J.teams.some(T => T && T.id === r.team && !T.done)) bad(r.id + ' is in a team that does not exist');
   }
-  for (const T of J.teams) { if (!isO(T) || typeof T.id !== 'string' || !rid[T.front] || !rid[T.rear] || !J.pieces.some(p => p.id === T.piece) || !isO(T.d) || !isO(T.n) || !isO(T.c0) || !isO(T.spot) || !num(T.len) || !num(T.s) || !num(T.sent) || typeof T.phase !== 'string' || typeof T.dest !== 'string') bad('team job ' + (T && T.id)); }
-  J.walkable = o.walkable || (() => true); J.lib = o.team || null; J.external = !!o.external; J.ledger = null;
+  for (const T of J.teams) { if (!isO(T) || typeof T.id !== 'string' || !rid[T.front] || !rid[T.rear] || !J.pieces.some(p => p.id === T.piece) || !isO(T.d) || !isO(T.n) || !isO(T.c0) || !isO(T.spot) || !num(T.len) || !num(T.s) || !num(T.sent) || typeof T.phase !== 'string' || typeof T.dest !== 'string' || (!T.done && (!J.robots.some(r => r.id === T.front && r.team === T.id) || !J.robots.some(r => r.id === T.rear && r.team === T.id)))) bad('team job ' + (T && T.id)); }
+  J.walkable = o.walkable || (() => true); J.lib = o.team || null; J.external = !!o.external; J.ledger = null; J.box = boxOf(J);
   if (snap.ledgerSnap) { if (!J.lib) bad('it has a team ledger but the team rules are not loaded'); try { J.ledger = J.lib.restoreTeamLedger(snap.ledgerSnap); } catch (e) { bad('the team ledger: ' + e.message); } }
   else if (J.teams.length) bad('team jobs without a team ledger');
   try { audit(J); } catch (e) { bad(e.message.replace(/^crew: /, '')); }
   return J;
 }
-function progress(J) { const c = counts(J); return { cleared: c.heap, total: c.total, shore: c.shore, carried: c.hand + c.team, intake: c.intake, byHeap: c.byHeap, done: J.done }; }
+function progress(J) { const c = counts(J); return { cleared: c.heap, total: c.total, shore: c.shore, carried: c.hand + c.team, intake: c.intake, cannot: c.cannot, byHeap: c.byHeap, done: J.done }; }
 function line(J) { const p = progress(J); return 'Cleared ' + p.cleared + ' of ' + p.total; }
 
-const API = { KINDS, C, create, step, run, audit, counts, progress, line, rejoin, robotOf, pieceOf, pathTo, corridor, routeClear, snapshot, restore };
+const API = { KINDS, C, create, step, run, audit, counts, progress, line, rejoin, robotOf, pieceOf, pathTo, corridor, routeClear, snapshot, restore, route, clearWay, beamWay, teamStop };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 root.LI_CREW_MODEL = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -172,17 +172,131 @@ function fullRun(sc, opt) {
   check(!j.done && j.pieces.filter(p => p.long).every(p => p.place === 'shore') && j.pieces.filter(p => !p.long).every(p => p.place.indexOf('heap:') === 0), 'without the ledger the long pieces stay put and every short piece is still cleared');
   pass('without team/ the long pieces stay on the shore (nothing vanishes), the 22 short pieces are cleared');
 }
+// ---------------- FINDING 2: robots walk ROUND ground they may not walk; every step is checked; a piece with no way stays on the shore ----------------
 {
-  // a blocked corridor: the ledger is told what the model measured and says wait
-  const sc = scene({ walkable: (x, z) => !(x > -8.5 && x < -5.5 && z > 12 && z < 14) });   // something lies across the route of j01
-  const { j } = fullRun(sc, { maxT: 1500 });
-  const p = j.pieces.find(q => q.id === 'j01');
-  check(p.place === 'shore' || p.place.indexOf('team:') === 0 || p.place.indexOf('heap:') === 0, 'j01 is somewhere real');
-  check(j.teams.some(T => T.piece === 'j01') ? (p.place !== 'heap:planks:0' || true) : true, 'ok');
-  check(j.refused > 0, 'a blocked corridor must be refused by the ledger, not carried through');
-  check(j.log.some(e => e.type === 'refused' && /blocked or too narrow/.test(e.text)), 'the refusal says why in words: ' + (j.log.find(e => e.type === 'refused') || {}).text);
-  check(!j.teams.some(T => T.piece === 'j01' && T.done), 'j01 must not be carried through the blocked corridor');
-  pass('blocked corridor: the model measures it, the team ledger refuses ("' + j.log.find(e => e.type === 'refused').text.slice(0, 70) + '..."), j01 stays where it lies');
+  // a band right across the beach between the yard and the junk, with one gap at the east end
+  const band = (x, z) => z > 12 && z < 13.5 && x < 9;
+  let inBand = 0, steps = 0, eastMost = -1e9;
+  const { j } = fullRun(scene({ noLong: true, walkable: (x, z) => !band(x, z) }), { onStep: (j) => { for (const r of j.robots) { steps++; if (band(r.x, r.z)) inBand++; if (r.z > 11.5 && r.z < 14) eastMost = Math.max(eastMost, r.x); } } });
+  check(inBand === 0, 'a robot stood on ground it may not walk: ' + inBand + ' robot-steps inside the band (of ' + steps + ')');
+  check(j.done && M.counts(j).heap === 24, 'with a gap in the band the crew still clears all 24 (did ' + M.counts(j).heap + ')');
+  check(eastMost >= 9, 'the robots went round by the gap (east-most crossing at x ' + eastMost.toFixed(1) + ')');
+  pass('walking round: a band across the beach with one gap: 0 of ' + steps + ' robot-steps inside it, all 24 pieces cleared through the gap');
+}
+{
+  // the same band with NO gap: nothing beyond it can be reached. Every piece is refused with a reason, stays where it lies, and no robot ever stands in the band. Then the band opens (the tide goes out).
+  let open = false; const band = (x, z) => !open && z > 12 && z < 13.5;
+  const j = M.create(scene({ walkable: (x, z) => !band(x, z) })), at0 = J(j.pieces.map(p => [p.id, p.x, p.z]));
+  let inBand = 0;
+  for (let t = 0; t < 400; t += .1) { M.step(j, .1); M.audit(j); for (const r of j.robots) if (band(r.x, r.z)) inBand++; }
+  const c = M.counts(j), pr = M.progress(j);
+  check(inBand === 0, 'no way through: a robot stood in the band ' + inBand + ' times');
+  check(c.shore === 24 && c.heap === 0 && J(j.pieces.map(p => [p.id, p.x, p.z])) === at0, 'no way through: every piece stays exactly where it lies');
+  check(pr.cannot === 24 && c.cannot === 24, 'no way through: all 24 are counted as "cannot reach" (' + pr.cannot + ')');
+  check(j.pieces.every(p => typeof p.unreach === 'string' && /way/.test(p.unreach) && p.res === null), 'every piece carries the reason in plain words: ' + j.pieces[3].unreach);
+  check(j.log.filter(e => e.type === 'cannot').length >= 24 && /stays on the shore/.test(j.log.find(e => e.type === 'cannot').text), 'the log says so: ' + j.log.find(e => e.type === 'cannot').text);
+  check(!j.done && j.refused === 0 && j.teams.length === 0, 'the job stays open, no team formed for a beam with no way, no ledger refusals (' + j.refused + ')');
+  check(j.robots.every(r => !r.piece && (r.state === 'idle' || r.state === 'park')), 'the robots are free, none is stuck on a trip: ' + j.robots.map(r => r.state).join());
+  open = true;
+  for (let t = 0; t < 3000 && !j.done; t += .1) { M.step(j, .1); M.audit(j); }
+  check(j.done && M.counts(j).heap === 24, 'when the way opens the pieces are tried again and the job finishes (' + M.counts(j).heap + ' of 24)');
+  pass('no way: 24 pieces refused with "' + 'there is no dry, open way' + '...", all stay put, counted as cannot reach, 0 robot-steps in the band; when the way opens they are cleared');
+}
+{
+  // a walled pen round some of the pieces: those stay, the rest are cleared (walking round the pen)
+  const wall = (x, z) => { const inO = x > -12.6 && x < -4.4 && z > 13.4 && z < 19.6, inI = x > -11.6 && x < -5.4 && z > 14.4 && z < 18.6; return inO && !inI; };
+  const sc = scene({ noLong: true, walkable: (x, z) => !wall(x, z) }), inside = sc.junk.filter(p => p.x > -11.6 && p.x < -5.4 && p.z > 14.4 && p.z < 18.6).map(p => p.id), onWall = sc.junk.filter(p => wall(p.x, p.z)).length;
+  check(inside.length >= 2 && inside.length <= 12, 'the pen holds some pieces (' + inside.length + ', ' + onWall + ' lie on the wall itself)');
+  const j = M.create(sc); let bad = 0;
+  for (let t = 0; t < 2500; t += .1) { M.step(j, .1); M.audit(j); for (const r of j.robots) if (wall(r.x, r.z)) bad++; }
+  const c = M.counts(j);
+  check(bad === 0, 'a robot stepped onto the wall ' + bad + ' times');
+  check(inside.every(id => { const p = M.pieceOf(j, id); return p.place === 'shore' && p.unreach; }), 'the pieces in the pen stay on the shore with a reason');
+  check(c.heap === 24 - c.cannot && c.shore === c.cannot && c.cannot >= inside.length && c.cannot <= inside.length + onWall, 'every other piece is cleared: ' + c.heap + ' on heaps, ' + c.cannot + ' cannot be reached');
+  check(M.line(j) === 'Cleared ' + c.heap + ' of 24' && !j.done, 'the line counts only what is on the heaps and the job is not called done');
+  pass('a pen: ' + c.cannot + ' pieces walled in stay on the shore with a reason, ' + c.heap + ' are cleared round it, 0 steps on the wall');
+}
+{
+  // the way closes WHILE robots are out: a robot on its way to a piece lets it be; a robot carrying one sets it back down on the ground (logged), nothing is lost
+  let shut = false; const band = (x, z) => shut && z > 12 && z < 13.5;
+  const j = M.create(scene({ noLong: true, walkable: (x, z) => !band(x, z) })); let inBand = 0, backs = 0;
+  for (let t = 0; t < 900; t += .1) {
+    if (!shut && j.robots.some(r => r.state === 'to_drop' && r.z > 15) && j.robots.every(r => r.z < 11.5 || r.z > 14)) shut = true;
+    const was = j.robots.map(r => [r.x, r.z]);
+    M.step(j, .1); M.audit(j); for (const r of j.robots) if (band(r.x, r.z)) inBand++;
+    j.robots.forEach((r, i) => check(hyp(r.x - was[i][0], r.z - was[i][1]) <= r.v * .1 * 1.01 + 1e-9, r.id + ' jumped ' + hyp(r.x - was[i][0], r.z - was[i][1]).toFixed(2) + ' m when the way shut'));
+  }
+  check(shut, 'the way was shut while a robot carried a piece');
+  backs = j.log.filter(e => e.type === 'back').length;
+  check(inBand === 0, 'after the way shut a robot still walked into the band (' + inBand + ' steps)');
+  check(backs >= 1 && /back down on the shore/.test(j.log.find(e => e.type === 'back').text), 'the robot with a piece and no way on sets it back down, and the log says so');
+  const c = M.counts(j); check(c.shore + c.hand + c.intake + c.heap === 24 && c.hand === 0, 'all 24 pieces are still somewhere real, none is held for ever: ' + J(c));
+  check(M.KINDS.every(k => j.heaps[k].pend === 0) && j.intake.every(s => !s.res), 'no heap slot or pad slot stays reserved by a robot that gave up');
+  shut = false; for (let t = 0; t < 3000 && !j.done; t += .1) { M.step(j, .1); M.audit(j); }
+  check(j.done, 'when the way opens again the job finishes');
+  pass('the way shuts mid-job: ' + backs + ' piece(s) set back down on the ground, reservations given up, 0 steps into the band, the job finishes when it opens');
+}
+{
+  // route(): straight when clear, round an obstacle, null when there is none; every point of a route is legal ground
+  const box = { x0: -20, x1: 20, z0: -20, z1: 20 }, wallJ = { t: 0, box, walkable: (x, z) => !(Math.abs(x) < .6 && z > -5 && z < 5) }, r1 = M.route(wallJ, -4, 0, 4, 0), r0 = M.route({ t: 0, box, walkable: () => true }, -4, 0, 4, 0);
+  check(r0.length === 1 && r0[0][0] === 4, 'a clear way is one straight leg');
+  check(r1 && r1.length >= 2, 'a wall in the way gives a route with a corner');
+  let cur = [-4, 0], len = 0, legal = true; for (const p of r1) { const d = hyp(p[0] - cur[0], p[1] - cur[1]); for (let u = 0; u <= d; u += .05) if (!wallJ.walkable(cur[0] + (p[0] - cur[0]) * u / d, cur[1] + (p[1] - cur[1]) * u / d)) legal = false; len += d; cur = p; }
+  check(legal && cur[0] === 4 && cur[1] === 0 && len > 12 && len < 16, 'the route goes round the end of the wall on legal ground (' + len.toFixed(1) + ' m)');
+  check(M.route({ t: 0, box, walkable: (x, z) => !(Math.abs(x) < .6) }, -4, 0, 4, 0) === null, 'an endless wall: no route');
+  check(M.route(wallJ, -4, 0, 0, 0) === null, 'a goal inside the wall: no route');
+  pass('route(): straight when clear, ' + len.toFixed(1) + ' m round a 10 m wall on legal ground, null when there is no way');
+}
+
+// ---------------- FINDING 3: a blocked beam corridor does not freeze the job ----------------
+{
+  // blocked from the start: the beam's way is measured BEFORE a team forms; nobody lifts it; the rest of the job goes on
+  const box = (x, z) => x > -8.5 && x < -5.5 && z > 12 && z < 14;
+  const { j } = fullRun(scene({ walkable: (x, z) => !box(x, z) }), { maxT: 2500, onStep: (j) => { for (const r of j.robots) check(!box(r.x, r.z), r.id + ' walked into the blocked ground'); } });
+  const longs = j.pieces.filter(p => p.long), c = M.counts(j);
+  check(longs.every(p => p.place === 'shore' && /blocked|narrow/.test(p.unreach || '')), 'both beams stay on the shore with the reason: ' + longs.map(p => p.unreach).join(' / '));
+  check(j.teams.length === 0 && j.refused === 0, 'no team forms for a beam whose way is blocked, and the ledger is not asked 59,000 times (' + j.teams.length + ' teams, ' + j.refused + ' refusals)');
+  check(c.heap === 22 && c.cannot === 2, 'the 22 short pieces are cleared, the 2 beams are counted as cannot move yet: ' + J({ heap: c.heap, cannot: c.cannot }));
+  check(j.robots.every(r => r.state !== 'team' && !r.team && !r.piece), 'no robot is left holding a beam: ' + j.robots.map(r => r.state).join());
+  pass('blocked beam way from the start: "' + longs[0].unreach + '", 0 teams, 0 refusals, 22 of 24 cleared, the robots are free');
+}
+{
+  // the way is blocked AFTER the lift: bounded refusals, then the real set-down (team.js abortJob with its safe-lowering witness), the robots are freed, the beam is tried again later
+  let shut = false, T0 = null, at = null, lastLift = null; const box = (x, z) => shut && x > -9.5 && x < -4.5 && z > 12 && z < 14;
+  const { j } = fullRun(scene({ walkable: (x, z) => !box(x, z) }), { maxT: 700, onStep: (j) => {
+    if (!shut && !T0) { const T = j.teams.find(q => q.phase === 'carry' && q.s > 1 && q.s < 4 && q.piece === 'j01'); if (T && j.robots.every(r => !(r.z > 11 && r.z < 15))) { shut = true; T0 = T; } }
+    if (T0 && T0.done && !at) at = { t: j.t, refused: j.refused };
+    { const q = M.pieceOf(j, 'j01'); if (T0 && !at && lastLift !== null) check(q.lift >= lastLift - .1 / M.C.LOWER_T - 1e-6, 'the beam dropped ' + (lastLift - q.lift).toFixed(2) + ' of its height in one step (a drop, not a lowering)'); lastLift = q.lift; }
+    for (const r of j.robots) check(!box(r.x, r.z), r.id + ' walked into the blocked ground');
+  } });
+  check(T0, 'the way was shut while a team carried j01');
+  const p = M.pieceOf(j, 'j01'), L = j.ledger, job = L.job(T0.id);
+  check(T0.done && T0.aborted && at, 'the team stops (it does not hold the beam for ever)');
+  check(T0.refused >= 1 && T0.refused <= M.C.TEAM_REFUSE_MAX, 'the refusals are bounded: ' + T0.refused + ' (limit ' + M.C.TEAM_REFUSE_MAX + ')');
+  check(j.log.some(e => e.type === 'refused' && /blocked or too narrow/.test(e.text)), 'the refusal says why in words');
+  check(job.status === 'aborted' && L.log().some(e => e.type === 'abort' && e.job === T0.id && /^ground_j01/.test(e.to)), 'the team ledger records the abort with a set-down on a ground site: ' + job.status);
+  check(p.place === 'shore' && p.site && L.load('j01').place === p.site && /^ground_/.test(p.site) && p.lift === 0, 'the beam lies on the ground, and the ledger and the model agree where: ' + p.site);
+  check(p.z < 19.5 && p.z > 14 && Math.abs(p.x + 7) < .01, 'it lies where the team stood when it stopped, not at the start and not at the heap (z ' + p.z.toFixed(1) + ')');
+  check(j.log.some(e => e.type === 'team_stop') && j.log.some(e => e.type === 'team_end' && /nothing is lost/.test(e.text)), 'the log says the team set it down and why');
+  { const t0 = j.log.find(e => e.type === 'team_stop').t, t1 = j.log.find(e => e.type === 'team_end').t; check(t1 - t0 >= M.C.LOWER_T - .2, 'the set-down is a real lowering that takes time (' + (t1 - t0).toFixed(1) + ' s, not a drop)'); }
+  check(/blocked|narrow/.test(p.unreach || '') || p.res, 'the beam is marked "cannot move yet" with the reason');
+  check(M.KINDS.every(k => j.heaps[k].pend >= 0) && j.refused <= 2 * M.C.TEAM_REFUSE_MAX, 'total refusals stay small: ' + j.refused);
+  TEAM.audit(L);
+  // the haulers are free again and the short pieces go on; when the way opens the beam is lifted again from where it lies and the job finishes
+  const before = M.counts(j).heap; shut = false;
+  for (let t = 0; t < 3000 && !j.done; t += .1) { M.step(j, .1); M.audit(j); }
+  check(j.done && M.counts(j).heap === 24 && M.pieceOf(j, 'j01').place.indexOf('heap:planks:') === 0, 'when the way opens the beam is carried from where it lies and all 24 are cleared (was ' + before + ')');
+  check(j.teams.filter(T => T.piece === 'j01').length === 2 && L.load('j01').place === j.teams.filter(T => T.piece === 'j01')[1].dest, 'a second team job carried it, one custody record each');
+  TEAM.audit(L);
+  pass('beam way blocked after the lift: ' + T0.refused + ' refusals (bounded), set down on the ground through team.js abortJob, robots freed, carried again when the way opened: 24 of 24');
+}
+{
+  // the plan and the carry use ONE measure: beamWay() is the corridor() of the team
+  const w = (x, z) => !(x > -8.5 && x < -5.5 && z > 12 && z < 14);
+  check(M.beamWay(w, { x: -7, z: 20 }, { x: -7, z: 10 }) === 0 && M.beamWay(() => true, { x: -7, z: 20 }, { x: -7, z: 10 }) === 3, 'beamWay measures the blocked way as 0 and the open way as 3');
+  const j = M.create(scene()); let T = null; for (let t = 0; t < 600 && !T; t += .1) { M.step(j, .1); T = j.teams[0]; }
+  check(T && M.corridor(j, T) === M.beamWay(j.walkable, T.c0, j.heaps.planks), 'the team corridor is the same number as beamWay for the same line');
+  pass('one corridor measure for the plan and the carry (beamWay === corridor)');
 }
 
 // ---------------- the battery ----------------

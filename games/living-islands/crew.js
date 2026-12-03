@@ -44,12 +44,13 @@ function plan() {
   const C = A.C(), tan = C.W.camp.rt, hy = Math.atan2(tan[0], tan[1]) + 1.57, YP = sim.YP, ap = YP.apron, tide = A.tide(), seed = (A.seed() >>> 0) || 1;
   const dry = (x, z) => A.H(x, z) > 1.1 && A.H(x, z) < 4.6;
   const walk = mkWalk(r), inYard = walk.inYard;
-  const soft = (x, z) => A.H(x, z) > A.tide() + .3 && (A.free(x, z, .2) || inYard(x, z));   /* a point a robot may pass: dry enough, not inside a tree, a rock or a camp piece */
-  const clearLine = (ax, az, bx, bz, w) => { const n = Math.max(2, Math.ceil(hyp(bx - ax, bz - az) / 1.2)); for (let i = 0; i <= n; i++) { const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n; if (!soft(x, z)) return false; if (w) { const dx = (bz - az), dz = -(bx - ax), d = hyp(dx, dz) || 1; for (const k of [w, -w]) if (!soft(x + dx / d * k, z + dz / d * k)) return false; } } return true; };
+  /* ONE test of the ground for the plan and for the walking (walk, half a metre clear): a place is used only when the model's own route finder finds a legal way to it from the apron,
+     and a beam only where the model's own corridor measure (the one the carry is judged by) is clear all the way to the planks heap */
+  const RJ = { t: 0, walkable: walk, box: { x0: ap.x - 60, x1: ap.x + 60, z0: ap.z - 60, z1: ap.z + 60 } }, reach = (x, z) => walk(x, z) && !!MD.route(RJ, ap.x, ap.z, x, z);
   const heaps = {};
   KINDS.forEach((k, i) => {
     const st = L.stores[i]; let best = null, bs = 1e9;
-    for (let a = 0; a < 16; a++) { const ang = a * Math.PI / 8, d0 = Math.atan2(ap.x - st.x, ap.z - st.z); const off = Math.abs(((ang - d0 + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI); const sx = st.x + Math.sin(ang) * 1.7, sz = st.z + Math.cos(ang) * 1.7; if (!walk(sx, sz) || !clearLine(ap.x, ap.z, sx, sz, 0)) continue; const sc = off + (hyp(sx - ap.x, sz - ap.z)) * .01; if (sc < bs) { bs = sc; best = { x: sx, z: sz }; } }
+    for (let a = 0; a < 16; a++) { const ang = a * Math.PI / 8, d0 = Math.atan2(ap.x - st.x, ap.z - st.z); const off = Math.abs(((ang - d0 + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI); const sx = st.x + Math.sin(ang) * 1.7, sz = st.z + Math.cos(ang) * 1.7; if (!reach(sx, sz)) continue; const sc = off + (hyp(sx - ap.x, sz - ap.z)) * .01; if (sc < bs) { bs = sc; best = { x: sx, z: sz }; } }
     heaps[k] = { x: st.x, z: st.z, yaw: hy, stand: best || { x: st.x + (ap.x - st.x) * .2, z: st.z + (ap.z - st.z) * .2 }, via: [] };
   });
   /* the intake pad: a row of slots on the apron side of the heaps (each slot a low pallet), the row across the way from the apron to the heaps */
@@ -65,13 +66,13 @@ function plan() {
   if (!intake) { S.why = 'no room for the intake pad'; return null; }
   /* the junk field: dry ground above the highest tide near the yard, a clear straight way from the apron, spread out */
   const taken = [], pts = []; intake.forEach(s => taken.push([s.x, s.z, 2.5])); KINDS.forEach(k => taken.push([heaps[k].x, heaps[k].z, 2.8])); YP.bays.forEach(b => taken.push([b.x, b.z, 2.5]));
-  const ok = (x, z, minGap) => A.H(x, z) > 1.05 && A.H(x, z) < 3.6 && A.free(x, z, .9) && walk(x, z) && clearLine(ap.x, ap.z, x, z, 0) && taken.every(t => hyp(x - t[0], z - t[1]) > t[2] && minGap !== undefined) && pts.every(p => hyp(x - p.x, z - p.z) > minGap);
+  const ok = (x, z, minGap) => A.H(x, z) > 1.05 && A.H(x, z) < 3.6 && A.free(x, z, .9) && walk(x, z) && taken.every(t => hyp(x - t[0], z - t[1]) > t[2] && minGap !== undefined) && pts.every(p => hyp(x - p.x, z - p.z) > minGap) && reach(x, z);
   const cand = []; for (let rr = 6; rr <= 36; rr += 1) for (let a = 0; a < 72; a++) { const ang = a * Math.PI / 36 + hashI(a, seed) * .05, x = ap.x + Math.sin(ang) * rr, z = ap.z + Math.cos(ang) * rr; cand.push({ x, z, rr, h: hashI(a * 31 + (rr * 10 | 0), seed) }); }
   cand.sort((p, q) => (p.rr + p.h * 7) - (q.rr + q.h * 7));
   const kinds = []; for (let i = 0; i < TOTAL; i++) kinds.push(KINDS[i % 4]);
   /* the two long beams first: a straight, wide way to the planks heap */
   const junk = [], nLong = TOTAL >= 12 ? 2 : 0, ph = heaps.planks;
-  for (const c of cand) { if (junk.filter(p => p.long).length >= nLong) break; if (!ok(c.x, c.z, 4) || !clearLine(c.x, c.z, ph.x, ph.z, 1.5) || hyp(c.x - ph.x, c.z - ph.z) < 7) continue; const yaw = Math.atan2(ph.x - c.x, ph.z - c.z), id = 'j' + String(junk.length + 1).padStart(2, '0'); pts.push(c); junk.push({ id, kind: 'planks', x: c.x, z: c.z, yaw, long: true, via: [] }); }
+  for (const c of cand) { if (junk.filter(p => p.long).length >= nLong) break; if (hyp(c.x - ph.x, c.z - ph.z) < 7 || !ok(c.x, c.z, 4) || MD.beamWay(walk, c, ph) < 3) continue; const yaw = Math.atan2(ph.x - c.x, ph.z - c.z), id = 'j' + String(junk.length + 1).padStart(2, '0'); pts.push(c); junk.push({ id, kind: 'planks', x: c.x, z: c.z, yaw, long: true, via: [] }); }
   let guard = 0; for (const c of cand) { if (junk.length >= TOTAL) break; if (!ok(c.x, c.z, 1.9)) continue; guard++; const longN = junk.filter(p => p.long).length; const want = (function () { const cnt = {}; junk.forEach(p => { cnt[p.kind] = (cnt[p.kind] || 0) + 1; }); const tgt = TOTAL / 4; let best = 'planks', bn = 1e9; KINDS.forEach(k => { const n = cnt[k] || 0; if (n < tgt && n < bn) { bn = n; best = k; } }); return best; })(); const id = 'j' + String(junk.length + 1).padStart(2, '0'); pts.push(c); junk.push({ id, kind: want, x: c.x, z: c.z, yaw: hashI(junk.length, seed + 5) * 6.28, long: false, via: [] }); }
   if (junk.length < Math.min(TOTAL, 12)) { S.why = 'only ' + junk.length + ' junk places found'; return null; }
   S.why = 'ok ' + junk.length;
