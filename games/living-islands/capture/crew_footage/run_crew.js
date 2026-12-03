@@ -8,7 +8,7 @@ const cap = require('../capture.js');
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const OUT = path.resolve(arg('out', '/tmp/crew_out')), SIZE = arg('size', '800x520').split('x').map(Number), STRIDE = +arg('stride', 6), NF = +arg('frames', 300), CREWN = arg('crewn', '');
 const ROOT = path.resolve(__dirname, '..', '..'), STEP_MS = 250;
-const URLQ = 'islands_look.html?game=gift&q=high&device=desktop&giftsave=1&stage=jobs&glide=0&dev=0&crew=1' + (CREWN ? '&crewn=' + CREWN : '');
+const URLQ = 'islands_look.html?game=gift&q=high&device=desktop&giftsave=1&stage=jobs&glide=0&dev=0&weather=fair&crew=1' + (CREWN ? '&crewn=' + CREWN : '');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const freePort = () => new Promise((res, rej) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); s.on('error', rej); });
 const log = { harness: 'run_crew.js on capture/capture.js', banner: cap.BANNER, url: URLQ, size: SIZE.join('x'), stepMs: STEP_MS, stride: STRIDE, gameSecondsPerFrame: STRIDE * STEP_MS / 1000, glArgs: cap.SWIFTSHADER_ARGS, started: new Date().toISOString(), actions: [], samples: [], errors: [] };
@@ -34,20 +34,23 @@ const saveLog = () => fs.writeFileSync(path.join(OUT, 'log.json'), JSON.stringif
   let fr = 0;
   await p.evaluate(() => { const d = document.createElement('div'); d.id = 'capcap'; d.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99999;background:rgba(0,0,0,.72);color:#fff;font:600 13px/1.35 system-ui,sans-serif;padding:6px 10px;white-space:pre-line;pointer-events:none'; document.body.appendChild(d); });
   const caption = (t) => p.evaluate(t => { document.getElementById('capcap').textContent = t; }, t);
-  const started = await act('handle', '__crew.start(): starts the clearing job (the page layer\'s own start; the robots then run it by the game\'s tick)', () => { __crew.start(); return { started: __crew.started(), why: __crew.why() }; });
+  await act('handle', '__gift.setHour(10): daylight (the game arrival is 05:00 and the crew shelters at night); same call run_chain.js uses', () => { __gift.setHour(10); return 10; });
+  const started = await act('handle', 'sim robot charge := .9 (handle: the game holds unstarted robots at .3 and charging to .8 takes minutes), then __crew.start(): starts the clearing job (the page layer\'s own start; the robots then run it by the game\'s tick)', () => { __li.campstart.rt().sim().robots.forEach(r => { r.charge = .9; }); __crew.start(); return { started: __crew.started(), why: __crew.why() }; });
   if (!started.started) { log.fatal = 'crew did not start: ' + started.why; saveLog(); console.error(log.fatal); process.exit(1); }
   const geo = await p.evaluate(() => { const pl = __crew.plan(), pts = pl.junk.map(j => [j.x, j.z]).concat(Object.values(pl.heaps).map(h => [h.x, h.z]), pl.intake.map(s => [s.x, s.z])); const cx = pts.reduce((a, q) => a + q[0], 0) / pts.length, cz = pts.reduce((a, q) => a + q[1], 0) / pts.length; const r = Math.max.apply(null, pts.map(q => Math.hypot(q[0] - cx, q[1] - cz))); return { cx, cz, r, n: pl.junk.length }; });
   log.geo = geo; console.log('geo', JSON.stringify(geo));
-  const info = () => p.evaluate(() => { const c = __crew, sim = __li.campstart.rt().sim(), st = __gift.state().stock; return { line: c.line(), t: +c.model().t.toFixed(1), done: c.model().done, robots: sim.robots.map(r => [r.state, +r.x.toFixed(1), +r.z.toFixed(1)]), roles: c.model().robots.map(r => r.role + ':' + r.state), team: c.model().teams.filter(t => !t.done).length, stock: { planks: st.planks, rope: st.rope, glass: st.glass, metal: st.metal } }; });
+  const info = () => p.evaluate(() => { const c = __crew, sim = __li.campstart.rt().sim(), st = __gift.state().stock; return { paused: !!c.model().paused, errs: c.errs().slice(0, 3), wx: (() => { try { const li = __li.clock ? __li.clock : null; return JSON.stringify({ gs: Object.keys(__gift.state()).slice(0, 14), clk: window.__li.campstart.rt().sim().env, hrs: (__li.clockRT || __li.clock || {}).hours ? (__li.clockRT || __li.clock).hours() : null }); } catch (e) { return String(e); } })(), line: c.line(), t: +c.model().t.toFixed(1), done: c.model().done, robots: sim.robots.map(r => [r.state, +r.x.toFixed(1), +r.z.toFixed(1)]), roles: c.model().robots.map(r => r.role + ':' + r.state), team: c.model().teams.filter(t => !t.done).length, stock: { planks: st.planks, rope: st.rope, glass: st.glass, metal: st.metal } }; });
   let last = null, cardAt = 0;
   for (let i = 0; i < NF; i++) {
-    const phase = i / NF, d = Math.max(geo.r * 1.9, 16);
-    await p.evaluate(g => { __li.setView({ tx: g.cx, tz: g.cz, dist: g.d, theta: g.th, phi: .95 }); try { __gift.focus(g.cx, g.cz, g.d, g.th, .95); } catch (e) { } }, { cx: geo.cx, cz: geo.cz, d, th: .55 + phase * .5 });
+    const phase = i / NF, d = +arg('dist', 17);
+    const rc = await p.evaluate(() => { const rs = __li.campstart.rt().sim().robots; return { x: rs.reduce((a, r) => a + r.x, 0) / rs.length, z: rs.reduce((a, r) => a + r.z, 0) / rs.length }; });
+    if (!geo.fx) { geo.fx = rc.x; geo.fz = rc.z; } geo.fx += (rc.x - geo.fx) * .15; geo.fz += (rc.z - geo.fz) * .15;   /* the camera follows the middle of the three robots, smoothed */
+    await p.evaluate(g => { __li.setView({ tx: g.cx, tz: g.cz, dist: g.d, theta: g.th, phi: .95 }); try { __gift.focus(g.cx, g.cz, g.d, g.th, .95); } catch (e) { } }, { cx: geo.fx, cz: geo.fz, d, th: .55 + phase * .5 });
     for (let s = 0; s < STRIDE; s++) await p.clock.fastForward(STEP_MS);
     last = await info();
     await caption('REAL MOTION: the game\'s own loop moves the camp robots (stepped capture, ' + (STRIDE * STEP_MS / 1000) + ' s of game time per frame, not real time)\n' + last.line + '   |   ' + last.roles.join('  ') + '   |   pairs carrying: ' + last.team + '   |   game stock P' + last.stock.planks + ' R' + last.stock.rope + ' G' + last.stock.glass + ' M' + last.stock.metal + '   (handle call: only start())');
     fr++; await p.screenshot({ path: path.join(framesDir, cap.frameName(fr)) });
-    if (i % 10 === 0) { log.samples.push(Object.assign({ frame: fr }, last)); console.log('f' + fr, last.line, last.robots.map(r => r[0]).join(',')); }
+    if (i % 10 === 0) { log.samples.push(Object.assign({ frame: fr }, last)); console.log('f' + fr, last.line, last.robots.map(r => r[0]).join(','), last.paused, last.wx, JSON.stringify(last.errs), last.t); }
     if (last.done) { cardAt = cardAt || fr; if (fr - cardAt >= 8) break; }
   }
   if (last.done) {
