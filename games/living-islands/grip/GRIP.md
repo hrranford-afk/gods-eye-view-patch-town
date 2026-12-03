@@ -43,13 +43,16 @@ Known faults in the clips: other robots walk through the shot, the camera someti
 One grip runs these steps in order. The ledger grants each step only on numbers measured in the scene that frame.
 
 1. **approach**: the robot walks up and turns its working side to the piece.
-2. **reach**: the piece is inside the arm's reach and the robot faces it within 0.12 rad.
-3. **seat**: the tool has closed with measured contact. From here the tool holds the piece.
-4. **lift**: the piece has risen at least 10 mm with the hand, with no slip.
-5. **carry**: the piece is 100 mm clear of the ground. Only now may the robot walk.
-6. **lower**: the piece is over its place, within 40 mm.
-7. **release**: the underside rests on the support, within 10 mm. The tool opens.
-8. **done**: the open tool is 50 mm clear.
+2. **unfold**: the robot stands still. The shell on its back opens, then the arm unfolds out from under it.
+3. **reach**: the arm is unfolded, the piece is inside its reach and the robot faces it within 0.12 rad.
+4. **seat**: the tool has closed with measured contact. From here the tool holds the piece.
+5. **lift**: the piece has risen at least 10 mm with the hand, with no slip.
+6. **carry**: the piece is 100 mm clear of the ground. Only now may the robot walk.
+7. **lower**: the piece is over its place, within 40 mm.
+8. **release**: the underside rests on the support, within 10 mm. The tool opens.
+9. **done**: the open tool is 50 mm clear.
+
+After **done** the arm folds back in and the shell closes over it. That fold is drawn at the same rates; it is not a ledger phase.
 
 A refused step changes nothing and says why. The caption shows the reason.
 
@@ -66,8 +69,17 @@ The heads are built in code in real metres, so they fit the pieces at any robot 
 
 ## Which robot carries how
 
-- **Family collector**: it has real arm joints. They are solved every frame so the wrist reaches the point.
-- **Roller and crab**: their rigs have no arm mesh. They get a two-link tool boom built in code, mounted on the body. So no robot kind is an armless hauler, and no piece hovers.
+- **Family collector**: it has real arm joints at its front. They are solved every frame so the wrist reaches the point. Its arm is not under its shell, and its shell is not driven.
+- **Roller and crab**: their rigs have no arm mesh. Each gets a two-link boom built in code. It lives under the shell on the robot's back. Both models have real `shell_l` and `shell_r` plates; these swing up, the boom unfolds out, works, folds back and the shell closes. No extra cover plate was needed.
+- **Crab's plant pot**: the boom base sits beside it (the pot is on the other side of the back). The pot is not moved or covered.
+
+### Not done: the crab's claws
+
+The owner asked for the crab to grip with its own claws and keep the boom as a spare hand. **This is not built. The crab still grips with the boom.**
+
+What I found: the claws are usable. `claw_l` and `claw_r` are separate meshes that pivot at the shoulder, and each has its own jaw mesh (`claw_l_jaw`, `claw_r_jaw`) that can open and close. They do not need re-modelling.
+
+Why it is not a small change: a claw is one rigid link of fixed length, so it reaches points on a sphere, not anywhere. The grip layer assumes a wrist that can go straight down onto a point. The ledger also has no claw tool: its checks are for grapple jaws, a padded gripper, cups and a magnet. Claw grips need their own kinematics, a claw tool with its own contact checks in the ledger, and a two-claw hold for planks.
 
 ## What the review asked for
 
@@ -85,9 +97,11 @@ The heads are built in code in real metres, so they fit the pieces at any robot 
 
 | Test | Command | Result |
 |---|---|---|
-| Ledger | `node grip/tests/test_grip.js` | 156 checks pass |
-| Mutants | `python3 grip/mutants.py` | 124 of 124 caught |
+| Ledger | `node grip/tests/test_grip.js` | 165 checks pass |
+| Mutants | `python3 grip/mutants.py` | 129 of 129 caught |
 | Page | `NODE_PATH=$(npm root -g) node tests/grip-page-test.js` | 60 checks. See below. |
+
+**The page test has not been run since the unfold phase, the back mount and the shell were added.** The numbers below are from before that change.
 
 The page test takes about five minutes on software GL. It runs the whole job at the plain robot scale (2.08) and 420 model seconds with `&polish=1` (2.0).
 
@@ -107,6 +121,8 @@ Measured in that run, whole job at plain scale: 16 of 16 pieces cleared, 30 grip
 - Tool heads swap on the wrist with no shown change.
 - A held piece can still move fast: up to 0.46 m in one 0.1 s step was measured (a swing on a long arm, or the family arm changing its pose). It looks abrupt. Not fixed.
 - In the close-up, another robot or a tree can stand in front of the followed robot for a while. The camera looks for a clear side once a second.
+- Robots sometimes stand inside each other. That is a traffic fault in the crew model, not in the grip. It is being fixed on branch `g-traffic`.
+- The folded boom is not checked for fit: on the crab its folded links are slightly longer than the back.
 - The arm is not checked against the robot's own body or the ground.
 - To get its arm in range the robot shuffles slowly. That moves the crew model's robot directly, outside its path rules.
 - The two-robot beam has no grip. The team ledger owns it. The grip layer only draws its lift and lower.
