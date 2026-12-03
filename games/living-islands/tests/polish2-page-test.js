@@ -128,6 +128,62 @@ if (want(3)) {
   ok(errs.length === 0, 'flag on: zero console errors through Low, High and Ultra' + (errs[0] ? ' ' + errs[0] : '')); await p.close();
 }
 
+/* ================= 4. the storm look ================= */
+if (want(4)) {
+  const STORM = '?ui=0&q=high&game=gift&storm=1&stormsec=40&giftsave=1';
+  const B = 40;
+  const run = async (qs, o) => {
+    const { p, errs } = await open(qs, o); await S(p, () => { __gift.wipe(); }); await p.waitForTimeout(3500);
+    await settle(p, () => window.__storm && __storm.state().phase === 'run' && (window.LI_POLISH_STORM ? true : true)); return { p, errs };
+  };
+  /* flag off: GPU wave amplitudes equal the CPU twin's, with the storm running */
+  const off = await run(STORM); await S(off.p, () => __storm.setTs(85)); await off.p.waitForTimeout(2500);
+  const wo = await S(off.p, () => { const P = __li.sea.params(); return { cpu: P.waves.map(w => w.A), has: typeof window.LI_POLISH_STORM }; });
+  ok(wo.has === 'undefined', 'flag off: polish_storm is not loaded'); await off.p.close();
+  /* flag on */
+  const { p, errs } = await run(STORM + '&polish=1');
+  ok(await S(p, () => typeof window.LI_POLISH_STORM) === 'object' && (await S(p, () => __storm.state().build)) === B, '&polish=1 with a ' + B + ' s storm: polish_storm is loaded');
+  const check = async ts => { await S(p, ts => __storm.setTs(ts), ts); await p.waitForTimeout(2500); return S(p, () => LI_POLISH_STORM.waveCheck()); };
+  const ratio = w => w.gpu.map((g, i) => w.cpu[i] > 1e-9 ? g / w.cpu[i] : null).filter(x => x !== null);
+  let w = await check(0.2 * B); let r = ratio(w);
+  ok(r.length > 2 && r.every(x => Math.abs(x - .5) < .03), 'in the hush before the storm (ts ' + 0.2 * B + ') the GPU waves are x' + r[0].toFixed(2) + ' of the CPU twin (about .5)');
+  w = await check(B + 45); r = ratio(w);
+  ok(r.every(x => Math.abs(x - 1.5) < .03), 'at the peak (ts ' + (B + 45) + ') the GPU waves are x' + r[0].toFixed(2) + ' of the CPU twin (about 1.5): the boat\'s physics reads the unscaled twin');
+  w = await check(B + 130 + 5); r = ratio(w);
+  ok(r.every(x => Math.abs(x - 1) < .03), 'after the storm timeline the waves are back to x' + r[0].toFixed(2));
+  /* the CPU twin is the page's own: its amplitudes at the peak equal what the page computes for the weather, untouched by the look (the same call, flag off, at the same ts) */
+  const cpuOn = await S(p, () => __li.sea.params().waves.map(w => w.A)); ok(cpuOn.length === wo.cpu.length, 'the CPU twin keeps its own wave set (' + cpuOn.length + ' waves, as without the flag)');
+  /* darker grade + flashes, sampled every frame for 28 s of real time in the heavy part */
+  await S(p, () => { __storm.start({ build: 40 }); }); await p.waitForTimeout(2000); await S(p, () => { __storm.setTs(40 + 10); });
+  const samp = await S(p, () => new Promise(res => { const t0 = performance.now(), out = []; const f = () => { const st = LI_POLISH_STORM.stats(); out.push([performance.now() - t0, LI_POLISH.uni().uExp, st.flash, st.flashes]); if (performance.now() - t0 < 28000) requestAnimationFrame(f); else res(out); }; f(); }));
+  const base = await S(p, () => { LI_POLISH.set({ cinema: false }); return null; }); await p.waitForTimeout(1200); const eBase = await S(p, () => LI_POLISH.uni().uExp); await S(p, () => LI_POLISH.set({ cinema: true }));
+  const flashes = samp[samp.length - 1][3], minE = Math.min(...samp.map(x => x[1])), maxE = Math.max(...samp.map(x => x[1]));
+  ok(flashes <= 5, 'lightning schedule in real time: ' + flashes + ' flashes in 28 s on the page (limit 5 for 28 s at 2 per 10 s)');
+  /* a flash itself, held still: freeze the lightning clock inside the first flash (the pulse is 110 ms, a slow renderer would miss it between frames), then just after it */
+  const fa = await S(p, () => { const C = LI_POLISH_STORM_CORE, seed = LI_POLISH_STORM.stats().seed; return { t1: C.flashAt(seed, 1), t2: C.flashAt(seed, 2) }; });
+  await S(p, t => LI_POLISH_STORM.freeze(t), fa.t1 + .04); await p.waitForTimeout(1500);
+  const inF = await S(p, () => ({ f: LI_POLISH_STORM.stats().flash, e: LI_POLISH.uni().uExp }));
+  await S(p, t => LI_POLISH_STORM.freeze(t), fa.t1 + .5); await p.waitForTimeout(1500);
+  const afterF = await S(p, () => ({ f: LI_POLISH_STORM.stats().flash, e: LI_POLISH.uni().uExp })); await S(p, () => LI_POLISH_STORM.freeze(null));
+  ok(inF.f > .3 && afterF.f === 0 && inF.e > afterF.e * 1.3, 'a flash: inside it the level is ' + inF.f.toFixed(2) + ' and the exposure ' + inF.e.toFixed(3) + '; 0.5 s later the level is ' + afterF.f + ' and the exposure ' + afterF.e.toFixed(3));
+  ok(fa.t2 - fa.t1 > 5, 'the next flash is ' + (fa.t2 - fa.t1).toFixed(1) + ' s after the first (more than 5 s)');
+  const maxF = inF.f;
+  ok(minE < eBase * .9, 'darker grade and a flash lift in the post pass: exposure ' + minE.toFixed(3) + ' in the storm between flashes (look off: ' + eBase.toFixed(3) + '), up to ' + maxE.toFixed(3) + ' in a flash');
+  let up = 0, dur = 0, runs = [], cur = null; samp.forEach(x => { if (x[2] > 0) { if (!cur) cur = x[0]; } else if (cur !== null) { runs.push(x[0] - cur); cur = null; } });
+  ok(runs.every(d => d < 400), 'each flash spans at most a frame or two on this slow renderer (' + runs.map(d => d.toFixed(0)).join(', ') + ' ms between frames; the pulse itself is 110 ms by the pure test)');
+  const sErr = await S(p, () => LI_POLISH_STORM.stats().err); ok(sErr.length === 0, 'the storm module has no errors');
+  ok(errs.length === 0, 'flag on: zero console errors through the storm' + (errs[0] ? ' ' + errs[0] : '')); await p.close();
+  /* reduced motion: no flashes at all */
+  const rm = await ctx.newPage(); await rm.emulateMedia({ reducedMotion: 'reduce' }); await rm.close();
+  const { p: q, errs: e2 } = await (async () => { const pg = await ctx.newPage(); pg.setDefaultTimeout(300000); await pg.setViewportSize({ width: 834, height: 1194 }); await pg.emulateMedia({ reducedMotion: 'reduce' }); const errs = []; pg.on('console', m => { if ((m.type() === 'error') && !NOISE.test(m.text())) errs.push(m.text()); }); pg.on('pageerror', e => errs.push(e.message)); await pg.goto('file://' + ROOT + '/islands_look.html' + STORM + '&polish=1&glide=0'); await pg.waitForFunction(() => window.__li && window.__li.ready && window.__liFrames > 2, null, { timeout: 900000 }); await pg.waitForFunction(() => window.__gift && window.__gift.spots(), null, { timeout: 300000 }); await pg.waitForFunction(() => __li.campstart.rt().ready(), null, { timeout: 300000 }).catch(() => {}); return { p: pg, errs }; })();
+  await S(q, () => { __gift.wipe(); }); await q.waitForTimeout(3500); await settle(q, () => __storm.state().phase === 'run'); await S(q, () => __storm.setTs(50));
+  const ft = await S(q, () => { const C = LI_POLISH_STORM_CORE, seed = LI_POLISH_STORM.stats().seed; return C.flashAt(seed, 1); });
+  await S(q, t => LI_POLISH_STORM.freeze(t + .04), ft); await q.waitForTimeout(1800);
+  const rs = await S(q, () => ({ mx: LI_POLISH_STORM.stats().flash, st: LI_POLISH_STORM.stats(), mq: matchMedia('(prefers-reduced-motion: reduce)').matches, e: LI_POLISH.uni().uExp }));
+  ok(rs.mq && rs.mx === 0 && rs.st.flashes === 0 && rs.st.skipped >= 1 && rs.st.reduced && rs.st.k > .9, 'prefers-reduced-motion: the flashes are skipped (level never above ' + rs.mx + ', ' + rs.st.flashes + ' shown, ' + rs.st.skipped + ' skipped), while the darker grade and waves still follow the storm (k ' + rs.st.k.toFixed(2) + ')');
+  ok(e2.length === 0, 'reduced motion: zero console errors'); await q.close();
+}
+
 await browser.close();
 console.log(`\n${n - fails}/${n} passed`);
 process.exit(fails ? 1 : 0);

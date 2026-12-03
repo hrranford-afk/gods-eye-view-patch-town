@@ -67,5 +67,42 @@ const ok = (c, m) => { n++; console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fa
   ok(dec && R.washK(undefined) > .3, 'step 2: the wash is stronger as the sun goes down and never leaves .3 to 1 (a quiet glow by day)');
 }
 
+/* ================= step 3: the storm look ================= */
+{
+  await import(path.join(here, '..', 'polish_storm.js'));
+  const W = globalThis.LI_POLISH_STORM_CORE;
+  ok(!!W && !globalThis.LI_POLISH_STORM, 'in node only the pure rules of polish_storm load');
+  for (const B of [45, 150]) {
+    let lo = 9, hi = 0, maxStep = 0, prev = W.waveK(-5, B), cont = true;
+    for (let ts = -5; ts <= W.endOf(B) + 10; ts += .05) { const v = W.waveK(ts, B); lo = Math.min(lo, v); hi = Math.max(hi, v); maxStep = Math.max(maxStep, Math.abs(v - prev)); prev = v; }
+    ok(Math.abs(lo - .5) < 1e-3 && Math.abs(hi - 1.5) < 1e-9 && maxStep < .03, 'step 3: build ' + B + ' s: the wave factor runs from x.5 (the hush) to x1.5 (the peak) and is continuous (lowest ' + lo.toFixed(3) + ', highest ' + hi.toFixed(3) + ', biggest step ' + maxStep.toFixed(4) + ')');
+    ok(W.waveK(-1, B) === 1 && W.waveK(0, B) === 1 && W.waveK(W.endOf(B) + 1, B) === 1 && W.waveK(B + 45, B) === 1.5, 'step 3: build ' + B + ' s: x1 before and after the storm timeline (nothing changes off it), x1.5 at the peak');
+    let rise = true, p = 0; for (let ts = 0; ts <= B; ts += .5) { const v = W.stormK(ts, B); if (v < p - 1e-12 || v < 0 || v > 1) rise = false; p = v; }
+    ok(rise && W.stormK(B + 10, B) === 1 && W.stormK(-3, B) === 0 && W.stormK(W.endOf(B) + 1, B) === 0, 'step 3: build ' + B + ' s: the darkness rises through the build-up, is full in the storm and gone after');
+    ok(!W.lightningOn(.5 * B, B) && W.lightningOn(.8 * B, B) && W.lightningOn(B + 30, B) && !W.lightningOn(B + 61, B) && !W.lightningOn(-1, B), 'step 3: build ' + B + ' s: lightning only in the heavy part (70 percent of the build-up to the end of the storm proper)');
+  }
+  /* the schedule: every seed */
+  let minGap = 99, worst = 0, longest = 0, humpOk = true, bad = 0;
+  for (let seed = 1; seed <= 400; seed++) {
+    const t = []; for (let i = 0; i < 60; i++) t.push(W.flashAt(seed, i));
+    for (let i = 1; i < t.length; i++) minGap = Math.min(minGap, t[i] - t[i - 1]);
+    for (let i = 0; i < t.length; i++) { let c = 0; for (let j = i; j < t.length && t[j] < t[i] + 10; j++) c++; worst = Math.max(worst, c); }
+  }
+  ok(minGap > 5 && worst <= 2, 'step 3: over 400 seeds, flashes are always more than 5 s apart (closest ' + minGap.toFixed(2) + ' s) and any 10 s window holds at most ' + worst + ' flashes (limit 2)');
+  /* the pulse: one smooth hump under 150 ms */
+  let up = 0, down = 0, last = 0, maxJump = 0, nz = 0; for (let u = -.01; u <= .2; u += .001) { const v = W.pulse(u); if (v > 0) { nz = u; } maxJump = Math.max(maxJump, Math.abs(v - last)); if (v > last + 1e-12) { if (down) humpOk = false; up++; } else if (v < last - 1e-12) down++; last = v; }
+  ok(W.pulse(-.01) === 0 && W.pulse(.15) === 0 && W.pulse(W.T.flashMs / 1000) === 0 && nz < .15 && W.T.flashMs < 150, 'step 3: a flash lasts ' + W.T.flashMs + ' ms (under 150), nothing after ' + (nz * 1000).toFixed(0) + ' ms');
+  ok(humpOk && maxJump < .2, 'step 3: a flash is one smooth hump (a rise, then a fall, no second pulse), the largest 1 ms step is ' + maxJump.toFixed(3) + ': no strobing');
+  /* measured on the level itself, 5 ms steps over 120 s of active time: count flashes (rising edges) and the longest time above zero */
+  for (const seed of [1, 7, 42, 1122, 99999]) {
+    let edges = [], above = 0, run = 0, prev = 0, mx = 0, maxLevel = 0;
+    for (let t = 0; t <= 120; t += .005) { const v = W.flashLevel(seed, t); maxLevel = Math.max(maxLevel, v); if (v > 0 && prev === 0) { edges.push(t); run = 0; } if (v > 0) { run += .005; mx = Math.max(mx, run); } prev = v; }
+    let w2 = 0; for (let i = 0; i < edges.length; i++) { let c = 0; for (let j = i; j < edges.length && edges[j] < edges[i] + 10; j++) c++; w2 = Math.max(w2, c); }
+    ok(edges.length >= 8 && w2 <= 2 && mx < .15 && maxLevel <= 1, 'step 3: seed ' + seed + ': ' + edges.length + ' flashes in 120 s, at most ' + w2 + ' in any 10 s, the longest ' + (mx * 1000).toFixed(0) + ' ms, peak level ' + maxLevel.toFixed(2));
+  }
+  const g0 = W.grade(0, 0), g1 = W.grade(1, 0), g2 = W.grade(1, 1);
+  ok(g0.expo === 1 && g0.warm === 1 && g0.sat === 0 && g1.expo < 1 && g1.warm < 1 && g1.sat < 0 && g2.expo > g1.expo, 'step 3: no storm, no change; a full storm is darker (x' + g1.expo.toFixed(2) + '), cooler and less saturated; a flash lifts the exposure to x' + g2.expo.toFixed(2));
+}
+
 console.log(`\n${n - fails}/${n} passed`);
 process.exit(fails ? 1 : 0);
