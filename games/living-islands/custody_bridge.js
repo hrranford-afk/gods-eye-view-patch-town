@@ -132,7 +132,7 @@ const setWorld = (x, y, z, yaw, rx, rz) => { const V = X.V(); if (S.mesh.parent 
 const PAD0 = { lat: .405, fwd: 1.087, up: .273, head: .407, restLat: -.039, restFwd: .178, restUp: .526 };
 /* the pad offsets above were probed at the robot's own drawn size. If the page draws the node larger (&polish=1, polish_robots.js: x1.25), the real finger meshes sit that much further out and up from the origin, so the lengths scale with the node (the heading does not). k is read from the node itself: its scale over the scale it had before polish (userData.polishBase), 1 when nothing rescaled it. The grip is still measured from the finger meshes; this only moves where the bench, the bracket and the stance are predicted. */
 const dispK = () => { try { const nd = X.rt().node(armBot()); const b = nd && nd.userData && nd.userData.polishBase; return b ? nd.scale.x / b : 1; } catch (e) { return 1; } };
-const PAD = {}; Object.keys(PAD0).forEach(k => Object.defineProperty(PAD, k, { enumerable: true, get: () => k === 'head' ? PAD0.head : PAD0[k] * dispK() }));
+const PAD = {}; Object.keys(PAD0).forEach(k => Object.defineProperty(PAD, k, { enumerable: true, get: () => k === 'head' ? PAD0.head : PAD0[k] * dispK(), set: v => { PAD0[k] = k === 'head' ? v : v / dispK(); } }));   /* custody_arm.js (&arm=low) writes its own pad offsets; stored unscaled so the display scale still applies */
 const ARMS = { family: 1, scout: 1 };   /* only these two robot kinds have an arm (camp_start.js ARMS) */
 let TAB_C = PLANK.len / 2 + PLANK.tab.len / 2;   /* the tab's centre from the plank's centre, along the plank */
 const wrapA = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
