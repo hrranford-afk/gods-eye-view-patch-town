@@ -267,6 +267,16 @@ function fullRun(sc, opt) {
   check(M.route({ t: 0, box, walkable: (x, z) => !(Math.abs(x) < .6) }, -4, 0, 4, 0) === null, 'an endless wall: no route');
   check(M.route(wallJ, -4, 0, 0, 0) === null, 'a goal inside the wall: no route');
   pass('route(): straight when clear, ' + len.toFixed(1) + ' m round a 10 m wall on legal ground, null when there is no way');
+  // FOUND ON THE PAGE: the first leg of a route (from where the robot stands to the first grid cell) was not tested, so a robot at the edge of an obstacle was sent into it, and its claim was cut at once.
+  // 400 routes among random round obstacles: the FIRST and the LAST leg of every route is a straight legal line. (A leg between two grid cells may still clip a round edge: the walk tests every step and looks again.)
+  { let seed = 7, badLeg = 0, midLeg = 0, routes = 0; const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+    for (let n = 0; n < 400; n++) { const discs = []; for (let q = 0; q < 14; q++) discs.push([rnd() * 30 - 15, rnd() * 30 - 15, .6 + rnd() * 1.6]);
+      const w = (x, z) => discs.every(d => Math.hypot(x - d[0], z - d[1]) >= d[2]), Jr = { t: 0, box, walkable: w };
+      const edge = () => { const d = discs[Math.floor(rnd() * discs.length)], a = rnd() * 6.283; return [d[0] + Math.sin(a) * (d[2] + .01), d[1] + Math.cos(a) * (d[2] + .01)]; };   // a point just outside an obstacle
+      const a = edge(), b = edge(); if (!w(a[0], a[1]) || !w(b[0], b[1])) continue;
+      const rt = M.route(Jr, a[0], a[1], b[0], b[1]); if (!rt) continue; routes++; let c = a; rt.forEach((q, qi) => { if (!M.clearWay(Jr, c[0], c[1], q[0], q[1])) { if (qi === 0 || qi === rt.length - 1) badLeg++; else midLeg++; } c = q; }); }
+    check(routes > 100 && badLeg === 0, 'the first and the last leg of a route must be a straight legal line: ' + badLeg + ' bad legs in ' + routes + ' routes that start and end at the edge of an obstacle');
+    pass('route(): ' + routes + ' routes from the edge of one obstacle to the edge of another: the first and the last leg are straight legal lines (' + midLeg + ' legs between grid cells clip an edge; the walk tests every step)'); }
 }
 
 // ---------------- FINDING 3: a blocked beam corridor does not freeze the job ----------------

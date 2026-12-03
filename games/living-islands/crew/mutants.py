@@ -123,6 +123,7 @@ M = [
  ('audit_stack_check_removed', '|| ids.length !== on.length || on.some(id => ids.indexOf(id) < 0)) fail(', '|| false) fail('),
  ('audit_counted_off_heap_allowed', "if (p.credited && p.place !== 'used' && p.place.indexOf('heap:') !== 0) fail(", 'if (false) fail('),
  ('trapped_behind_a_thin_strip', "if (!stepOk(J, r, nx, nz)) for (const f of [.5, .25]) {", "if (false) for (const f of [.5, .25]) {"),
+ ('route_first_leg_unchecked', "if (ok(k) && clearWay(J, px, pz, cx(i), cz(j)) && clearWay(J, cx(i), cz(j), px, pz)) o.push(k);", "if (ok(k)) o.push(k);"),
  # ---- FINDING 1: save and load; the audit's own count of the pieces placed ----
  ('audit_id_check_removed', "if (now[i] !== J.ids[i]) fail('piece '", "if (false) fail('piece '"),
  ('audit_made_vs_ids_removed', "if (!Array.isArray(J.ids) || J.made !== J.ids.length) fail(", "if (false) fail("),
