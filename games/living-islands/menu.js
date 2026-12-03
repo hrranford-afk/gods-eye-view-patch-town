@@ -388,7 +388,7 @@ function chipTick() {
   const t = chip.querySelector('span'); if (t.textContent !== g.text) t.textContent = g.text; chip.dataset.rule = g.id;
 }
 function start() {
-  const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+  const st = document.createElement('style'); st.textContent = CSS + (LV ? '\nbody.gd-clean #gd #gd-menu-btn{font-size:20px;min-height:52px}' : ''); document.head.appendChild(st);
   setInterval(chipTick, 400);
 }
 root.LI_MENU.open = open;
