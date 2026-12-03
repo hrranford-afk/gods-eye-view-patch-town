@@ -1,0 +1,1266 @@
+{
+ "harness": "run_crew.js on capture/capture.js",
+ "banner": "STEPPED CAPTURE, not real time",
+ "url": "islands_look.html?game=gift&q=high&device=desktop&giftsave=1&stage=jobs&glide=0&dev=0&weather=fair&crew=1",
+ "size": "800x520",
+ "stepMs": 250,
+ "stride": 8,
+ "gameSecondsPerFrame": 2,
+ "glArgs": [
+  "--use-gl=swiftshader",
+  "--enable-unsafe-swiftshader",
+  "--no-sandbox"
+ ],
+ "started": "2026-12-03T12:31:17.585Z",
+ "actions": [
+  {
+   "frame": 0,
+   "kind": "handle",
+   "what": "__gift.setHour(10): daylight (the game arrival is 05:00 and the crew shelters at night); same call run_chain.js uses",
+   "result": 10
+  },
+  {
+   "frame": 0,
+   "kind": "handle",
+   "what": "sim robot charge := .9 (handle: the game holds unstarted robots at .3 and charging to .8 takes minutes), then __crew.start(): starts the clearing job (the page layer's own start; the robots then run it by the game's tick)",
+   "result": {
+    "started": true,
+    "why": "ok 16"
+   }
+  },
+  {
+   "frame": 304,
+   "kind": "handle",
+   "what": "clicking the card button \"Choose what to build\" (__gift.clickBtn): the player's tap; opens the game's own build card",
+   "result": true
+  }
+ ],
+ "samples": [
+  {
+   "frame": 1,
+   "paused": false,
+   "errs": [],
+   "wx": "{\"gs\":[\"v\",\"seed\",\"gh\",\"stage\",\"letter1\",\"keyUsed\",\"hutOpen\",\"dry\",\"water\",\"finds\",\"plank\",\"shipSeen\",\"crate1\",\"parts\"],\"clk\":{\"night\":false,\"rain\":false,\"tide\":0.0027134588130571444},\"hrs\":214.00244999999998}",
+   "line": "Cleared 0 of 16",
+   "t": 7.2,
+   "done": false,
+   "robots": [
+    [
+     "task",
+     42.3,
+     17.5
+    ],
+    [
+     "task",
+     40.8,
+     16.2
+    ],
+    [
+     "task",
+     38.2,
+     16.2
+    ]
+   ],
+   "roles": [
+    "hauler:team",
+    "hauler:team",
+    "sorter:idle"
+   ],
+   "team": 1,
+   "stock": {
+    "planks": 0,
+    "rope": 0,
+    "glass": 0,
+    "metal": 0
+   }
+  },
+  {
+   "frame": 11,
+   "paused": false,
+   "errs": [],
+   "wx": "{\"gs\":[\"v\",\"seed\",\"gh\",\"stage\",\"letter1\",\"keyUsed\",\"hutOpen\",\"dry\",\"water\",\"finds\",\"plank\",\"shipSeen\",\"crate1\",\"parts\"],\"clk\":{\"night\":false,\"rain\":false,\"tide\":0.008457770918736954},\"hrs\":214.03044999999977}",
+   "line": "Cleared 0 of 16",
+   "t": 27.2,
+   "done": false,
+   "robots": [
+    [
+     "task",
+     33.6,
+     4.7
+    ],
+    [
+     "task",
+     31.2,
+     3.2
+    ],
+    [
+     "task",
+     38.2,
+     16.2
+    ]
+   ],
+   "roles": [
+    "hauler:team",
+    "hauler:team",
+    "sorter:idle"
+   ],
+   "team": 1,
+   "stock": {
+    "planks": 0,
+    "rope": 0,
+    "glass": 0,
+    "metal": 0
+   }
+  },
+  {
+   "frame": 21,
+   "paused": false,
+   "errs": [],
+   "wx": "{\"gs\":[\"v\",\"seed\",\"gh\",\"stage\",\"letter1\",\"keyUsed\",\"hutOpen\",\"dry\",\"water\",\"finds\",\"plank\",\"shipSeen\",\"crate1\",\"parts\"],\"clk\":{\"night\":false,\"rain\":false,\"tide\":0.014202688436129823},\"hrs\":214.05844999999957}",
+   "line": "Cleared 0 of 16",
+   "t": 47.2,
+   "done": false,
+   "robots": [
+    [
+     "task",
+     39.7,
+     5.9
+    ],
+    [
+     "task",
+     37.5,
+     4.9
+    ],
+    [
+     "task",
+     38.2,
+     16.2
+    ]
+   ],
+   "roles": [
+    "hauler:team",
+    "hauler:team",
+    "sorter:idle"
+   ],
+   "team": 1,
+   "stock": {
+    "planks": 0,
+    "rope": 0,
+    "glass": 0,
+    "metal": 0
+   }
+  },
+  {
+   "frame": 31,
+   "paused": false,
+   "errs": [],
+   "wx": "{\"gs\":[\"v\",\"seed\",\"gh\",\"stage\",\"letter1\",\"keyUsed\",\"hutOpen\",\"dry\",\"water\",\"finds\",\"plank\",\"shipSeen\",\"crate1\",\"parts\"],\"clk\":{\"night\":false,\"rain\":false,\"tide\":0.01994713118029547},\"hrs\":214.08644999999936}",
+   "line": "Cleared 1 of 16",
+   "t": 67.2,
+   "done": false,
+   "robots": [
+    [
+     "task",
+     36.6,
+     10.1
+    ],
+    [
+     "task",
+     39.1,
+     12.8
+    ],
+    [
+     "task",
+     38.2,
+     16.2
+    ]
+   ],
+   "roles": [
+    "hauler:to_drop",
+    "hauler:to_pick",
+    "sorter:to_pick"
+   ],
+   "team": 0,
+   "stock": {
+    "planks": 1,
+    "rope": 0,
+    "glass": 0,
+    "metal": 0
+   }
+  },
+  {
+   "frame": 41,
+   "paused": false,
+   "errs": [],
+   "wx": "{\"gs\":[\"v\",\"seed\",\"gh\",\"stage\",\"letter1\",\"keyUsed\",\"hutOpen\",\"dry\",\"water\",\"finds\",\"plank\",\"shipSeen\",\"crate1\",\"parts\"],\"clk\":{\"night\":false,\"rain\":false,\"tide\":0.025690019028150744},\"hrs\":214.11444999999915}",
+   "line": "Cleared 1 of 16",
+   "t": 87.2,
+   "done": false,
+   "robots": [
+    [
+     "task",
+     30.5,
+     14.8
+    ],
+    [
+     "task",
+     29.2,
+     14.3
+    ],
+    [
+     "task",
+     37.3,
+     10
+    ]
+   ],
+   "roles": [
+    "hauler:to_pick",
+    "hauler:to_drop",
+    "sorter:to_drop"
+   ],
+   "team": 0,
+   "stock": {
+    "planks": 1,
+    "rope": 0,
+    "glass": 0,
+    "metal": 0
+   }
+  },
+  {
+   "frame": 51,
+   "paused": false,
+   "errs": [],
+   "wx": "{\"gs\":[\"v\",\"seed\",\"gh\",\"stage\",\"letter1\",\"keyUsed\",\"hutOpen\",\"dry\",\"water\",\"finds\",\"plank\",\"shipSeen\",\"crate1\",\"parts\"],\"clk\":{\"night\":false,\"rain\":false,\"tide\":0.031430272122876995},\"hrs\":214.14244999999895}",
+   "line": "Cleared 2 of 16",
+   "t": 107.2,
+   "done": false,
+   "robots": [
+    [
+     "task",
+     36.6,
+     11.6
+    ],
+    [
+     "task",
+     40.2,
+     10.8
+    ],
+    [
+     "task",
+     37.7,
+     14.3
+    ]
+   ],
+   "roles": [
+    "hauler:to_drop",
+    "hauler:to_pick",
+    "sorter:pick"
+   ],
+   "team": 0,
+   "stock": {
+    "planks": 1,
+    "rope": 1,
+    "glass": 0,
+    "metal": 0
+   }
+  },
+  {
+   "frame": 61,
+   "paused": false,
+   "errs": [],
+   "wx": "{\"gs\":[\"v\",\"seed\",\"gh\",\"stage\",\"letter1\",\"keyUsed\",\"hutOpen\",\"dry\",\"water\",\"finds\",\"plank\",\"shipSeen\",\"crate1\",\"parts\"],\"clk\":{\"night\":false,\"rain\":false,\"tide\":0.03716681107846259},\"hrs\":214.17044999999874}",
+   "line": "Cleared 3 of 16",
+   "t": 127.2,
+   "done": false,
+   "robots": [
+    [
+     "task",
+     35.9,
+     2.8
+    ],
+    [
+     "task",
+     35,
+     6
+    ],
+    [
+     "task",
+     33.7,
+     8
+    ]
+   ],
+   "roles": [
+    "hauler:to_pick",
+    "hauler:to_drop",
+    "sorter:to_pick"
+   ],
+   "team": 0,
+   "stock": {
+    "planks": 1,
+    "rope": 1,
+    "glass": 0,
+    "metal": 1
+   }
+  },
+  {
+   "frame": 71,
+   "paused": false,
+   "errs": [],
+   "wx": "{\"gs\":[\"v\",\"seed\",\"gh\",\"stage\",\"letter1\",\"keyUsed\",\"hutOpen\",\"dry\",\"water\",\"finds\",\"plank\",\"shipSeen\",\"crate1\",\"parts\"],\"clk\":{\"night\":false,\"rain\":false,\"tide\":0.042898557183990146},\"hrs\":214.19844999999853}",
+   "line": "Cleared 3 of 16",
+   "t": 147.2,
+   "done": false,
+   "robots": [
+    [
+     "task",
+     36.6,
+     11.1
+    ],
+    [
+     "task",
+     40.1,
+     17.1
+    ],
+    [
+     "task",
+     39.1,
+     10.3
+    ]
+   ],
+   "roles": [
+    "hauler:to_drop",
+    "hauler:to_pick",
+    "sorter:to_drop"
+   ],
+   "team": 0,
+   "stock": {
+    "planks": 1,
+    "rope": 1,
+    "glass": 0,
+    "metal": 1
+   }
+  },
+  {
+   "frame": 81,
+   "paused": false,
+   "errs": [],
+   "wx": "{\"gs\":[\"v\",\"seed\",\"gh\",\"stage\",\"letter1\",\"keyUsed\",\"hutOpen\",\"dry\",\"water\",\"finds\",\"plank\",\"shipSeen\",\"crate1\",\"parts\"],\"clk\":{\"night\":false,\"rain\":false,\"tide\":0.04862443260789845},\"hrs\":214.22644999999832}",
+   "line": "Cleared 4 of 16",
+   "t": 167.2,
+   "done": false,
+   "robots": [
+    [
+     "task",
+     42.8,
+     16.9
+    ],
+    [
+     "task",
+     30,
+     14.5
+    ],
+    [
+     "task",
+     38.9,
+     10.8
+    ]
+   ],
+   "roles": [
+    "hauler:to_pick",
+    "hauler:to_pick",
+    "sorter:to_drop"
+   ],
+   "team": 0,
+   "stock": {
+    "planks": 1,
+    "rope": 2,
+    "glass": 0,
+    "metal": 1
+   }
+  },
+  {
+   "frame": 91,
+   "paused": false,
+   "errs": [],
+   "wx": "{\"gs\":[\"v\",\"seed\",\"gh\",\"stage\",\"letter1\",\"keyUsed\",\"hutOpen\",\"dry\",\"water\",\"finds\",\"plank\",\"shipSeen\",\"crate1\",\"parts\"],\"clk\":{\"night\":false,\"rain\":false,\"tide\":0.05434336060203091},\"hrs\":214.25444999999812}",
+   "line": "Cleared 5 of 16",
+   "t": 187.2,
+   "done": false,
+   "robots": [
+    [
+     "task",
+     30.8,
+     6.5
+    ],
+    [
+     "task",
+     35.1,
+     12.6
+    ],
+    [
+     "task",
+     38.4,
+     7.5
+    ]
+   ],
+   "roles": [
+    "hauler:to_pick",
+    "hauler:to_drop",
+    "sorter:to_drop"
+   ],
+   "team": 0,
+   "stock": {
+    "planks": 2,
+    "rope": 2,
+    "glass": 0,
+    "metal": 1
+   }
+  },
+  {
+   "frame": 101,
+   "paused": false,
+   "errs": [],
+   "wx": "{\"gs\":[\"v\",\"seed\",\"gh\",\"stage\",\"letter1\",\"keyUsed\",\"hutOpen\",\"dry\",\"water\",\"finds\",\"plank\",\"shipSeen\",\"crate1\",\"parts\"],\"clk\":{\"night\":false,\"rain\":false,\"tide\":0.06005426570542053},\"hrs\":214.2824499999979}",
+   "line": "Cleared 6 of 16",
+   "t": 207.2,
+   "done": false,
+   "robots": [
+    [
+     "task",
+     39.1,
+     12.8
+    ],
+    [
+     "task",
+     30.7,
+     13.3
+    ],
+    [
+     "task",
+     37.5,
+     14.4
+    ]
+   ],
+   "roles": [
+    "hauler:drop",
+    "hauler:to_pick",
+    "sorter:pick"
+   ],
+   "team": 0,
+   "stock": {
+    "planks": 2,
+    "rope": 2,
+    "glass": 1,
+    "metal": 1
+   }
+  },
+  {
+   "frame": 111,
+   "paused": false,
+   "errs": [],
+   "wx": "{\"gs\":[\"v\",\"seed\",\"gh\",\"stage\",\"letter1\",\"keyUsed\",\"hutOpen\",\"dry\",\"water\",\"finds\",\"plank\",\"shipSeen\",\"crate1\",\"parts\"],\"clk\":{\"night\":false,\"rain\":false,\"tide\":0.06575607394789981},\"hrs\":214.3104499999977}",
+   "line": "Cleared 7 of 16",
+   "t": 227.2,
+   "done": false,
+   "robots": [
+    [
+     "task",
+     39.7,
+     14.5
+    ],
+    [
+     "task",
+     30.2,
+     12.9
+    ],
+    [
+     "task",
+     34.1,
+     8.9
+    ]
+   ],
+   "roles": [
+    "hauler:to_pick",
+    "hauler:to_drop",
+    "sorter:to_pick"
+   ],
+   "team": 0,
+   "stock": {
+    "planks": 2,
+    "rope": 2,
+    "glass": 1,
+    "metal": 2
+   }
+  },
+  {
+   "frame": 121,
+   "paused": false,
+   "errs": [],
+   "wx": "{\"gs\":[\"v\",\"seed\",\"gh\",\"stage\",\"letter1\",\"keyUsed\",\"hutOpen\",\"dry\",\"water\",\"finds\",\"plank\",\"shipSeen\",\"crate1\",\"parts\"],\"clk\":{\"night\":false,\"rain\":false,\"tide\":0.07144771305337161},\"hrs\":214.3384499999975}",
+   "line": "Cleared 7 of 16",
+   "t": 247.2,
+   "done": false,
+   "robots": [
+    [
+     "task",
+     23.2,
+     15.1
+    ],
+    [
+     "task",
+     38.1,
+     10.6
+    ],
+    [
+     "task",
+     36.3,
+     8.4
+    ]
+   ],
+   "roles": [
+    "hauler:to_pick",
+    "hauler:to_pick",
+    "sorter:drop"
+   ],
+   "team": 0,
+   "stock": {
+    "planks": 2,
+    "rope": 2,
+    "glass": 1,
+    "metal": 2
+   }
+  },
+  {
+   "frame": 131,
+   "paused": false,
+   "errs": [],
+   "wx": "{\"gs\":[\"v\",\"seed\",\"gh\",\"stage\",\"letter1\",\"keyUsed\",\"hutOpen\",\"dry\",\"water\",\"finds\",\"plank\",\"shipSeen\",\"crate1\",\"parts\"],\"clk\":{\"night\":false,\"rain\":false,\"tide\":0.07712811264275701},\"hrs\":214.3664499999973}",
+   "line": "Cleared 8 of 16",
+   "t": 267.2,
+   "done": false,
+   "robots": [
+    [
+     "task",
+     30.8,
+     14.7
+    ],
+    [
+     "task",
+     20.5,
+     14.4
+    ],
+    [
+     "task",
+     36.9,
+     6.9
+    ]
+   ],
+   "roles": [
+    "hauler:to_drop",
+    "hauler:to_pick",
+    "sorter:to_drop"
+   ],
+   "team": 0,
+   "stock": {
+    "planks": 2,
+    "rope": 3,
+    "glass": 1,
+    "metal": 2
+   }
+  },
+  {
+   "frame": 141,
+   "paused": false,
+   "errs": [],
+   "wx": "{\"gs\":[\"v\",\"seed\",\"gh\",\"stage\",\"letter1\",\"keyUsed\",\"hutOpen\",\"dry\",\"water\",\"finds\",\"plank\",\"shipSeen\",\"crate1\",\"parts\"],\"clk\":{\"night\":false,\"rain\":false,\"tide\":0.08279620443658443},\"hrs\":214.39444999999708}",
+   "line": "Cleared 9 of 16",
+   "t": 287.2,
+   "done": false,
+   "robots": [
+    [
+     "task",
+     29.9,
+     14.7
+    ],
+    [
+     "task",
+     29.1,
+     13.5
+    ],
+    [
+     "task",
+     39.2,
+     8.3
+    ]
+   ],
+   "roles": [
+    "hauler:to_pick",
+    "hauler:to_drop",
+    "sorter:to_drop"
+   ],
+   "team": 0,
+   "stock": {
+    "planks": 2,
+    "rope": 3,
+    "glass": 2,
+    "metal": 2
+   }
+  },
+  {
+   "frame": 151,
+   "paused": false,
+   "errs": [],
+   "wx": "{\"gs\":[\"v\",\"seed\",\"gh\",\"stage\",\"letter1\",\"keyUsed\",\"hutOpen\",\"dry\",\"water\",\"finds\",\"plank\",\"shipSeen\",\"crate1\",\"parts\"],\"clk\":{\"night\":false,\"rain\":false,\"tide\":0.08845092245718078},\"hrs\":214.42244999999687}",
+   "line": "Cleared 10 of 16",
+   "t": 307.2,
+   "done": false,
+   "robots": [
+    [
+     "task",
+     15.4,
+     15.4
+    ],
+    [
+     "task",
+     36.6,
+     13.1
+    ],
+    [
+     "task",
+     37.5,
+     14.3
+    ]
+   ],
+   "roles": [
+    "hauler:to_drop",
+    "hauler:to_pick",
+    "sorter:to_drop"
+   ],
+   "team": 0,
+   "stock": {
+    "planks": 3,
+    "rope": 3,
+    "glass": 2,
+    "metal": 2
+   }
+  },
+  {
+   "frame": 161,
+   "paused": false,
+   "errs": [],
+   "wx": "{\"gs\":[\"v\",\"seed\",\"gh\",\"stage\",\"letter1\",\"keyUsed\",\"hutOpen\",\"dry\",\"water\",\"finds\",\"plank\",\"shipSeen\",\"crate1\",\"parts\"],\"clk\":{\"night\":false,\"rain\":false,\"tide\":0.09409120323036199},\"hrs\":214.45044999999666}",
+   "line": "Cleared 11 of 16",
+   "t": 327.2,
+   "done": false,
+   "robots": [
+    [
+     "task",
+     30.3,
+     13
+    ],
+    [
+     "task",
+     21.4,
+     15.3
+    ],
+    [
+     "task",
+     38.1,
+     10.4
+    ]
+   ],
+   "roles": [
+    "hauler:to_drop",
+    "hauler:to_pick",
+    "sorter:to_pick"
+   ],
+   "team": 0,
+   "stock": {
+    "planks": 3,
+    "rope": 3,
+    "glass": 4,
+    "metal": 2
+   }
+  },
+  {
+   "frame": 171,
+   "paused": false,
+   "errs": [],
+   "wx": "{\"gs\":[\"v\",\"seed\",\"gh\",\"stage\",\"letter1\",\"keyUsed\",\"hutOpen\",\"dry\",\"water\",\"finds\",\"plank\",\"shipSeen\",\"crate1\",\"parts\"],\"clk\":{\"night\":false,\"rain\":false,\"tide\":0.09971598598670492},\"hrs\":214.47844999999646}",
+   "line": "Cleared 12 of 16",
+   "t": 347.2,
+   "done": false,
+   "robots": [
+    [
+     "task",
+     42.4,
+     15.6
+    ],
+    [
+     "task",
+     19.9,
+     14
+    ],
+    [
+     "task",
+     40.5,
+     11.1
+    ]
+   ],
+   "roles": [
+    "hauler:recharge",
+    "hauler:to_drop",
+    "sorter:to_pick"
+   ],
+   "team": 0,
+   "stock": {
+    "planks": 4,
+    "rope": 3,
+    "glass": 4,
+    "metal": 2
+   }
+  },
+  {
+   "frame": 181,
+   "paused": false,
+   "errs": [],
+   "wx": "{\"gs\":[\"v\",\"seed\",\"gh\",\"stage\",\"letter1\",\"keyUsed\",\"hutOpen\",\"dry\",\"water\",\"finds\",\"plank\",\"shipSeen\",\"crate1\",\"parts\"],\"clk\":{\"night\":false,\"rain\":false,\"tide\":0.10406385974265722},\"hrs\":214.5001499999963}",
+   "line": "Cleared 13 of 16",
+   "t": 367.2,
+   "done": false,
+   "robots": [
+    [
+     "bay",
+     41.4,
+     18.7
+    ],
+    [
+     "task",
+     37.5,
+     10.6
+    ],
+    [
+     "task",
+     33.1,
+     8
+    ]
+   ],
+   "roles": [
+    "hauler:recharge",
+    "hauler:to_drop",
+    "sorter:recharge"
+   ],
+   "team": 0,
+   "stock": {
+    "planks": 4,
+    "rope": 3,
+    "glass": 4,
+    "metal": 3
+   }
+  },
+  {
+   "frame": 191,
+   "paused": false,
+   "errs": [],
+   "wx": "{\"gs\":[\"v\",\"seed\",\"gh\",\"stage\",\"letter1\",\"keyUsed\",\"hutOpen\",\"dry\",\"water\",\"finds\",\"plank\",\"shipSeen\",\"crate1\",\"parts\"],\"clk\":{\"night\":false,\"rain\":false,\"tide\":0.10406385974265722},\"hrs\":214.5001499999963}",
+   "line": "Cleared 13 of 16",
+   "t": 387.2,
+   "done": false,
+   "robots": [
+    [
+     "bay",
+     41.4,
+     18.7
+    ],
+    [
+     "bay",
+     39.8,
+     17.4
+    ],
+    [
+     "task",
+     39.8,
+     14.3
+    ]
+   ],
+   "roles": [
+    "hauler:recharge",
+    "hauler:recharge",
+    "sorter:recharge"
+   ],
+   "team": 0,
+   "stock": {
+    "planks": 4,
+    "rope": 3,
+    "glass": 4,
+    "metal": 3
+   }
+  },
+  {
+   "frame": 201,
+   "paused": false,
+   "errs": [],
+   "wx": "{\"gs\":[\"v\",\"seed\",\"gh\",\"stage\",\"letter1\",\"keyUsed\",\"hutOpen\",\"dry\",\"water\",\"finds\",\"plank\",\"shipSeen\",\"crate1\",\"parts\"],\"clk\":{\"night\":false,\"rain\":false,\"tide\":0.10406385974265722},\"hrs\":214.5001499999963}",
+   "line": "Cleared 13 of 16",
+   "t": 407.2,
+   "done": false,
+   "robots": [
+    [
+     "bay",
+     41.4,
+     18.7
+    ],
+    [
+     "bay",
+     39.8,
+     17.4
+    ],
+    [
+     "bay",
+     38.2,
+     16.2
+    ]
+   ],
+   "roles": [
+    "hauler:recharge",
+    "hauler:recharge",
+    "sorter:recharge"
+   ],
+   "team": 0,
+   "stock": {
+    "planks": 4,
+    "rope": 3,
+    "glass": 4,
+    "metal": 3
+   }
+  },
+  {
+   "frame": 211,
+   "paused": false,
+   "errs": [],
+   "wx": "{\"gs\":[\"v\",\"seed\",\"gh\",\"stage\",\"letter1\",\"keyUsed\",\"hutOpen\",\"dry\",\"water\",\"finds\",\"plank\",\"shipSeen\",\"crate1\",\"parts\"],\"clk\":{\"night\":false,\"rain\":false,\"tide\":0.10406385974265722},\"hrs\":214.5001499999963}",
+   "line": "Cleared 13 of 16",
+   "t": 427.2,
+   "done": false,
+   "robots": [
+    [
+     "task",
+     39.8,
+     14.5
+    ],
+    [
+     "bay",
+     39.8,
+     17.4
+    ],
+    [
+     "bay",
+     38.2,
+     16.2
+    ]
+   ],
+   "roles": [
+    "hauler:to_pick",
+    "hauler:recharge",
+    "sorter:recharge"
+   ],
+   "team": 0,
+   "stock": {
+    "planks": 4,
+    "rope": 3,
+    "glass": 4,
+    "metal": 3
+   }
+  },
+  {
+   "frame": 221,
+   "paused": false,
+   "errs": [],
+   "wx": "{\"gs\":[\"v\",\"seed\",\"gh\",\"stage\",\"letter1\",\"keyUsed\",\"hutOpen\",\"dry\",\"water\",\"finds\",\"plank\",\"shipSeen\",\"crate1\",\"parts\"],\"clk\":{\"night\":false,\"rain\":false,\"tide\":0.10406385974265722},\"hrs\":214.5001499999963}",
+   "line": "Cleared 13 of 16",
+   "t": 447.2,
+   "done": false,
+   "robots": [
+    [
+     "task",
+     23.3,
+     15.1
+    ],
+    [
+     "bay",
+     39.8,
+     17.4
+    ],
+    [
+     "bay",
+     38.2,
+     16.2
+    ]
+   ],
+   "roles": [
+    "hauler:to_pick",
+    "hauler:recharge",
+    "sorter:recharge"
+   ],
+   "team": 0,
+   "stock": {
+    "planks": 4,
+    "rope": 3,
+    "glass": 4,
+    "metal": 3
+   }
+  },
+  {
+   "frame": 231,
+   "paused": false,
+   "errs": [],
+   "wx": "{\"gs\":[\"v\",\"seed\",\"gh\",\"stage\",\"letter1\",\"keyUsed\",\"hutOpen\",\"dry\",\"water\",\"finds\",\"plank\",\"shipSeen\",\"crate1\",\"parts\"],\"clk\":{\"night\":false,\"rain\":false,\"tide\":0.10406385974265722},\"hrs\":214.5001499999963}",
+   "line": "Cleared 13 of 16",
+   "t": 467.2,
+   "done": false,
+   "robots": [
+    [
+     "task",
+     12.7,
+     15.5
+    ],
+    [
+     "task",
+     39.4,
+     14.5
+    ],
+    [
+     "task",
+     38.3,
+     13.9
+    ]
+   ],
+   "roles": [
+    "hauler:to_drop",
+    "hauler:to_pick",
+    "sorter:to_pick"
+   ],
+   "team": 0,
+   "stock": {
+    "planks": 4,
+    "rope": 3,
+    "glass": 4,
+    "metal": 3
+   }
+  },
+  {
+   "frame": 241,
+   "paused": false,
+   "errs": [],
+   "wx": "{\"gs\":[\"v\",\"seed\",\"gh\",\"stage\",\"letter1\",\"keyUsed\",\"hutOpen\",\"dry\",\"water\",\"finds\",\"plank\",\"shipSeen\",\"crate1\",\"parts\"],\"clk\":{\"night\":false,\"rain\":false,\"tide\":0.10406385974265722},\"hrs\":214.5001499999963}",
+   "line": "Cleared 13 of 16",
+   "t": 487.2,
+   "done": false,
+   "robots": [
+    [
+     "task",
+     27.6,
+     14.8
+    ],
+    [
+     "task",
+     25.3,
+     16.3
+    ],
+    [
+     "task",
+     40.4,
+     9.3
+    ]
+   ],
+   "roles": [
+    "hauler:to_drop",
+    "hauler:to_pick",
+    "sorter:to_drop"
+   ],
+   "team": 0,
+   "stock": {
+    "planks": 4,
+    "rope": 3,
+    "glass": 4,
+    "metal": 3
+   }
+  },
+  {
+   "frame": 251,
+   "paused": false,
+   "errs": [],
+   "wx": "{\"gs\":[\"v\",\"seed\",\"gh\",\"stage\",\"letter1\",\"keyUsed\",\"hutOpen\",\"dry\",\"water\",\"finds\",\"plank\",\"shipSeen\",\"crate1\",\"parts\"],\"clk\":{\"night\":false,\"rain\":false,\"tide\":0.10406385974265722},\"hrs\":214.5001499999963}",
+   "line": "Cleared 14 of 16",
+   "t": 507.2,
+   "done": false,
+   "robots": [
+    [
+     "task",
+     42.4,
+     16.5
+    ],
+    [
+     "task",
+     7.4,
+     15.7
+    ],
+    [
+     "task",
+     42.1,
+     14.3
+    ]
+   ],
+   "roles": [
+    "hauler:park",
+    "hauler:pick",
+    "sorter:park"
+   ],
+   "team": 0,
+   "stock": {
+    "planks": 4,
+    "rope": 4,
+    "glass": 4,
+    "metal": 3
+   }
+  },
+  {
+   "frame": 261,
+   "paused": false,
+   "errs": [],
+   "wx": "{\"gs\":[\"v\",\"seed\",\"gh\",\"stage\",\"letter1\",\"keyUsed\",\"hutOpen\",\"dry\",\"water\",\"finds\",\"plank\",\"shipSeen\",\"crate1\",\"parts\"],\"clk\":{\"night\":false,\"rain\":false,\"tide\":0.10406385974265722},\"hrs\":214.5001499999963}",
+   "line": "Cleared 14 of 16",
+   "t": 527.2,
+   "done": false,
+   "robots": [
+    [
+     "task",
+     41.4,
+     18.7
+    ],
+    [
+     "task",
+     24.1,
+     14.2
+    ],
+    [
+     "task",
+     38.8,
+     14.4
+    ]
+   ],
+   "roles": [
+    "hauler:idle",
+    "hauler:to_drop",
+    "sorter:to_pick"
+   ],
+   "team": 0,
+   "stock": {
+    "planks": 4,
+    "rope": 4,
+    "glass": 4,
+    "metal": 3
+   }
+  },
+  {
+   "frame": 271,
+   "paused": false,
+   "errs": [],
+   "wx": "{\"gs\":[\"v\",\"seed\",\"gh\",\"stage\",\"letter1\",\"keyUsed\",\"hutOpen\",\"dry\",\"water\",\"finds\",\"plank\",\"shipSeen\",\"crate1\",\"parts\"],\"clk\":{\"night\":false,\"rain\":false,\"tide\":0.10406385974265722},\"hrs\":214.5001499999963}",
+   "line": "Cleared 15 of 16",
+   "t": 547.2,
+   "done": false,
+   "robots": [
+    [
+     "task",
+     41.4,
+     18.7
+    ],
+    [
+     "task",
+     40.1,
+     14
+    ],
+    [
+     "task",
+     37.2,
+     7.4
+    ]
+   ],
+   "roles": [
+    "hauler:idle",
+    "hauler:park",
+    "sorter:park"
+   ],
+   "team": 0,
+   "stock": {
+    "planks": 4,
+    "rope": 4,
+    "glass": 5,
+    "metal": 3
+   }
+  },
+  {
+   "frame": 281,
+   "paused": false,
+   "errs": [],
+   "wx": "{\"gs\":[\"v\",\"seed\",\"gh\",\"stage\",\"letter1\",\"keyUsed\",\"hutOpen\",\"dry\",\"water\",\"finds\",\"plank\",\"shipSeen\",\"crate1\",\"parts\"],\"clk\":{\"night\":false,\"rain\":false,\"tide\":0.10406385974265722},\"hrs\":214.5001499999963}",
+   "line": "Cleared 15 of 16",
+   "t": 567.2,
+   "done": false,
+   "robots": [
+    [
+     "task",
+     41.4,
+     18.7
+    ],
+    [
+     "task",
+     39.8,
+     17.4
+    ],
+    [
+     "task",
+     38.2,
+     16.2
+    ]
+   ],
+   "roles": [
+    "hauler:idle",
+    "hauler:idle",
+    "sorter:to_pick"
+   ],
+   "team": 0,
+   "stock": {
+    "planks": 4,
+    "rope": 4,
+    "glass": 5,
+    "metal": 3
+   }
+  },
+  {
+   "frame": 291,
+   "paused": false,
+   "errs": [],
+   "wx": "{\"gs\":[\"v\",\"seed\",\"gh\",\"stage\",\"letter1\",\"keyUsed\",\"hutOpen\",\"dry\",\"water\",\"finds\",\"plank\",\"shipSeen\",\"crate1\",\"parts\"],\"clk\":{\"night\":false,\"rain\":false,\"tide\":0.10406385974265722},\"hrs\":214.5001499999963}",
+   "line": "Cleared 15 of 16",
+   "t": 587.2,
+   "done": false,
+   "robots": [
+    [
+     "task",
+     41.4,
+     18.7
+    ],
+    [
+     "task",
+     39.8,
+     17.4
+    ],
+    [
+     "task",
+     36.5,
+     10.8
+    ]
+   ],
+   "roles": [
+    "hauler:idle",
+    "hauler:idle",
+    "sorter:to_drop"
+   ],
+   "team": 0,
+   "stock": {
+    "planks": 4,
+    "rope": 4,
+    "glass": 5,
+    "metal": 3
+   }
+  },
+  {
+   "frame": 301,
+   "paused": false,
+   "errs": [],
+   "wx": "{\"gs\":[\"v\",\"seed\",\"gh\",\"stage\",\"letter1\",\"keyUsed\",\"hutOpen\",\"dry\",\"water\",\"finds\",\"plank\",\"shipSeen\",\"crate1\",\"parts\"],\"clk\":{\"night\":false,\"rain\":false,\"tide\":0.10406385974265722},\"hrs\":214.5001499999963}",
+   "line": "Cleared 16 of 16",
+   "t": 607.2,
+   "done": true,
+   "robots": [
+    [
+     "task",
+     41.4,
+     18.7
+    ],
+    [
+     "task",
+     39.8,
+     17.4
+    ],
+    [
+     "task",
+     37.7,
+     11.2
+    ]
+   ],
+   "roles": [
+    "hauler:idle",
+    "hauler:idle",
+    "sorter:park"
+   ],
+   "team": 0,
+   "stock": {
+    "planks": 4,
+    "rope": 4,
+    "glass": 5,
+    "metal": 4
+   }
+  }
+ ],
+ "errors": [],
+ "geo": {
+  "cx": 27.417440338421716,
+  "cz": 9.854368711557472,
+  "r": 22.010983948778094,
+  "n": 16,
+  "fx": 39.34070386916277,
+  "fz": 15.60415982784283
+ },
+ "final": {
+  "paused": false,
+  "errs": [],
+  "wx": "{\"gs\":[\"v\",\"seed\",\"gh\",\"stage\",\"letter1\",\"keyUsed\",\"hutOpen\",\"dry\",\"water\",\"finds\",\"plank\",\"shipSeen\",\"crate1\",\"parts\"],\"clk\":{\"night\":false,\"rain\":false,\"tide\":0.10406385974265722},\"hrs\":214.5001499999963}",
+  "line": "Cleared 16 of 16",
+  "t": 615.4,
+  "done": true,
+  "robots": [
+   [
+    "task",
+    41.4,
+    18.7
+   ],
+   [
+    "task",
+    39.8,
+    17.4
+   ],
+   [
+    "task",
+    42.2,
+    14.4
+   ]
+  ],
+  "roles": [
+   "hauler:idle",
+   "hauler:idle",
+   "sorter:park"
+  ],
+  "team": 0,
+  "stock": {
+   "planks": 4,
+   "rope": 4,
+   "glass": 5,
+   "metal": 4
+  }
+ },
+ "totalFrames": 312,
+ "finished": "2026-12-03T12:52:18.668Z"
+}
