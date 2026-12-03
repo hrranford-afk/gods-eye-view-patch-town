@@ -318,6 +318,9 @@ const goalOf = (s, o) => K.nextGoal(s, Object.assign({ stage: G.stageOf(s), mark
   eq(S('?game=gift&level=10').level, false, '&level=10 is not &level=1');
   ok(/\(menu\|level\)=1/.test(rd('islands_look.html')) && /\(menu\|level\)=1/.test(rd('menu.js')), '&level=1 loads exactly what &menu=1 loads (one regex each, no copied code)');
   ok(/if \(LEVEL_ON\) Q0\.set\('menu', '1'\)/.test(rd('gift_day.js')), '&level=1 turns the existing menu hooks on through the same flag (no second hook path)');
+  ok(/\['notes', 'cat', 'chart', 'sleep', 'wait'\]\.forEach\(k => \{ if \(mk\[k\] && k !== main\) mn\.appendChild\(mk\[k\]\); \}\); if \(lvSec\.tester\) mn\.appendChild\(sk\);/.test(rd('gift_day.js')), 'the Skip tool is added only when menuSections says tester');
+  ok(/if \(lvSec\.tester && GIFT && Q0\.get\('physical'\) !== '0'\) \{ const eb/.test(rd('gift_day.js')) && /dv\.id = 'gd-dev-btn'; if \(lvSec\.tester\) mn\.appendChild\(dv\);/.test(rd('gift_day.js')), 'the Easy toggle and the Test controls button are added only when menuSections says tester');
+  ok(/tester: lv \? dev : true/.test(rd('gift_day.js')), 'with &level=1 the tester tools follow dev=1 only');
 }
 console.log(n - bad + ' of ' + n + ' checks passed' + (bad ? ' (' + bad + ' FAILED)' : ''));
 process.exit(bad ? 1 : 0);
