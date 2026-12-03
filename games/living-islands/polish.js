@@ -50,7 +50,7 @@
   const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } };
   const GFX = Q.get('gfx') === '1';
   { const pw = parseFloat(Q.get('polwarm')), pg = parseFloat(Q.get('polgreen')); if (isFinite(pw)) CORE.GRADE.warm = clamp(pw, 0, 2); if (isFinite(pg)) CORE.GRADE.greenCut = clamp(pg, 0, .3); }   /* tune the grade from the URL, no rebuild */
-  const EXTRAS = ['LI_POLISH_PROPS'];   /* the polish2 files (props, robots, storm look): each is only loaded with &polish=1 and is handed the same handles */
+  const EXTRAS = ['LI_POLISH_PROPS', 'LI_POLISH_ROBOTS'];   /* the polish2 files (props, robots, storm look): each is only loaded with &polish=1 and is handed the same handles */
   const S = { cinema: false, cam: 'overview', E: null, tiltWrote: null, tiltBase: 1, frames: 0, last: {} };
   /* the starting state: &polish=1 turns it on; with &gfx=1 the player's remembered switch wins */
   S.cinema = Q.get('polish') === '1';

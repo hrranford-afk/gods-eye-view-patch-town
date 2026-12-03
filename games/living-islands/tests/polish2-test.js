@@ -51,5 +51,21 @@ const ok = (c, m) => { n++; console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fa
   ok(tris <= 4000, 'step 1: the whole plan with full bays is at most 4,000 triangles by the geometry sizes (about ' + tris + ')');
 }
 
+/* ================= step 2: robots bigger and lit ================= */
+{
+  await import(path.join(here, '..', 'polish_robots.js'));
+  const R = globalThis.LI_POLISH_ROBOTS_CORE;
+  ok(!!R && !globalThis.LI_POLISH_ROBOTS, 'in node only the pure rules of polish_robots load');
+  ok(R.K.scale > 1.1 && R.K.scale <= 1.4 && Math.abs(1.6 * R.K.scale - 2) < 1e-9, 'step 2: the display scale rises a little (x' + R.K.scale + ': the camp\'s 1.6 becomes ' + (1.6 * R.K.scale).toFixed(2) + ')');
+  ok(R.scaleOf(1.6, false) === 1.6 && R.scaleOf(1.92, false) === 1.92 && R.scaleOf(1.6, true) > 1.6, 'step 2: switching the look off gives back exactly the page\'s own scale');
+  const bays = [0, 1, 2, 3].map(i => ({ x: i * 2, z: 0, fx: i * 2, fz: 2.4 })), stands = [{ x: 10, z: 10 }, { x: 11, z: 11 }], robots = [0, 1, 2, 3].map(i => ({ id: i, x: i, z: 3 }));
+  ok(R.poolPlan('low', bays, stands, robots).length === 0, 'step 2: Low shows no new geometry (no light pools)');
+  const ph = R.poolPlan('high', bays, stands, robots), pu = R.poolPlan('ultra', bays, stands, robots);
+  ok(ph.length === 6 && ph.every(p => p.kind !== 'robot') && pu.length === 10 && pu.filter(p => p.kind === 'robot').length === 4, 'step 2: High washes the bays and the stands (' + ph.length + ' pools), Ultra adds one under each robot (' + pu.length + ')');
+  ok(R.poolPlan('ultra', Array.from({ length: 20 }, (_, i) => ({ x: i, z: 0, fx: i, fz: 1 })), stands, robots).length <= R.K.poolMax && R.K.poolMax * 2 <= 28 && JSON.stringify(R.poolPlan('ultra', bays, stands, robots)) === JSON.stringify(pu), 'step 2: never more than ' + R.K.poolMax + ' pools (28 triangles, one draw call), and the plan is deterministic');
+  let dec = true, prev = 2; for (let e = -10; e <= 80; e += 2) { const k = R.washK(e); if (k > prev + 1e-12 || k < .3 || k > 1) dec = false; prev = k; }
+  ok(dec && R.washK(undefined) > .3, 'step 2: the wash is stronger as the sun goes down and never leaves .3 to 1 (a quiet glow by day)');
+}
+
 console.log(`\n${n - fails}/${n} passed`);
 process.exit(fails ? 1 : 0);

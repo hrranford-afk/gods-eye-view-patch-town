@@ -100,6 +100,34 @@ if (want(2)) {
   await w.p.close();
 }
 
+/* ================= 3. robots bigger and lit ================= */
+if (want(3)) {
+  /* flag off: the page's own scale, nothing added */
+  const off = await open(GIFT + '&q=high'); await settle(off.p, () => __li.campstart.rt().ready());
+  const snap = () => { const rt = __li.campstart.rt(); const sim = rt.sim(); let speed = 0; const r0 = rt.robots().map(r => [r.x, r.z]); rt.advance(20); const r1 = rt.robots(); r1.forEach((r, i) => { speed = Math.max(speed, Math.hypot(r.x - r0[i][0], r.z - r0[i][1]) / 20); }); return { E: rt.E_ROBOT, work: JSON.stringify(rt.work()), yard: JSON.stringify(rt.yard()), speed, n: r1.length, has: typeof window.LI_POLISH_ROBOTS, robotMax: sim.robots.map(q => q.v === undefined ? null : +q.v.toFixed(3)) }; };
+  const o1 = await S(off.p, snap);
+  ok(o1.has === 'undefined' && o1.E === 1.6, 'flag off: polish_robots is not loaded and the camp\'s E_ROBOT is still 1.6');
+  await off.p.close();
+  const { p, errs } = await open(GIFT + '&polish=1&q=high'); await settle(p, () => LI_POLISH_ROBOTS.robots().length >= 3 && LI_POLISH_ROBOTS.robots().every(r => Math.abs(r.scale / r.base - 1.25) < 1e-6));
+  const rb = await S(p, () => LI_POLISH_ROBOTS.robots()), a = { rb, snap: await S(p, snap) };
+  ok(a.rb.length >= 3 && a.rb.every(r => r.base > 0 && Math.abs(r.scale / r.base - 1.25) < 1e-6), 'flag on: every robot is drawn x1.25 bigger than the page\'s own scale (' + a.rb.map(r => r.base.toFixed(2) + '->' + r.scale.toFixed(2)).join(', ') + ')');
+  ok(a.snap.E === 1.6 && a.snap.work === o1.work && a.snap.yard === o1.yard && JSON.stringify(a.snap.robotMax) === JSON.stringify(o1.robotMax) && a.snap.speed <= .95 && o1.speed <= .95, 'robot speeds, routes and the yard are untouched: same work sites, same yard, same robot speeds, E_ROBOT still 1.6, top speed over 20 s ' + a.snap.speed.toFixed(2) + ' m/s (flag off ' + o1.speed.toFixed(2) + ', limit .9)');
+  const em = await S(p, () => { const rt = __li.campstart.rt(); let n = 0; return LI_POLISH_ROBOTS.state(); }); ok(em.look && em.err.length === 0, 'the warm body glow is on and the module has no errors');
+  /* tiers: the scale applies everywhere, the light pools are geometry: none at Low */
+  await setTier(p, 'low'); await settle(p, () => LI_POLISH_ROBOTS.robots().length >= 3 && LI_POLISH_ROBOTS.state().look); await p.waitForTimeout(1500);
+  const lo = await S(p, () => ({ st: LI_POLISH_ROBOTS.stats(), rb: LI_POLISH_ROBOTS.robots() }));
+  ok(lo.st.pools === 0 && lo.st.tris === 0 && lo.st.calls === 0 && lo.rb.every(r => Math.abs(r.scale / r.base - 1.25) < 1e-6), 'Low: no light pools (0 triangles, 0 draw calls), but the robots are still bigger (that is what makes them readable on an iPad)');
+  await setTier(p, 'high'); await settle(p, () => LI_POLISH_ROBOTS.stats().pools > 0, 90000);
+  const hi = await S(p, () => LI_POLISH_ROBOTS.stats()); ok(hi.level === 'high' && hi.pools >= 3 && !hi.plan.includes('robot') && hi.calls === 1, 'High: the bays and the stands get a warm pool (' + hi.plan.join(',') + '), one draw call');
+  await setTier(p, 'ultra'); await settle(p, () => LI_POLISH_ROBOTS.stats().level === 'ultra' && LI_POLISH_ROBOTS.stats().pools > 0, 120000); await p.waitForTimeout(1000);
+  const ul = await S(p, () => LI_POLISH_ROBOTS.stats()); ok(ul.level === 'ultra' && ul.plan.includes('robot') && ul.pools <= 14 && ul.calls === 1 && ul.tris <= 28, 'Ultra: pools under the robots as well (' + ul.pools + ' pools, ' + ul.tris + ' triangles, ' + ul.calls + ' draw call)');
+  /* switching the look off gives the page's own scale back, exactly */
+  await S(p, () => LI_POLISH.set({ cinema: false })); await p.waitForTimeout(2500);
+  const back = await S(p, () => LI_POLISH_ROBOTS.robots().map(r => Math.abs(r.scale - r.base) < 1e-9));
+  ok(back.length >= 3 && back.every(Boolean), 'Cinematic look off: the robots go back to exactly the page\'s own scale');
+  ok(errs.length === 0, 'flag on: zero console errors through Low, High and Ultra' + (errs[0] ? ' ' + errs[0] : '')); await p.close();
+}
+
 await browser.close();
 console.log(`\n${n - fails}/${n} passed`);
 process.exit(fails ? 1 : 0);
