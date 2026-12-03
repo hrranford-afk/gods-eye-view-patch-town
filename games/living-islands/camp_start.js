@@ -181,7 +181,7 @@ function pickSite(sim, r, R) {
   const pl = sim.pl, k = pl.work.length; if (!k) return -1;
   /* the next dry site that no other robot is on, starting from a seeded rotation */
   for (let pass = 0; pass < (r.want ? 2 : 1); pass++) for (let q = 0; q < k; q++) { const i = (r.siteI + 1 + q + (r.trips === 0 ? r.id * 2 : 0)) % k, w = pl.work[i];
-    if (!dryNow(sim, w) || !litSite(sim, w) || sim.litter[i].taken || (pass === 0 && r.want && w.kind !== r.want)) continue; if (sim.robots.some(o => o !== r && (o.siteI === i && (o.state === ST.OUT || o.state === ST.WORK)))) continue; return i; }
+    if (!dryNow(sim, w) || !litSite(sim, w) || sim.litter[i].taken || (sim.keep && sim.keep[i]) || (pass === 0 && r.want && w.kind !== r.want)) continue; if (sim.robots.some(o => o !== r && (o.siteI === i && (o.state === ST.OUT || o.state === ST.WORK)))) continue; return i; }
   return -1;
 }
 function setPath(r, pts) { r.path = pts; r.pi = 0; }

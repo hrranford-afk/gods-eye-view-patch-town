@@ -1115,15 +1115,16 @@ function focus(x, z, dist, theta, phi) {
   const cam = C.cam; G.focusT = { tx: x, tz: z, dist: dist || cam.dist, theta: theta === undefined ? cam.theta : theta, phi: phi === undefined ? cam.phi : phi, t: 0 };
 }
 function focusTick(dt) {
-  const f = G.focusT; if (!f) return; const cam = C.cam, k = Math.min(1, dt * (f.slow ? 0.8 : 2.6));
+  const f = G.focusT; if (!f) return; const cam = C.cam, k = Math.min(1, dt * (f.slow ? 0.8 : (f.rate || 2.6)));
   cam.tx += (f.tx - cam.tx) * k; cam.tz += (f.tz - cam.tz) * k; cam.dist += (f.dist - cam.dist) * k; cam.phi += (f.phi - cam.phi) * k;
   let dth = f.theta - cam.theta; while (dth > Math.PI) dth -= 2 * Math.PI; while (dth < -Math.PI) dth += 2 * Math.PI; cam.theta += dth * k;
   f.t += dt; if (f.t > (f.slow ? 7 : 2.4) || (Math.hypot(f.tx - cam.tx, f.tz - cam.tz) < .2 && Math.abs(f.dist - cam.dist) < .5)) { G.focusT = null; }
 }
 
 /* ---------------- LEVEL 1 (&level=1): one goal, the camera on it, the shore before the boat ---------------- */
-const LV = { cur: null, age: 0, userT: -1e9, userSince: false, recentred: false, plankI: -1, plankGot: false, tries: 0, g: null, css: false };
-function levelUser() { LV.userT = performance.now(); LV.userSince = true; }
+const LV = { cur: null, age: 0, userT: -1e9, userSince: false, recentred: false, firstIn: null, plankI: -1, plankGot: false, tries: 0, g: null, css: false };
+const lvLog = (m) => { (LV.log = LV.log || []).push(Math.round(performance.now() / 100) / 10 + ' ' + m); if (LV.log.length > 24) LV.log.shift(); };
+function levelUser() { lvLog('user'); LV.userT = performance.now(); LV.userSince = true; G.focusT = null; }   /* the player takes the camera: any glide stops */
 function levelPlank() {   /* the first plank: the dry wood pile nearest the yard that no robot is on. It is kept for the player (sim.keep), so no robot takes it first. */
   if (LV.plankI >= 0 || LV.tries > 400) return; LV.tries++;
   const rt = C.li().campstart.rt(); if (!rt || !rt.ready()) return; const sim = rt.sim(), a = rt.yard().points.apron; let best = -1, bd = 1e9;
@@ -1152,20 +1153,22 @@ function levelInView(t) {
   const sc = screenOf(t.x, groundY(t.x, t.z) + .5, t.z); if (!sc) return false; const r = C.renderer.domElement.getBoundingClientRect();
   return sc.x > r.left + r.width * .08 && sc.x < r.left + r.width * .92 && sc.y > r.top + r.height * .12 && sc.y < r.top + r.height * .78;
 }
-function levelInfo() { const g = LV.g; return { goal: g ? { id: g.id, text: g.text, target: g.target } : null, age: LV.age, plankI: LV.plankI, plankGot: LV.plankGot, inView: !!(g && g.target && levelInView(g.target)), recentred: LV.recentred, userSince: LV.userSince, userAgoMs: performance.now() - LV.userT, glide: !!G.focusT }; }
+function levelInfo() { const g = LV.g; return { goal: g ? { id: g.id, text: g.text, target: g.target } : null, age: LV.age, firstIn: LV.firstIn, plankI: LV.plankI, plankGot: LV.plankGot, inView: !!(g && g.target && levelInView(g.target)), recentred: LV.recentred, userSince: LV.userSince, userAgoMs: performance.now() - LV.userT, glide: !!G.focusT, card: !!G.cardOpen, hand: !!(G.hand && G.hand.down), cam: { tx: C.cam.tx, tz: C.cam.tz, dist: C.cam.dist }, log: LV.log, ft: G.focusT ? { t: G.focusT.t, tx: G.focusT.tx, tz: G.focusT.tz } : null }; }
 function levelTick(dt) {
   if (!G.ready || !C.cam) return;
   if (!LV.css) { LV.css = true; const st = document.createElement('style'); st.textContent = '#mn-goal{display:none !important}'; document.head.appendChild(st); }   /* the one goal is the hint line: the yellow box would be a second place to read it */
   levelPlank(); const g = levelNow(); LV.g = g; LV.age += dt;
-  if (!g || !g.target) { LV.cur = g ? g.id : null; return; }
+  if (!g || !g.target) { LV.cur = null; LV.age = 0; return; }   /* no target to show yet: the goal has not appeared for the player */
   let boatOut = false; try { boatOut = g.id === 'row' && BDP().state().mode !== 'idle'; } catch (e) { boatOut = false; }
   if (boatOut || G.cardOpen) return;   /* a driven boat has its own follow camera; a card has its own focus */
   const now = performance.now(), cam = C.cam;
-  const glide = () => { const d = cam.dist > 45 ? 30 : cam.dist < 12 ? 16 : cam.dist; focus(g.target.x, g.target.z, d); };
-  if (g.id !== LV.cur) { LV.cur = g.id; LV.age = 0; LV.recentred = false; glide(); return; }
+  const glide = () => { LV.glideT = now; lvLog('glide ' + g.id + ' ' + (G.focusT ? 'over ' + (G.focusT.slow ? 'slow' : 'ft') : '')); const d = cam.dist > 45 ? 30 : cam.dist < 12 ? 16 : cam.dist; focus(g.target.x, g.target.z, d); G.focusT.rate = 4.5; };   /* a glide, a little quicker than the page's own: the goal is in view inside a second or two */
+  if (g.id !== LV.cur) { LV.cur = g.id; LV.age = 0; LV.firstIn = null; LV.recentred = false; LV.userSince = false; glide(); return; }
+  if (LV.firstIn === null && levelInView(g.target)) LV.firstIn = LV.age;   /* how long after the goal appeared its target was first inside the view */
+  if (G.focusT && G.focusT.slow) { glide(); return; }   /* the slow dawn glide to the crate is not the goal's glide */
   if (G.focusT || (G.hand && G.hand.down)) return;
   if (now - LV.userT < 4000) return;   /* the player is steering: never fight them */
-  if (!levelInView(g.target)) { if (LV.userSince) { if (LV.recentred) return; LV.recentred = true; LV.userSince = false; } glide(); }
+  if (!levelInView(g.target) && now - (LV.glideT || 0) > 1200) { if (LV.userSince) { if (LV.recentred) return; LV.recentred = true; LV.userSince = false; } glide(); }
 }
 
 /* ---------------- actions: the beats ---------------- */
@@ -1412,7 +1415,7 @@ function fitFx(on) {
 }
 function finishFit() {
   const f = G.fit; if (!f) return; const r = f.kit === 'fix' ? fixRobot(G.s, f.i) : fitKit(G.s, f.i, f.kit); G.fit = null; fitFx(false); if (!r.ok) return toast(r.why, 3600); G.s = r.state; const b = robotState(f.i), O = G.objs;
-  if (f.kit === 'fix') { try { const q = C.li().campstart.rt().sim().robots[f.i]; if (q) { q.fault = null; q.off = false; q.charge = .95; q.state = 'bay'; q.timer = .4; } } catch (e) { G.err.push('fix ' + e.message); } toast('Fitted: ' + G.s.fixed[f.i].used.replace('a spare ', 'the ') + '. Carrier ' + (f.i + 1) + ' lights up and goes to work.', 6000); afterChange(); setTimeout(() => { if (!G.cardOpen) robotCard(f.i); }, 1200); return; }
+  if (f.kit === 'fix') { try { const q = C.li().campstart.rt().sim().robots[f.i]; if (q) { q.fault = null; q.off = false; q.charge = .95; q.state = 'bay'; q.timer = .4; } } catch (e) { G.err.push('fix ' + e.message); } toast('Fitted: ' + G.s.fixed[f.i].used.replace('a spare ', 'the ') + '. Carrier ' + (f.i + 1) + ' lights up and goes to work.', 6000); afterChange(); if (!LEVEL) setTimeout(() => { if (!G.cardOpen) robotCard(f.i); }, 1200); return; }   /* level 1: no card over the next goal */
   if (b) { const T = THREE, old = new T.Mesh(new T.BoxGeometry(.3, .18, .22), new T.MeshLambertMaterial({ color: 0x5a5148 })); const a = (O.oldParts = O.oldParts || []).length, x = b.x + .9 + a * .35, z = b.z + 1.2; old.position.set(x, groundY(x, z) + .1, z); old.rotation.y = a * 1.1; G.root.add(old); O.oldParts.push(old); if (O.oldParts.length > 4) { G.root.remove(O.oldParts.shift()); } }
   toast('Fitted: ' + KITS.find(k => k.id === f.kit).name.toLowerCase() + ' on carrier ' + (f.i + 1) + '. The old part lies by the post.', 5200); afterChange();
 }
