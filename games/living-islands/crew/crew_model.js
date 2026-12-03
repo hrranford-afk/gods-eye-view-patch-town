@@ -30,7 +30,7 @@ const num = v => typeof v === 'number' && isFinite(v);
 const dist = (a, b) => hyp(a.x - b.x, a.z - b.z);
 const fail = m => { throw new Error('crew: ' + m); };
 const PLACE_RE = /^(shore|hand:[A-Za-z0-9_]+|team:[A-Za-z0-9_]+|intake:\d+|heap:(planks|rope|glass|metal):\d+)$/;
-const STATES = ['idle', 'park', 'to_pick', 'pick', 'to_drop', 'drop', 'recharge', 'team'];
+const STATES = ['idle', 'park', 'aside', 'home', 'to_pick', 'pick', 'to_drop', 'drop', 'recharge', 'team'];
 
 /* ---------------------------------------------------------------- create ----------------------------------------------------------------
    o = { apron:{x,z}, junk:[{id,kind,x,z,yaw,long,via}], heaps:{planks:{x,z,yaw,stand:{x,z},via}, ...}, intake:[{x,z,stand:{x,z},via}],
@@ -46,14 +46,11 @@ function create(o) {
   }
   for (const k of KINDS) { const h = o.heaps[k]; if (!h) fail('heap for ' + k + ' missing'); J.heaps[k] = { kind: k, x: h.x, z: h.z, yaw: h.yaw || 0, stand: h.stand ? { x: h.stand.x, z: h.stand.z } : { x: h.x, z: h.z - C.STAND }, via: (h.via || []).map(v => v.slice()), n: 0, pend: 0 }; }
   o.intake.forEach((s, i) => J.intake.push({ i, x: s.x, z: s.z, stand: s.stand ? { x: s.stand.x, z: s.stand.z } : { x: s.x, z: s.z - C.STAND }, via: (s.via || []).map(v => v.slice()), piece: null, res: null }));
-  for (const r of o.robots) {
-    if (!r || typeof r.id !== 'string' || ['hauler', 'sorter'].indexOf(r.role) < 0) fail('bad robot ' + (r && r.id));
-    J.robots.push({ id: r.id, role: r.role, v: r.v || .8, x: r.x, z: r.z, yaw: r.yaw || 0, charge: num(r.charge) ? r.charge : 1, bay: r.bay || null, state: 'idle', path: [], timer: 0, piece: null, slot: null, at: { via: [], bay: !!r.bay }, moving: false, working: false, wait: 0, why: 'ready', trips: 0, team: null, arm: 'rest', phase: 0, ord: J.robots.length, sortingNow: false });
-  }
-  if (J.external) for (const r of J.robots) if (r.bay && r.charge < C.JOIN) { r.state = 'recharge'; r.path = []; r.parked = true; r.why = 'charging first: ' + Math.round(r.charge * 100) + ' percent'; }
+  J.paused = false; J.pauseWhy = '';
+  for (const r of o.robots) mkRobot(J, r);
   if (J.lib && J.pieces.some(p => p.long)) {
     const L = J.ledger = J.lib.createTeamLedger();
-    for (const r of J.robots) if (r.role === 'hauler') L.registerCarrier({ carrierId: r.id, tool: 'saddle', capacity: 5, maxSpeed: r.v, cause: r.id + ' is on duty' });
+    for (const r of J.robots) L.registerCarrier({ carrierId: r.id, tool: 'saddle', capacity: 5, maxSpeed: r.v, cause: r.id + ' is on duty' });   /* every robot can be one end of a beam (a sorter helps when there are fewer than two haulers) */
     for (const p of J.pieces) if (p.long) {
       L.defineSite({ siteId: 'shore_' + p.id, cause: p.id + ' lies on the shore' });
       L.addLoad({ loadId: p.id, kind: 'beam', mass: 4, length: C.LONG, width: .4, place: 'shore_' + p.id, anchors: { front: { offset: C.HALF, share: .5 }, rear: { offset: -C.HALF, share: .5 } }, cause: p.id + ' washed up' });
@@ -64,6 +61,18 @@ function create(o) {
   say(J, 'start', null, null, 'the job starts: ' + J.pieces.length + ' pieces on the shore');
   return J;
 }
+function mkRobot(J, r) {
+  if (!r || typeof r.id !== 'string' || ['hauler', 'sorter'].indexOf(r.role) < 0 || !num(r.x) || !num(r.z) || J.robots.some(q => q.id === r.id)) fail('bad robot ' + (r && r.id));
+  const q = { id: r.id, role: r.role, v: r.v || .8, x: r.x, z: r.z, yaw: r.yaw || 0, charge: num(r.charge) ? r.charge : 1, bay: r.bay || null, state: 'idle', path: [], timer: 0, piece: null, slot: null, at: { via: [], bay: !!r.bay }, moving: false, working: false, wait: 0, why: 'ready', trips: 0, team: null, arm: 'rest', phase: 0, ord: J.robots.length, sortingNow: false };
+  if (J.external && q.bay && q.charge < C.JOIN) { q.state = 'recharge'; q.path = []; q.parked = true; q.why = 'charging first: ' + Math.round(q.charge * 100) + ' percent'; }
+  J.robots.push(q); return q;
+}
+/* a robot that was busy elsewhere when the job started joins it later (the page calls this when the robot is free) */
+function addRobot(J, r) { const q = mkRobot(J, r); if (J.ledger) J.ledger.registerCarrier({ carrierId: q.id, tool: 'saddle', capacity: 5, maxSpeed: q.v, cause: q.id + ' joins the crew' }); J.box = boxOf(J); J._grid = null; say(J, 'join', q.id, null, q.id + ' is free now and joins the crew as a ' + q.role); return q; }
+/* SHELTER: the page says when it rains or is night. The robots take no new piece, finish or set down what they hold, and go home (see decide, update and updateTeam). */
+function setPaused(J, on, why) { on = !!on; if (on !== !!J.paused) say(J, on ? 'shelter' : 'resume', null, null, on ? 'the crew stops for ' + (why || 'shelter') + ': each robot finishes what it holds and goes home' : 'the crew may work again'); J.paused = on; J.pauseWhy = on ? (why || '') : ''; }
+/* a robot the player gave another job: it finishes what it holds, goes home and stays out of the crew until leave(J, id, false) */
+function leave(J, rid, on) { const r = robotOf(J, rid); if (!r) return false; on = on !== false; if (on && !r.leave) say(J, 'leave', rid, null, rid + ' is called to another job: it finishes what it holds and leaves the crew'); r.leave = on; return true; }
 function say(J, type, robot, piece, text, extra) { const e = Object.assign({ n: J.log.length + 1, t: +J.t.toFixed(2), type, robot, piece, text }, extra || {}); J.log.push(e); if (J.log.length > 4000) J.log.shift(); return e; }
 const robotOf = (J, id) => J.robots.find(r => r.id === id);
 const pieceOf = (J, id) => J.pieces.find(p => p.id === id);
@@ -141,6 +150,7 @@ function walk(J, r, dt, vk) {
   const stepL = Math.min(sp, d), nx = r.x + dx / d * stepL, nz = r.z + dz / d * stepL;
   if (!stepOk(J, r, nx, nz)) {   /* the next step is not legal ground: look for another way to the end of this walk; none (three tries without a step) = the way is cut, and the caller decides */
     const end = r.path[r.path.length - 1];
+    if (r.rpx !== r.x || r.rpz !== r.z) { r.replan = 0; r.rpx = r.x; r.rpz = r.z; }   /* the three tries are counted at one spot (a side-step is a new spot) */
     if ((r.replan || 0) < 3) { r.replan = (r.replan || 0) + 1; const alt = route(J, r.x, r.z, end[0], end[1]); if (alt) { r.path = alt; return false; } }
     r.cut = true; r.why = 'the way is cut'; return false;
   }
@@ -193,22 +203,44 @@ function claimPiece(J, r, p) { if (p.res) fail('piece ' + p.id + ' is already ta
 function nearest(r, list) { let best = null, bd = 1e9; for (const p of list) { const d = hyp(p.x - r.x, p.z - r.z); if (d < bd - 1e-9) { bd = d; best = p; } } return best; }
 
 /* ---------------------------------------------------------------- the robots ---------------------------------------------------------------- */
+/* what a robot needs for one beam: its walk to the beam, the grip, the lift, the carry to the heap and the lowering, by the model's own drain rates */
+function teamNeed(J, q, p) { const h = J.heaps.planks; return (dist(q, p) + hyp(h.x - p.x, h.z - p.z)) / (q.v * C.TEAM_V) * C.DRAIN_MOVE + (C.GRAB_T + C.LIFT_T + C.LOWER_T + C.OPEN_T) * C.DRAIN_WORK; }
+/* with fewer than two haulers the sorter is the second pair of arms for a beam, when the intake pad is empty (its own work is done for the moment) */
+function sorterHelps(J, q) { return q.role === 'sorter' && J.robots.filter(h => h.role === 'hauler' && !h.leave).length < 2 && !J.intake.some(s => s.piece || s.res); }
+/* home for shelter or because it was called away: on the model's own path; it stays there until the shelter ends (or the page calls rejoin) */
+function sendHome(J, r, why) {
+  if (!atBay(r) && r.at && r.at.bay) r.at = { via: [] };
+  r.state = 'home'; r.homeWhy = why; r.parked = !r.bay || atBay(r); r.path = r.parked ? [] : pathHome(J, r); r.moving = false; r.arm = 'rest';
+  r.why = why === 'shelter' ? 'sheltering' + (J.pauseWhy ? ' from the ' + J.pauseWhy : '') : 'called to another job';
+  say(J, 'home', r.id, null, r.id + ' goes home: ' + r.why);
+}
+const atBay = r => !!r.bay && hyp(r.x - r.bay.x, r.z - r.bay.z) < .05;
 function goHome(J, r) {
+  if (!atBay(r) && r.at && r.at.bay) r.at = { via: [] };
   r.state = 'recharge'; r.path = pathHome(J, r); r.parked = false;   /* the model walks it home with the same separation rules; in external mode the page then hands it to the camp routine to charge */
   r.why = 'battery ' + Math.round(r.charge * 100) + ' percent: going to charge'; say(J, 'recharge', r.id, null, r.id + ' goes to charge at ' + Math.round(r.charge * 100) + ' percent');
 }
 function decide(J, r) {
   if (r.charge < C.LOW && (r.bay || J.external)) { goHome(J, r); return; }
+  if (J.paused || r.leave) { sendHome(J, r, r.leave ? 'leave' : 'shelter'); return; }   /* SHELTER (rain, night) or called away: no new piece */
+  r.free = J.pieces.every(p => p.place.indexOf('heap:') === 0 || (p.place === 'shore' && !!p.unreach && !p.res));   /* nothing in this job it could do now */
   if (r.role === 'hauler') {
     /* two haulers carry a long piece together */
     const longs = J.ledger ? J.pieces.filter(p => p.long && p.place === 'shore' && !p.res && ready(J, p)) : [];
     if (longs.length) {
-      const mates = J.robots.filter(q => q !== r && q.role === 'hauler' && q.state === 'idle' && q.charge >= C.JOIN && !q.piece);
+      /* BATTERY before forming: each of the two must have enough for its walk to the beam, the lift, the whole carry and the lowering, and still be above TEAM_LOW (teamNeed) */
+      const beam = nearest(r, longs), fit = q => q.charge >= C.JOIN && q.charge - teamNeed(J, q, beam) >= C.TEAM_LOW + .03, crewN = J.robots.filter(q => !q.leave).length;
+      const mates = J.robots.filter(q => q !== r && (q.role === 'hauler' || sorterHelps(J, q)) && q.state === 'idle' && fit(q) && !q.piece && !q.leave);
       const first = J.robots.filter(q => q.role === 'hauler' && q.state === 'idle' && q.charge >= C.JOIN && !q.piece)[0];
-      if (r.charge >= C.JOIN && mates.length && first === r && heapRoom(J, 'planks')) { startTeam(J, r, nearest(r, longs), mates.sort((a, b) => dist(a, longs[0]) - dist(b, longs[0]))[0]); return; }
+      if (r.charge >= C.JOIN && fit(r) && mates.length && first === r && heapRoom(J, 'planks')) { startTeam(J, r, beam, mates.sort((a, b) => dist(a, beam) - dist(b, beam))[0]); return; }
+      if (crewN < 2) { for (const p of longs) markUnreach(J, p, 'a long timber needs two robots to lift, and there is one'); }
+      else if (!fit(r) && !J.pieces.some(p => p.place === 'shore' && !p.res && !p.long && ready(J, p))) {
+        if (r.charge < C.FULL - .05 && (r.bay || J.external)) { goHome(J, r); r.why = 'charging before the long timber'; return; }   /* not enough battery for the beam: charge first */
+        markUnreach(J, beam, 'it is too far to carry on one battery charge');
+      }
     }
     const shorts = J.pieces.filter(p => p.place === 'shore' && !p.res && !p.long && ready(J, p));
-    if (!shorts.length) { const nc = J.pieces.filter(p => p.place === 'shore' && p.unreach).length; r.why = longs.length ? 'waiting for a second hauler' : nc ? nc + ' pieces cannot be reached yet' : 'nothing left on the shore'; r.free = true; return; }
+    if (!shorts.length) { const nc = J.pieces.filter(p => p.place === 'shore' && p.unreach).length; r.why = longs.length ? 'waiting for a second robot for the long timber' : nc ? nc + ' pieces cannot be reached yet' : 'nothing left on the shore'; return; }
     const direct = !hasSorter(J), p0 = nearest(r, shorts);
     let slot = null;
     if (direct) { if (!heapRoom(J, p0.kind)) { r.why = 'the ' + p0.kind + ' heap is full'; return; } }
@@ -225,7 +257,7 @@ function decide(J, r) {
   }
   if (r.role === 'sorter') {
     const cand = J.intake.filter(s => s.piece && !s.res && heapRoom(J, pieceOf(J, s.piece).kind));
-    if (!cand.length) { r.why = 'waiting for pieces on the intake pad'; r.free = J.pieces.every(p => p.place !== 'shore') && !J.robots.some(q => q.state !== 'idle' && q !== r); return; }
+    if (!cand.length) { r.why = 'waiting for pieces on the intake pad'; return; }
     const s = cand.sort((a, b) => dist(a, r) - dist(b, r) || a.i - b.i)[0], p = pieceOf(J, s.piece);
     const way = pathTo(J, r, s, C.STAND); if (!way) { r.why = 'the way to the intake pad is cut: waiting'; return; }
     s.res = r.id; claimPiece(J, r, p); r.slot = { intake: s.i, heap: p.kind, n: reserveHeapSlot(J, p.kind, r.id) };
@@ -236,7 +268,7 @@ function decide(J, r) {
 /* give up the slot a robot reserved (picked: it already holds the piece, so a sorter's intake slot is free already) */
 function freeSlot(J, r, picked) { const sl = r.slot; if (sl) { if (sl.heap !== undefined) J.heaps[sl.heap].pend--; if (sl.intake !== undefined && (r.role === 'hauler' || !picked)) J.intake[sl.intake].res = null; } r.slot = null; }
 /* a robot that has not lifted its piece yet lets it go: the piece stays where it lies */
-function unclaim(J, r, why) { const p = pieceOf(J, r.piece); freeSlot(J, r, false); p.res = null; r.piece = null; r.state = 'idle'; r.arm = 'rest'; r.path = []; r.cut = false; r.why = 'ready'; if (why && p.place === 'shore') markUnreach(J, p, why); }
+function unclaim(J, r, why) { const p = pieceOf(J, r.piece); freeSlot(J, r, false); p.res = null; r.piece = null; r.state = 'idle'; r.arm = 'rest'; r.path = []; r.cut = false; r.why = 'ready'; if (!atBay(r)) r.at = { via: [] }; if (why && p.place === 'shore') markUnreach(J, p, why); }
 /* a robot that holds a piece and has no legal way on sets it down on the ground where it stands (a logged set-down, the piece is on the shore again) */
 function setBack(J, r, why) {
   const p = pieceOf(J, r.piece); freeSlot(J, r, true);
@@ -255,14 +287,31 @@ function update(J, r, dt) {
   switch (r.state) {
     case 'idle': {
       r.moving = false; r.arm = 'rest'; r.free = false; decide(J, r);
-      if (r.state === 'idle') { r.idle = (r.idle || 0) + dt; if (r.bay && !(r.at && r.at.bay) && J.t - (r.cutAt || -1e9) >= C.CUT_RETRY && (r.idle > C.PARK_AFTER || nearStand(J, r) || blocksTeam(J, r))) { r.state = 'park'; r.path = pathHome(J, r); r.why = 'nothing to do: back to the bay'; } } else r.idle = 0;
+      if (r.state === 'idle') {
+        r.idle = (r.idle || 0) + dt;
+        /* it walks home only when there is nothing left for it in this job (not after four idle seconds in the middle of it). A robot that stands where others must stand, or in a team's way, steps aside. */
+        const away = !(r.at && r.at.bay), okT = J.t - (r.cutAt || -1e9) >= C.CUT_RETRY;
+        if (away && okT && r.bay && r.free && r.idle > C.PARK_AFTER) { r.state = 'park'; r.path = pathHome(J, r); r.why = 'nothing left to do: back to the bay'; }
+        else if (away && okT && (nearStand(J, r) || blocksTeam(J, r))) { const sp = asideSpot(J, r); if (sp) { r.state = 'aside'; r.path = [sp]; r.why = 'stepping out of the way'; } else if (r.bay) { r.state = 'park'; r.path = pathHome(J, r); r.why = 'no room to wait here: back to the bay'; } }
+      } else r.idle = 0;
       break; }
     case 'park': {
       r.charge = Math.max(0, r.charge - C.DRAIN_MOVE * dt);
       if (walk(J, r, dt)) { r.state = 'idle'; r.at = { via: [], bay: r.homeBay !== false }; r.homeBay = true; r.idle = 0; r.moving = false; }
       else if (r.cut) { r.cut = false; r.cutAt = J.t; r.state = 'idle'; r.path = []; r.at = { via: [] }; r.idle = 0; r.why = 'the way home is cut: waiting here'; }
       break; }
+    case 'aside': {
+      r.charge = Math.max(0, r.charge - C.DRAIN_MOVE * dt);
+      if (walk(J, r, dt)) { r.state = 'idle'; r.at = { via: [] }; r.idle = 0; r.moving = false; r.why = 'waiting'; }
+      else if (r.cut) { r.cut = false; r.cutAt = J.t; r.state = 'idle'; r.path = []; r.idle = 0; }
+      break; }
+    case 'home': {
+      if (r.homeWhy === 'shelter' && !J.paused && !r.leave && !(J.external && r.parked)) { r.state = 'idle'; r.at = r.parked ? { via: [], bay: true } : { via: [] }; r.path = []; r.idle = 0; r.moving = false; r.why = 'ready'; say(J, 'ready', r.id, null, r.id + ' is back at work after the shelter'); break; }
+      if (r.path.length) { r.charge = Math.max(0, r.charge - C.DRAIN_MOVE * dt); walk(J, r, dt); cutWait(J, r); if (!r.path.length) { r.at = { via: [], bay: true }; r.parked = true; r.moving = false; } }
+      else { r.moving = false; r.parked = true; if (!J.external && r.bay) r.charge = Math.min(1, r.charge + C.CHARGE_RATE * dt); }
+      break; }
     case 'to_pick': {
+      if (J.paused || r.leave) { unclaim(J, r, null); break; }   /* SHELTER: a piece it has not lifted yet is let be (it goes home from idle); a piece in the hand is finished */
       r.charge = Math.max(0, r.charge - C.DRAIN_MOVE * dt);
       if (walk(J, r, dt)) {
         const p = pieceOf(J, r.piece), src = r.role === 'sorter' ? J.intake[r.slot.intake] : p;
@@ -314,10 +363,23 @@ function update(J, r, dt) {
     case 'team': r.moving = false; break;                       /* driven by the team job */
   }
 }
-const waitSpot = (J, r) => [J.apron.x + (r.ord - (J.robots.length - 1) / 2) * 2.2, J.apron.z + 1.6];
-function nearStand(J, r) { for (const s of J.intake) if (hyp(r.x - s.stand.x, r.z - s.stand.z) < 2.2) return true; for (const k of KINDS) { const h = J.heaps[k]; if (hyp(r.x - h.stand.x, r.z - h.stand.z) < 2.2) return true; } return false; }
+/* the nearest open spot to wait at: legal ground with a clear straight way to it, clear of every standing place, of the apron, of every other robot and of every team's way */
+function asideSpot(J, r) {
+  /* on the yard side first (toward its own bay, or the apron), away from the shore where the others walk */
+  const hm = r.bay ? { x: r.bay.fx, z: r.bay.fz } : J.apron, a0 = Math.atan2(hm.x - r.x, hm.z - r.z);
+  for (let rad = 2; rad <= 9.01; rad += 1) for (const q of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6]) {
+    const an = a0 + q * Math.PI / 6, cx = r.x + Math.sin(an) * rad, cz = r.z + Math.cos(an) * rad, c = { x: cx, z: cz };
+    if (!J.walkable(cx, cz) || hyp(cx - J.apron.x, cz - J.apron.z) < 2.5 || nearStand(J, c, 2.8) || blocksTeam(J, c)) continue;
+    if (J.robots.some(o => o !== r && (hyp(o.x - cx, o.z - cz) < C.SEP + .5 || (o.bay && hyp(o.bay.fx - cx, o.bay.fz - cz) < 2)))) continue;
+    if (J.pieces.some(p => (p.place === 'shore' || p.place.indexOf('intake:') === 0) && hyp(p.x - cx, p.z - cz) < C.STAND + 1.2)) continue;
+    if (!clearWay(J, r.x, r.z, cx, cz)) continue;
+    return [cx, cz];
+  }
+  return null;
+}
+function nearStand(J, r, d) { d = d || 2.2; for (const s of J.intake) if (hyp(r.x - s.stand.x, r.z - s.stand.z) < d) return true; for (const k of KINDS) { const h = J.heaps[k]; if (hyp(r.x - h.stand.x, r.z - h.stand.z) < d) return true; } return false; }
 /* the page calls this when the camp routine has parked and charged a robot (J.external) */
-function rejoin(J, rid, x, z, yaw, charge) { const r = robotOf(J, rid); if (!r || r.state !== 'recharge') return false; r.x = x; r.z = z; r.yaw = yaw; r.charge = charge; r.at = { via: [], bay: true }; r.state = 'idle'; r.why = 'ready'; r.path = []; say(J, 'ready', rid, null, rid + ' is charged and back at work'); return true; }
+function rejoin(J, rid, x, z, yaw, charge) { const r = robotOf(J, rid); if (!r || (r.state !== 'recharge' && r.state !== 'home')) return false; if (J.paused || r.leave) return false;   /* no robot is put to work while the crew shelters, or while it is on another job */ r.x = x; r.z = z; r.yaw = yaw; r.charge = charge; r.at = { via: [], bay: true }; r.state = 'idle'; r.why = 'ready'; r.path = []; say(J, 'ready', rid, null, rid + ' is charged and back at work'); return true; }
 function checkDone(J) { if (!J.done && J.pieces.every(p => p.place.indexOf('heap:') === 0)) { J.done = true; J.doneAt = J.t; say(J, 'clear', null, null, 'the shore is clear: ' + J.pieces.length + ' pieces are on the heaps'); } }
 
 /* ---------------------------------------------------------------- the team carry (one record in the team ledger) ---------------------------------------------------------------- */
@@ -405,6 +467,7 @@ function updateTeam(J, T, dt) {
     if ((T.refRun || 0) >= C.TEAM_REFUSE_MAX) teamStop(J, T, T.lastNo || 'the team rules said no');
     else if (Math.min(rf.charge, rr.charge) < C.TEAM_LOW) teamStop(J, T, 'a battery is low');
     else if (rf.cut || rr.cut) teamStop(J, T, 'the way to its ends is cut');
+    else if ((J.paused || rf.leave || rr.leave) && p.place !== 'team:' + T.id) teamStop(J, T, J.paused ? 'the crew is sheltering' : 'a robot was called to another job');   /* SHELTER: a beam not lifted yet is let be; a lifted beam is carried to the heap first */
     else if (ph === 'walk' && (T.walked = (T.walked || 0) + dt) > C.TEAM_WALK_MAX) teamStop(J, T, 'the robots could not get to its ends');
     if (T.done || T.phase === 'setdown') return;
   }
@@ -531,7 +594,8 @@ function audit(J) {
     const want = p.place === 'shore' ? p.site : p.place.indexOf('team:') === 0 ? p.place : p.place.indexOf('heap:') === 0 ? (fin ? fin.dest : live ? live.dest : 'no finished team') : l.place; if (l.place !== want) fail('team ledger has ' + p.id + ' at ' + l.place + ' but the model has it at ' + p.place); }
   for (const T of J.teams) if (!T.done) { const p = pieceOf(J, T.piece); if (p.res !== T.id) fail(T.id + ' is live but ' + p.id + ' is not reserved by it'); }
   if (J.ledger) J.lib.audit(J.ledger);
-  for (let i = 0; i < J.robots.length; i++) for (let j = i + 1; j < J.robots.length; j++) { const a = J.robots[i], b = J.robots[j]; const d = dist(a, b); if (d < C.SEP * .8) fail(a.id + ' and ' + b.id + ' are ' + d.toFixed(2) + ' m apart (walking through each other)'); }
+  /* THE separation rule: no two robots closer than HARD (1.3 m). Not counted: the two that hold one beam (not on their walk to it); two robots both parked at their bays (the bays are where the camp put them); in external mode a parked robot (the camp routine moves it, not this model). */
+  for (let i = 0; i < J.robots.length; i++) for (let j = i + 1; j < J.robots.length; j++) { const a = J.robots[i], b = J.robots[j]; if (a.team && a.team === b.team && !J.teams.some(T => T.id === a.team && T.phase === 'walk')) continue; if ((a.at && a.at.bay && b.at && b.at.bay && !a.moving && !b.moving) || (J.external && (a.parked || b.parked))) continue; const d = dist(a, b); if (d < C.HARD - 1e-6) fail(a.id + ' and ' + b.id + ' are ' + d.toFixed(2) + ' m apart (walking through each other)'); }
   return true;
 }
 /* ---------------------------------------------------------------- save and load ----------------------------------------------------------------
@@ -571,10 +635,34 @@ function restore(snap, o) {
   try { audit(J); } catch (e) { bad(e.message.replace(/^crew: /, '')); }
   return J;
 }
+/* plain words for the page: what one robot is doing, and what the player should know (no ids, no state names) */
+const KWORD = { planks: 'a plank', rope: 'rope', glass: 'glass', metal: 'metal' };
+function doing(J, r) {
+  if (r.state === 'team') { const T = J.teams.find(q => q.id === r.team), ph = T ? T.phase : ''; return ph === 'walk' ? 'walking to the long timber' : ph === 'engage' || ph === 'lift' ? 'lifting the long timber with another robot' : ph === 'setdown' ? 'setting the long timber down' : ph === 'carry' || ph === 'carry0' ? 'carrying the long timber with another robot' : 'setting the long timber on the heap'; }
+  const p = r.piece ? pieceOf(J, r.piece) : null;
+  switch (r.state) {
+    case 'to_pick': return r.role === 'sorter' ? 'walking to the sorting pad' : 'walking to a piece';
+    case 'pick': return r.sortingNow ? 'looking a piece over' : 'picking a piece up';
+    case 'to_drop': return 'carrying ' + (p ? KWORD[p.kind] : 'a piece');
+    case 'drop': return 'setting ' + (p ? KWORD[p.kind] : 'a piece') + ' down';
+    case 'recharge': return r.parked ? 'charging' : 'going to charge';
+    case 'home': return r.homeWhy === 'leave' ? 'on another job' : r.parked ? 'sheltering' : 'going home to shelter';
+    case 'park': return 'going back to its bay';
+    case 'aside': return 'stepping out of the way';
+    default: return /intake pad is full/.test(r.why || '') ? 'waiting: the sorting pad is full' : /heap is full/.test(r.why || '') ? 'waiting: a heap is full' : /second robot/.test(r.why || '') ? 'waiting for a second robot' : (r.at && r.at.bay) ? 'waiting at its bay' : 'waiting';
+  }
+}
+function notes(J) {
+  const out = [], stuck = J.pieces.filter(p => p.place === 'shore' && p.unreach && !p.res);
+  if (J.paused) out.push('The robots are sheltering' + (J.pauseWhy ? ' from the ' + J.pauseWhy : '') + '. They start again when it clears.');
+  const by = {}; stuck.forEach(p => { (by[p.unreach] = by[p.unreach] || []).push(p); });
+  Object.keys(by).forEach(why => { const n = by[why].length, long = by[why].every(p => p.long); out.push((long ? (n === 1 ? 'The long timber stays' : n + ' long timbers stay') : (n === 1 ? '1 piece stays' : n + ' pieces stay')) + ' on the shore for now: ' + why + '.'); });
+  return out;
+}
 function progress(J) { const c = counts(J); return { cleared: c.heap, total: c.total, shore: c.shore, carried: c.hand + c.team, intake: c.intake, cannot: c.cannot, byHeap: c.byHeap, done: J.done }; }
 function line(J) { const p = progress(J); return 'Cleared ' + p.cleared + ' of ' + p.total; }
 
-const API = { KINDS, C, create, step, run, audit, counts, progress, line, rejoin, robotOf, pieceOf, pathTo, corridor, routeClear, snapshot, restore, route, clearWay, beamWay, teamStop };
+const API = { KINDS, C, create, step, run, audit, counts, progress, line, rejoin, robotOf, pieceOf, pathTo, corridor, routeClear, snapshot, restore, route, clearWay, beamWay, teamStop, addRobot, setPaused, leave, teamNeed, doing, notes };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 root.LI_CREW_MODEL = API;
 })(typeof window !== 'undefined' ? window : globalThis);

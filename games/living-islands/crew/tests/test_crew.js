@@ -25,7 +25,7 @@ function scene(o) {
   if (!o.noLong) for (const p of junk) if (p.long) { p.x = -7 + (p.id === 'j01' ? 0 : 3); p.z = 20 + (p.id === 'j01' ? 0 : 2); }   // the long ones lie straight 'above' the planks heap
   const bays = [-3, -1, 1, 3].map((x, i) => ({ x: x * 1.6, z: -4, fx: x * 1.6, fz: -2.8, yaw: 0 }));
   const robots = [{ id: 'r0', role: 'hauler' }, { id: 'r1', role: 'hauler' }, { id: 'r2', role: o.noSorter ? 'hauler' : 'sorter' }, { id: 'r3', role: 'sorter' }].slice(0, o.robots || 3).map((r, i) => Object.assign(r, { x: bays[i].x, z: bays[i].z, yaw: 0, v: .8 + i * .05, charge: (o.charge && o.charge[i] !== undefined) ? o.charge[i] : .9, bay: bays[i] }));
-  return { apron: { x: 0, z: 0 }, junk, heaps, intake, robots, walkable: o.walkable, team: o.noTeam ? null : TEAM, external: false };
+  return { apron: { x: 0, z: 0 }, junk, heaps, intake, robots, walkable: o.walkable, team: o.noTeam ? null : TEAM, external: !!o.external };
 }
 
 // ---------------- 1 the contract of create ----------------
@@ -45,6 +45,9 @@ function scene(o) {
   pass('create: contract, refusals, 24 pieces on the shore, stock zero, progress line');
 }
 
+// THE separation rule, one number everywhere (model C.HARD, audit(), this test, the page test, CREW.md): two robots are never closer than this, except the two that hold one beam
+const SEP_RULE = 1.3;
+check(M.C.HARD === SEP_RULE, 'the model must use the one separation number ' + SEP_RULE);
 // ---------------- a full run with every step checked ----------------
 function fullRun(sc, opt) {
   opt = opt || {}; const j = M.create(sc), dt = opt.dt || .1, ev = { minSep: 1e9, steps: 0, moves: 0, pickDist: [], maxStep: 0, stockSeen: [], carriedMax: 0, teamSeen: false, reservedTwice: 0 };
@@ -63,7 +66,7 @@ function fullRun(sc, opt) {
       if (ql === 'shore' && pl === 'team') { const T = j.teams.find(t => t.piece === p.id); check(T && j.ledger.load(p.id).place === 'team:' + T.id, p.id + ' went to a team but the ledger did not lift it'); const rf = M.robotOf(j, T.front), rr = M.robotOf(j, T.rear); check(hyp(rf.x - T.spot.front.x, rf.z - T.spot.front.z) < .06 && hyp(rr.x - T.spot.rear.x, rr.z - T.spot.rear.z) < .06, p.id + ' lifted by a team that is not at the grips'); }
     });
     j.robots.forEach((r, i) => { const d = hyp(r.x - prevR[i].x, r.z - prevR[i].z), lim = r.v * dt * 1.01 + 1e-9 + (r.state === 'team' ? r.v * dt : 0); ev.maxStep = Math.max(ev.maxStep, d / dt / r.v); check(d <= lim + (r.team ? 0 : 0) , r.id + ' moved ' + d.toFixed(3) + ' m in ' + dt + ' s (limit ' + lim.toFixed(3) + '): a jump'); });
-    for (let a = 0; a < j.robots.length; a++) for (let b = a + 1; b < j.robots.length; b++) { const A = j.robots[a], B = j.robots[b]; if (A.team && A.team === B.team) continue; ev.minSep = Math.min(ev.minSep, hyp(A.x - B.x, A.z - B.z)); }
+    for (let a = 0; a < j.robots.length; a++) for (let b = a + 1; b < j.robots.length; b++) { const A = j.robots[a], B = j.robots[b]; if (A.team && A.team === B.team && j.teams.find(T => T.id === A.team).phase !== 'walk') continue; const d = hyp(A.x - B.x, A.z - B.z); ev.minSep = Math.min(ev.minSep, d); check(d >= SEP_RULE - 1e-6, 'step ' + ev.steps + ': ' + A.id + ' and ' + B.id + ' are ' + d.toFixed(3) + ' m apart (the rule is ' + SEP_RULE + ' m)'); }
     ev.carriedMax = Math.max(ev.carriedMax, c.hand + c.team); if (c.team) ev.teamSeen = true;
     prev = j.pieces.map(p => ({ id: p.id, x: p.x, z: p.z, place: p.place })); prevR = j.robots.map(r => ({ x: r.x, z: r.z }));
     j.robots.forEach(r => { const k = r.id; ev.dur = ev.dur || {}; const d = ev.dur[k] || (ev.dur[k] = { st: r.state, t: 0, picks: [] }); if (r.state === d.st) d.t += dt; else { if (d.st === 'pick') d.picks.push(d.t); d.st = r.state; d.t = dt; } });
@@ -82,8 +85,8 @@ function fullRun(sc, opt) {
   check(M.line(j) === 'Cleared 24 of 24', 'the progress line at the end: ' + M.line(j));
   check(j.log.some(e => e.type === 'clear'), 'the log must say the shore is clear');
   pass('full run: 24 of 24 on the right heaps in ' + j.t.toFixed(0) + ' s, six of each kind, audit clean at every one of ' + ev.steps + ' steps');
-  check(ev.minSep >= 1.2, 'two robots came within ' + ev.minSep.toFixed(2) + ' m of each other');
-  pass('robots keep apart: closest approach ' + ev.minSep.toFixed(2) + ' m (limit 1.2)');
+  check(ev.minSep >= SEP_RULE - 1e-6, 'two robots came within ' + ev.minSep.toFixed(2) + ' m of each other');
+  pass('robots keep apart: closest approach ' + ev.minSep.toFixed(2) + ' m (the rule is ' + SEP_RULE + ' m, checked at every step of every run in this file)');
   check(ev.pickDist.length >= 20 && ev.pickDist.every(d => d <= 1.6), 'every pick-up happened within reach (' + ev.pickDist.length + ' of them)');
   pass('every pick-up within reach (' + ev.pickDist.length + ' lifts, farthest ' + Math.max.apply(null, ev.pickDist).toFixed(2) + ' m)');
   check(ev.maxStep <= 1.0101, 'a robot moved faster than its speed (' + ev.maxStep.toFixed(3) + ' x v)');
@@ -157,15 +160,21 @@ function fullRun(sc, opt) {
 
 // ---------------- long pieces need two, and the ledger ----------------
 {
+  // FINDING 8: two robots = one hauler and one sorter. The sorter is the second pair of arms for the beams, so the job CAN finish.
   const sc2 = scene({ robots: 2 }); sc2.robots[1].role = 'sorter';
-  const { j } = fullRun(sc2, { maxT: 1500 });
-  // two robots = a hauler and a sorter: one hauler cannot lift a long piece (team/ P07)
-  const longs = j.pieces.filter(p => p.long);
-  check(!j.done && longs.every(p => p.place === 'shore'), 'with one hauler the long pieces must stay on the shore');
-  check(j.teams.length === 0, 'no team job with one hauler');
+  const { j } = fullRun(sc2, { maxT: 4000 });
+  check(j.done && M.counts(j).heap === 24, 'one hauler and one sorter must finish the whole job, beams too (did ' + M.counts(j).heap + ' of 24)');
+  check(j.teams.filter(T => T.done && !T.aborted).length === 2 && j.teams.every(T => [T.front, T.rear].sort().join() === 'r0,r1'), 'the two beams were carried by the hauler and the sorter together');
+  check(j.log.filter(e => e.type === 'set' && e.robot === 'r1' && /heap/.test(e.text)).length >= 20, 'the sorter still did the sorting');
+  pass('one hauler + one sorter: the sorter helps carry the 2 beams when its pad is empty; 24 of 24 cleared in ' + j.t.toFixed(0) + ' s');
+  // one robot alone cannot lift a beam: it is said in words, the beams stay, counted, nothing vanishes
+  const { j: k } = fullRun(scene({ robots: 1 }), { maxT: 2500 }); const longs = k.pieces.filter(p => p.long);
+  check(!k.done && longs.every(p => p.place === 'shore' && /two robots/.test(p.unreach || '')), 'one robot: the beams stay on the shore and the reason names two robots: ' + longs[0].unreach);
+  check(M.counts(k).heap === 22 && M.progress(k).cannot === 2 && k.teams.length === 0, 'one robot clears the 22 short pieces; the 2 beams are counted as cannot move');
+  check(M.notes(k).some(t => /long timbers stay on the shore/.test(t) && /two robots/.test(t)), 'the player is told in plain words: ' + M.notes(k).join(' '));
   const L = M.create(scene()).ledger; const e = L.explainLift('j01', { front: 'r0' });
   check(!e.ok && /needs 2 supports/.test(e.reason), 'the ledger explains why one robot cannot lift: ' + e.reason);
-  pass('one hauler cannot lift a long piece: it stays on the shore, the job stays open, the ledger says "' + e.reason.split(':').slice(-1)[0].trim() + '"');
+  pass('one robot alone: 22 cleared, the beams stay: "' + M.notes(k)[0] + '"');
 }
 {
   const { j } = fullRun(scene({ noTeam: true }), { maxT: 3000 });
@@ -347,12 +356,19 @@ function fullRun(sc, opt) {
   check(J(a.log) === J(b.log) && a.t === b.t, 'two runs of one scene must be identical');
   pass('deterministic: two runs give the same log, line for line (' + a.log.length + ' lines)');
 }
-// ---------------- a robot that stands in the way of the team is asked to leave ----------------
+// ---------------- idle robots: no walk home in the middle of the job; home when there is nothing left ----------------
 {
-  const sc = scene(); const j = M.create(sc); const T0 = 1;
-  let sawPark = false; for (let t = 0; t < 2400 && !j.done; t += .1) { M.step(j, .1); M.audit(j); if (j.robots.some(r => r.state === 'park')) sawPark = true; }
+  const j = M.create(scene()); let parksEarly = 0, parks = 0, asides = 0; const was = {};
+  for (let t = 0; t < 2400 && !j.done; t += .1) {
+    M.step(j, .1); M.audit(j);
+    for (const r of j.robots) { if (r.state === 'park' && was[r.id] !== 'park') { parks++; if (!j.pieces.every(p => p.place.indexOf('heap:') === 0 || (p.place === 'shore' && p.unreach))) parksEarly++; } if (r.state === 'aside' && was[r.id] !== 'aside') asides++; was[r.id] = r.state; }
+  }
   check(j.done, 'finishes');
-  pass('idle robots go back to their bay instead of standing in the way (' + (sawPark ? 'seen' : 'not needed in this run') + ')');
+  check(parksEarly === 0, 'a robot walked home ' + parksEarly + ' times while there was still work on the shore (no walk home after four idle seconds mid-job)');
+  check(asides >= 1, 'an idle robot standing at a standing place steps aside instead of walking home (' + asides + ' times)');
+  for (let t = 0; t < 120; t += .1) { M.step(j, .1); M.audit(j); }
+  check(j.robots.every(r => r.at && r.at.bay && r.state === 'idle' && hyp(r.x - r.bay.x, r.z - r.bay.z) < .01), 'when the shore is clear every robot walks home and parks at its own bay: ' + j.robots.map(r => r.state + (r.at.bay ? '@bay' : '')).join());
+  pass('idle robots: 0 walks home mid-job, ' + asides + ' steps aside from a standing place, all three parked at their bays after the end');
 }
 // ---------------- the audit really audits ----------------
 {
@@ -418,5 +434,121 @@ function fullRun(sc, opt) {
   refuse('the team ledger dropped', s => { s.ledgerSnap = { version: 1, carriers: [], sites: [], loads: [], jobs: [], reservations: [], completions: [], log: [] }; s.teams = [{ id: 'team9' }]; });
   { const tj = M.create(scene()); for (let t = 0; t < 900; t += .1) { M.step(tj, .1); if (tj.pieces.some(p => p.place.indexOf('team:') === 0)) break; } const sn = JSON.parse(JSON.stringify(M.snapshot(tj))); sn.ledgerSnap.loads.forEach(l => { if (/^team:/.test(l.place)) l.place = 'shore_' + l.id; }); const m = throws(() => M.restore(sn, opt)); check(m && /damaged/.test(m), 'a save whose team ledger disagrees with the pieces must be refused, got ' + m); }
   pass('damaged saves are refused: 19 kinds of damage (a piece removed, added, doubled, moved, stock raised, bad robot, bad ledger), nothing is restored from them');
+}
+// ---------------- the mode the GAME runs: external (the camp charges a parked robot and the page hands it back with rejoin) ----------------
+// what crew.js does round the model: a robot parked at its bay to charge or shelter is the camp's; it charges there and is handed back
+function extStep(j, dt, o) {
+  o = o || {};
+  for (const r of j.robots) {
+    if ((r.state === 'recharge' || r.state === 'home') && r.parked) { r.charge = Math.min(1, r.charge + .02 * dt); if (!o.noRejoin && (r.state === 'home' ? r.charge >= M.C.JOIN : r.charge >= .8) && !j.paused) M.rejoin(j, r.id, r.bay.x, r.bay.z, 0, r.charge); }
+    else if (o.drain && o.drain(r)) r.charge = Math.max(0, r.charge - o.drain(r) * dt);
+  }
+  M.step(j, dt); M.audit(j);
+}
+{
+  const j = M.create(scene({ external: true, charge: [.9, .35, .9] }));
+  check(j.external && j.robots[1].state === 'recharge' && j.robots[1].parked && /charging first/.test(j.robots[1].why), 'external: a robot under half charge charges at its bay before it joins');
+  let handed = 0, minC = 1; const st = {};
+  for (let t = 0; t < 4000 && !j.done; t += .1) { extStep(j, .1); for (const r of j.robots) { minC = Math.min(minC, r.charge); if (st[r.id] === 'recharge' && r.state === 'idle') handed++; st[r.id] = r.state; } }
+  check(j.done && M.counts(j).heap === 24, 'external mode: the job finishes (' + M.counts(j).heap + ' of 24)');
+  check(handed >= 1 && j.log.some(e => e.type === 'ready' && e.robot === 'r1'), 'external mode: a charged robot is handed back with rejoin() and works again (' + handed + ' hand-backs)');
+  check(j.teams.filter(T => T.done && !T.aborted).length === 2 && minC > .1, 'external mode: both beams carried, no battery ran flat (lowest ' + minC.toFixed(2) + ')');
+  check(M.rejoin(j, 'r0', 0, 0, 0, 1) === false, 'rejoin() refuses a robot that is not at home charging or sheltering');
+  pass('external mode (the game\'s mode): starts with one robot charging first, ' + handed + ' hand-backs through rejoin(), 24 of 24, lowest battery ' + minC.toFixed(2));
+}
+
+// ---------------- FINDING 4: the shelter rule (rain, night) is in the model ----------------
+{
+  // sheltering from the start: nothing is taken, nothing moves
+  const j = M.create(scene()); M.setPaused(j, true, 'rain'); const at0 = J(j.pieces);
+  for (let t = 0; t < 300; t += .1) { M.step(j, .1); M.audit(j); }
+  check(j.log.filter(e => e.type === 'claim' || e.type === 'team').length === 0 && M.counts(j).shore === 24, 'in the rain no robot takes a piece (' + j.log.filter(e => e.type === 'claim').length + ' claims)');
+  check(J(j.pieces) === at0, 'in the rain no piece moves');
+  check(j.robots.every(r => r.state === 'home' && r.parked && hyp(r.x - r.bay.x, r.z - r.bay.z) < .01 && /sheltering from the rain/.test(r.why)), 'the robots stay at their bays, and say why: ' + j.robots[0].why);
+  check(M.notes(j).some(t => /sheltering from the rain/.test(t)), 'the player is told: ' + M.notes(j)[0]);
+  M.setPaused(j, false);
+  for (let t = 0; t < 3000 && !j.done; t += .1) { M.step(j, .1); M.audit(j); }
+  check(j.done, 'when the rain stops the job runs and finishes');
+  pass('shelter from the start: 0 claims in 300 s of rain, robots at their bays ("sheltering from the rain"), the job runs when it clears');
+}
+for (const ext of [false, true]) {
+  // the rain starts in the middle: what is in a hand is finished (set down where it was going), what was only claimed is let be, a beam not lifted is let be, a lifted beam is carried to the heap; then all go home
+  for (const tPause of [20, 45, 140, 401]) {
+    const j = M.create(scene({ external: ext })), stp = (dt) => ext ? extStep(j, dt) : (M.step(j, dt), M.audit(j));
+    while (j.t < tPause) stp(.1);
+    const held = j.pieces.filter(p => /^(hand|team):/.test(p.place)).map(p => p.id), claimed = j.pieces.filter(p => p.res && !/^(hand|team):/.test(p.place) && !j.robots.some(r => r.piece === p.id && r.state === 'pick')).map(p => p.id), claimedAt = J(claimed.map(id => { const p = M.pieceOf(j, id); return [id, p.place, p.x, p.z]; })), heap0 = M.counts(j).heap, n0 = j.log.length;
+    M.setPaused(j, true, 'night');
+    let tHome = null; for (let t = 0; t < 400; t += .1) { stp(.1); if (tHome === null && j.robots.every(r => (r.state === 'home' || r.state === 'recharge') && r.parked)) tHome = j.t - tPause; }
+    const after = j.log.filter(e => e.n > n0 || j.log.indexOf(e) >= n0);
+    check(tHome !== null, (ext ? 'external, ' : '') + 'pause at ' + tPause + ': every robot gets home and parks (' + j.robots.map(r => r.state + ':' + r.parked).join() + ')');
+    check(j.log.slice(n0).filter(e => e.type === 'claim' || e.type === 'team').length === 0, 'pause at ' + tPause + ': no new piece is taken after the shelter starts');
+    check(J(claimed.map(id => { const p = M.pieceOf(j, id); return [id, p.place, p.x, p.z]; })) === claimedAt, 'pause at ' + tPause + ': a piece that was only claimed (not yet lifted) is let be where it lies');
+    check(j.robots.every(r => hyp(r.x - r.bay.x, r.z - r.bay.z) < .01), 'pause at ' + tPause + ': "home" is its own bay, for every robot');
+    check(held.every(id => /^(intake|heap):/.test(M.pieceOf(j, id).place)), 'pause at ' + tPause + ': every piece that was in a hand or a team is set down where it was going: ' + held.map(id => id + ' ' + M.pieceOf(j, id).place).join());
+    check(j.pieces.every(p => !/^(hand|team):/.test(p.place) && p.res === null), 'pause at ' + tPause + ': nothing is left in a hand and nothing stays reserved');
+    check(M.KINDS.every(k => j.heaps[k].pend === 0) && j.intake.every(s => !s.res) && j.teams.every(T => T.done), 'pause at ' + tPause + ': no slot stays reserved, no team is left open');
+    const c = M.counts(j); check(c.shore + c.intake + c.heap === 24 && c.heap >= heap0, 'pause at ' + tPause + ': all 24 pieces are on the shore, the pad or a heap');
+    const frozen = J(j.pieces); for (let t = 0; t < 60; t += .1) stp(.1); check(J(j.pieces) === frozen, 'pause at ' + tPause + ': nothing moves while the crew shelters');
+    if (tPause === 20) check(j.teams.length === 1 && j.teams[0].aborted && M.pieceOf(j, j.teams[0].piece).place === 'shore' && j.log.some(e => e.type === 'team_end' && /sheltering/.test(e.text)), 'pause at 20: the team was walking to the beam: it lets the beam be (never lifted), and says why');
+    if (tPause === 45) check(held.length === 1 && M.pieceOf(j, held[0]).long && M.pieceOf(j, held[0]).place.indexOf('heap:planks:') === 0 && !j.teams[0].aborted, 'pause at 45: the team held the beam in the air: it carries it to the heap first');
+    if (tPause === 140) check(held.length === 3, 'pause at 140: three pieces were in hands (' + held.length + ')');
+    if (ext) check(M.rejoin(j, 'r0', j.robots[0].bay.x, j.robots[0].bay.z, 0, .9) === false, 'external: the page cannot put a robot back to work while the crew shelters');
+    M.setPaused(j, false);
+    for (let t = 0; t < 4000 && !j.done; t += .1) stp(.1);
+    check(j.done && M.counts(j).heap === 24, (ext ? 'external, ' : '') + 'pause at ' + tPause + ': after the shelter the job finishes (' + M.counts(j).heap + ' of 24)');
+    if (tPause === 401 && !ext) pass('shelter in mid-job (4 moments): held pieces are finished (' + held.length + ' at t 401), claimed ones let be (' + claimed.length + '), all robots home in ' + tHome.toFixed(0) + ' s, nothing moves in the shelter, the job finishes after');
+  }
+}
+pass('shelter in external mode (the game\'s mode): the same four moments, rejoin() refused while sheltering, the job finishes after');
+
+// ---------------- FINDING 7: the battery of a team (before it forms, and while it works) ----------------
+{
+  // while it works: the batteries fall fast (as in the game, where the camp owns the drain). The team stops SAFELY, the robots charge, nobody stands at 0.00 for ever.
+  for (const rate of [.002, .006]) {
+    const j = M.create(scene({ external: true, charge: [.55, .55, .9] })); let stuckAtZero = 0, stops = 0, lowest = 1, lifted = false;
+    for (let t = 0; t < 6000 && !j.done; t += .1) { extStep(j, .1, { drain: r => r.state === 'team' ? rate : 0 }); for (const r of j.robots) { if (r.state === 'team') lowest = Math.min(lowest, r.charge); if (r.state === 'team' && r.charge <= .1) stuckAtZero++; } }
+    stops = j.log.filter(e => e.type === 'team_end' && /battery/.test(e.text)).length; lifted = j.log.some(e => e.type === 'team_stop' && /battery/.test(e.text));
+    check(stuckAtZero === 0 && lowest >= M.C.TEAM_LOW - .02, 'drain ' + rate + ': no robot stands in a team with a flat battery (lowest in a team ' + lowest.toFixed(2) + ', ' + stuckAtZero + ' steps under 10 percent)');
+    check(stops >= 1, 'drain ' + rate + ': the team stopped for the battery at least once (' + stops + ')');
+    check(j.refused <= 2 * M.C.TEAM_REFUSE_MAX, 'drain ' + rate + ': the ledger was not asked thousands of times (' + j.refused + ' refusals)');
+    check(j.log.some(e => e.type === 'recharge'), 'drain ' + rate + ': the low robots go to charge');
+    check(M.counts(j).heap >= 22 && j.pieces.every(p => !/^team:/.test(p.place) || !j.done), 'drain ' + rate + ': the short pieces are cleared and no beam is left in the air (' + M.counts(j).heap + ' of 24)');
+    TEAM.audit(j.ledger);
+    if (rate === .006) pass('team battery while working: at two drain rates the team stops safely for a low battery (' + stops + ' times, a lifted beam set down: ' + lifted + '), lowest ' + lowest.toFixed(2) + ', ' + j.refused + ' refusals, robots go to charge');
+  }
+  // before it forms: two haulers at half charge and beams far away: they charge first; no team is ever formed that cannot finish on its batteries
+  const sc = scene({ charge: [.52, .52, .9] }); sc.junk.forEach(p => { if (p.long) p.z += 16; });
+  const j = M.create(sc); const formed = []; let n0 = 0;
+  for (let t = 0; t < 5000 && !j.done; t += .1) { M.step(j, .1); M.audit(j); for (; n0 < j.teams.length; n0++) { const T = j.teams[n0], p = M.pieceOf(j, T.piece); formed.push([T.front, T.rear].map(id => { const r = M.robotOf(j, id); return r.charge - M.teamNeed(j, r, p); })); } }
+  check(j.done && formed.length === 2, 'far beams, half-charged haulers: the job still finishes with 2 team jobs (' + formed.length + ')');
+  check(formed.every(f => f.every(m => m >= M.C.TEAM_LOW)), 'every team was formed with enough battery for its whole carry: margins ' + J(formed.map(f => f.map(m => +m.toFixed(2)))));
+  check(j.log.filter(e => e.type === 'team_end').length === 0, 'so no team had to stop');
+  const firstTeam = j.log.find(e => e.type === 'team'), firstCharge = j.log.find(e => e.type === 'recharge');
+  check(firstCharge && firstCharge.t < firstTeam.t, 'the haulers charged before the first beam (charge at ' + firstCharge.t + ' s, team at ' + firstTeam.t + ' s)');
+  pass('team battery before forming: half-charged haulers charge first; both teams formed with margin ' + J(formed.map(f => f.map(m => +m.toFixed(2)))) + ' over what the carry needs; no team stopped');
+}
+
+// ---------------- FINDING 9: start with the robots that are free now; the others join when they are free ----------------
+{
+  const sc = scene(), late = sc.robots.splice(1, 2);
+  const j = M.create(sc); let directSets = 0;
+  check(j.robots.length === 1, 'the job starts with the one robot that is free');
+  while (j.t < 150) { M.step(j, .1); M.audit(j); }
+  directSets = j.log.filter(e => e.type === 'set' && /heap/.test(e.text)).length;
+  check(directSets >= 1 && j.teams.length === 0, 'one robot alone works at once: it carries straight to the heaps (' + directSets + ' set), no beam yet');
+  M.addRobot(j, late[0]); check(throws(() => M.addRobot(j, late[0])), 'a robot cannot join twice');
+  while (j.t < 300) { M.step(j, .1); M.audit(j); }
+  M.addRobot(j, late[1]);
+  for (let t = 0; t < 4000 && !j.done; t += .1) { M.step(j, .1); M.audit(j); }
+  check(j.done && M.counts(j).heap === 24, 'with the late robots the job finishes (' + M.counts(j).heap + ' of 24)');
+  check(j.log.filter(e => e.type === 'join').length === 2 && j.teams.filter(T => !T.aborted).length === 2, 'two joined later (logged), and the beams waited for the second hauler');
+  check(j.log.some(e => e.type === 'set' && e.robot === 'r2'), 'the late sorter sorted');
+  // a robot called away to another job finishes what it holds, goes home, and stays out
+  const k = M.create(scene({ noLong: true })); while (!(k.robots[0].state === 'to_drop')) M.step(k, .1);
+  const held = k.robots[0].piece; M.leave(k, 'r0'); let n = 0; while (!(k.robots[0].state === 'home' && k.robots[0].parked) && n++ < 3000) { M.step(k, .1); M.audit(k); }
+  check(k.robots[0].state === 'home' && k.robots[0].parked && /^(intake|heap)/.test(M.pieceOf(k, held).place), 'a robot called away sets its piece down where it was going, then goes home');
+  const trips = k.robots[0].trips; for (let t = 0; t < 3000 && !k.done; t += .1) { M.step(k, .1); M.audit(k); }
+  check(k.done && k.robots[0].trips === trips && M.rejoin(k, 'r0', 0, 0, 0, 1) === false, 'it takes no more pieces, and the others finish the job');
+  pass('late joiners: starts with 1 free robot (' + directSets + ' pieces set before help came), 2 join later, 24 of 24; a robot called away finishes its piece and leaves');
 }
 console.log('ALL PASS');

@@ -44,7 +44,7 @@ M = [
  ('team_refusal_ignored', "function ledgerDo(J, T, fn, why) { if (J.t < (T.askAt || 0)) return false; try { fn(); T.refRun = 0; return true; } catch (e) {", "function ledgerDo(J, T, fn, why) { if (J.t < (T.askAt || 0)) return false; try { try { fn(); } catch (e0) { /* ignored */ } T.refRun = 0; return true; } catch (e) {"),
  ('corridor_never_measured', "function corridorOf(walkable, c0, d, n, len) {\n  let width = 3.0;", "function corridorOf(walkable, c0, d, n, len) {\n  return 3.0;\n  let width = 3.0;"),
  ('team_route_always_clear', "function routeClear(J, T) { for (const o of J.robots) {", "function routeClear(J, T) { return true; for (const o of J.robots) {"),
- ('team_alone', "if (r.charge >= C.JOIN && mates.length && first === r && heapRoom(J, 'planks'))", "if (false && r.charge >= C.JOIN && mates.length && first === r && heapRoom(J, 'planks'))"),
+ ('team_alone', "if (r.charge >= C.JOIN && fit(r) && mates.length && first === r && heapRoom(J, 'planks'))", "if (false && r.charge >= C.JOIN && fit(r) && mates.length && first === r && heapRoom(J, 'planks'))"),
  ('team_piece_not_set_on_heap', "T.ledgerPhase = 'lower'; T.lifted = false; placeOnHeap(J, rf, p, 'planks', T.slot); p.lift = 0;", "T.ledgerPhase = 'lower'; T.lifted = false; p.lift = 0;"),
  ('team_wrong_anchor_side', "T.spot = { front: spot(rf, C.HALF), rear: spot(rr, -C.HALF) };", "T.spot = { front: spot(rf, C.HALF), rear: spot(rr, C.HALF * .2) };"),
  ('team_carry_not_stepped', "if (ledgerDo(J, T, () => J.ledger.step({", "if (((a, b, c) => true)(J, T, () => J.ledger.step({"),
@@ -56,7 +56,7 @@ M = [
  ('progress_line_changed', "return 'Cleared ' + p.cleared + ' of ' + p.total;", "return 'Done ' + p.cleared + ' of ' + p.total;"),
  ('progress_counts_carried', "return { cleared: c.heap, total: c.total,", "return { cleared: c.heap + c.hand, total: c.total,"),
  ('audit_stock_check_removed', "if (J.stock[k] !== c.byHeap[k]) fail('stock of '", "if (false) fail('stock of '"),
- ('audit_separation_removed', "const d = dist(a, b); if (d < C.SEP * .8) fail(", "const d = dist(a, b); if (false) fail("),
+ ('audit_separation_removed', "const d = dist(a, b); if (d < C.HARD - 1e-6) fail(", "const d = dist(a, b); if (false) fail("),
  ('audit_ledger_agreement_removed', "if (l.place !== want) fail('team ledger has '", "if (false) fail('team ledger has '"),
  # ---- FINDING 2: real routes, every step checked, a piece with no way stays ----
  ('step_not_checked', "if (!stepOk(J, r, nx, nz)) {", "if (false) {"),
@@ -80,6 +80,34 @@ M = [
  ('set_down_skips_the_lowering', "T.phase = 'setdown'; T.timer = C.LOWER_T * Math.max(.2, p.lift);", "T.phase = 'setdown'; T.timer = 0; p.lift = 0;"),
  ('plan_measure_differs_from_carry', "function beamWay(walkable, from, to) { const d = unit(from.x, from.z, to.x, to.z); return corridorOf(", "function beamWay(walkable, from, to) { const d = unit(from.x, from.z, to.x, to.z); return 3 + 0 * corridorOf("),
  ('stopped_beam_never_retried', "say(J, 'team_end', T.front, p.id, 'the team lets ' + p.id + ' be for now: ' + why + ' (it lies on the ground, nothing is lost)'); markUnreach(J, p, why);", "say(J, 'team_end', T.front, p.id, 'the team lets ' + p.id + ' be for now: ' + why + ' (it lies on the ground, nothing is lost)'); markUnreach(J, p, why); p.retryAt = 1e12;"),
+ # ---- FINDING 4: the shelter rule ----
+ ('shelter_ignored_when_idle', "if (J.paused || r.leave) { sendHome(J, r, r.leave ? 'leave' : 'shelter'); return; }", "if (r.leave) { sendHome(J, r, r.leave ? 'leave' : 'shelter'); return; }"),
+ ('shelter_keeps_fetching_claimed_pieces', "if (J.paused || r.leave) { unclaim(J, r, null); break; }", "if (false) { unclaim(J, r, null); break; }"),
+ ('shelter_drops_a_lifted_beam', "else if ((J.paused || rf.leave || rr.leave) && p.place !== 'team:' + T.id) teamStop(", "else if ((J.paused || rf.leave || rr.leave)) teamStop("),
+ ('shelter_leaves_team_walking', "else if ((J.paused || rf.leave || rr.leave) && p.place !== 'team:' + T.id) teamStop(", "else if (false) teamStop("),
+ ('shelter_never_ends', "if (r.homeWhy === 'shelter' && !J.paused && !r.leave && !(J.external && r.parked)) {", "if (false) {"),
+ ('rejoin_while_sheltering', "if (J.paused || r.leave) return false;   /* no robot is put to work", "if (r.leave) return false;   /* no robot is put to work"),
+ ('home_is_where_it_stands', "r.state = 'home'; r.homeWhy = why; r.parked = !r.bay || atBay(r);", "r.state = 'home'; r.homeWhy = why; r.parked = true;"),
+ # ---- FINDING 7: the battery of a team ----
+ ('team_battery_not_watched', "else if (Math.min(rf.charge, rr.charge) < C.TEAM_LOW) teamStop(J, T, 'a battery is low');", "else if (false) teamStop(J, T, 'a battery is low');"),
+ ('team_forms_on_a_low_battery', "fit = q => q.charge >= C.JOIN && q.charge - teamNeed(J, q, beam) >= C.TEAM_LOW + .03,", "fit = q => q.charge >= C.JOIN,"),
+ ('no_charge_before_the_beam', "if (r.charge < C.FULL - .05 && (r.bay || J.external)) { goHome(J, r); r.why = 'charging before the long timber'; return; }", ""),
+ # ---- FINDING 8: fewer than two haulers ----
+ ('sorter_never_helps', "function sorterHelps(J, q) { return q.role === 'sorter' &&", "function sorterHelps(J, q) { return false &&"),
+ ('one_robot_not_told_why', "if (crewN < 2) { for (const p of longs) markUnreach(", "if (false) { for (const p of longs) markUnreach("),
+ # ---- FINDING 9: late joiners, called away ----
+ ('joiner_not_a_carrier', "if (J.ledger) J.ledger.registerCarrier({ carrierId: q.id, tool: 'saddle', capacity: 5, maxSpeed: q.v, cause: q.id + ' joins the crew' });", ""),
+ ('called_away_ignored', "if (!r) return false; on = on !== false; if (on && !r.leave)", "if (!r) return false; on = false; if (on && !r.leave)"),
+ # ---- the game's mode (external) ----
+ ('external_low_robot_starts_at_once', "if (J.external && q.bay && q.charge < C.JOIN) {", "if (false) {"),
+ ('rejoin_from_any_state', "if (!r || (r.state !== 'recharge' && r.state !== 'home')) return false;", "if (!r) return false;"),
+ ('external_recharge_never_parks', "walk(J, r, dt); cutWait(J, r); if (!r.path.length) { r.at = { via: [], bay: true }; r.parked = true; r.moving = false; } } else { r.moving = false; r.parked = true; } break; }", "walk(J, r, dt); cutWait(J, r); if (!r.path.length) { r.at = { via: [], bay: true }; r.moving = false; } } else { r.moving = false; } break; }"),
+ # ---- idle robots, the one separation number ----
+ ('walks_home_after_four_idle_seconds', "if (away && okT && r.bay && r.free && r.idle > C.PARK_AFTER) {", "if (away && okT && r.bay && r.idle > C.PARK_AFTER) {"),
+ ('never_steps_aside', "const sp = asideSpot(J, r); if (sp) {", "const sp = null; if (sp) {"),
+ ('never_goes_home_at_the_end', "r.state = 'park'; r.path = pathHome(J, r); r.why = 'nothing left to do: back to the bay';", "r.why = 'nothing left to do: back to the bay';"),
+ ('partners_walk_through_each_other', "&& !J.teams.some(T => T.id === r.team && T.phase === 'walk'))) continue;   /* partners", "&& true)) continue;   /* partners"),
+ ('separation_rule_weakened', "ARRIVE: .05, SEP: 1.5, HARD: 1.3,", "ARRIVE: .05, SEP: 1.5, HARD: 1.2,"),
  # ---- FINDING 1: save and load; the audit's own count of the pieces placed ----
  ('audit_id_check_removed', "if (now[i] !== J.ids[i]) fail('piece '", "if (false) fail('piece '"),
  ('audit_made_vs_ids_removed', "if (!Array.isArray(J.ids) || J.made !== J.ids.length) fail(", "if (false) fail("),
