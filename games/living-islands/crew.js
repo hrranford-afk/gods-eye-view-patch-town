@@ -75,6 +75,7 @@ function plan() {
 }
 /* ---------------------------------------------------------------- the crew ---------------------------------------------------------------- */
 function chooseRoles(sim) {
+  { const L1 = root.LI_LEVEL1 && root.LI_LEVEL1.crewRoles ? root.LI_LEVEL1.crewRoles(sim) : null; if (L1 && L1.length) return L1; }   /* &level=1 only (level1.js): the crew is the robots the day's own jobs do not use */
   const rs = sim.robots.map((r, i) => ({ i, kind: r.kind, role: r.role })).filter(q => !sim.robots[q.i].off || true);
   const n = Math.min(rs.length, 4); if (n < 1) return [];
   const out = rs.slice(0, n).map(q => Object.assign({}, q, { crew: 'hauler' }));

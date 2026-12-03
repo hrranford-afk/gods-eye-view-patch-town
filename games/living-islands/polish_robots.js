@@ -40,7 +40,7 @@
   function applyLook(rt, on) {
     robotNodes(rt).forEach(({ nd }) => {
       if (nd.userData.polishBase === undefined) nd.userData.polishBase = nd.scale.x;
-      const want = scaleOf(nd.userData.polishBase, on); if (Math.abs(nd.scale.x - want) > 1e-6) { nd.scale.setScalar(want); S.applied++; }
+      const want = scaleOf(nd.userData.polishBase, on); if (!root.LI_LEVEL1 && Math.abs(nd.scale.x - want) > 1e-6) { nd.scale.setScalar(want); S.applied++; }   /* &level=1: physical.js sets the one display scale, this file only lights the robots */
       nd.traverse(o => { if (!o.isMesh || !o.material || !o.material.emissive || o.material.name === 'Lamp' || o.material.name === 'Glow') return; const m = o.material;
         if (!S.mats.has(m)) S.mats.set(m, { c: m.emissive.clone(), i: m.emissiveIntensity }); const st = S.mats.get(m);
         if (on) { m.emissive.setRGB(K.emissive[0], K.emissive[1], K.emissive[2]); m.emissiveIntensity = K.intensity; } else { m.emissive.copy(st.c); m.emissiveIntensity = st.i; } });

@@ -765,7 +765,7 @@ function robotNode(i) { const sc = C.scene, cg = sc.children.find(c => c.name ==
 function robotLooksTick(dt) {
   const s = simR(); if (!s) return; P.rl = P.rl || {};
   s.robots.forEach((sr, i) => { const n = robotNode(i); if (!n) return; let R = P.rl[i];
-    if (!R || R.node !== n) { const mats = []; n.traverse(m => { if (m.isMesh && m.material && m.material.name === 'Glow' && !mats.includes(m.material)) mats.push(m.material); }); R = P.rl[i] = { node: n, mats, t: i * 1.7, blink: 0, y0: n.scale.y, bright: 0 }; if (!lite()) { n.scale.multiplyScalar(1.3); R.y0 = n.scale.y; } }
+    if (!R || R.node !== n) { const mats = []; n.traverse(m => { if (m.isMesh && m.material && m.material.name === 'Glow' && !mats.includes(m.material)) mats.push(m.material); }); R = P.rl[i] = { node: n, mats, t: i * 1.7, blink: 0, y0: n.scale.y, bright: 0 }; const L1 = root.LI_LEVEL1; if (L1 ? !A.isAR() : !lite()) { n.scale.multiplyScalar(L1 ? L1.robotMul : 1.3); R.y0 = n.scale.y; } }   /* &level=1: this is the ONE place a camp robot's display scale is set, on every tier (polish_robots.js steps aside) */
     const o = P.err[i], stalled = !!(sr.state === 'task' && sr.tstall), low = sr.charge < .22, busy = (sr.state === 'task' && sr.twork) || (o && o.carry);
     R.t += dt; R.blink -= dt; if (R.t > 3.4 + (i % 3) * .9) { R.t = 0; R.blink = .13; }
     const target = low ? .25 : stalled ? .65 : busy ? 1.4 : .9; R.bright += (target - R.bright) * Math.min(1, dt * 3); if (P.cheer && P.cheer > P.t) R.bright = Math.min(2.2, R.bright + dt * 5);

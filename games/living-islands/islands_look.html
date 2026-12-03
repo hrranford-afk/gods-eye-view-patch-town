@@ -54,6 +54,7 @@ body.noui #top,body.noui #bar,body.noui #info,body.noui #gpuInfo,body.noui #benc
 <div id="gpuInfo"></div>
 <div id="boot">Raising the islands...</div>
 <script src="where_from.js"></script>
+<script>if(/[?&]game=gift/.test(location.search)&&/[?&]level=1(&|$)/.test(location.search))document.write('<script src="level1.js"><\/script>');</script>   <!-- LEVEL ONE (LEVEL1.md): only with &game=gift&level=1; it turns the finished switches on together (crew, menu, drones, spotter, polish, gfx, moods) before any loader line below reads the URL; no flag = the file is never fetched -->
 <script src="gift_day.js"></script>
 <script>if(/[?&]gfx=1/.test(location.search))document.write('<script src="graphics_auto.js"><\/script><script src="graphics_menu.js"><\/script>');if(/[?&](polish|gfx)=1/.test(location.search))document.write('<script src="polish.js"><\/script>');if(/[?&]polish=1/.test(location.search))document.write('<script src="polish_props.js"><\/script><script src="polish_robots.js"><\/script><script src="polish_storm.js"><\/script>');</script>   <!-- the Graphics setting and the look polish: only with &gfx=1 or &polish=1 (GRAPHICS_POLISH.md); absent = nothing loads -->
 <script>if(/[?&]game=gift/.test(location.search)&&!/[?&]physical=0/.test(location.search))document.write('<script src="physical.js"><\/script>');</script>
@@ -729,7 +730,7 @@ function campPlace(){
   const clear=[];W.conifers.forEach(t=>clear.push({x:t.x,z:t.z,r:1.6}));W.broad.forEach(t=>clear.push({x:t.x,z:t.z,r:2.2}));W.shrubs.forEach(t=>clear.push({x:t.x,z:t.z,r:.8}));
   W.rocks.forEach(r=>{if(!r.keep)clear.push({x:r.x,z:r.z,r:Math.max(r.sx,r.sz)*.9});});
   const nb=parseInt(Q.get('bots')||'',10);
-  const env={seed:SEED,H:(x,z)=>H(x,z),tableR:TABLE_R,tier:'high',camp:{fire:f,dir:d},hard,clear,bots:nb>=1&&nb<=4?nb:undefined,noJetty:true,dryKinds:!!(window.LI_GIFT&&LI_GIFT.on)};
+  const env={seed:SEED,H:(x,z)=>H(x,z),tableR:TABLE_R,tier:'high',camp:{fire:f,dir:d},hard,clear,bots:nb>=1&&nb<=4?nb:undefined,noJetty:true,dryKinds:!!(window.LI_GIFT&&LI_GIFT.on)};if(window.LI_LEVEL1)LI_LEVEL1.campEnv(env);   /* &level=1 only: more bays, so more robots (level1.js) */
   const pl=LI_CAMP.plan(env);CP.notes=pl.notes.slice();
   /* clear what stands inside a footprint: trees, shrubs, tufts, logs and loose rocks (the fire ring stays) */
   const inside=(x,z,r)=>pl.clearAll.some(c=>c.corridor?(r<.8&&Math.hypot(c.x-x,c.z-z)<c.r+r*.5):Math.hypot(c.x-x,c.z-z)<c.r+r);let n0=0;
@@ -748,10 +749,10 @@ function campPlace(){
 }
 function campBuild(){
   CP.rt=null;if(!CPON||!CP.plan||typeof LI_CAMP==='undefined')return;
-  const tier=campTier(),pl=LI_CAMP.forTier(CP.plan,tier);
+  const tier=campTier(),L1=window.LI_LEVEL1,pl=L1?L1.forTier(LI_CAMP,CP.plan,tier):LI_CAMP.forTier(CP.plan,tier);   /* &level=1 only: every tier keeps all the robots */
   /* the robots: this world's own (life.json) when it has them, else recipes by seed; one bay each */
   const life=WORLD&&window.LI_LIFE?window.LI_LIFE[WID]:null;
-  const bots=LI_CAMP.pickBots(SEED,life,CP.plan.nBays).slice(0,pl.nBays);
+  const bots=(L1?L1.pickBots(LI_CAMP,SEED,CP.plan.nBays):LI_CAMP.pickBots(SEED,life,CP.plan.nBays)).slice(0,pl.nBays);
   CP.bots=bots;
   const wxRain=()=>!!(WXR&&WXR.state&&WXR.state.rain>.3);
   const night=()=>!!(CKON&&CK.c&&CK.c.sun&&CK.c.sun.elev<2.5);

@@ -64,7 +64,7 @@ const fcWorld = (kind, x, z, yaw, sc) => { const P = PIECES[kind], c = Math.cos(
 function plan(env) {
   const seed = env.seed >>> 0, H = env.H, tier = TIER_PIECES[env.tier] ? env.tier : 'high', notes = [];
   const R0 = mulberry32(seed * 911 + 5), fire = env.camp.fire, dir = env.camp.dir || [0, 1];
-  const nBays = clamp(env.bots || TIER_BOTS[tier], 1, 4);
+  const nBays = clamp(env.bots || TIER_BOTS[tier], 1, env.maxBays || 4);   /* env.maxBays: only &level=1 sets it (level1.js); absent = 4 as before */
   const hard = (env.hard || []).map(o => ({ x: o.x, z: o.z, r: o.r }));
   const placed = []; let yardSite;             /* circles of what is placed: {x,z,r}; the yard is a rectangle */
   const scanR = Math.min(env.tableR - 10, 105), STEP = 2;
