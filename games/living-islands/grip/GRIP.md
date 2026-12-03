@@ -17,12 +17,19 @@ Clips of the real page are in `grip/clips/`. They were made by `tests/grip-clips
 
 | Clip | Shows |
 |---|---|
-| `crab_grapple_planks_j09.mp4` | Timber grapple on a plank, carried, laid on the plank stack. |
-| `roller_pinch_rope_j02.mp4` | Padded gripper on a rope coil, carried, set on the intake pad. |
-| `family_suction_glass_j03.mp4` | Four cups on a glass pane, lift and carry. The recorder stopped before the set-down. |
-| `family_magnet_metal_j04.mp4` | Magnet on a metal drum, carried, set on the intake pad. |
+| `crab_grapple_planks_j05.mp4` | Crab's boom: timber grapple closes on a plank, lifts, lays it on the plank stack. |
+| `roller_pinch_rope_j02.mp4` | Roller's boom comes out from under the shell, padded gripper takes a rope coil, sets it on the intake pad. |
+| `family_magnet_metal_j04.mp4` | Family arm: magnet disc on a metal drum, lift, set-down. |
+| `family_suction_glass_j03.mp4` | Family arm: four cups on a glass pane, lift. At the set-down the pane is hidden behind the junk pile. |
 
-Known faults in the clips: other robots walk through the shot, the camera sometimes cuts into the roller's body, and there is no clip of the two-robot beam and none with `&polish=1`.
+Each clip has three stills beside it: `_seat.jpg`, `_lift.jpg`, `_release.jpg`.
+
+How the clips were shot, so nobody is misled:
+
+- The other robots are hidden for the clip (their groups are set invisible, then restored). In the game they are there.
+- The camera stays side-on to the tool head. The page's lens cannot come closer than about its near plane, so the shot is zoomed instead of moved to 2 m.
+- There is one cut in each clip: the walk between pick and set-down is left out.
+- There is no clip of the two-robot beam and none with `&polish=1`.
 
 ## The files
 
@@ -101,7 +108,7 @@ Why it is not a small change: a claw is one rigid link of fixed length, so it re
 | Mutants | `python3 grip/mutants.py` | 129 of 129 caught |
 | Page | `NODE_PATH=$(npm root -g) node tests/grip-page-test.js` | 60 checks. See below. |
 
-**The page test has not been run since the unfold phase, the back mount and the shell were added.** The numbers below are from before that change.
+After the unfold phase and the under-shell boom were added the full page test gave 59 of 60. The one failure: a held piece jumped 0.89 m when the quality tier changed while the roller was lowering it. That is fixed (the boom keeps its wrist point across the rebuild) and part 4 was re-run: 14 of 14. Parts 2 and 3 were not re-run after that last fix. The older numbers below are from before the unfold change.
 
 The page test takes about five minutes on software GL. It runs the whole job at the plain robot scale (2.08) and 420 model seconds with `&polish=1` (2.0).
 
