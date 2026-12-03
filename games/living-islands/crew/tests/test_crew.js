@@ -57,7 +57,7 @@ function fullRun(sc, opt) {
     try { M.audit(j); } catch (e) { check(false, 'step ' + ev.steps + ' (t ' + j.t.toFixed(1) + '): ' + e.message); }
     // stock equals the pieces on heaps, every step (the audit says so too; asserted here from the outside)
     const c = M.counts(j); for (const k of M.KINDS) check(j.stock[k] === c.byHeap[k], 'step ' + ev.steps + ': stock ' + k + ' ' + j.stock[k] + ' != on heap ' + c.byHeap[k]);
-    check(M.progress(j).cleared === c.heap && M.progress(j).total === j.pieces.length, 'step ' + ev.steps + ': the progress line counts pieces that are on heaps (' + M.progress(j).cleared + ' vs ' + c.heap + ')');
+    check(M.progress(j).cleared === c.heap + c.used && M.progress(j).total === j.pieces.length, 'step ' + ev.steps + ': the progress line counts pieces that are on heaps (' + M.progress(j).cleared + ' vs ' + c.heap + ')');
     // a piece only moves in a carrier's hands; it is lifted only near the carrier
     j.pieces.forEach((p, i) => {
       const q = prev[i], pl = p.place.split(':')[0], ql = q.place.split(':')[0];
@@ -550,5 +550,89 @@ pass('shelter in external mode (the game\'s mode): the same four moments, rejoin
   const trips = k.robots[0].trips; for (let t = 0; t < 3000 && !k.done; t += .1) { M.step(k, .1); M.audit(k); }
   check(k.done && k.robots[0].trips === trips && M.rejoin(k, 'r0', 0, 0, 0, 1) === false, 'it takes no more pieces, and the others finish the job');
   pass('late joiners: starts with 1 free robot (' + directSets + ' pieces set before help came), 2 join later, 24 of 24; a robot called away finishes its piece and leaves');
+}
+// ================= the heaps and the GAME's stock (FINDINGS 1, 5, 6): one stack per heap, a piece is counted once by id, a spent piece leaves by id, the cap loses nothing =================
+// a stand-in for the game: its stock numbers, its cap, and what a save of it holds
+function mkGame(st, cap) { const g = { s: Object.assign({ planks: 0, rope: 0, glass: 0, metal: 0 }, st || {}), cap: cap || 60, added: 0, stock: k => g.s[k], add: k => { if (g.s[k] >= g.cap) return false; g.s[k]++; g.added++; return true; } }; return g; }
+const sumStock = g => M.KINDS.reduce((n, k) => n + g.s[k], 0);
+// the rule at every step: on each heap, the game's own units + the crew pieces counted there === the game's stock of that kind; and every piece is somewhere, once
+function bookOk(j, g, tag) {
+  for (const k of M.KINDS) { const v = M.heapView(j, k); check(v.x.length + v.n === g.s[k], tag + ': the ' + k + ' heap shows ' + v.x.length + ' game units + ' + v.n + ' counted crew pieces but the stock is ' + g.s[k]);
+    const slots = v.x.concat(Object.keys(v.at).map(id => v.at[id])).sort((a, b) => a - b); slots.forEach((q, i) => check(q === i, tag + ': the ' + k + ' heap slots are not 0..n-1, each used once (' + slots.join() + ')')); }
+  const c = M.counts(j); check(c.shore + c.hand + c.team + c.intake + c.heap + c.used === 24, tag + ': the 24 pieces are not all somewhere: ' + J(c));
+}
+{
+  // FINDING 1, with the game's stock: save the game and the crew together, reload, carry on, several times. The stock ends at start + 24, never more.
+  const base = { planks: 3, rope: 0, glass: 5, metal: 1 }, opt = { team: TEAM, external: false };
+  let g = mkGame(base), j = M.create(scene()), reloads = 0; M.reconcile(j, g);
+  const marks = [30, 90, 150, 260, 420, 700]; let mi = 0, peak = 0;
+  for (let n = 0; n < 60000 && !(j.done && mi >= marks.length); n++) {
+    M.step(j, .1); M.reconcile(j, g); M.audit(j); bookOk(j, g, 't ' + j.t.toFixed(0)); peak = Math.max(peak, sumStock(g));
+    if (mi < marks.length && j.t >= marks[mi]) {   // the page is closed and opened again: both saves were written in the same breath
+      mi++; const gameSave = JSON.stringify(g.s), crewSave = JSON.stringify(M.snapshot(j)), before = { stock: sumStock(g), counts: J(M.counts(j)), cred: J(M.credited(j)) };
+      g = mkGame(JSON.parse(gameSave)); j = M.restore(JSON.parse(crewSave), opt); M.reconcile(j, g); reloads++;
+      check(sumStock(g) === before.stock && J(M.counts(j)) === before.counts && J(M.credited(j)) === before.cred, 'reload ' + reloads + ': the stock, the pieces and what was counted are unchanged (stock ' + before.stock + ' -> ' + sumStock(g) + ')');
+      check(g.added === 0, 'reload ' + reloads + ': nothing is counted into the stock a second time by the reload itself');
+    }
+  }
+  check(j.done && reloads === 6, 'the job finishes after 6 reloads (' + reloads + ')');
+  check(M.KINDS.every(k => g.s[k] === base[k] + 6) && peak === 9 + 24, 'after 6 reloads the stock is the start value + 6 of each kind, 24 in all, and was never higher: ' + J(g.s) + ' (peak ' + peak + ')');
+  // and after the end: reload three times more, nothing changes (the bug was +24 per reload)
+  for (let q = 0; q < 3; q++) { const gs = JSON.stringify(g.s), cs = JSON.stringify(M.snapshot(j)); g = mkGame(JSON.parse(gs)); j = M.restore(JSON.parse(cs), opt); for (let t = 0; t < 30; t += .1) { M.step(j, .1); M.reconcile(j, g); M.audit(j); } }
+  check(sumStock(g) === 33 && M.counts(j).heap === 24 && M.counts(j).shore === 0 && g.added === 0, 'three reloads after the end: stock still 33, 24 pieces on the heaps, none back on the shore, nothing counted again');
+  pass('reload with the game\'s stock: 6 reloads in mid-job and 3 after the end; stock 9 -> 33 (+24 exactly, peak 33), every piece counted once by id');
+}
+{
+  // FINDING 5: a build takes stock. The top thing of that heap leaves, by id; no other piece changes slot; nothing is in a build AND on the heap.
+  const g = mkGame({ planks: 3 }), j = M.create(scene({ noLong: true })); M.reconcile(j, g);
+  check(J(M.heapView(j, 'planks').x) === '[0,1,2]', 'the 3 planks the game already had lie in slots 0, 1, 2');
+  while (M.counts(j).byHeap.planks < 3) { M.step(j, .1); M.reconcile(j, g); M.audit(j); bookOk(j, g, 'fill'); }
+  const v0 = M.heapView(j, 'planks'), top = Object.keys(v0.at).find(id => v0.at[id] === 5), lower = Object.keys(v0.at).filter(id => id !== top);
+  check(g.s.planks === 6 && v0.size === 6 && top && J(lower.map(id => v0.at[id]).sort()) === '[3,4]', 'three crew planks lie in slots 3, 4, 5 above the game\'s three; the stock is 6');
+  g.s.planks--;                                             // a build takes one plank from the heap
+  M.reconcile(j, g); M.audit(j); bookOk(j, g, 'after a build took a plank');
+  const v1 = M.heapView(j, 'planks');
+  check(M.pieceOf(j, top).place === 'used' && v1.at[top] === undefined, 'the top plank (' + top + ') left the heap: it is marked used, by id, and is no longer drawn there');
+  check(lower.every(id => v1.at[id] === v0.at[id]) && J(v1.x) === J(v0.x), 'no other piece changed its slot');
+  check(v1.size === 5 && g.s.planks === 5 && j.log.some(e => e.type === 'used' && e.piece === top), 'the heap holds 5 things for a stock of 5, and the log names the piece that was used');
+  g.s.planks += 2;                                          // a delivery from elsewhere adds two
+  M.reconcile(j, g); bookOk(j, g, 'after a delivery'); const v2 = M.heapView(j, 'planks');
+  check(J(v2.x) === '[0,1,2,5,6]' && lower.every(id => v2.at[id] === v0.at[id]), 'new stock from elsewhere lies on top (slots 5, 6); the crew pieces below did not jump');
+  g.s.planks -= 4; M.reconcile(j, g); M.audit(j); bookOk(j, g, 'after four more were spent');   // four more spent: two game units from the top, then the two crew planks
+  check(lower.every(id => M.pieceOf(j, id).place === 'used') && J(M.heapView(j, 'planks').x) === '[0,1,2]' && j.used.planks === 3, 'spending goes from the top down: 2 game units, then the 2 crew planks (used, by id)');
+  for (let t = 0; t < 3000 && !j.done; t += .1) { M.step(j, .1); M.reconcile(j, g); M.audit(j); bookOk(j, g, 'rest'); }
+  const c = M.counts(j); check(j.done && c.used === 3 && c.heap === 21 && M.line(j) === 'Cleared 24 of 24', 'the job still finishes: 21 on the heaps + 3 used in a build = 24 cleared: ' + M.line(j));
+  check(g.s.planks === 3 + 6 - 1 + 2 - 4 && g.added === 24, 'the plank stock is start 3 + 6 crew - 1 + 2 - 4 = 6, and exactly 24 pieces were ever counted in');
+  pass('spent stock leaves the heap: the top piece goes by id (used), the others keep their slots, new stock lies on top; heap things === stock at every step');
+}
+{
+  // FINDING 6: the game's stock cap (60). A piece the stock cannot count is not brought; nothing is lost; the player is told.
+  for (const sorter of [true, false]) {
+    const g = mkGame({ glass: 58 }), j = M.create(scene({ noLong: true, noSorter: !sorter })); M.reconcile(j, g);
+    for (let t = 0; t < 2500; t += .1) { M.step(j, .1); M.reconcile(j, g); M.audit(j); bookOk(j, g, 'cap'); check(g.s.glass <= 60, 'the stock went over its cap'); }
+    const gl = j.pieces.filter(p => p.kind === 'glass'), c = M.counts(j);
+    check(g.s.glass === 60 && M.credited(j).glass === 2, (sorter ? '' : 'no sorter: ') + 'two glass pieces fit under the cap and are counted: stock ' + g.s.glass);
+    check(gl.filter(p => p.place.indexOf('heap:') === 0).length === 2 && gl.filter(p => p.place === 'shore').length === 4 && gl.every(p => !p.res), (sorter ? '' : 'no sorter: ') + 'the other four glass pieces are NOT brought to the full heap: they stay on the shore: ' + gl.map(p => p.place.split(':')[0]).join());
+    check(c.heap === 20 && c.waiting === 4 && !j.done && M.progress(j).waiting === 4, 'everything else is cleared (20), 4 wait, the job is not called done');
+    check(M.notes(j).some(t => /glass heap is full \(60\)/.test(t) && /4 pieces wait/.test(t)), 'the player is told in plain words: ' + M.notes(j).join(' '));
+    check(j.robots.every(r => !r.piece && r.state !== 'to_drop'), 'no robot stands holding a piece it cannot set down');
+    g.s.glass -= 3; M.reconcile(j, g); M.audit(j);            // a build uses three glass: the two crew pieces on top, then one of the game's
+    check(gl.filter(p => p.place === 'used').length === 2 && g.s.glass === 57, 'a build uses 3 glass: the two crew pieces on top leave by id');
+    for (let t = 0; t < 2500; t += .1) { M.step(j, .1); M.reconcile(j, g); M.audit(j); bookOk(j, g, 'cap2'); check(g.s.glass <= 60, 'the stock went over its cap'); }
+    check(g.s.glass === 60 && gl.filter(p => p.place === 'shore').length === 1 && M.credited(j).glass === 5, 'now three more fit: they are fetched and counted; one still waits (stock ' + g.s.glass + ')');
+    check(g.added === 18 + 5, 'pieces counted into the stock: 18 others + 5 glass = 23, each once (' + g.added + ')');
+    if (!sorter) pass('stock cap: with and without a sorter, 2 of 6 glass fit under 60, 4 wait on the shore ("' + 'The glass heap is full (60)' + '..."), none lost; after a build uses 3, three more are fetched');
+  }
+  // the race: the cap is reached by a delivery from elsewhere WHILE a robot carries a piece. It is set on the heap, seen, not counted, and counted later. Never lost, never over the cap.
+  const g = mkGame({ glass: 57 }), j = M.create(scene({ noLong: true, noSorter: true })); M.reconcile(j, g); let hit = null;
+  for (let t = 0; t < 2000 && !hit; t += .1) { M.step(j, .1); M.reconcile(j, g); M.audit(j); const r = j.robots.find(q => q.state === 'to_drop' && M.pieceOf(j, q.piece).kind === 'glass'); if (r && g.s.glass < 60) { g.s.glass = 60; hit = r.piece; } }
+  check(hit, 'a delivery filled the glass stock while a robot carried glass');
+  for (let t = 0; t < 120; t += .1) { M.step(j, .1); M.reconcile(j, g); M.audit(j); check(g.s.glass <= 60, 'the stock went over its cap'); }
+  const p = M.pieceOf(j, hit), v = M.heapView(j, 'glass');
+  check(p.place.indexOf('heap:glass:') === 0 && p.credited === false && v.at[hit] !== undefined && g.s.glass === 60, 'the carried piece is set on the heap, is seen there (it has a slot) and is NOT counted: stock stays 60');
+  check(M.notes(j).some(t => /not counted yet/.test(t)), 'the player is told: ' + M.notes(j).join(' '));
+  g.s.glass -= 1; M.reconcile(j, g); M.audit(j);
+  check(p.credited === true && g.s.glass === 60 && p.place.indexOf('heap:glass:') === 0, 'when one glass is used there is room: the waiting piece is counted (once)');
+  pass('stock cap race: a piece set down on a heap that filled meanwhile stays on the heap, visible and uncounted, and is counted when there is room');
 }
 console.log('ALL PASS');

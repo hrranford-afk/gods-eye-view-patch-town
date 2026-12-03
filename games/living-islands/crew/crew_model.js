@@ -6,7 +6,9 @@
      a LONG piece (a beam, 3 m) is carried by TWO haulers together, one record in the team ledger (../team/team.js): approach, align, engage, lift, carry (steps), align_dest, lower, release, return,
              every phase witnessed from the model's own measured numbers (distances, a corridor sampled with walkable()).
    Places of a piece (exactly one): shore | hand:<robot> | team:<job> | intake:<slot> | heap:<kind>:<slot>. Nothing is created, deleted or teleported: a piece changes place only in a logged event with a named carrier.
-   STOCK (the number the game keeps) = pieces set on heaps, bumped in the same step as the piece is set down and never before (stock[kind] === pieces with place heap:<kind>:*, audit() says so every step).
+   STOCK: stock[kind] === pieces with place heap:<kind>:* (audit() says so every step). The GAME's stock is another number, and reconcile() is the one bridge: each heap has a STACK, the list of what
+          lies in which slot (0 = a unit of the game's own stock, or a crew piece's id). reconcile() adds one to the game's stock per crew piece on a heap, once, by id (credited); a piece the game has
+          no room for stays on its heap uncredited; when the game spends stock the top counted unit leaves the stack, and if it is a crew piece its place becomes 'used' (taken for a build).
    RESERVATION: a piece, an intake slot, a heap slot are each reserved by one robot before the robot walks; no two robots take the same piece; a heap takes pieces in slot order.
    WALKING: a robot only steps toward the next way point at its own speed; it does not step closer than SEP to another robot (the one with the lower id goes first, a robot that waits too long steps aside).
    Robots are relics: no faces, no speech. Dual export: module.exports in node, window.LI_CREW_MODEL in a browser. See CREW.md. */
@@ -29,7 +31,7 @@ const hyp = Math.hypot, sq = v => v * v;
 const num = v => typeof v === 'number' && isFinite(v);
 const dist = (a, b) => hyp(a.x - b.x, a.z - b.z);
 const fail = m => { throw new Error('crew: ' + m); };
-const PLACE_RE = /^(shore|hand:[A-Za-z0-9_]+|team:[A-Za-z0-9_]+|intake:\d+|heap:(planks|rope|glass|metal):\d+)$/;
+const PLACE_RE = /^(shore|used|hand:[A-Za-z0-9_]+|team:[A-Za-z0-9_]+|intake:\d+|heap:(planks|rope|glass|metal):\d+)$/;
 const STATES = ['idle', 'park', 'aside', 'home', 'to_pick', 'pick', 'to_drop', 'drop', 'recharge', 'team'];
 
 /* ---------------------------------------------------------------- create ----------------------------------------------------------------
@@ -38,13 +40,14 @@ const STATES = ['idle', 'park', 'aside', 'home', 'to_pick', 'pick', 'to_drop', '
 function create(o) {
   if (!o || !o.apron || !Array.isArray(o.junk) || !o.heaps || !Array.isArray(o.intake) || !Array.isArray(o.robots)) fail('create needs apron, junk, heaps, intake and robots');
   const J = { t: 0, apron: { x: o.apron.x, z: o.apron.z }, walkable: o.walkable || (() => true), lib: o.team || null, external: !!o.external, ledger: null, teams: [], nteam: 0, log: [], done: false, doneAt: null, pieces: [], heaps: {}, intake: [], robots: [], stock: {}, refused: 0 };
-  KINDS.forEach(k => { J.stock[k] = 0; });
+  J.used = {}; J.seen = {}; J.cap = null;   /* used: crew pieces taken from a heap for a build; seen: the game's stock at the last reconcile(); cap: the game's stock cap */
+  KINDS.forEach(k => { J.stock[k] = 0; J.used[k] = 0; J.seen[k] = null; });
   const seen = {};
   for (const p of o.junk) {
     if (!p || typeof p.id !== 'string' || seen[p.id] || KINDS.indexOf(p.kind) < 0 || !num(p.x) || !num(p.z)) fail('bad junk piece ' + (p && p.id));
-    seen[p.id] = 1; J.pieces.push({ id: p.id, kind: p.kind, x: p.x, z: p.z, yaw: p.yaw || 0, long: !!p.long, via: (p.via || []).map(v => v.slice()), place: 'shore', res: null, lift: 0, hx: null, hz: null, site: p.long ? 'shore_' + p.id : null, unreach: null, retryAt: 0, tries: 0 });
+    seen[p.id] = 1; J.pieces.push({ id: p.id, kind: p.kind, x: p.x, z: p.z, yaw: p.yaw || 0, long: !!p.long, via: (p.via || []).map(v => v.slice()), place: 'shore', res: null, lift: 0, hx: null, hz: null, credited: false, site: p.long ? 'shore_' + p.id : null, unreach: null, retryAt: 0, tries: 0 });
   }
-  for (const k of KINDS) { const h = o.heaps[k]; if (!h) fail('heap for ' + k + ' missing'); J.heaps[k] = { kind: k, x: h.x, z: h.z, yaw: h.yaw || 0, stand: h.stand ? { x: h.stand.x, z: h.stand.z } : { x: h.x, z: h.z - C.STAND }, via: (h.via || []).map(v => v.slice()), n: 0, pend: 0 }; }
+  for (const k of KINDS) { const h = o.heaps[k]; if (!h) fail('heap for ' + k + ' missing'); J.heaps[k] = { kind: k, x: h.x, z: h.z, yaw: h.yaw || 0, stand: h.stand ? { x: h.stand.x, z: h.stand.z } : { x: h.x, z: h.z - C.STAND }, via: (h.via || []).map(v => v.slice()), n: 0, pend: 0, stack: [] }; }
   o.intake.forEach((s, i) => J.intake.push({ i, x: s.x, z: s.z, stand: s.stand ? { x: s.stand.x, z: s.stand.z } : { x: s.x, z: s.z - C.STAND }, via: (s.via || []).map(v => v.slice()), piece: null, res: null }));
   J.paused = false; J.pauseWhy = '';
   for (const r of o.robots) mkRobot(J, r);
@@ -197,7 +200,15 @@ const face = (r, p) => { const d = hyp(p.x - r.x, p.z - r.z); if (d > .02) r.yaw
 
 /* ---------------------------------------------------------------- reservations ---------------------------------------------------------------- */
 function freeIntake(J) { return J.intake.find(s => !s.piece && !s.res) || null; }
-function heapRoom(J, k) { const h = J.heaps[k]; return h.n + h.pend < C.HEAP_MAX; }
+/* ROOM ON A HEAP. The game's stock has a cap. A piece is only brought to a heap that can count it:
+   heapRoom  (to set a piece down now): the game's stock + crew pieces lying there uncounted + slots already reserved < cap
+   fetchRoom (to go and fetch a piece from the shore): the same, counting every piece of that kind already on its way (in a hand, a team, on the pad, or claimed) */
+const uncounted = (J, k) => J.pieces.filter(p => p.kind === k && !p.credited && p.place.indexOf('heap:') === 0).length;
+const onTheWay = (J, k) => J.pieces.filter(p => p.kind === k && (/^(hand|team|intake):/.test(p.place) || (p.place === 'shore' && p.res))).length;
+const capOf = (J, k) => J.cap === null || J.cap === undefined || J.seen[k] === null || J.seen[k] === undefined ? Infinity : J.cap - J.seen[k] - uncounted(J, k);
+function heapRoom(J, k) { const h = J.heaps[k]; return h.n + h.pend < C.HEAP_MAX && h.pend < capOf(J, k); }
+function fetchRoom(J, k) { const h = J.heaps[k]; return h.n + h.pend < C.HEAP_MAX && onTheWay(J, k) < capOf(J, k); }
+const heapFull = (J, k) => capOf(J, k) <= 0;
 function reserveHeapSlot(J, k, rid) { const h = J.heaps[k]; const slot = h.n + h.pend; h.pend++; return slot; }
 function claimPiece(J, r, p) { if (p.res) fail('piece ' + p.id + ' is already taken by ' + p.res); p.res = r.id; r.piece = p.id; }
 function nearest(r, list) { let best = null, bd = 1e9; for (const p of list) { const d = hyp(p.x - r.x, p.z - r.z); if (d < bd - 1e-9) { bd = d; best = p; } } return best; }
@@ -223,7 +234,7 @@ function goHome(J, r) {
 function decide(J, r) {
   if (r.charge < C.LOW && (r.bay || J.external)) { goHome(J, r); return; }
   if (J.paused || r.leave) { sendHome(J, r, r.leave ? 'leave' : 'shelter'); return; }   /* SHELTER (rain, night) or called away: no new piece */
-  r.free = J.pieces.every(p => p.place.indexOf('heap:') === 0 || (p.place === 'shore' && !!p.unreach && !p.res));   /* nothing in this job it could do now */
+  r.free = J.pieces.every(p => p.place.indexOf('heap:') === 0 || p.place === 'used' || (p.place === 'shore' && !p.res && (!!p.unreach || !fetchRoom(J, p.kind))));   /* nothing in this job it could do now */
   if (r.role === 'hauler') {
     /* two haulers carry a long piece together */
     const longs = J.ledger ? J.pieces.filter(p => p.long && p.place === 'shore' && !p.res && ready(J, p)) : [];
@@ -232,19 +243,20 @@ function decide(J, r) {
       const beam = nearest(r, longs), fit = q => q.charge >= C.JOIN && q.charge - teamNeed(J, q, beam) >= C.TEAM_LOW + .03, crewN = J.robots.filter(q => !q.leave).length;
       const mates = J.robots.filter(q => q !== r && (q.role === 'hauler' || sorterHelps(J, q)) && q.state === 'idle' && fit(q) && !q.piece && !q.leave);
       const first = J.robots.filter(q => q.role === 'hauler' && q.state === 'idle' && q.charge >= C.JOIN && !q.piece)[0];
-      if (r.charge >= C.JOIN && fit(r) && mates.length && first === r && heapRoom(J, 'planks')) { startTeam(J, r, beam, mates.sort((a, b) => dist(a, beam) - dist(b, beam))[0]); return; }
+      if (r.charge >= C.JOIN && fit(r) && mates.length && first === r && fetchRoom(J, 'planks')) { startTeam(J, r, beam, mates.sort((a, b) => dist(a, beam) - dist(b, beam))[0]); return; }
       if (crewN < 2) { for (const p of longs) markUnreach(J, p, 'a long timber needs two robots to lift, and there is one'); }
       else if (!fit(r) && !J.pieces.some(p => p.place === 'shore' && !p.res && !p.long && ready(J, p))) {
         if (r.charge < C.FULL - .05 && (r.bay || J.external)) { goHome(J, r); r.why = 'charging before the long timber'; return; }   /* not enough battery for the beam: charge first */
         markUnreach(J, beam, 'it is too far to carry on one battery charge');
       }
     }
-    const shorts = J.pieces.filter(p => p.place === 'shore' && !p.res && !p.long && ready(J, p));
+    const lying = J.pieces.filter(p => p.place === 'shore' && !p.res && !p.long && ready(J, p));
+    const shorts = lying.filter(p => fetchRoom(J, p.kind));   /* a piece whose heap is full is not fetched: it waits on the shore, and the page says so */
+    if (!shorts.length && lying.length) { r.why = 'the ' + lying[0].kind + ' heap is full: pieces wait on the shore'; return; }
     if (!shorts.length) { const nc = J.pieces.filter(p => p.place === 'shore' && p.unreach).length; r.why = longs.length ? 'waiting for a second robot for the long timber' : nc ? nc + ' pieces cannot be reached yet' : 'nothing left on the shore'; return; }
     const direct = !hasSorter(J), p0 = nearest(r, shorts);
     let slot = null;
-    if (direct) { if (!heapRoom(J, p0.kind)) { r.why = 'the ' + p0.kind + ' heap is full'; return; } }
-    else { slot = freeIntake(J); if (!slot) { r.why = 'the intake pad is full: waiting'; return; } }
+    if (!direct) { slot = freeIntake(J); if (!slot) { r.why = 'the intake pad is full: waiting'; return; } }
     /* a legal way to the piece AND from it to where it goes, before the robot takes it: a piece with no way is refused, with the reason, and stays on the shore */
     const way = pathTo(J, r, p0, C.STAND);
     if (!way) { markUnreach(J, p0, 'there is no dry, open way to it'); r.why = 'no way to a piece: it stays on the shore'; return; }
@@ -279,7 +291,7 @@ function setBack(J, r, why) {
 function cutWait(J, r) { if (!r.cut) return; r.moving = false; if (J.t - (r.cutAt || -1e9) >= C.CUT_RETRY) { r.cutAt = J.t; r.replan = 0; r.cut = false; } r.why = 'the way home is cut: waiting'; }
 function placeOnHeap(J, r, p, k, reserved) {
   const h = J.heaps[k], slotN = h.n;   /* a piece goes on the next free slot of the heap: the reservation (pend) only keeps room for it */
-  p.place = 'heap:' + k + ':' + slotN; h.n++; h.pend--; J.stock[k]++; p.lift = 0;
+  p.place = 'heap:' + k + ':' + slotN; h.n++; h.pend--; J.stock[k]++; p.lift = 0; h.stack.push(p.id); p.credited = false;
   say(J, 'set', r.id, p.id, r.id + ' sets ' + p.id + ' on the ' + k + ' heap (slot ' + slotN + ')', { kind: k, slot: slotN });
 }
 function update(J, r, dt) {
@@ -380,7 +392,41 @@ function asideSpot(J, r) {
 function nearStand(J, r, d) { d = d || 2.2; for (const s of J.intake) if (hyp(r.x - s.stand.x, r.z - s.stand.z) < d) return true; for (const k of KINDS) { const h = J.heaps[k]; if (hyp(r.x - h.stand.x, r.z - h.stand.z) < d) return true; } return false; }
 /* the page calls this when the camp routine has parked and charged a robot (J.external) */
 function rejoin(J, rid, x, z, yaw, charge) { const r = robotOf(J, rid); if (!r || (r.state !== 'recharge' && r.state !== 'home')) return false; if (J.paused || r.leave) return false;   /* no robot is put to work while the crew shelters, or while it is on another job */ r.x = x; r.z = z; r.yaw = yaw; r.charge = charge; r.at = { via: [], bay: true }; r.state = 'idle'; r.why = 'ready'; r.path = []; say(J, 'ready', rid, null, rid + ' is charged and back at work'); return true; }
-function checkDone(J) { if (!J.done && J.pieces.every(p => p.place.indexOf('heap:') === 0)) { J.done = true; J.doneAt = J.t; say(J, 'clear', null, null, 'the shore is clear: ' + J.pieces.length + ' pieces are on the heaps'); } }
+function checkDone(J) { if (!J.done && J.pieces.every(p => p.place.indexOf('heap:') === 0 || p.place === 'used')) { J.done = true; J.doneAt = J.t; say(J, 'clear', null, null, 'the shore is clear: ' + J.pieces.length + ' pieces are on the heaps'); } }
+
+/* ---------------------------------------------------------------- the heaps and the game's stock ----------------------------------------------------------------
+   game = { stock(kind) -> the game's number now, add(kind) -> true when the game took ONE more unit (false at its cap), cap }. Called by the page every tick. Returns true when anything changed.
+   The stack of a heap is the order things lie in it. Its slots never shuffle: a new thing goes on top, a spent thing comes off the top. */
+function reconcile(J, game) {
+  let changed = false; J.cap = num(game.cap) ? game.cap : null;
+  for (const k of KINDS) {
+    const h = J.heaps[k], counts = e => e === 0 || pieceOf(J, e).credited;
+    let n = Math.round(game.stock(k)), c = h.stack.filter(counts).length;
+    while (c > n) {   /* the game spent a unit (a build took it): the top counted thing leaves the heap; a crew piece leaves by id */
+      let i = h.stack.length - 1; while (i >= 0 && !counts(h.stack[i])) i--;
+      const e = h.stack[i]; h.stack.splice(i, 1); if (e !== 0) useUp(J, k, e); c--; changed = true;
+    }
+    while (c < n) { h.stack.push(0); c++; changed = true; }   /* the game gained a unit from elsewhere (a haul, a delivery): it lies on top */
+    for (const e of h.stack) { if (e === 0) continue; const p = pieceOf(J, e); if (p.credited) continue;   /* a crew piece on the heap that the stock does not count yet: add ONE, once */
+      if (!game.add(k)) break;   /* no room (the cap): the piece stays on the heap, seen and not counted, and is tried again next time */
+      p.credited = true; changed = true; say(J, 'stock', null, p.id, p.id + ' is counted into the ' + k + ' stock'); }
+    J.seen[k] = Math.round(game.stock(k));
+  }
+  return changed;
+}
+function useUp(J, k, id) {
+  const p = pieceOf(J, id), h = J.heaps[k], slotN = +p.place.split(':')[2];
+  p.place = 'used'; h.n--; J.stock[k]--; J.used[k]++;
+  for (const q of J.pieces) if (q.place.indexOf('heap:' + k + ':') === 0) { const sn = +q.place.split(':')[2]; if (sn > slotN) q.place = 'heap:' + k + ':' + (sn - 1); }   /* only the label of the slot above; nothing moves */
+  say(J, 'used', null, id, id + ' is taken from the ' + k + ' heap for a build');
+}
+/* what lies in which slot of a heap: x = the slots of the game's own units, at = the slot of each crew piece (by id), n = crew pieces there that the stock counts */
+function heapView(J, k) {
+  const h = J.heaps[k], x = [], at = {}; let n = 0;
+  h.stack.forEach((e, i) => { if (e === 0) x.push(i); else { at[e] = i; if (pieceOf(J, e).credited) n++; } });
+  return { x, at, n, size: h.stack.length, sig: x.length + '/' + (x.length ? x[x.length - 1] : -1) + '/' + h.stack.length };
+}
+function credited(J) { const o = {}; KINDS.forEach(k => { o[k] = 0; }); for (const p of J.pieces) if (p.credited) o[p.kind]++; return o; }
 
 /* ---------------------------------------------------------------- the team carry (one record in the team ledger) ---------------------------------------------------------------- */
 function unit(ax, az, bx, bz) { const d = hyp(bx - ax, bz - az) || 1; return { x: (bx - ax) / d, z: (bz - az) / d }; }
@@ -559,9 +605,9 @@ function run(J, seconds, h) { h = h || .1; let t = 0; while (t < seconds - 1e-9 
 
 /* ---------------------------------------------------------------- reads and the audit ---------------------------------------------------------------- */
 function counts(J) {
-  const c = { total: J.pieces.length, shore: 0, hand: 0, team: 0, intake: 0, heap: 0, cannot: 0, byHeap: {}, byKind: {} };
+  const c = { total: J.pieces.length, shore: 0, hand: 0, team: 0, intake: 0, heap: 0, used: 0, cannot: 0, waiting: 0, byHeap: {}, byKind: {} };
   KINDS.forEach(k => { c.byHeap[k] = 0; c.byKind[k] = 0; });
-  for (const p of J.pieces) { c.byKind[p.kind]++; const pl = p.place.split(':')[0]; c[pl]++; if (pl === 'heap') c.byHeap[p.kind]++; if (pl === 'shore' && p.unreach && !p.res) c.cannot++; }
+  for (const p of J.pieces) { c.byKind[p.kind]++; const pl = p.place.split(':')[0]; c[pl]++; if (pl === 'heap') c.byHeap[p.kind]++; if (pl === 'shore' && p.unreach && !p.res) c.cannot++; else if (pl === 'shore' && !p.res && !fetchRoom(J, p.kind)) c.waiting++; }
   return c;
 }
 /* throws a plain message at the first thing that is wrong. The tests call it after every step. */
@@ -573,7 +619,12 @@ function audit(J) {
   const ids = new Set(J.pieces.map(p => p.id)); if (ids.size !== J.pieces.length) fail('two pieces share an id');
   const now = J.pieces.map(p => p.id).sort(); for (let i = 0; i < J.made; i++) if (now[i] !== J.ids[i]) fail('piece ' + now[i] + ' was not placed at the start (expected ' + J.ids[i] + ')');
   for (const p of J.pieces) if (!PLACE_RE.test(p.place) || KINDS.indexOf(p.kind) < 0) fail(p.id + ' is at a place that does not exist: ' + p.place);
-  if (c.shore + c.hand + c.team + c.intake + c.heap !== J.made) fail('pieces are not all accounted for');
+  if (c.shore + c.hand + c.team + c.intake + c.heap + c.used !== J.made) fail('pieces are not all accounted for');
+  /* the heap stacks: every crew piece on a heap is in its heap's stack exactly once, and nothing else is; only a piece on a heap or used for a build can be counted in the game's stock */
+  for (const k of KINDS) { const st = J.heaps[k].stack; if (!Array.isArray(st)) fail('heap ' + k + ' has no stack'); const ids = st.filter(e => e !== 0), on = J.pieces.filter(p => p.place.indexOf('heap:' + k + ':') === 0).map(p => p.id);
+    if (st.some(e => e !== 0 && typeof e !== 'string') || new Set(ids).size !== ids.length || ids.length !== on.length || on.some(id => ids.indexOf(id) < 0)) fail('the ' + k + ' heap stack does not hold exactly the crew pieces on that heap');
+    if (J.used[k] !== J.pieces.filter(p => p.kind === k && p.place === 'used').length) fail('the count of used ' + k + ' is wrong'); }
+  for (const p of J.pieces) { if (typeof p.credited !== 'boolean') fail(p.id + ' has no credited mark'); if (p.credited && p.place !== 'used' && p.place.indexOf('heap:') !== 0) fail(p.id + ' is counted in the stock but is not on a heap'); if (p.place === 'used' && !p.credited) fail(p.id + ' was used for a build but never counted in the stock'); }
   for (const k of KINDS) {
     if (J.stock[k] !== c.byHeap[k]) fail('stock of ' + k + ' is ' + J.stock[k] + ' but ' + c.byHeap[k] + ' pieces are on its heap');
     if (J.heaps[k].n !== c.byHeap[k]) fail('heap ' + k + ' counts ' + J.heaps[k].n + ' but holds ' + c.byHeap[k]);
@@ -616,8 +667,8 @@ function restore(snap, o) {
   for (const k of ['pieces', 'intake', 'robots', 'teams', 'log', 'ids']) if (!Array.isArray(J[k])) bad(k + ' is missing');
   if (!num(J.t) || J.t < 0 || !isO(J.apron) || !num(J.apron.x) || !num(J.apron.z) || !isO(J.heaps) || !isO(J.stock) || !int(J.made) || !int(J.nteam) || !int(J.refused)) bad('the header is wrong');
   if (J.ids.some(i => typeof i !== 'string') || J.made !== J.ids.length || J.pieces.length !== J.made) bad('the piece count is wrong');
-  for (const p of J.pieces) if (!isO(p) || typeof p.id !== 'string' || KINDS.indexOf(p.kind) < 0 || !num(p.x) || !num(p.z) || !num(p.yaw) || typeof p.place !== 'string' || !PLACE_RE.test(p.place) || !Array.isArray(p.via) || !num(p.lift) || typeof p.long !== 'boolean' || !(p.res === null || typeof p.res === 'string')) bad('piece ' + (p && p.id));
-  for (const k of KINDS) { const h = J.heaps[k]; if (!isO(h) || !num(h.x) || !num(h.z) || !isO(h.stand) || !num(h.stand.x) || !num(h.stand.z) || !int(h.n) || !int(h.pend) || !Array.isArray(h.via) || !int(J.stock[k])) bad('heap ' + k); }
+  for (const p of J.pieces) if (!isO(p) || typeof p.id !== 'string' || KINDS.indexOf(p.kind) < 0 || !num(p.x) || !num(p.z) || !num(p.yaw) || typeof p.place !== 'string' || !PLACE_RE.test(p.place) || !Array.isArray(p.via) || !num(p.lift) || typeof p.long !== 'boolean' || typeof p.credited !== 'boolean' || !(p.res === null || typeof p.res === 'string')) bad('piece ' + (p && p.id));
+  for (const k of KINDS) { const h = J.heaps[k]; if (!isO(h) || !num(h.x) || !num(h.z) || !isO(h.stand) || !num(h.stand.x) || !num(h.stand.z) || !int(h.n) || !int(h.pend) || !Array.isArray(h.via) || !int(J.stock[k]) || !Array.isArray(h.stack) || h.stack.some(e => e !== 0 && typeof e !== 'string') || !isO(J.used) || !int(J.used[k]) || !isO(J.seen)) bad('heap ' + k); }
   J.intake.forEach((s, i) => { if (!isO(s) || s.i !== i || !num(s.x) || !num(s.z) || !isO(s.stand) || !num(s.stand.x) || !num(s.stand.z) || !Array.isArray(s.via) || !(s.piece === null || typeof s.piece === 'string') || !(s.res === null || typeof s.res === 'string')) bad('intake slot ' + i); });
   const rid = {};
   for (const r of J.robots) {
@@ -657,12 +708,14 @@ function notes(J) {
   if (J.paused) out.push('The robots are sheltering' + (J.pauseWhy ? ' from the ' + J.pauseWhy : '') + '. They start again when it clears.');
   const by = {}; stuck.forEach(p => { (by[p.unreach] = by[p.unreach] || []).push(p); });
   Object.keys(by).forEach(why => { const n = by[why].length, long = by[why].every(p => p.long); out.push((long ? (n === 1 ? 'The long timber stays' : n + ' long timbers stay') : (n === 1 ? '1 piece stays' : n + ' pieces stay')) + ' on the shore for now: ' + why + '.'); });
+  for (const k of KINDS) if (heapFull(J, k)) { const n = J.pieces.filter(p => p.kind === k && p.place !== 'used' && p.place.indexOf('heap:') !== 0).length, u = uncounted(J, k);
+    if (n || u) out.push('The ' + k + ' heap is full (' + J.cap + ').' + (n ? ' ' + n + (n === 1 ? ' piece waits' : ' pieces wait') + ' until some is used.' : '') + (u ? ' ' + u + (u === 1 ? ' piece lies' : ' pieces lie') + ' on the heap and ' + (u === 1 ? 'is' : 'are') + ' not counted yet.' : '')); }
   return out;
 }
-function progress(J) { const c = counts(J); return { cleared: c.heap, total: c.total, shore: c.shore, carried: c.hand + c.team, intake: c.intake, cannot: c.cannot, byHeap: c.byHeap, done: J.done }; }
+function progress(J) { const c = counts(J); return { cleared: c.heap + c.used, used: c.used, waiting: c.waiting, total: c.total, shore: c.shore, carried: c.hand + c.team, intake: c.intake, cannot: c.cannot, byHeap: c.byHeap, done: J.done }; }
 function line(J) { const p = progress(J); return 'Cleared ' + p.cleared + ' of ' + p.total; }
 
-const API = { KINDS, C, create, step, run, audit, counts, progress, line, rejoin, robotOf, pieceOf, pathTo, corridor, routeClear, snapshot, restore, route, clearWay, beamWay, teamStop, addRobot, setPaused, leave, teamNeed, doing, notes };
+const API = { KINDS, C, create, step, run, audit, counts, progress, line, rejoin, robotOf, pieceOf, pathTo, corridor, routeClear, snapshot, restore, route, clearWay, beamWay, teamStop, addRobot, setPaused, leave, teamNeed, doing, notes, reconcile, heapView, credited, heapRoom, fetchRoom };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 root.LI_CREW_MODEL = API;
 })(typeof window !== 'undefined' ? window : globalThis);

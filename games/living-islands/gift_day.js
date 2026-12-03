@@ -1732,7 +1732,7 @@ function attachSpotter() {   /* the lookout robot (spotter.js, &spotter=1 only):
 function attachCrew() {
   const K = root.LI_CREW; if (!K || !K.attach || G.crewOn || Q0.get('crew') !== '1') return;
   const ok = K.attach({ THREE: () => THREE, C: () => C, li: () => C.li(), groot: () => G.root, H: (x, z) => C.H(x, z), tide: () => C.tide(), seed: () => C.seed, free: (x, z, r) => free(G.spots.S, x, z, r), groundY, S: () => G.s, stock: () => G.s.stock, addStock: addStockUnits,
-    toast, card, closeCard, btn, row, xbtn, root: () => G.ui.root, focus, weather: weatherState, isNight, ready: () => !!G.ready && !G.cardOpen, openBuild: () => buildCard(), saveOk: SAVE_OK, save: () => save(), stockCap: () => STOCK_CAP });   /* buildCard opens the menu itself when &menu=1 */
+    toast, card, closeCard, btn, row, xbtn, root: () => G.ui.root, focus, weather: weatherState, isNight, ready: () => !!G.ready && !G.cardOpen, openBuild: () => buildCard(), saveOk: SAVE_OK, save: () => save(), stockCap: () => STOCK_CAP, fromSave: () => !!G.fromSave });   /* buildCard opens the menu itself when &menu=1 */
   G.crewOn = !!ok;
 }
 function attachStorm() {
@@ -1755,7 +1755,7 @@ function start() {
   G.s = newState(seed, { easy: EASY_ON && !qs && !qd }); G.crates = []; G.barrel = 0;
   if (qs && STAGES.includes(qs)) G.s = canned(qs, seed);
   else if (qd && parseInt(qd, 10) >= 2) { G.s = canned('done', seed); G.s.gh = 31.2; G.s.orders.forEach(o => { o.delivered = true; }); G.s.delivered = G.s.orders.map(o => o.item); }
-  else if (loaded) G.s = loaded;
+  else if (loaded) { G.s = loaded; G.fromSave = true; }   /* CREW HOOK reads G.fromSave: a saved clearing job belongs only to a game that was itself loaded from its save */
   G.s.seed = seed >>> 0; G.s.stage = stageOf(G.s);
   if (!qs && !qd && !loaded && Q0.get('physical') !== '0' && root.LI_PHYS && root.LI_PHYS.attach) G.s.opening = true;   /* the physical opening: arrive by boat, the dock half built */
   G.ready = true; attachBoat(); attachStorm(); attachPhys(); attachSpotter(); attachCrew(); attachStory(); applyWorldToState();
