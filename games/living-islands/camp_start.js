@@ -184,7 +184,7 @@ function pickSite(sim, r, R) {
     if (!dryNow(sim, w) || !litSite(sim, w) || sim.litter[i].taken || (sim.keep && sim.keep[i]) || (pass === 0 && r.want && w.kind !== r.want)) continue; if (sim.robots.some(o => o !== r && (o.siteI === i && (o.state === ST.OUT || o.state === ST.WORK)))) continue; return i; }
   return -1;
 }
-function setPath(r, pts) { r.path = pts; r.pi = 0; }
+function setPath(r, pts) { const TG = root.LI_TRAFFIC && root.LI_TRAFFIC.glue; r.path = TG && TG.on() ? TG.route(r, pts) : pts; r.pi = 0; }   /* &traffic=1: the way is planned round the buildings */
 function pathToSite(sim, r, i) { const w = sim.pl.work[i], bay = sim.YP.bays[r.bay], a = sim.YP.apron, ox = Math.cos(w.yaw + 1.2) * (r.id - 1) * .7, oz = -Math.sin(w.yaw + 1.2) * (r.id - 1) * .7;
   const pts = []; if (r.state === ST.BAY) { pts.push([bay.fx, bay.fz]); } pts.push([a.x, a.z]); for (const v of (w.via || [])) pts.push([v[0], v[1]]); pts.push([w.x + ox, w.z + oz]); return pts; }
 function pathHome(sim, r) { const bay = sim.YP.bays[r.bay], a = sim.YP.apron, w = sim.pl.work[r.siteI], tail = [[a.x, a.z], [bay.fx, bay.fz], [bay.x, bay.z]];
@@ -271,11 +271,13 @@ function simStep(sim, dt, env) {
     }
   }
   /* moving: a robot gives way to a lower-numbered one that is moving and close ahead of it */
+  const TG = root.LI_TRAFFIC && root.LI_TRAFFIC.glue, tf = TG && TG.on() ? TG.frame(sim.robots, dt, o => moving.indexOf(o) >= 0 && o.path && o.path[o.pi] ? { x: o.path[o.pi][0], z: o.path[o.pi][1] } : null) : null;   /* &traffic=1: who must slow, wait or side-step this frame */
   for (const r of moving) {
+    if (tf) { const nd = tf.nudge[r.id]; if (nd) { r.x += nd.dx; r.z += nd.dz; } if (tf.replan[r.id] && r.path) { const np = TG.detour(r, r.path.slice(r.pi), sim.robots); if (np) { r.path = np; r.pi = 0; } } }
     let stop = false;
     for (const o of moving) { if (o.id >= r.id) continue; const dx = o.x - r.x, dz = o.z - r.z, d = Math.hypot(dx, dz); if (d < 1.9 && dx * Math.sin(r.yaw) + dz * Math.cos(r.yaw) > 0) { stop = true; break; } }
     if (stop) { r.moving = false; r.yield = true; continue; }
-    const arrived = advance(r, r.v * dt * (nightOn(sim) && r.state !== ST.HOME ? NIGHT.speed : 1));
+    const arrived = advance(r, r.v * dt * (nightOn(sim) && r.state !== ST.HOME ? NIGHT.speed : 1) * (tf ? tf[r.id] : 1));
     if (arrived) {
       if (r.state === ST.OUT) { r.state = ST.WORK; r.timer = (r.role === 'sorter' ? 6 : 9) + R() * 4; const w = sim.pl.work[r.siteI]; r.yaw = w.yaw; r.moving = false; }
       else if (r.state === ST.CARRY) { r.state = ST.DROP; r.timer = 3; r.moving = false; const d = sim.YP.drops[['metal', 'plastic', 'wood'].indexOf(r.kindLoad)]; r.yaw = d.yaw; }
