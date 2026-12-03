@@ -18,22 +18,28 @@ function plan(from, to, radius, world) {
   const inside = (c, p) => hypot(c.x - p.x, c.z - p.z) < c.r + radius - 1e-9;
   const both = new Set(cs.filter(c => inside(c, from) && inside(c, to)));
   const outs = cs.filter(c => inside(c, from) && !both.has(c)), ins = cs.filter(c => inside(c, to) && !both.has(c));
-  const exempt = new Set(cs.filter(c => inside(c, from) || inside(c, to)));
-  /* shortest way out of / into a footprint: radially to just past its rim (or along its own exit direction from the very centre) */
-  const rim = (c, p, toward) => { let ux = p.x - c.x, uz = p.z - c.z, d = hypot(ux, uz);
-    if (d < .05) { if (c.exit && fin(c.exit.x) && fin(c.exit.z) && hypot(c.exit.x, c.exit.z) > 1e-9) { const e = hypot(c.exit.x, c.exit.z); ux = c.exit.x / e; uz = c.exit.z / e; } else { ux = toward.x - c.x; uz = toward.z - c.z; d = hypot(ux, uz) || 1; ux /= d; uz /= d; } } else { ux /= d; uz /= d; }
-    const R = c.r + radius + .05; return { x: c.x + ux * R, z: c.z + uz * R }; };
-  const blocked = (x, z) => { for (const c of cs) { if (exempt.has(c)) continue; if (hypot(c.x - x, c.z - z) < inf(c)) return true; } return false; };
-  const bad = (x, z) => blocked(x, z) || !(walk(x, z) || anyExempt(x, z));
+  const exempt = new Set(cs.filter(c => inside(c, from) || inside(c, to))), stubs = new Map();
+  const segD = (x, z, s) => { const dx = s[2] - s[0], dz = s[3] - s[1], l2 = dx * dx + dz * dz, t = l2 < 1e-12 ? 0 : Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / l2)); return hypot(x - s[0] - dx * t, z - s[1] - dz * t); };
+  /* a footprint that holds the start or goal is open only along its short stub (start -> rim, rim -> goal): anywhere else inside it is blocked again */
+  const blocked = (x, z) => { for (const c of cs) { if (both.has(c)) continue; if (hypot(c.x - x, c.z - z) < inf(c) && !(stubs.get(c) || []).some(s => segD(x, z, s) < radius + .06)) return true; } return false; };
   const anyExempt = (x, z) => { for (const c of exempt) if (hypot(c.x - x, c.z - z) < c.r + radius + .05) return true; return false; };
+  const bad = (x, z) => blocked(x, z) || !(walk(x, z) || anyExempt(x, z));
   const los = (a, b) => { const d = hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.ceil(d / STEP)); for (let k = 1; k <= n; k++) if (bad(a.x + (b.x - a.x) * k / n, a.z + (b.z - a.z) * k / n)) return false; return true; };
+  /* the shortest way out of / into a footprint c from point p: straight toward the other end (or along c.exit when p is its very centre), else the nearest direction whose rim point and stub are clear of every other footprint */
+  const hitOther = (x, z) => { for (const c2 of cs) if (!exempt.has(c2) && hypot(c2.x - x, c2.z - z) < inf(c2)) return true; return false; };
+  const rim = (c, p, toward) => { const R = c.r + radius + .05, wx = p.x - c.x, wz = p.z - c.z; let base = Math.atan2(toward.z - p.z, toward.x - p.x); if (hypot(toward.x - p.x, toward.z - p.z) < 1e-9) base = Math.atan2(wz, wx);
+    const angs = []; if (hypot(wx, wz) < .05 && c.exit && fin(c.exit.x) && fin(c.exit.z) && hypot(c.exit.x, c.exit.z) > 1e-9) angs.push(Math.atan2(c.exit.z, c.exit.x)); for (const k of [0, .5, -.5, 1, -1, 1.6, -1.6, 2.2, -2.2, 2.8, -2.8, Math.PI]) angs.push(base + k);
+    for (const a of angs) { const ux = Math.cos(a), uz = Math.sin(a), b = wx * ux + wz * uz, disc = b * b - (wx * wx + wz * wz - R * R); if (disc < 0) continue; const t = -b + Math.sqrt(disc); if (t < 0) continue; const q = { x: p.x + ux * t, z: p.z + uz * t };
+      let clear = !hitOther(q.x, q.z); for (let k = 1; clear && k < 8; k++) if (hitOther(p.x + ux * t * k / 8, p.z + uz * t * k / 8)) clear = false; if (clear) return q; }
+    return null; };
   const head = [], tail = []; let A0 = { x: from.x, z: from.z }, B0 = { x: to.x, z: to.z };
-  for (let g = 0; g < 4 && outs.length; g++) { const c = outs.shift(); if (!inside(c, A0)) continue; const p = rim(c, A0, B0); head.push(p); A0 = p; }
-  for (let g = 0; g < 4 && ins.length; g++) { const c = ins.shift(); if (!inside(c, B0)) continue; const p = rim(c, B0, A0); tail.unshift(p); B0 = p; }
+  const addStub = (c, a, b) => { const l = stubs.get(c) || []; l.push([a.x, a.z, b.x, b.z]); stubs.set(c, l); };
+  for (let g = 0; g < 4 && outs.length; g++) { const c = outs.shift(); if (!inside(c, A0)) continue; const p = rim(c, A0, B0); if (!p) return null; addStub(c, A0, p); head.push(p); A0 = p; }
+  for (let g = 0; g < 4 && ins.length; g++) { const c = ins.shift(); if (!inside(c, B0)) continue; const p = rim(c, B0, A0); if (!p) return null; addStub(c, B0, p); tail.unshift(p); B0 = p; }
   const mid = route(A0, B0);
   if (!mid) return null;
-  const out = head.slice().concat(mid.length && hypot(mid[0].x - A0.x, mid[0].z - A0.z) < 1e-9 && head.length ? mid.slice(1) : mid);
-  if (tail.length) { for (const p of tail) out.push(p); out.push({ x: to.x, z: to.z }); }
+  const out = head.concat(mid);
+  if (tail.length) { out.pop(); for (const p of tail) out.push(p); out.push({ x: to.x, z: to.z }); }
   return out;
   function route(a, b) {
     if (los(a, b)) return [b];
@@ -59,7 +65,7 @@ function plan(from, to, radius, world) {
 }
 
 /* ---- yielding ---- */
-const MARGIN = .25, HARD = .1, PASS = .15, ZONE = 3, SIDE_V = .6, BACK_V = .5, WAIT_MAX = 5, GRANT_TTL = 12;
+const SETTLE = .3, MARGIN = .25, HARD = .1, PASS = .15, ZONE = 3, SIDE_V = .6, BACK_V = .5, WAIT_MAX = 5, GRANT_TTL = 12;
 function createYield(opts) {
   opts = opts || {}; const free = typeof opts.free === 'function' ? opts.free : null, WAITMAX = fin(opts.waitMax) ? opts.waitMax : WAIT_MAX;
   const S = new Map(); let time = 0, grants = 0;
@@ -67,10 +73,10 @@ function createYield(opts) {
   function step(robots, dt) {
     if (!Array.isArray(robots) || !fin(dt) || dt < 0) return null;
     for (const r of robots) if (!r || !fin(r.x) || !fin(r.z) || !fin(r.r) || r.r < 0 || r.id === undefined || (r.ord !== undefined && !fin(r.ord))) return null;
-    const n = robots.length, H = new Array(n), mover = new Array(n), seen = new Set();
+    const n = robots.length, H = new Array(n), mover = new Array(n), seen = new Set(), arrived = new Array(n).fill(false);
     for (let i = 0; i < n; i++) { const r = robots[i]; let hx = 0, hz = 0, m = false;
       if (fin(r.heading)) { hx = Math.sin(r.heading); hz = Math.cos(r.heading); m = true; } else if (r.next && fin(r.next.x) && fin(r.next.z)) { const dx = r.next.x - r.x, dz = r.next.z - r.z, d = hypot(dx, dz); if (d > 1e-6) { hx = dx / d; hz = dz / d; m = true; } }
-      if (r.still) m = false; H[i] = [hx, hz]; mover[i] = m; seen.add(r.id); }
+      if (r.still) m = false; if (m && r.goal && fin(r.goal.x) && fin(r.goal.z)) { const q = S.get(r.id), gk = r.goal.x + ',' + r.goal.z; if (q && q.gk !== gk) { q.gk = gk; q.settled = false; } if (hypot(r.goal.x - r.x, r.goal.z - r.z) < SETTLE || (q && q.settled)) { m = false; arrived[i] = true; } } H[i] = [hx, hz]; mover[i] = m; seen.add(r.id); }
     for (const k of Array.from(S.keys())) if (!seen.has(k)) S.delete(k);
     time += dt; const st = i => { const id = robots[i].id; let s = S.get(id); if (!s) { s = { wait: 0, grant: 0, gt: -1e9, calm: 0 }; S.set(id, s); } return s; };
     const grantOf = i => { const s = st(i); return time - s.gt < GRANT_TTL ? s.grant : 0; };
@@ -110,9 +116,10 @@ function createYield(opts) {
         if (g < .02 && g < g0 - 1e-9) { const loser = beats(j, i) ? i : j, other = loser === i ? j : i; any = true;
           if (f[loser] > 0 || nudge[loser].dx || nudge[loser].dz) { f[loser] = 0; nudge[loser] = { dx: 0, dz: 0 }; } else { f[other] = 0; nudge[other] = { dx: 0, dz: 0 }; } } }
       if (!any) break; }
-    for (let i = 0; i < n; i++) { const s = st(i); if (mover[i] && f[i] < .05) { s.wait += dt; s.calm = 0; } else { s.calm += dt; if (s.calm > 2) s.wait = 0; else s.wait = Math.max(0, s.wait - dt * .5); }
+    for (let i = 0; i < n; i++) { const s = st(i), g = robots[i].goal; if (g && fin(g.x) && fin(g.z)) { s.gk = g.x + ',' + g.z; if (mover[i] && s.wait > 2.5 && hypot(g.x - robots[i].x, g.z - robots[i].z) < 4) s.settled = true; } /* a goal that others already stand on: near enough counts as arrived */
+      if (mover[i] && f[i] < .05) { s.wait += dt; s.calm = 0; } else { s.calm += dt; if (s.calm > 2) s.wait = 0; else s.wait = Math.max(0, s.wait - dt * .5); }
       if (s.wait > WAITMAX) { s.wait = 0; s.grant = ++grants; s.gt = time; replan[i] = true; } }
-    f.nudge = nudge; f.replan = replan; return f;
+    f.nudge = nudge; f.replan = replan; f.arrived = arrived; return f;
   }
   return { step, state: () => Array.from(S.entries()).map(([id, s]) => ({ id, wait: s.wait })) };
 }
@@ -128,14 +135,20 @@ const glue = { world: null, head: null, radius: .42, f: null, ids: null, stats: 
     for (const q of pts) { const to = Array.isArray(q) ? { x: q[0], z: q[1] } : q, pl = plan(cur, to, glue.radius, w); glue.stats.plans++; if (!pl) { glue.stats.fallback++; out.push(q); } else for (let k = 0; k < pl.length; k++) { const last = k === pl.length - 1; out.push(last ? q : (Array.isArray(q) ? [pl[k].x, pl[k].z] : { x: pl[k].x, z: pl[k].z })); } cur = to; }
     return out; },
   /* a robot that waited too long: the rest of its way planned afresh with the other robots as small buildings (null when there is no way: it keeps waiting) */
-  detour(r, pts, robots) { let w; try { w = glue.world(); } catch (e) { return null; } if (!w) return null; const others = robots.filter(o => o !== r).map(o => ({ x: o.x, z: o.z, r: glue.radius + .1 })), W = { circles: w.circles.concat(others), walkable: w.walkable }, out = []; let cur = { x: r.x, z: r.z };
+  detour(r, pts, robots) { let w; try { w = glue.world(); } catch (e) { return null; } if (!w) return null; const others = robots.filter(o => o !== r && hypot(o.x - r.x, o.z - r.z) > .96).map(o => ({ x: o.x, z: o.z, r: glue.radius + .1 })), W = { circles: w.circles.concat(others), walkable: w.walkable }, out = []; let cur = { x: r.x, z: r.z };
     for (const q of pts) { const to = Array.isArray(q) ? { x: q[0], z: q[1] } : q, pl = plan(cur, to, glue.radius, W); if (!pl) return null; pl.forEach((p, k) => out.push(k === pl.length - 1 ? q : (Array.isArray(q) ? [p.x, p.z] : { x: p.x, z: p.z }))); cur = to; } return out; },
   frame(robots, dt, nextOf) { /* once per frame, from the camp routine: all robots; the physical errands read the result */
-    if (!glue.on()) return null; const list = robots.map((r, i) => ({ id: i, x: r.x, z: r.z, r: glue.radius, ord: i, next: (nextOf && nextOf(r, i)) || (glue.head ? glue.head(r, i) : null), v: r.v })); const f = _stepOn(list, dt); if (!f) return null; glue.f = f; glue.stats.frames++; return f; },
-  errand(i, e, dt) { /* a lent-out robot: its next leg is routed once (extra legs spliced in front of it), then it is nudged and slowed by this frame's yielding */
-    if (!glue.on()) return dt; const L = e.legs[e.i]; let w = null;
-    if (L && !L.tr) { try { w = glue.world(); } catch (x) { w = null; } L.tr = true; if (w) { const pl = plan({ x: e.x, z: e.z }, L, glue.radius, w); glue.stats.plans++; if (!pl) glue.stats.fallback++; else if (pl.length > 1) e.legs.splice(e.i, 0, ...pl.slice(0, -1).map(p => ({ x: p.x, z: p.z, tr: true }))); } }
-    const f = glue.f; if (!f || !(i in f)) return dt; const nd = f.nudge[i]; if (nd && (nd.dx || nd.dz)) { e.x += nd.dx; e.z += nd.dz; } return dt * f[i]; },
+    if (!glue.on()) return null; const list = robots.map((r, i) => { let nx = (nextOf && nextOf(r, i)) || (glue.head ? glue.head(r, i) : null); if (nx && hypot(nx.x - r.x, nx.z - r.z) <= 1e-6) nx = null; return { id: i, x: r.x, z: r.z, r: glue.radius, ord: i, next: nx, v: r.v }; }); const f = _stepOn(list, dt); if (!f) return null; glue.f = f; glue.robots = robots; glue.fresh = {}; glue.off = glue.off || {}; for (let i = 0; i < robots.length; i++) { glue.fresh[i] = true; if (glue.off[i] > 0) glue.off[i] -= dt; } glue.stats.frames++; return f; },
+  errand(i, e, dt) { /* a lent-out robot: its next leg is routed once (extra legs spliced in front of it), then it is nudged and slowed by this frame's yielding. Never while it works (an act or a zero-length leg keeps its own time). */
+    if (!glue.on()) return dt; let L = e.legs[e.i], w = null; if (!L) return dt;
+    if (!L.tr) { try { w = glue.world(); } catch (x) { w = null; } L.tr = true; if (w) { const pl = plan({ x: e.x, z: e.z }, L, glue.radius, w); glue.stats.plans++; if (!pl) glue.stats.fallback++; else if (pl.length > 1) e.legs.splice(e.i, 0, ...pl.slice(0, -1).map(p => ({ x: p.x, z: p.z, tr: true, mid: true }))); } }
+    L = e.legs[e.i]; if (!L || hypot(L.x - e.x, L.z - e.z) <= 1e-6) return dt;
+    const f = glue.f; if (!f || !glue.fresh || !glue.fresh[i] || !(i in f)) return dt; glue.fresh[i] = false;   /* no frame since the last call (the camp routine paused): no yielding, never a stale 0 */
+    if (f.replan[i] && glue.robots) { let k = e.i; while (k < e.legs.length && e.legs[k].mid) k++; const real = e.legs[k]; let w2 = null; try { w2 = glue.world(); } catch (x) { w2 = null; }
+      if (real && w2) { const others = glue.robots.filter((o, j) => j !== i && hypot(o.x - e.x, o.z - e.z) > .96).map(o => ({ x: o.x, z: o.z, r: glue.radius + .1 })), pl = plan({ x: e.x, z: e.z }, real, glue.radius, { circles: w2.circles.concat(others), walkable: w2.walkable }); glue.stats.plans++;
+        if (pl) { e.legs.splice(e.i, k - e.i, ...pl.slice(0, -1).map(p => ({ x: p.x, z: p.z, tr: true, mid: true }))); glue.stats.replans = (glue.stats.replans || 0) + 1; glue.rc = glue.rc || {}; if ((glue.rc[i] = (glue.rc[i] || 0) + 1) >= 2) { glue.rc[i] = 0; glue.off[i] = 4; } } else { glue.off[i] = 3; glue.stats.fallback++; } } }
+    if (glue.off && glue.off[i] > 0) return dt;
+    const nd = f.nudge[i]; if (nd && (nd.dx || nd.dz)) { e.x += nd.dx; e.z += nd.dz; } return dt * f[i]; },
 };
 /* the page world: the page's own exclusion circles (S.ex) minus the one big "keep building out of the yard" circle, plus the yard's real footprints: each bay shed (r .95, its door faces the open front), each heap pile (r .55),
    the bench (r .8), each stock store (r .9) and the lantern post (r .3). They are also appended to S.ex once, so every later reader of S.ex (custody routes, placement scans) sees them. */
@@ -144,11 +157,11 @@ glue.attach = function (api) {
   glue.head = api.head || null;
   glue.world = function () {
     const S = api.spots(), L = api.layout(); if (!S || !S.S || !L || !L.YP) return null; const ex = S.S.ex, YP = L.YP, Y = L.Y || {}, k = ex.length + ':' + (L.stores ? L.stores.length : 0); if (cache && key === k) return cache;
-    if (!glue._pushed) { glue._pushed = true; const own = [];
+    if (!ex.some(c => c.own)) { const own = [];   /* re-added if the page ever rebuilds S.ex */
       YP.bays.forEach(b => own.push({ x: b.x, z: b.z, r: .95, exit: { x: b.fx - b.x, z: b.fz - b.z }, own: 'bay' })); (YP.piles || []).forEach(p => own.push({ x: p.x, z: p.z, r: .55, own: 'heap' }));
       if (YP.bench) own.push({ x: YP.bench.x, z: YP.bench.z, r: .8, own: 'bench' }); (L.stores || []).forEach(s => own.push({ x: s.x, z: s.z, r: .9, own: 'store' })); if (L.post) own.push({ x: L.post.x, z: L.post.z, r: .3, own: 'post' });
       own.forEach(o => ex.push(o)); }
-    const circles = ex.filter(c => !(c.r === 8.5 && Y.x !== undefined && Math.abs(c.x - Y.x) < .01 && Math.abs(c.z - Y.z) < .01));
+    const ap = YP.apron, circles = ex.filter(c => !(c.r === 8.5 && ((Y.x !== undefined && Math.abs(c.x - Y.x) < .01 && Math.abs(c.z - Y.z) < .01) || (ap && hypot(c.x - ap.x, c.z - ap.z) < 6))));
     cache = { circles, walkable: (x, z) => api.H(x, z) >= api.tide() + .25 }; key = k; return cache; };
   return true;
 };
