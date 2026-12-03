@@ -59,8 +59,8 @@ First matching rule wins. `marker` is the gold ring the physical layer shows (`L
 | G24 | stage night, the lantern ring shows | Light the lantern. |
 | G25 | stage night, bottle not found | Find the bottle on the beach. |
 | G26 | stage night, bottle found | Rest. The day is nearly done. |
-| G27 | stage done, no path marked | Open Build, then Paths. Mark a path. |
-| G28 | stage done, a path is marked | Your path waits for a robot. |
+| G27 | stage done, no path marked | Open the build menu, then Paths. Mark a path. |
+| G28 | stage done, a path is marked | Your path waits for a robot. You can mark another. |
 | G99 | nothing above matched | Look around. Tap what glows. |
 
 The chip is read twice a second from the game's real state and stock (`__gift.state()`, the physical layer's marker). It changes when the stock changes: with 1 metal and 1 plank it says `Get 2 more metal for the rain cistern.`, and the moment the metal arrives it says `Build the rain cistern.` It never says a build is finished.
@@ -70,6 +70,14 @@ The chip is read twice a second from the game's real state and stock (`__gift.st
 - `tests/menu-test.js`: the card copy equals the card files; needs equal the game's `BUILD_NEEDS` and the real stock (a sweep of over 1,000 stocks: a row is READY exactly when the game's `canBuild` says yes); one-short is red and exactly-enough is green; NEXT rows are never buildable; every goal rule has a case, the table here matches the code, the goal changes with stock and never says something is built; the path mark creates a routed job, refuses plainly, leaves the ledger untouched on refusal, gives no travel bonus, moves no rubble; the hooks are few and flag-gated; every CSS font is 18 px or more and every button 48 px or more.
 - `tests/menu_mutants.py`: deliberate one-line breaks to `menu.js`, the hooks and this table; each must be caught by `menu-test.js`.
 - `tests/menu-page-test.js` (headless Chromium on software GL): flag off is unchanged (default hash and triangles, no menu script, zero console errors); flag on has zero console errors, the Build button opens the menu, row counts equal the real stock on the page, the goal chip changes when stock changes, the paths mark works through taps on the map, text is at least 18 px and buttons at least 48 px at 834 x 1194 and 1194 x 834.
+
+## Command-layer review (g-fix-cmd)
+
+- The grey cross on the Paths map means steep ground or animal ground; the legend says both.
+- A glass float is a shore find: the Next tab says "Find it on the shore."
+- The goal chip counts saved path marks with the same check the map uses (`loadMarks`): old, corrupt or other-island marks count as none.
+- A tap on the small map only picks the nearest square. Two big buttons (at least 48 px) confirm it or pick another.
+- Top remaining gap: when a path waits for a robot there is no robot job to do. The chip says "You can mark another", which is true but is not the next step of the game.
 
 ## What is NOT proven
 

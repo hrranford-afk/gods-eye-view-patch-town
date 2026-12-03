@@ -23,7 +23,7 @@ const PURPOSE_NAME = { routes: 'Routes', soil: 'Soil', water: 'Water', everythin
 const PURPOSE_DOES = { routes: 'Where can I walk?', soil: 'What is the ground?', water: 'Where is it wet?', everything: 'What is possible here?' };
 const S = 28;   /* map pixels per cell */
 
-const P = { f: null, truth: null, at: null, grid: null, pad: null, ledger: null, places: [], from: -1, rev: 0, envOver: null, mul: 1, layer: 'ground', mode: 'idle', kind: 'spot', sel: -1, say: '', bad: false, t: 0, last: 0, ready: false, errs: [], scene: null, group: null, meshes: {}, prev: {}, padMesh: null, tris: 0, saveAt: 0, toasts: 0, shownRev: -1, routeKey: '', routes: [], loop: 0, hold: false, sceneAt: 0 };
+const P = { pend: false, f: null, truth: null, at: null, grid: null, pad: null, ledger: null, places: [], from: -1, rev: 0, envOver: null, mul: 1, layer: 'ground', mode: 'idle', kind: 'spot', sel: -1, say: '', bad: false, t: 0, last: 0, ready: false, errs: [], scene: null, group: null, meshes: {}, prev: {}, padMesh: null, tris: 0, saveAt: 0, toasts: 0, shownRev: -1, routeKey: '', routes: [], loop: 0, hold: false, sceneAt: 0 };
 const SOFT = (f, tag) => { try { return f(); } catch (e) { if (P.errs.length < 30) P.errs.push(tag + ' ' + e.message); return undefined; } };
 
 /* ---------------------------------------------------------------- the ground the drones will read ---------------------------------------------------------------- */
@@ -198,6 +198,7 @@ function cellInfo(k) {
 }
 function bigBtn(u, icon, label, fn, cls, dis) { const b = u.btn('', fn, cls || '', dis); b.innerHTML = '<span class="dm-bi">' + (icon ? svgIcon(icon, 40) : '') + '</span><span class="dm-bt">' + esc(label) + '</span>'; b.classList.add('dm-b'); return b; }
 function sayLine() {
+  if (P.mode === 'confirmSpot') return ['Is this the right square?', false];
   if (P.mode === 'pickSpot') return ['Tap a spot on the map.', false];
   if (P.mode === 'pickPurpose') return [P.kind === 'island' ? 'Survey the island. What to find out?' : 'What should the drone find out?', false];
   return [P.say, P.bad];
@@ -229,7 +230,12 @@ function mapView(c, u, X) {
   const body = X.el('div', 'dm-body'), mapc = X.el('div', 'dm-mapcol'), info = X.el('div', 'dm-info'); body.appendChild(mapc); body.appendChild(info); rootEl.appendChild(body);
   const holder = X.el('div'); holder.innerHTML = mapSvg(); mapc.appendChild(holder);
   const svg = holder.querySelector('svg');
-  svg.addEventListener('click', e => { e.stopPropagation(); const r = svg.getBoundingClientRect(), k = root.LI_MENU.core.cellOfXZ(P.at, P.at.x0 + (e.clientX - r.left) / r.width * P.at.n * P.at.cell, P.at.z0 + (e.clientY - r.top) / r.height * P.at.n * P.at.cell); if (k >= 0) tap(k); });
+  svg.addEventListener('click', e => { e.stopPropagation(); const r = svg.getBoundingClientRect(), k = root.LI_MENU.core.cellOfXZ(P.at, P.at.x0 + (e.clientX - r.left) / r.width * P.at.n * P.at.cell, P.at.z0 + (e.clientY - r.top) / r.height * P.at.n * P.at.cell); if (k >= 0) pick(k); });   /* a square is only about 27 px: a tap picks the nearest one, the big buttons below confirm it */
+  if (P.mode === 'confirmSpot' && P.sel >= 0) {
+    const cf = X.el('div', 'dm-confirm'); cf.id = 'dm-confirm';
+    const go = bigBtn(u, 'here', 'Send a drone to this square', () => { P.kind = 'spot'; P.mode = 'pickPurpose'; P.say = ''; P.bad = false; rerender(); }, 'pri'); go.classList.add('go'); cf.appendChild(go);
+    const no = bigBtn(u, '', 'Pick another', () => { P.sel = -1; P.mode = 'pickSpot'; P.say = ''; rerender(); }, ''); no.classList.add('no'); cf.appendChild(no); mapc.appendChild(cf);
+  }
   const lay = X.el('div', 'mn-bar dm-layers');
   [['ground', 'Ground'], ['soil', 'Soil'], ['water', 'Water']].forEach(l => { const b = u.btn(l[1], () => { P.layer = l[0]; rerender(); }, P.layer === l[0] ? 'pri' : ''); b.dataset.layer = l[0]; lay.appendChild(b); }); mapc.appendChild(lay);
   const lg = X.el('div', 'mn-legend'); lg.innerHTML = legendHtml(); mapc.appendChild(lg);
@@ -263,12 +269,13 @@ function legendHtml() {
   const chip = (t, bg, fg) => '<span class="mn-chip dm-chip" style="background:' + bg + ';color:' + fg + ';border-color:#2b2118">' + t + '</span>';
   if (P.layer === 'soil') return chip('Sand', SOIL_FILL.sand, '#2b2118') + chip('Topsoil', SOIL_FILL.topsoil, '#fff') + chip('Clay', SOIL_FILL.clay, '#2b2118') + chip('Gravel', SOIL_FILL.gravel, '#1d1a14') + chip('Number: cm deep', '#fff', '#2b2118') + chip('? Not seen', '#3a4047', '#fff');
   if (P.layer === 'water') return chip('Dry', WET_FILL[0], '#12303f') + chip('Damp', WET_FILL[1], '#12303f') + chip('Wet', WET_FILL[2], '#fff') + chip('Standing', WET_FILL[3], '#fff') + chip('~ Floods in a storm', '#fff', '#12303f') + chip('? Not seen', '#3a4047', '#fff');
-  return chip('Green or sand: ok', '#d6f5dc', '#0a5a22') + chip('&#10007; Blue: wet', '#ffdede', '#8f0f0f') + chip('&#10007; Grey: steep', '#ffdede', '#8f0f0f') + chip('? Not seen', '#3a4047', '#fff');
+  return chip('Green or sand: ok', '#d6f5dc', '#0a5a22') + chip('&#10007; Blue: wet', '#ffdede', '#8f0f0f') + chip('&#10007; Grey: steep or animals', '#ffdede', '#8f0f0f') + chip('? Not seen', '#3a4047', '#fff');
 }
 function rerender() {
   const card = document.querySelector('.mn-card'), st = card ? card.scrollTop : 0;
   SOFT(() => root.LI_MENU.render(), 'render'); const c2 = document.querySelector('.mn-card'); if (c2) c2.scrollTop = st;
 }
+function pick(k) { P.sel = k; P.say = ''; P.bad = false; P.mode = 'confirmSpot'; rerender(); }
 function tap(k) {
   if (P.mode === 'pickSpot') { P.sel = k; P.mode = 'pickPurpose'; P.say = ''; P.bad = false; rerender(); return; }
   P.sel = k; P.say = ''; P.bad = false; if (P.mode === 'pickPurpose' && P.kind === 'island') P.mode = 'idle'; rerender();
@@ -331,6 +338,7 @@ body #gd .gd-card.mn-card .dm-pick .dm-b{min-height:76px;width:100%}
 @media (orientation:landscape) and (min-width:900px){#gd .dm-body{flex-direction:row-reverse;align-items:flex-start;gap:16px}#gd .dm-mapcol{flex:0 0 430px}#gd .dm-info{flex:1;min-width:0}}
 #gd .dm-map{display:block;width:100%;max-width:440px;margin:6px auto;border:3px solid #5a4a30;border-radius:8px;background:#222;touch-action:manipulation}
 #gd .dm-layers button{flex:1}
+#gd .dm-confirm{display:flex;flex-direction:column;gap:8px;margin:6px 0}
 #gd .dm-chip{font-size:18px}
 #gd .dm-drone{display:flex;gap:12px;align-items:center;padding:8px 0;border-top:2px solid #d9cba8}
 #gd .dm-dico{flex:0 0 52px}
@@ -364,7 +372,7 @@ root.__drones = {
   places: () => P.places.slice(), routes: () => { routesNow(); return P.routes.slice(); }, ledger: () => P.ledger, pad: () => Object.assign({}, P.pad), grid: () => P.grid, truth: () => P.truth, from: () => P.from,
   mesh: id => P.meshes[id] || null, padMesh: () => P.padMesh, group: () => P.group, scene: () => P.scene,
   pos: id => { const m = P.meshes[id]; return m ? { x: m.position.x, y: m.position.y, z: m.position.z } : null; },
-  tap, send, buildRoute, layer: l => { P.layer = l; rerender(); }, kind: k => { P.kind = k; }, mode: m => { P.mode = m; }, sel: k => { P.sel = k; },
+  tap, pick, send, buildRoute, layer: l => { P.layer = l; rerender(); }, kind: k => { P.kind = k; }, mode: m => { P.mode = m; }, sel: k => { P.sel = k; },
   goal: () => (root.LI_MENU.goal ? root.LI_MENU.goal() : null), save, render: rerender, env
 };
 root.LI_DRONES_PAGE = root.__drones;

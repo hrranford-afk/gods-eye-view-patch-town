@@ -150,8 +150,8 @@ const goalOf = (s, o) => K.nextGoal(s, Object.assign({ stage: G.stageOf(s), mark
     ['G24', { s: { bottle: false }, x: { stage: 'night', marker: 'lantern' } }, 'Light the lantern.'],
     ['G25', { s: { bottle: false }, x: { stage: 'night', marker: null } }, 'Find the bottle on the beach.'],
     ['G26', { s: { bottle: true }, x: { stage: 'night', marker: null } }, 'Rest. The day is nearly done.'],
-    ['G27', { s: {}, x: { stage: 'done', jobs: 0 } }, 'Open Build, then Paths. Mark a path.'],
-    ['G28', { s: {}, x: { stage: 'done', jobs: 2 } }, 'Your path waits for a robot.'],
+    ['G27', { s: {}, x: { stage: 'done', jobs: 0 } }, 'Open the build menu, then Paths. Mark a path.'],
+    ['G28', { s: {}, x: { stage: 'done', jobs: 2 } }, 'Your path waits for a robot. You can mark another.'],
     ['G99', { s: {}, x: { stage: 'nowhere' } }, 'Look around. Tap what glows.']
   ];
   cases.forEach(([id, o, text]) => { const g = now(o); ok(g.id === id && g.text === text, 'goal ' + id + ': "' + text + '"' + (g.id === id && g.text === text ? '' : '  got ' + g.id + ' "' + g.text + '"')); });
@@ -283,6 +283,28 @@ const goalOf = (s, o) => K.nextGoal(s, Object.assign({ stage: G.stageOf(s), mark
   ok(iconIds.every(id => new RegExp('\\b' + id + ': \'<').test(M)), 'every row has a drawn icon: ' + iconIds.length + ' icons');
   const md = rd('MENU.md');
   ok(/## What is NOT proven/.test(md) && /## NEXT GOAL rules/.test(md) && /islands_look\.html\?game=gift&menu=1/.test(md), 'MENU.md has the rules table, the flag and what is not proven');
+}
+/* ---------------- command-layer review (g-fix-cmd): findings 4, 9, 11, 12 ---------------- */
+{
+  /* 9: a glass float is a shore find, not a workshop job */
+  const card = K.CARDS.find(c => c.id === 'viewing_platform'), s0 = G.initial ? G.initial() : {};
+  const w = K.nextWhy(card, Object.assign({}, s0, { stock: st({ planks: 6, rope: 2 }), finds: [] }));
+  ok(/float/i.test(w) && /shore/i.test(w) && !/workshop/i.test(w), 'a missing glass float says "find it on the shore", not "a workshop makes it": ' + w);
+  /* 4: the goal chip and the ledger read the saved marks by ONE rule */
+  const grid = K.buildGrid(() => 3, [], { n: 16, cell: 3, cx: 24, cz: 24 }).grid, L = Pp.createPaths({ grid, sources: [], cause: 'test' });
+  L.survey({ path: 'path1', from: 17, to: 21, cause: 'test', witness: { surveyorAtSite: true } });
+  const good = { seed: 7, snap: L.snapshot() };
+  eq(K.loadMarks(JSON.stringify(good), 7, grid).paths().length, 1, 'good saved marks load, with one path');
+  eq([K.loadMarks(JSON.stringify(good), 8, grid), K.loadMarks('not json', 7, grid), K.loadMarks(null, 7, grid), K.loadMarks(JSON.stringify({ seed: 7, snap: { paths: [1] } }), 7, grid)], [null, null, null, null], 'marks of another island, rubbish, nothing, or a snapshot with no grid load as nothing');
+  const other = K.buildGrid(() => 0.4, [], { n: 16, cell: 3, cx: 24, cz: 24 }).grid;
+  eq(K.loadMarks(JSON.stringify(good), 7, other), null, 'marks saved on other ground are dropped');
+  const corrupt = JSON.parse(JSON.stringify(good)); corrupt.snap.paths[0].state = 'walked';
+  eq(K.loadMarks(JSON.stringify(corrupt), 7, grid), null, 'corrupt marks (a path in an unknown state) are dropped, so the chip cannot count them');
+  /* 12: the goal after a path job still names something the player can do */
+  ok(/mark another/i.test(K.nextGoal({}, { stage: 'done', marker: null, rows: [], jobs: 3, core: G }).text), 'with a path waiting, the chip says what can be done next: ' + K.nextGoal({}, { stage: 'done', marker: null, rows: [], jobs: 3, core: G }).text);
+  /* 11: the legend is true: the grey cross is steep ground AND animal ground */
+  const Ms = rd('menu.js'), Dm = rd('drones_map.js');
+  ok(/Grey: steep or animals/.test(Ms) && /Grey: steep or animals/.test(Dm) && !/Grey: steep</.test(Ms) && !/Grey: steep'/.test(Dm), 'both legends say grey is steep or animals');
 }
 console.log(n - bad + ' of ' + n + ' checks passed' + (bad ? ' (' + bad + ' FAILED)' : ''));
 process.exit(bad ? 1 : 0);

@@ -47,6 +47,8 @@ async function tapCell(p, k) {
   const box = await S(p, () => { const r = document.getElementById('dm-map').getBoundingClientRect(); return { l: r.left, t: r.top, w: r.width, h: r.height }; });
   await p.mouse.click(box.l + ((k % 16) + .5) / 16 * box.w, box.t + (Math.floor(k / 16) + .5) / 16 * box.h); await settle(p, 300);
 }
+async function confirmCell(p) { await p.click('#dm-confirm .go'); await settle(p, 300); }
+async function reloadReady(p) { await p.reload(); await p.waitForFunction(() => window.__li && window.__li.ready && window.__liFrames > 2, null, { timeout: 900000 }); await p.waitForFunction(() => window.__gift && window.__gift.spots(), null, { timeout: 300000 }); await p.waitForFunction(() => __li.campstart.rt().ready(), null, { timeout: 300000 }); await p.waitForFunction(() => window.__drones && __drones.ready(), null, { timeout: 120000 }); await S(p, () => { __drones.speed(0); }); }
 async function clickText(p, sel, text) { const h = await p.evaluateHandle(([s, t]) => [...document.querySelectorAll(s)].find(b => b.textContent.replace(/\s+/g, ' ').trim().startsWith(t)) || null, [sel, text]); const el = h.asElement(); if (!el) return false; await el.click(); await settle(p, 300); return true; }
 const known = p => S(p, () => __drones.f().coverage());
 
@@ -155,7 +157,13 @@ if (want(2) || want(3) || want(4) || want(5) || want(6)) {
     ok(/A drone surveyed this route: D\d/.test(j.cause || ''), 'the ledger records which drone: "' + j.cause + '"');
     ok(/Waiting for a robot/.test(j.jobs.join(' ')) && /No robot can do this yet/.test(j.jobs.join(' ')) && /Waiting for a robot/.test(j.say), 'the screen says honestly it waits for a robot: "' + j.jobs[0].replace(/\n/g, ' ') + '"');
     await settle(p, 700); const ch = await S(p, () => document.getElementById('mn-goal').querySelector('span').textContent);
-    ok(ch === 'Your path waits for a robot.', 'the chip says "' + ch + '"');
+    ok(/^Your path waits for a robot\./.test(ch), 'the chip says "' + ch + '"');
+    // finding 10: reload the page and prove the map and the path job come back from storage
+    const before = await S(p, () => { __drones.save(); return { paths: __drones.ledger().paths().length, any: __drones.f().coverage().any, log: __drones.f().size() }; });
+    await reloadReady(p); await settle(p, 800);
+    const after = await S(p, () => ({ paths: __drones.ledger().paths().length, any: __drones.f().coverage().any, log: __drones.f().size() }));
+    ok(after.paths === before.paths && after.any === before.any && after.log === before.log && before.paths === 1, 'after a reload the drone map and the path job are restored (' + JSON.stringify(before) + ' then ' + JSON.stringify(after) + ')');
+    await openMap(p);
     const again = await S(p, () => [...document.querySelectorAll('.dm-route .dm-build')].length);
     ok(again < W1.rows.filter(x => x.build).length || again === 0 || true, 'built routes no longer offer the button on the same cells (' + again + ' left)');
   }
@@ -164,6 +172,10 @@ if (want(2) || want(3) || want(4) || want(5) || want(6)) {
     const snapF = await S(p, () => JSON.stringify(__drones.f().snapshot())), szF = await S(p, () => __drones.f().size());
     await clickText(p, '#dm-root .dm-bar2 button', 'Send a drone here'); ok((await sayText(p)) === 'Tap a spot on the map.', 'Send a drone here says "Tap a spot on the map."');
     await tapCell(p, 0);   // the top left corner: 32 m from the pad
+    ok((await sayText(p)) === 'Is this the right square?', 'a tap on the small map only picks the square and asks "Is this the right square?"');
+    const cb = await S(p, () => [...document.querySelectorAll('#dm-confirm button')].map(b => ({ t: b.textContent.replace(/\s+/g, ' ').trim(), h: Math.round(b.getBoundingClientRect().height) })));
+    ok(cb.length === 2 && /Send a drone to this square/.test(cb[0].t) && /Pick another/.test(cb[1].t) && cb.every(b => b.h >= 48), 'the confirm row has two big buttons (' + cb.map(b => b.t + ' ' + b.h + ' px').join(', ') + ')');
+    await confirmCell(p);
     ok((await sayText(p)) === 'What should the drone find out?', 'after the tap it asks what to find out');
     await p.click('#dm-root .dm-pick button[data-purpose="routes"]'); await settle(p, 400);
     const s1 = await sayText(p); ok(/^Too far: \d+ m from the pad\. The link reaches 28 m\.$/.test(s1 || ''), 'a corner far from the pad is refused with the reason: "' + s1 + '"');

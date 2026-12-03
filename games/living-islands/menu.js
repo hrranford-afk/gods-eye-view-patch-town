@@ -59,12 +59,13 @@ function buildRows(core, s, ctx) {
   });
   return rows.sort((a, b) => RANK[a.status] - RANK[b.status] || missingTotal(a) - missingTotal(b) || a.at - b.at);
 }
+const SHORE_FIND = ['float'];   /* parts the player finds on the shore: a workshop does not make them */
 const shortLine = needs => { const m = needs.filter(n => !n.ok); return m.length ? 'Short: ' + m.map(n => (n.need - n.have) + ' ' + lower(n.name)).join(', ') + '.' : ''; };
 /* why a card cannot be built yet, in one short line: what is missing */
 function nextWhy(card, s) {
   if (card.level > 1) return 'Needs level ' + card.level + '. Not open yet.';
   const made = card.parts.filter(p => !STOCK_OF[p.part] && !((s && s.finds) || []).some(f => f === p.part));
-  if (made.length) { const p = made[0].part; return 'Missing: ' + lower(partName(p)) + '. ' + (card.tender_order.indexOf(p) >= 0 ? 'A tender order.' : 'A workshop makes it.'); }
+  if (made.length) { const p = made[0].part; return 'Missing: ' + lower(partName(p)) + '. ' + (SHORE_FIND.indexOf(p) >= 0 ? 'Find it on the shore.' : card.tender_order.indexOf(p) >= 0 ? 'A tender order.' : 'A workshop makes it.'); }
   const sh = needRows(card.parts, s).filter(n => !n.ok);
   if (sh.length) return 'Short: ' + sh.map(n => (n.need - n.have) + ' ' + lower(n.name)).join(', ') + '.';
   return 'Parts held. No build job yet.';
@@ -106,8 +107,8 @@ const GOAL_RULES = [
   { id: 'G24', when: (s, x) => x.stage === 'night' && mk(x) === 'lantern', text: () => 'Light the lantern.' },
   { id: 'G25', when: (s, x) => x.stage === 'night' && !s.bottle, text: () => 'Find the bottle on the beach.' },
   { id: 'G26', when: (s, x) => x.stage === 'night', text: () => 'Rest. The day is nearly done.' },
-  { id: 'G27', when: (s, x) => x.stage === 'done' && !(x.jobs > 0), text: () => 'Open Build, then Paths. Mark a path.' },
-  { id: 'G28', when: (s, x) => x.stage === 'done', text: () => 'Your path waits for a robot.' },
+  { id: 'G27', when: (s, x) => x.stage === 'done' && !(x.jobs > 0), text: () => 'Open the build menu, then Paths. Mark a path.' },
+  { id: 'G28', when: (s, x) => x.stage === 'done', text: () => 'Your path waits for a robot. You can mark another.' },
   { id: 'G99', when: () => true, text: () => 'Look around. Tap what glows.' }
 ];
 /* x: { stage, marker (a tag string or null), rows (buildRows), jobs (path jobs marked), core (LI_GIFT.core) } -> { id, text } */
@@ -175,7 +176,13 @@ function wornRoutes(yard) {
   return yard.work.map((w, i) => ({ from: { x: yard.apron.x, z: yard.apron.z }, via: (w.via || []).map(v => ({ x: v[0], z: v[1] })), to: { x: w.x, z: w.z }, wear: Math.max(0, Math.min(1, (al[i] || 0) / WEAR_MAX)) }));
 }
 
-const CORE = { CARDS, BUILD_NAMES, BUILD_DOES, BUILD_ORDER, STOCK_OF, MARKER_TEXT, GOAL_RULES, GRID, WEAR_MAX, heldOf, needRows, plainWhy, buildRows, nextWhy, nextRows, nextGoal, buildGrid, cellOfXZ, xzOfCell, plainPathWhy, markPath, jobLines, wornRoutes, partName };
+/* the saved marks of this island, or null: the same checks for the ledger and for the goal chip (old, corrupt or other-island data gives null) */
+function loadMarks(raw, seed, grid) {
+  try { const o = typeof raw === 'string' ? JSON.parse(raw) : raw; if (o && o.seed === seed && o.snap && JSON.stringify(o.snap.grid) === JSON.stringify(grid)) return P.restorePaths(o.snap); } catch (e) { /* no usable marks */ }
+  return null;
+}
+
+const CORE = { loadMarks, CARDS, BUILD_NAMES, BUILD_DOES, BUILD_ORDER, STOCK_OF, MARKER_TEXT, GOAL_RULES, GRID, WEAR_MAX, heldOf, needRows, plainWhy, buildRows, nextWhy, nextRows, nextGoal, buildGrid, cellOfXZ, xzOfCell, plainPathWhy, markPath, jobLines, wornRoutes, partName };
 if (typeof module !== 'undefined' && module.exports) module.exports = CORE;
 root.LI_MENU = root.LI_MENU || {}; root.LI_MENU.core = CORE;
 
@@ -249,7 +256,7 @@ const ICONS = {
 };
 const icon = id => '<svg viewBox="0 0 64 64" role="img" aria-label="' + esc(id.replace(/_/g, ' ')) + '">' + (ICONS[id] || ICONS.path) + '</svg>';
 
-const M = { tab: 'now', mode: 'idle', from: -1, to: -1, say: '', bad: false, ledger: null, grid: null, at: null, shown: null, last: '' };
+const M = { tab: 'now', mode: 'idle', from: -1, to: -1, pend: -1, say: '', bad: false, ledger: null, grid: null, at: null, shown: null, last: '' };
 
 function ctxOf(u, core) {
   const ph = u.phys && u.phys();
@@ -266,7 +273,7 @@ function pathsEnsure() {
   const u = U(); if (M.ledger) return true; if (!u || !T || !R || !P) return false;
   try {
     const g = buildGrid((x, z) => u.H(x, z), u.seals()); M.grid = g.grid; M.at = g.at;
-    try { const raw = root.localStorage && root.localStorage.getItem(KEY), o = raw && JSON.parse(raw); if (o && o.seed === u.seed() && JSON.stringify(o.snap.grid) === JSON.stringify(M.grid)) { M.ledger = P.restorePaths(o.snap); return true; } } catch (e) { /* no saved marks: a fresh ledger */ }
+    try { const raw = root.localStorage && root.localStorage.getItem(KEY), L = loadMarks(raw, u.seed(), M.grid); if (L) { M.ledger = L; return true; } } catch (e) { /* no saved marks: a fresh ledger */ }
     M.ledger = P.createPaths({ grid: M.grid, sources: [], cause: 'The paths map was opened. No rubble is counted yet.' }); return true;
   } catch (e) { M.ledger = null; return false; }
 }
@@ -316,6 +323,7 @@ function mapSvg(u) {
   if (yard && yard.apron) { const a = xy(yard.apron.x, yard.apron.z); s += '<rect x="' + (a[0] - 9) + '" y="' + (a[1] - 9) + '" width="18" height="18" fill="#fff" stroke="#2b2118" stroke-width="3"/><text x="' + (a[0] + 13) + '" y="' + (a[1] + 6) + '" font-size="24" font-weight="800" fill="#2b2118" stroke="#fff" stroke-width="4" paint-order="stroke">Yard</text>'; }
   ledger.segments().forEach(sg => { const pts = sg.cells.map(c => { const p = xzOfCell(M.at, c.cell); return xy(p.x, p.z).join(','); }).join(' '); s += '<polyline points="' + pts + '" fill="none" stroke="#d2143a" stroke-width="5" stroke-dasharray="1 9" stroke-linecap="round"/>'; });
   ledger.paths().forEach(p => [p.from, p.to].forEach((k, q) => { const c = xzOfCell(M.at, k), a = xy(c.x, c.z); s += '<circle cx="' + a[0] + '" cy="' + a[1] + '" r="14" fill="#fff" stroke="#d2143a" stroke-width="3"/><text x="' + a[0] + '" y="' + (a[1] + 7) + '" font-size="24" font-weight="800" text-anchor="middle" fill="#d2143a">' + (q ? 'B' : 'A') + '</text>'; }));
+  if (M.pend >= 0 && M.mode !== 'idle') { const px = (M.pend % n) * S, py = Math.floor(M.pend / n) * S; s += '<rect x="' + (px + 2) + '" y="' + (py + 2) + '" width="' + (S - 4) + '" height="' + (S - 4) + '" fill="none" stroke="#ffe34d" stroke-width="4"/><rect x="' + px + '" y="' + py + '" width="' + S + '" height="' + S + '" fill="none" stroke="#2b2118" stroke-width="1.5"/>'; }
   [M.from, M.to].forEach((k, q) => { if (k >= 0 && M.mode !== 'idle') { const c = xzOfCell(M.at, k), a = xy(c.x, c.z); s += '<circle cx="' + a[0] + '" cy="' + a[1] + '" r="14" fill="#ffe34d" stroke="#2b2118" stroke-width="3"/><text x="' + a[0] + '" y="' + (a[1] + 7) + '" font-size="24" font-weight="800" text-anchor="middle" fill="#2b2118">' + (q ? 'B' : 'A') + '</text>'; } });
   return s + '</svg>';
 }
@@ -331,12 +339,17 @@ function pathsView(c, u) {
   const svg = holder.querySelector('svg');
   svg.addEventListener('click', e => {
     e.stopPropagation(); if (M.mode === 'idle') return; const r = svg.getBoundingClientRect(), k = cellOfXZ(M.at, M.at.x0 + (e.clientX - r.left) / r.width * M.at.n * M.at.cell, M.at.z0 + (e.clientY - r.top) / r.height * M.at.n * M.at.cell);
-    if (k < 0) return; mapTap(k, u);
+    if (k < 0) return; M.pend = k; render();   /* a tap picks the nearest square; the buttons below confirm it (they are the real, big targets) */
   });
-  const lg = el('div', 'mn-legend'); lg.innerHTML = '<span class="mn-chip ok">Green: ok</span><span class="mn-chip no">&#10007; Blue: wet</span><span class="mn-chip no">&#10007; Grey: steep</span>'; B.appendChild(lg);
+  const lg = el('div', 'mn-legend'); lg.innerHTML = '<span class="mn-chip ok">Green: ok</span><span class="mn-chip no">&#10007; Blue: wet</span><span class="mn-chip no">&#10007; Grey: steep or animals</span>'; B.appendChild(lg);
   const say = el('p', 'mn-line' + (M.bad ? ' mn-why bad' : '')); say.id = 'mn-say'; say.textContent = M.bad && M.say ? M.say : M.mode === 'start' ? 'Tap the START on the map.' : M.mode === 'end' ? 'Now tap the END.' : (M.say || ''); C.appendChild(say);
+  if (M.pend >= 0 && M.mode !== 'idle') {
+    const cf = el('div', 'mn-bar mn-confirm'); cf.id = 'mn-confirm';
+    const go = u.btn(M.mode === 'start' ? 'Start on this square' : 'End on this square', () => { const k = M.pend; M.pend = -1; mapTap(k, u); }, 'pri'); go.classList.add('go'); cf.appendChild(go);
+    const no = u.btn('Pick another', () => { M.pend = -1; render(); }); no.classList.add('no'); cf.appendChild(no); C.appendChild(cf);
+  }
   const bar = el('div', 'mn-bar');
-  bar.appendChild(u.btn(M.mode === 'idle' ? 'Mark a path' : 'Stop marking', () => { M.mode = M.mode === 'idle' ? 'start' : 'idle'; M.from = M.to = -1; M.say = ''; M.bad = false; render(); }, M.mode === 'idle' ? 'pri' : ''));
+  bar.appendChild(u.btn(M.mode === 'idle' ? 'Mark a path' : 'Stop marking', () => { M.mode = M.mode === 'idle' ? 'start' : 'idle'; M.from = M.to = M.pend = -1; M.say = ''; M.bad = false; render(); }, M.mode === 'idle' ? 'pri' : ''));
   if (M.ledger.paths().length) bar.appendChild(u.btn('Clear my marks', () => { M.ledger = null; try { root.localStorage && root.localStorage.removeItem(KEY); } catch (e) { /* none */ } M.from = M.to = -1; M.say = 'Marks cleared.'; M.bad = false; render(); }));
   C.appendChild(bar);
   jobLines(M.ledger).forEach(j => { const d = el('div', 'mn-job'); d.dataset.job = j.id; d.innerHTML = esc('Path ' + j.id.replace('path', '') + ': ' + j.steps + ' steps. ' + j.say) + (j.waiting ? '<br>No robot can do this yet.' : ''); C.appendChild(d); });
@@ -357,7 +370,7 @@ function mapTap(k, u) {
 function goalNow() {
   const u = U(), core = CG(); if (!u || !core || !u.state()) return null;
   const s = u.state(), ctx = ctxOf(u, core), rows = buildRows(core, s, ctx);
-  let jobs = 0; try { jobs = M.ledger ? M.ledger.paths().length : 0; if (!M.ledger && root.localStorage) { const o = JSON.parse(root.localStorage.getItem(KEY) || 'null'); if (o && o.seed === u.seed()) jobs = o.snap.paths.length; } } catch (e) { jobs = 0; }
+  let jobs = 0; try { jobs = pathsEnsure() ? M.ledger.paths().length : 0; } catch (e) { jobs = 0; }
   const hg = HK().goal ? HK().goal(s, { stage: u.stage(), marker: markerOf() }) : null;   /* an optional add-on (the drone map, &drones=1) may speak first; no add-on = nothing here */
   return hg || nextGoal(s, { stage: u.stage(), marker: markerOf(), rows, jobs, core });
 }
