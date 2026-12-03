@@ -33,7 +33,7 @@ const W = {
 };
 
 /* ---------------- the shadow: one plank in the custody ledger, the rest of the stock stays a count ---------------- */
-function newShadow() { return { ledger: LED.createLedger(), pose: null, note: [], water: waterNew() }; }
+function newShadow() { return { ledger: LED.createLedger(), pose: null, note: [], water: waterNew(), jobN: 0 }; }
 /* where the game's own counters must agree with the ledger. g = { stock:{planks}, boatLoad:{planks}, hand:[kinds], placed: n units placed in the plank's stage } */
 function auditCounts(sh, g) {
   const out = [], it = sh.ledger.item(ID); try { LED.audit(sh.ledger); } catch (e) { out.push('ledger: ' + e.message); }
@@ -49,11 +49,14 @@ function auditCounts(sh, g) {
 const reservedUnits = (sh, kind) => (kind === 'planks' && sh.ledger.where(ID) === 'yard_bay') ? 1 : 0;
 
 /* ---------------- save and restore ---------------- */
-function pack(sh) { return { v: 1, ledger: sh.ledger.snapshot(), pose: sh.pose ? JSON.parse(JSON.stringify(sh.pose)) : null, water: Object.assign({}, sh.water) }; }
+function pack(sh) { return { v: 1, ledger: sh.ledger.snapshot(), pose: sh.pose ? JSON.parse(JSON.stringify(sh.pose)) : null, water: Object.assign({}, sh.water), jobN: sh.jobN || 0 }; }
 /* restore: the ledger is rebuilt and audited; a plank that was in a gripper goes back to the yard bay (the robot errand is not saved, the unit in a hand goes back on the heap, see restoreStock) with a witnessed stable support, same one plank. */
 function unpack(p) {
   if (!p || typeof p !== 'object' || p.v !== 1) throw new Error('bad custody save');
-  const sh = { ledger: LED.restoreLedger(p.ledger), pose: p.pose && typeof p.pose === 'object' ? p.pose : null, note: [], water: waterCheck(p.water) };
+  const sh = { ledger: LED.restoreLedger(p.ledger), pose: p.pose && typeof p.pose === 'object' ? p.pose : null, note: [], water: waterCheck(p.water), jobN: 0 };
+  /* the job counter: a corrupt or missing value (old save) is repaired, never trusted; it is never below the highest 'job-N' already in the ledger, so a new id cannot collide */
+  const ids = sh.ledger.jobs().map(j => /^job-(\d+)$/.exec(String(j.id))).filter(Boolean).map(m => +m[1]);
+  sh.jobN = Math.max(Number.isSafeInteger(p.jobN) && p.jobN >= 0 ? p.jobN : 0, ...ids);
   for (const j of sh.ledger.jobs()) {
     if (j.status !== 'active') continue; const it = sh.ledger.item(j.itemId);
     if (it.place === 'gripper:' + j.robotId) { sh.ledger.abortJob({ jobId: j.id, witness: { stableSupport: true, place: 'yard_bay' }, cause: 'save loaded mid-carry: the unit goes back on the yard heap, the same one plank' }); sh.note.push('rolled back from the gripper to the yard bay'); if (sh.pose) sh.pose.rolledBack = true; }
@@ -370,10 +373,10 @@ function migrateIfNeeded() {
 }
 function startJob() {
   const i = candidateRobot(); if (i < 0) return; const L = S.sh.ledger, r = simRobot(i), rid = 'carrier' + i, rk = rackSpot(), sk = socketPose(); if (!sk) return;
-  const tb = tabOf(rk.x, rk.z, rk.yaw), pick = stanceFor(tb.x, tb.z, rk.yaw), site = sk.stance, n = (S.jobN || 0) + 1, jobId = 'job-' + n;
+  const tb = tabOf(rk.x, rk.z, rk.yaw), pick = stanceFor(tb.x, tb.z, rk.yaw), site = sk.stance, n = (S.sh.jobN || 0) + 1, jobId = 'job-' + n;
   if (!L.robots().some(q => q.id === rid)) L.registerRobot({ robotId: rid, tool: ROBOT_TOOL, capacity: ROBOT_CAP, cause: 'robot ' + i + ' is a family collector: an arm with padded fingers' });
   if (!L.builds().some(q => q.id === BUILD)) L.defineBuild({ buildId: BUILD, stages: [{ name: 'Lining', sockets: { [SOCKET]: 'plank' } }], cause: 'the easy cistern: the lining stage owns the one plank' });
-  S.jobN = n;   /* a job id is used once, even if the job is refused */
+  S.sh.jobN = n;   /* a job id is used once, even if the job is refused */
   const r1 = planRoute(r.x, r.z, pick.x, pick.z, .6), r2 = planRoute(pick.x, pick.z, site.x, site.z, 1);   /* the way out and the way back with the plank */
   if (!r1 || !r2) { S.refusal = 'job not started: no clear route ' + (!r1 ? 'to the bench' : 'from the bench to the cistern'); S.noJobUntil = S.t + 8; return; }
   const m = { blocked: routeBlocked(r.x, r.z, r1, .6), slope: X.A().slope(pick.x, pick.z), charge: r.charge };

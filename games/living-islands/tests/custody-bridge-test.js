@@ -157,6 +157,20 @@ eq(withRestore.s.ledger.log(), straight.s.ledger.log(), 'and the identical log')
   ok(Math.abs(K.waterFill(x) - 1) < 1e-9 && K.waterFill(K.waterNew()) === 0, 'the fill fraction is 0 for empty and 1 for full');
 }
 
+/* ---- 8. the job counter survives a save (a reloaded game must not reuse 'job-1') ---- */
+{
+  const mk = id => { const s = K.newShadow(); STEPS.slice(0, 4).forEach(([, f]) => f(s, game())); s.ledger.registerRobot({ robotId: 'rob1', tool: K.ROBOT_TOOL, capacity: K.ROBOT_CAP, cause: 'carrier 0 has an arm' }); s.ledger.defineBuild({ buildId: K.BUILD, stages: [{ name: 'Lining', sockets: { [K.SOCKET]: 'plank' } }], cause: 'the easy cistern' }); s.ledger.createJob({ jobId: id, itemId: K.ID, robotId: 'rob1', dest: K.SOCK_PLACE, cause: 'the lining wants its plank' }); return s; };
+  const next = sh => 'job-' + ((sh.jobN || 0) + 1);
+  const a = mk('job-1'); a.jobN = 1; const packed = J(K.pack(a)), b = K.unpack(packed);
+  ok(b.jobN === 1 && next(b) === 'job-2', 'the job counter is saved and restored');
+  ok(!throws(() => { b.ledger.createJob({ jobId: next(b), itemId: K.ID, robotId: 'rob1', dest: K.SOCK_PLACE, cause: 'the next job' }); }), 'save, restore, then a new job gets a fresh id and does not throw');
+  const old = J(packed); delete old.jobN; const o = K.unpack(old);
+  ok(o.jobN === 1 && next(o) === 'job-2' && !o.ledger.jobs().some(j => j.id === next(o)), 'an old save without the counter derives a non-colliding id from the jobs already there');
+  for (const bad of [-3, 1.5, 'x', NaN, null, 1e300, [], {}]) { const c = J(packed); c.jobN = bad; const u = K.unpack(c); ok(Number.isInteger(u.jobN) && u.jobN >= 1 && !u.ledger.jobs().some(j => j.id === next(u)), 'a corrupt counter (' + String(JSON.stringify(bad)) + ') is repaired to a safe value'); }
+  const low = J(packed); low.jobN = 0; ok(K.unpack(low).jobN === 1, 'a counter lower than an existing job id is raised past it');
+  ok(K.pack(K.newShadow()).jobN === 0 && K.unpack(J(K.pack(K.newShadow()))).jobN === 0, 'a fresh game starts the counter at 0');
+}
+
 /* ---- 7. rails ---- */
 {
   const src = (await import('node:fs')).readFileSync(new URL('../custody_bridge.js', import.meta.url), 'utf8'), a = src.slice(0, src.indexOf('if (typeof window')).replace(/\/\*[\s\S]*?\*\//g, '');
