@@ -35,7 +35,7 @@ const rt = () => { try { return A.li().campstart.rt(); } catch (e) { return null
 const gy = (x, z) => A.groundY(x, z);
 
 /* ---------------- tuning ---------------- */
-const K = { HOVER: .18, DESCEND: .22, LIFT_RATE: .32, LOWER_RATE: .2, WRIST_V: .7, YAW_RATE: 2.0, TOOL_YAW_RATE: 1.6, JOINT_RATE: 2.2, ROPE_W: 1.3, SHUFFLE_V: .4, PADL: .075, PALLET: .07, SWIVEL: .17, LIFT_UP: .16, LIFT_MAX: .7, RETRY_T: 8, BEAM_LIFT: .9 };
+const K = { HOVER: .18, DESCEND: .22, LIFT_RATE: .32, LOWER_RATE: .2, WRIST_V: .7, YAW_RATE: 2.0, YAW_HELD: 1.2, TOOL_YAW_RATE: 1.6, JOINT_RATE: 2.2, ROPE_W: 1.3, SHUFFLE_V: .4, PADL: .075, PALLET: .07, SWIVEL: .17, LIFT_UP: .16, LIFT_MAX: .7, RETRY_T: 8, BEAM_LIFT: .9 };
 const DROP = { grapple: .15, pinch: .17, suction: .21, magnet: .12 };   /* m: wrist point to the tool's contact plane (the piece's top face; for the gripper the middle of the rope bundle) */
 const HALF = { planks: .04, rope: .07, glass: .01, metal: .22 };      /* m: half height of a piece lying at rest */
 const RIG = { LIM: [[-1.1, 1.1], [-.2, 3.4], [-3.2, .4], [-1.2, 2.7]], Q0: [.37, 3.0, -2.8, 1.1] };   /* the family arm's joint limits and elbow-up start, as measured on the live rig for custody_arm.js */
@@ -300,7 +300,7 @@ function carryGoal(B, P) { const c = B.cfg.carry, hang = (DROP[B.mounted] || .12
 const holdModel = mr => { if (mr.state === 'pick' || mr.state === 'drop') mr.timer = Math.max(mr.timer, .6); };
 
 function stepBot(B, dt) {
-  if (!bind(B)) return; const mr = MD.robotOf(J, B.rid); if (!mr) return; B.moved = false;
+  if (!bind(B)) return; const mr = MD.robotOf(J, B.rid); if (!mr) return; B.moved = false; if (mr.parked) B.yawD = B.node.rotation.y;   /* on its charging post the camp turns it; the rate-limited heading starts again from where it stands */
   const P = B.P, tool = B.mounted, T0 = GM.TOOLS[tool] || null;
   /* a new job: the tool head for the piece, the ledger's 'approach' */
   if ((B.st === 'idle' || B.st === 'fold') && mr.state === 'to_pick' && mr.piece && V.pieces[mr.piece] && !mr.team) {
@@ -404,17 +404,22 @@ function stepBot(B, dt) {
 /* ---------------- the close-up camera and the caption ---------------- */
 function camHook(dt) {
   const c = V.cam, B = V.bots[c.follow]; if (!c.on || !B || !B.node) return; const cam = A.C().camera, node = B.node, k = B.k || 2;
-  const asp = cam.aspect || 1.5, tf = Math.tan((cam.fov || 30) * PI / 360), ht = .75 * k, dist = Math.max(ht / .34 / (2 * tf), 1.6 * k / (2 * tf * asp)) * c.zoom;
+  dt = clamp(V.t - (c.lastT === undefined ? V.t : c.lastT), 0, .5) || (dt || .016) * (c.lastT === V.t ? 0 : 1); c.lastT = V.t;   /* the camera eases in the crew's own time, so a recorded clip and a live page move alike */
+  const near = B.st !== 'idle' && B.st !== 'approach' && B.st !== 'carry' && B.st !== 'fold' && B.st !== 'refused'; c.zf = c.zf === undefined ? 1 : toward(c.zf, near ? .62 : 1, dt * .5);   /* closer while the tool works */
+  const asp = cam.aspect || 1.5, tf = Math.tan((cam.fov || 30) * PI / 360), ht = .75 * k, dist = Math.max(ht / .34 / (2 * tf), 1.6 * k / (2 * tf * asp)) * c.zoom * c.zf;
   /* a side of the robot from which nothing stands in the way (trees, rocks, huts): looked for once a second, kept while it stays clear */
-  c.chk -= (dt || .016); if (c.chk <= 0) { c.chk = 1; const base = node.rotation.y + B.cfg.turn + c.off; if (camBlocked(node, base + c.side, dist) > 0) { let best = c.side, bn = 1e9; for (let i = 0; i < CAM_SIDES.length; i++) { const nb = camBlocked(node, base + CAM_SIDES[i], dist) + Math.abs(CAM_SIDES[i]) * .6;   /* a side near the tool is preferred: a far side wins only when the near ones are well blocked */ if (nb < bn) { bn = nb; best = CAM_SIDES[i]; } } c.side = best; } }
-  const want = node.rotation.y + B.cfg.turn + c.off + c.side; c.ang = c.ang === null ? want : c.ang + wrap(want - c.ang) * Math.min(1, (dt || .016) * 2);
-  _v1.set(node.position.x, node.position.y + .3 * k, node.position.z).lerp(B.pad, .45);
-  if (!c.look) c.look = _v1.clone(); else c.look.lerp(_v1, Math.min(1, (dt || .016) * 5));
+  const toolAng = hyp(B.pad.x - node.position.x, B.pad.z - node.position.z) > .15 * k ? Math.atan2(B.pad.x - node.position.x, B.pad.z - node.position.z) + .55 : node.rotation.y + B.cfg.turn;   /* the camera stands on the tool's side of the robot, a little round so the arm is seen from the side */
+  c.chk -= dt; if (c.chk <= 0) { c.chk = 1; const base = toolAng + c.off; if (camBlocked(node, base + c.side, dist) > 0) { let best = c.side, bn = 1e9; for (let i = 0; i < CAM_SIDES.length; i++) { const nb = camBlocked(node, base + CAM_SIDES[i], dist) + Math.abs(CAM_SIDES[i]) * .6;   /* a side near the tool is preferred: a far side wins only when the near ones are well blocked */ if (nb < bn) { bn = nb; best = CAM_SIDES[i]; } } c.side = best; } }
+  const want = toolAng + c.off + c.side; c.ang = c.ang === null ? want : c.ang + wrap(want - c.ang) * Math.min(1, dt * 1.5);
+  _v1.set(node.position.x, node.position.y + .3 * k, node.position.z).lerp(B.pad, .45 + .35 * (1 - c.zf) / .38); if (B.P && c.zf < 1) _v1.y -= .25 * (1 - c.zf) / .38;
+  if (!c.look) c.look = _v1.clone(); else c.look.lerp(_v1, Math.min(1, dt * 5));
   const el = .24, px = c.look.x + Math.sin(c.ang) * Math.cos(el) * dist, pz = c.look.z + Math.cos(c.ang) * Math.cos(el) * dist, py = Math.max(c.look.y + Math.sin(el) * dist, gy(px, pz) + .7, A.tide() + .6);
   cam.position.set(px, py, pz); cam.up.set(0, 1, 0); cam.lookAt(c.look); cam.updateMatrixWorld(true); V.frames++;
 }
 const CAM_SIDES = [0, .7, -.7, 1.4, -1.4, 2.2, -2.2, PI];
-function camBlocked(node, ang, dist) { let n = 0; const sx = Math.sin(ang), sz = Math.cos(ang); for (let d = 3; d < dist + 1; d += 1) { if (!A.free(node.position.x + sx * d, node.position.z + sz * d, .35)) n++; } return n; }
+function camBlocked(node, ang, dist) { let n = 0; const sx = Math.sin(ang), sz = Math.cos(ang); for (let d = 3; d < dist + 1; d += 1) { if (!A.free(node.position.x + sx * d, node.position.z + sz * d, .35)) n++; }
+  for (let i = 0; i < V.botList.length; i++) { const o = V.botList[i].node; if (!o || o === node) continue; const rx = o.position.x - node.position.x, rz = o.position.z - node.position.z, al = rx * sx + rz * sz; if (al > .5 && al < dist + 1 && Math.abs(rx * sz - rz * sx) < 1.6) n += 2; }   /* another robot standing in the line of sight */
+  return n; }
 function xb() { try { return A.li().xboat; } catch (e) { return null; } }
 function follow(rid) { const c = V.cam; if (!V.bots[rid]) return false; const x = xb(); if (!c.on && x) { x.camHook(camHook); x.noBlur(true); } c.on = true; c.follow = rid; c.ang = null; c.look = null; c.side = 0; c.chk = 0; V.uiT = 0; return true; }
 function island() { const c = V.cam; if (!c.on) return; c.on = false; const x = xb(); if (x) { x.camHook(null); x.noBlur(false); } V.uiT = 0; }
@@ -472,7 +477,7 @@ function tick(dt) {
   uiTick(dt);
 }
 /* the robot's heading: turned at YAW_RATE toward what the model wants, never in one step */
-function yaw(rid, want, dt) { const B = V.bots[rid]; if (!B) return want; if (B.yawD === undefined) B.yawD = want; else { const s = clamp(wrap(want - B.yawD), -K.YAW_RATE * dt, K.YAW_RATE * dt); if (Math.abs(s) > B.maxYawStep) B.maxYawStep = Math.abs(s); B.yawD = wrap(B.yawD + s); } return B.yawD; }
+function yaw(rid, want, dt) { const B = V.bots[rid]; if (!B) return want; if (B.yawD === undefined) B.yawD = want; else { const yr = (B.P && B.P.held === rid ? K.YAW_HELD : K.YAW_RATE) * dt, s = clamp(wrap(want - B.yawD), -yr, yr);   /* slower with a piece on the tool: it swings on a long arm */ if (Math.abs(s) > B.maxYawStep) B.maxYawStep = Math.abs(s); B.yawD = wrap(B.yawD + s); } return B.yawD; }
 /* does the ledger agree with the crew model about where every piece is? (the short windows in which the tool already has it, or has already set it down, and the crew model has not yet said so are allowed) */
 function consistent() {
   const bad = [];

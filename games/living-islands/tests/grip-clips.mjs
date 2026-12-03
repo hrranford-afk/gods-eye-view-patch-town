@@ -25,7 +25,7 @@ async function record(name, until, maxFrames) {
   const dir = path.join(OUT, '_frames_' + name); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true }); let n = 0, tail = -1;
   while (n < maxFrames) {
     const done = await p.evaluate(a => { __crew.advance(a.dt); return a.f ? (new Function('return ' + a.f))()(a.rid) : false; }, { dt: 1 / FPS, f: until.toString(), rid });
-    await p.waitForTimeout(60);
+    await p.evaluate(() => new Promise(res => { const f0 = window.__liFrames, t0 = performance.now(); const w = () => (window.__liFrames >= f0 + 2 || performance.now() - t0 > 8000) ? res() : setTimeout(w, 15); w(); }));   /* the page has drawn this step before the frame is taken */
     await p.screenshot({ path: path.join(dir, 'f' + String(n).padStart(4, '0') + '.jpg'), type: 'jpeg', quality: 88 }); n++;
     if (done && tail < 0) tail = n + Math.round(FPS * 1.5); if (tail >= 0 && n >= tail) break;
   }

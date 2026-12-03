@@ -3,7 +3,7 @@
    1 flag OFF is unchanged: &crew=1 without &grip=1 requests no grip file and has no grip global; &grip=1 without &crew=1 the same; the default look page keeps hash 8d962c0c and 88,790 triangles
    2 flag ON, the whole job, robots at the page's plain scale: every step is the crew's own step (__crew.advance); measured on the drawn scene every step:
        scale    the grip layer's scale of each robot equals the robot node's world matrix scale, measured here independently
-       turning  no robot turns faster than 2 rad/s; when the ledger grants 'reach' the robot's working side faces the piece
+       turning  no robot turns faster than 2 rad/s while the crew drives it (on its charging post the camp's own code turns it); when the ledger grants 'reach' the robot's working side faces the piece
        hand     a held piece stays on the tool (slip), no piece moves further in a step than a hand can carry it, no piece moves while nothing holds it, no fallback pinned piece
        carry    a plank being carried does not pass through the robot's middle
        beam     the two-robot beam rises, travels and comes down without a step larger than its rates allow, and ends lying still on its stack
@@ -69,10 +69,10 @@ const installSampler = () => {
         const b = st[rid]; if (!b.node) continue; const idx = map.findIndex(m => m.id === rid), node = rt.node(map[idx].camp !== undefined ? map[idx].camp : idx);
         if (node) { node.updateMatrixWorld(true); const k = v.setFromMatrixColumn(node.matrixWorld, 0).length(); M.k[rid] = [+k.toFixed(3), +b.k.toFixed(3), b.kind]; M.kErr = Math.max(M.kErr, Math.abs(k - b.k)); }
         const pr = M.prev && M.prev[rid];
-        if (pr) { const r = Math.abs(wrap(b.yaw - pr.yaw)) / dt; if (r > M.yawRate) { M.yawRate = r; M.yawWho = rid + ' at ' + M.t.toFixed(1) + ' s in ' + b.st; } }
+        const mrp = __crew.model().robots.find(q => q.id === rid); if (pr && !(mrp && mrp.parked)) { const r = Math.abs(wrap(b.yaw - pr.yaw)) / dt; if (r > M.yawRate) { M.yawRate = r; M.yawWho = rid + ' at ' + M.t.toFixed(1) + ' s in ' + b.st; } }
         (M.states[rid] = M.states[rid] || {})[b.st] = 1;
         if (b.st === 'hover' && M.prevSt[rid] === 'approach' && b.piece) { const e = Math.abs(wrap(Math.atan2(b.piece[0] - b.node[0], b.piece[2] - b.node[2]) - (b.yaw + CFG[b.kind].turn))); M.faceErr = Math.max(M.faceErr, e); M.faceN++; }
-        if (b.held) { if (b.slip > M.slip) { M.slip = b.slip; M.slipWho = rid + ' ' + b.pid + ' in ' + b.st; } if (b.st === 'raise' && M.prevSt[rid] === 'close') { M.seatN++; M.handAtSeat = Math.max(M.handAtSeat, hyp(b.contact[0] - b.piece[0], b.contact[2] - b.piece[2])); } }
+        if (b.held) { if (b.slip > M.slip) { M.slip = b.slip; M.slipWho = rid + ' ' + b.pid + ' in ' + b.st; } if (b.st === 'raise' && M.prevSt[rid] === 'close') { M.seatN++; M.handAtSeat = Math.max(M.handAtSeat, Math.abs(hyp(b.contact[0] - b.piece[0], b.contact[2] - b.piece[2]) - (b.tool === 'pinch' ? .2 : 0)));   /* the padded gripper takes a coil at its rim, 0.2 m from its middle */ } }
         if (b.st === 'fold' && M.prevSt[rid] !== 'fold') { M.tools[b.tool] = (M.tools[b.tool] || 0) + 1; M.kinds[b.kind] = (M.kinds[b.kind] || 0) + 1; }
         if (b.held && b.st === 'carry' && ps[b.pid] && ps[b.pid].kind === 'planks') { const q = ps[b.pid], ux = Math.cos(q.yaw), uz = -Math.sin(q.yaw), rx = b.node[0] - q.pos[0], rz = b.node[2] - q.pos[2], s = Math.max(-.7, Math.min(.7, rx * ux + rz * uz)), d = hyp(rx - s * ux, rz - s * uz); M.plankN++; if (d < M.plankMin) { M.plankMin = d; M.plankWho = rid + ' (' + b.kind + ') ' + b.pid; } }
         M.prevSt[rid] = b.st;
@@ -113,7 +113,7 @@ async function job(label, extra, cap, whole) {
   ok(M.faceN > 0 && M.faceErr < .2, label + ': TURNING at every one of ' + M.faceN + ' reaches the working side faces the piece, worst ' + M.faceErr.toFixed(3) + ' rad');
   ok(M.seatN > 0 && M.handAtSeat < .03, label + ': HAND when the grip closes the tool is on the piece: ' + M.seatN + ' grips, worst sideways miss ' + (M.handAtSeat * 1000).toFixed(0) + ' mm');
   ok(M.slip < .02, label + ': HAND a held piece stays on the tool: largest slip ' + (M.slip * 1000).toFixed(1) + ' mm ' + M.slipWho);
-  ok(u.jumps === 0 && M.pieceStep < .6, label + ': HAND no piece jumps: the layer counts ' + u.jumps + ', the largest move in one 0.1 s step measured here is ' + M.pieceStep.toFixed(3) + ' m (' + M.pieceStepWho + ')' + (u.jl[0] ? ' ' + u.jl[0] : ''));
+  ok(u.jumps === 0 && M.pieceStep < .45, label + ': HAND no piece jumps: the layer counts ' + u.jumps + ', the largest move in one 0.1 s step measured here is ' + M.pieceStep.toFixed(3) + ' m (' + M.pieceStepWho + ')' + (u.jl[0] ? ' ' + u.jl[0] : ''));
   ok(u.loose === 0 && M.freeMove < .002, label + ': HAND no piece moves while nothing holds it: the layer counts ' + u.loose + ', measured here ' + (M.freeMove * 1000).toFixed(1) + ' mm ' + M.freeWho);
   ok(u.fallbacks === 0, label + ': HAND no piece is drawn by the old pinned-point fallback (' + u.fallbacks + ')');
   ok(M.plankN > 0 ? M.plankMin > .45 : !whole, label + ': CARRY a carried plank stays clear of the robot\'s middle: nearest ' + (M.plankN ? M.plankMin.toFixed(2) + ' m, ' + M.plankWho : 'no plank carried in this run') + ' (' + M.plankN + ' samples)');
@@ -152,9 +152,9 @@ if (want(4)) {
   /* tap another robot: make sure one is on screen first by asking where it is */
   const tap = await S(p, () => { const st = __grip.state(); let hit = null; for (let x = 100; x < innerWidth && !hit; x += 40) for (let y = 100; y < innerHeight - 100 && !hit; y += 40) { const r = __grip.pickRobot(x, y); if (r) hit = { x, y, r }; } return hit; });
   ok(tap && /^r\d$/.test(tap.r), 'tap: a point on a robot picks that robot (' + JSON.stringify(tap) + ')');
-  await p.click('#grip-island').catch(() => { }); await p.waitForTimeout(300); c = await S(p, () => __grip.cam());
-  const viaBtn = !c.on; if (c.on) { await S(p, () => __grip.island()); c = await S(p, () => __grip.cam()); }
-  ok(!c.on, 'Island view: the camera goes back to the island (' + (viaBtn ? 'by the button' : 'by the call; the button was not clickable') + ')');
+  const bt = await S(p, () => { const e = document.getElementById('grip-island'), r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, top = document.elementFromPoint(x, y); return { x, y, w: r.width, h: r.height, top: top === e ? 'itself' : (top ? top.tagName + '#' + top.id : 'nothing') }; });
+  await p.mouse.click(bt.x, bt.y); await p.waitForTimeout(300); c = await S(p, () => __grip.cam());
+  ok(!c.on && bt.top === 'itself' && bt.h >= 40, 'Island view: the button is on top (' + bt.top + '), ' + Math.round(bt.w) + ' by ' + Math.round(bt.h) + ' px, and a click on it gives the island camera back');
   ok(await S(p, () => __grip.follow('r0')) && (await S(p, () => __grip.cam())).follow === 'r0', 'follow: another robot can be followed again');
   /* tier change */
   const before = await S(p, () => ({ g: Object.values(__grip.state()).reduce((a, b) => a + b.grips, 0), n: Object.keys(__grip.pieces()).length }));
