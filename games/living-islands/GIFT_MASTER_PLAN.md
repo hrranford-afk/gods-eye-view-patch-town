@@ -76,3 +76,7 @@ Open problem: the story clock runs in game days up to day 842, but a game hour i
 - Work list: the numbered list in chat.
 - Town orders: orders/ (T-01 to T-07 and three design orders).
 - Every flag and its link: the Lab page (living-islands-lab).
+
+## Retired: the water (pontoon) robot
+Owner's decision (3 Dec): the water robot, the Archimedes screw and the pontoon plan are dropped. The default camp never fields a pontoon (camp_start.js pickBots skips plan 'pontoon', and the blender recipe no longer draws it). Legacy data still holds it: robots.js kind table, 12 world life.json files (seed0139 and others), and tests/robots-world-test.js expect all eight plans. Removing it fully deletes world data and changes those tests. Not done: needs the owner's yes (deleting).
+Atlas Sheet 02 (screw, pontoon) and Sheet 06 pattern 4 (amphibious handoff) are not to be built.
