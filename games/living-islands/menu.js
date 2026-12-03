@@ -48,7 +48,7 @@ const RANK = { ready: 0, short: 1, locked: 2, dock: 2, chosen: 3, done: 3 };
 /* the rows for the five builds. core = LI_GIFT.core, s = the game state, ctx = { can(id) -> {ok, why, short}, physical } */
 function buildRows(core, s, ctx) {
   const rows = core.BUILDS.map((b, i) => {
-    const needs = needRows(needsToParts(core.BUILD_NEEDS[b.id] || b.needs), s), r = { kind: 'build', id: b.id, name: BUILD_NAMES[b.id] || b.name, does: BUILD_DOES[b.id] || '', icon: b.id, needs, status: 'locked', why: '', at: i };
+    const needs = needRows(needsToParts(core.needsOf ? core.needsOf(s, b.id) : (core.BUILD_NEEDS[b.id] || b.needs)), s), r = { kind: 'build', id: b.id, name: BUILD_NAMES[b.id] || b.name, does: BUILD_DOES[b.id] || '', icon: b.id, needs, status: 'locked', why: '', at: i };
     if (s.build === b.id) { r.status = 'chosen'; r.why = 'You chose this one.'; return r; }
     if (ctx.physical && b.id === 'jetty') { r.status = s.dockDone ? 'done' : 'dock'; r.why = s.dockDone ? 'Your dock is up.' : 'The dock goes up first.'; return r; }
     const c = ctx.can(b.id);
