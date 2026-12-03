@@ -1,0 +1,23 @@
+The Gift | First-level handover for Claude
+Open hrranford-afk/gods-eye-view-patch-town on branch citylab/cloud-islands.
+Work in games/living-islands/. Start from the playable Gift on world 9001.
+Harry wants one island that records how the player chose to live there. The five futures
+are examples players can mix. Show the same save and camera before and after.
+First playable job: after the small storm, choose a washed-up grey plank. Give a capable
+carrier a destination. Show pickup, travel and placement. At the jetty it fills a gap.
+At the yard it stays available. Count it once and verify that both outcomes survive reload.
+Pin this job to the board and run it through the door. Keep the Easy opening and current
+build costs. The first storm leaves roughly eight heaps. The Great Wash comes much later.
+Whole-island choices: use salvage to extend the landing, water beds from the hut cistern,
+cut selected trees for timber, preserve connected shelter for wildlife, or mix these choices.
+Draw carrier journeys and habitat observations on the real map as the save records them.
+Use the six atlas sheets to choose visible tools, drives and handoffs. A grapple carries
+felled timber. The atlas does not establish a tree-felling tool. Show the missing capability.
+Treat atlas ratings as illustrative. Check game code before claiming any module works.
+Farming, habitat response, new tools and teamwork are design proposals.
+Read GIFT_FIRST_DAY.md, GIFT_PHYSICAL.md, orders/ORDER_3_no_magic_physical_actions.md
+and buildpack/BUILD_CARD.md. Review the plank job with Harry before expanding systems.
+Pages 2–5: five island futures, route map, dock screenshot edits, painted village ideas.
+Pages 6–11: the six original robotics atlas sheets, in printed sheet order.
+
+
