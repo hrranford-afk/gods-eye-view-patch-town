@@ -199,7 +199,7 @@ M = [
  ('goal_any_stage', JS, "{ id: 'D06', when: (x) => x.stage === 'done',", "{ id: 'D06', when: (x) => true,"),
  ('goal_text_changed', JS, "text: () => 'Send a drone to survey.' }", "text: () => 'Send a drone.' }"),
  ('table_row_text', MD, "| D04 | the quiet time, a drone found a route | A drone found a route. Build it. |", "| D04 | the quiet time, a drone found a route | A drone found a route. |"),
- ('table_row_order', MD, "| D02 | the quiet time, a drone is in the air | A drone is out. Watch the map. |\n| D03 | the quiet time, a route job is made | Your path waits for a robot. |", "| D03 | the quiet time, a route job is made | Your path waits for a robot. (then \"Build another route.\" if one is found, or \"Survey more ground.\" if ground in reach is unsurveyed) |\n| D02 | the quiet time, a drone is in the air | A drone is out. Watch the map. |"),
+ ('table_row_order', MD, "| D02 | the quiet time, a drone is in the air | A drone is out. Watch the map. |\n| D03 | the quiet time, a route job is made | Your path waits for a robot. (then \"Build another route.\" if one is found, or \"Survey more ground.\" if ground in reach is unsurveyed) |", "| D03 | the quiet time, a route job is made | Your path waits for a robot. (then \"Build another route.\" if one is found, or \"Survey more ground.\" if ground in reach is unsurveyed) |\n| D02 | the quiet time, a drone is in the air | A drone is out. Watch the map. |"),
  ('table_row_missing', MD, "| D05 | the quiet time, ground surveyed, no route | No route yet. Survey more ground. |\n", ""),
 ]
 

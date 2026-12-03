@@ -18,6 +18,8 @@ Three parts, each a dual node/browser file (`window.Paths.terrain`, `.route`, `.
 
 Run: `node tests/test_terrain.js && node tests/test_route.js && node tests/test_paths.js && node tests/test_paths_trace.js && python3 mutants.py`
 
+`legalRoute` may be given an optional `avoid` list of cells. The route keeps off those cells as well as off every cell that is already on a path. The drone map uses it to keep a route off ground no drone has surveyed. A bad list is refused and changes nothing.
+
 ## Contract (the owner's rules)
 
 - A path is a chain of segments on a bounded grid (up to 16 x 16). Each cell has slope (percent, 0 to 100), wetness (0 dry to 3 standing water), a protected-habitat flag and an existing surface (grass, sand, bare, shingle).
