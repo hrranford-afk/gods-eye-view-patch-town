@@ -490,11 +490,11 @@
   }
 
   // the pure NEXT GOAL rules for the drone map, used by menu.js through the page hook. First match wins. Only at stage 'done' (the quiet time after the first day).
-  // x = { stage, dark, out (drones in the air), known (cells surveyed), found (routes a drone found that can be built), jobs (route jobs made) }
+  // x = { stage, dark, out (drones in the air), known (cells surveyed), found (routes a drone found that can be built), jobs (route jobs made), more (ground in reach is still unsurveyed) }
   const GOAL_RULES = [
     { id: 'D01', when: (x) => x.stage === 'done' && !!x.dark, text: () => 'Drones fly by day. Wait for light.' },
     { id: 'D02', when: (x) => x.stage === 'done' && x.out > 0, text: () => 'A drone is out. Watch the map.' },
-    { id: 'D03', when: (x) => x.stage === 'done' && x.jobs > 0, text: () => 'Your path waits for a robot.' },
+    { id: 'D03', when: (x) => x.stage === 'done' && x.jobs > 0, text: (x) => 'Your path waits for a robot.' + (x && x.found > 0 ? ' Build another route.' : x && x.more ? ' Survey more ground.' : '') },
     { id: 'D04', when: (x) => x.stage === 'done' && x.found > 0, text: () => 'A drone found a route. Build it.' },
     { id: 'D05', when: (x) => x.stage === 'done' && x.known > 0, text: () => 'No route yet. Survey more ground.' },
     { id: 'D06', when: (x) => x.stage === 'done', text: () => 'Send a drone to survey.' }

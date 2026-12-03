@@ -23,7 +23,7 @@ const PURPOSE_NAME = { routes: 'Routes', soil: 'Soil', water: 'Water', everythin
 const PURPOSE_DOES = { routes: 'Where can I walk?', soil: 'What is the ground?', water: 'Where is it wet?', everything: 'What is possible here?' };
 const S = 28;   /* map pixels per cell */
 
-const P = { pend: false, f: null, truth: null, at: null, grid: null, pad: null, ledger: null, places: [], from: -1, rev: 0, envOver: null, mul: 1, layer: 'ground', mode: 'idle', kind: 'spot', sel: -1, say: '', bad: false, t: 0, last: 0, ready: false, errs: [], scene: null, group: null, meshes: {}, prev: {}, padMesh: null, tris: 0, saveAt: 0, toasts: 0, shownRev: -1, routeKey: '', routes: [], loop: 0, hold: false, sceneAt: 0 };
+const P = { f: null, truth: null, at: null, grid: null, pad: null, ledger: null, places: [], from: -1, rev: 0, envOver: null, mul: 1, layer: 'ground', mode: 'idle', kind: 'spot', sel: -1, say: '', bad: false, t: 0, last: 0, ready: false, errs: [], scene: null, group: null, meshes: {}, prev: {}, padMesh: null, tris: 0, saveAt: 0, toasts: 0, shownRev: -1, routeKey: '', routes: [], loop: 0, hold: false, sceneAt: 0 };
 const SOFT = (f, tag) => { try { return f(); } catch (e) { if (P.errs.length < 30) P.errs.push(tag + ' ' + e.message); return undefined; } };
 
 /* ---------------------------------------------------------------- the ground the drones will read ---------------------------------------------------------------- */
@@ -317,7 +317,7 @@ function live() {
 function goalHook(s, x) {
   if (!P.ready || !x || x.stage !== 'done') return null;
   routesNow(); const cov = P.f.coverage(), out = P.f.drones().filter(d => d.phase !== 'pad').length;
-  return D.nextGoal({ stage: x.stage, dark: env().dark, out, known: cov.any, found: P.routes.filter(r => r.steps <= 12).length, jobs: P.ledger.paths().length });
+  return D.nextGoal({ stage: x.stage, dark: env().dark, out, known: cov.any, found: P.routes.filter(r => r.steps <= 12).length, jobs: P.ledger.paths().length, more: cov.routes < P.at.n * P.at.n - cov.far });
 }
 root.LI_MENU.hooks = Object.assign(root.LI_MENU.hooks || {}, { tabLabel: () => 'MAP', mapView, goal: goalHook });
 

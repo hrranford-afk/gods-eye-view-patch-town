@@ -58,7 +58,7 @@ The chip is checked in this order, after the camp is set up (stage done). The fi
 |---|---|---|
 | D01 | the quiet time, and it is dark | Drones fly by day. Wait for light. |
 | D02 | the quiet time, a drone is in the air | A drone is out. Watch the map. |
-| D03 | the quiet time, a route job is made | Your path waits for a robot. |
+| D03 | the quiet time, a route job is made | Your path waits for a robot. (then "Build another route." if one is found, or "Survey more ground." if ground in reach is unsurveyed) |
 | D04 | the quiet time, a drone found a route | A drone found a route. Build it. |
 | D05 | the quiet time, ground surveyed, no route | No route yet. Survey more ground. |
 | D06 | the quiet time, nothing surveyed | Send a drone to survey. |

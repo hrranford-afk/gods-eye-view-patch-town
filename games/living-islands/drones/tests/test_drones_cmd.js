@@ -108,6 +108,9 @@ group('F5 restore refuses a timer that never ends, a bad target, a stop off its 
   bad('a battery that cannot cover the survey', (d) => { d.phase = 'survey'; d.left = 3; d.battery = 0.17; });
   const sv = fleetOf(truth); sv.order({ kind: 'spot', purpose: 'routes', cell: cellAt(8, 6), env: FAIR }); for (let t = 0; t < 40 && !sv.drones().some((d) => d.phase === 'survey'); t++) sv.advance(1, FAIR);
   const ss = sv.snapshot(), sd = ss.drones.find((d) => d.phase === 'survey'); check(sd, 'a drone is surveying'); sd.left = 1e9; let e2 = null; try { D.restoreFleet(ss); } catch (x) { e2 = x; } check(e2, 'a survey that never ends is refused');
+  const tight = JSON.parse(J(ss)), td = tight.drones.find((d) => d.phase === 'survey'); td.left = 3; td.battery = D.returnCost(Math.hypot(td.x - td.hx, td.z - td.hz), td.agl) + D.CFG.reserve + 0.001;
+  let e3 = null; try { D.restoreFleet(tight); } catch (x) { e3 = x; } check(e3, 'a drone that cannot pay for the rest of its survey and the way home is refused');
+  td.left = 0; D.restoreFleet(tight);
 });
 // ---- finding 6: a drone that was out when the sweep was ordered joins it when it lands
 group('F6 a drone that was away when Survey the island was ordered joins the sweep after it lands', () => {
@@ -121,6 +124,13 @@ group('F6 a drone that was away when Survey the island was ordered joins the swe
 });
 
 // ---- finding 9: words the player reads
+group('F12 the goal after a job names what the player can do: build another route, or survey more', () => {
+  const g = (o) => D.nextGoal(Object.assign({ stage: 'done', dark: false, out: 0, known: 20, found: 0, jobs: 1, more: false }, o));
+  check(g({ found: 2 }).id === 'D03' && /waits for a robot\./.test(g({ found: 2 }).text) && /Build another route/.test(g({ found: 2 }).text), 'with a route still to build: ' + g({ found: 2 }).text);
+  check(/Survey more ground/.test(g({ more: true }).text), 'with ground left to survey: ' + g({ more: true }).text);
+  check(g({}).text === 'Your path waits for a robot.', 'with nothing left, only the plain truth: ' + g({}).text);
+  check(g({ out: 1, found: 2 }).id === 'D02', 'a drone in the air still comes first');
+});
 group('F9 the player reads "squares", never "cells", and never a raw ledger error', () => {
   const truth = mkTruth(), grid = gridOf(truth), F = fleetOf(truth), L = ledgerOf(grid);
   F.order({ kind: 'spot', purpose: 'routes', cell: cellAt(7, 7), env: FAIR }); untilIdle(F);
