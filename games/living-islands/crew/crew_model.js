@@ -150,7 +150,10 @@ function walk(J, r, dt, vk) {
   if (!r.path.length) return true;
   const tg = r.path[0], dx = tg[0] - r.x, dz = tg[1] - r.z, d = hyp(dx, dz), sp = r.v * (vk || 1) * dt;
   if (d <= 1e-9) { r.path.shift(); return !r.path.length; }
-  const stepL = Math.min(sp, d), nx = r.x + dx / d * stepL, nz = r.z + dz / d * stepL;
+  let stepL = Math.min(sp, d), nx = r.x + dx / d * stepL, nz = r.z + dz / d * stepL;
+  /* a full step that would land on ground it may not walk: a shorter step (a half, a quarter) is tried first. Every landing point is still tested and no step is longer than the speed allows.
+     (The route finder samples the ground every LOS metres and a step is a little longer than that, so a strip of bad ground thinner than a step is crossed in both directions or in neither.) */
+  if (!stepOk(J, r, nx, nz)) for (const f of [.5, .25]) { const l = stepL * f, x = r.x + dx / d * l, z = r.z + dz / d * l; if (stepOk(J, r, x, z)) { stepL = l; nx = x; nz = z; break; } }
   if (!stepOk(J, r, nx, nz)) {   /* the next step is not legal ground: look for another way to the end of this walk; none (three tries without a step) = the way is cut, and the caller decides */
     const end = r.path[r.path.length - 1];
     if (r.rpx !== r.x || r.rpz !== r.z) { r.replan = 0; r.rpx = r.x; r.rpz = r.z; }   /* the three tries are counted at one spot (a side-step is a new spot) */
@@ -270,6 +273,7 @@ function decide(J, r) {
   if (r.role === 'sorter') {
     const cand = J.intake.filter(s => s.piece && !s.res && heapRoom(J, pieceOf(J, s.piece).kind));
     if (!cand.length) { r.why = 'waiting for pieces on the intake pad'; return; }
+    if (J.t - (r.cutAt === undefined ? -1e9 : r.cutAt) < C.CUT_RETRY) { r.why = 'the way to the intake pad is cut: waiting'; return; }
     const s = cand.sort((a, b) => dist(a, r) - dist(b, r) || a.i - b.i)[0], p = pieceOf(J, s.piece);
     const way = pathTo(J, r, s, C.STAND); if (!way) { r.why = 'the way to the intake pad is cut: waiting'; return; }
     s.res = r.id; claimPiece(J, r, p); r.slot = { intake: s.i, heap: p.kind, n: reserveHeapSlot(J, p.kind, r.id) };
@@ -280,7 +284,7 @@ function decide(J, r) {
 /* give up the slot a robot reserved (picked: it already holds the piece, so a sorter's intake slot is free already) */
 function freeSlot(J, r, picked) { const sl = r.slot; if (sl) { if (sl.heap !== undefined) J.heaps[sl.heap].pend--; if (sl.intake !== undefined && (r.role === 'hauler' || !picked)) J.intake[sl.intake].res = null; } r.slot = null; }
 /* a robot that has not lifted its piece yet lets it go: the piece stays where it lies */
-function unclaim(J, r, why) { const p = pieceOf(J, r.piece); freeSlot(J, r, false); p.res = null; r.piece = null; r.state = 'idle'; r.arm = 'rest'; r.path = []; r.cut = false; r.why = 'ready'; if (!atBay(r)) r.at = { via: [] }; if (why && p.place === 'shore') markUnreach(J, p, why); }
+function unclaim(J, r, why) { const p = pieceOf(J, r.piece); freeSlot(J, r, false); p.res = null; r.piece = null; r.state = 'idle'; r.arm = 'rest'; r.path = []; r.cut = false; r.why = 'ready'; if (!atBay(r)) r.at = { via: [] }; if (why && p.place === 'shore') markUnreach(J, p, why); else if (why) r.cutAt = J.t;   /* a piece on the pad it could not walk to: it looks again in CUT_RETRY seconds, not every step */ }
 /* a robot that holds a piece and has no legal way on sets it down on the ground where it stands (a logged set-down, the piece is on the shore again) */
 function setBack(J, r, why) {
   const p = pieceOf(J, r.piece); freeSlot(J, r, true);

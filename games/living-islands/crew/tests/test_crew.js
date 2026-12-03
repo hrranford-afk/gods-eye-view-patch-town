@@ -193,6 +193,18 @@ function fullRun(sc, opt) {
   pass('walking round: a band across the beach with one gap: 0 of ' + steps + ' robot-steps inside it, all 24 pieces cleared through the gap');
 }
 {
+  // FOUND ON THE PAGE: a strip of bad ground thinner than one step (4 cm), in a ring round the place where the sorter stands at the rope heap. A step can land beyond it, so a robot gets in;
+  // the old code then could not get out (its first step landed in the strip), set its piece back down and claimed the next one again five times a second, for ever.
+  const sx = -2.5, sz = 10 - 1.15, strip = (x, z) => { const d = Math.hypot(x - sx, z - sz); return d > .05 && d < .09; };
+  let inStrip = 0;
+  const { j } = fullRun(scene({ noLong: true, walkable: (x, z) => !strip(x, z) }), { maxT: 3000, onStep: (j) => { for (const r of j.robots) if (strip(r.x, r.z)) inStrip++; } });
+  const claims = {}; j.log.filter(e => e.type === 'claim').forEach(e => { claims[e.piece] = (claims[e.piece] || 0) + 1; }); const most = Math.max(...Object.keys(claims).map(k => claims[k]));
+  check(inStrip === 0, 'a robot stood in the thin strip of bad ground: ' + inStrip + ' robot-steps');
+  check(j.done && M.counts(j).heap === 24, 'with a thin strip of bad ground round a standing place the crew still clears all 24 (did ' + M.counts(j).heap + ', ' + j.log.filter(e => e.type === 'back').length + ' pieces set back)');
+  check(most <= 4, 'no piece is claimed over and over (the most claims of one piece: ' + most + ')');
+  pass('a strip of bad ground thinner than a step round a standing place: no robot stands in it, none is trapped behind it, all 24 cleared, no piece claimed more than ' + most + ' times');
+}
+{
   // the same band with NO gap: nothing beyond it can be reached. Every piece is refused with a reason, stays where it lies, and no robot ever stands in the band. Then the band opens (the tide goes out).
   let open = false; const band = (x, z) => !open && z > 12 && z < 13.5;
   const j = M.create(scene({ walkable: (x, z) => !band(x, z) })), at0 = J(j.pieces.map(p => [p.id, p.x, p.z]));

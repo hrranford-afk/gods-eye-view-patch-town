@@ -41,6 +41,8 @@ async function open(qs) {
   return { p, errs, reqs };
 }
 const S = (p, f, a) => p.evaluate(f, a);
+const settled = p => p.waitForFunction(() => { if (!window.__crew) return false; try { __crew.start(); } catch (e) { } return __crew.started() || __crew.broken(); }, null, { timeout: 300000, polling: 500 }).catch(() => { });
+const RANK = pl => /^shore/.test(pl) ? 0 : /^(hand|team|intake)/.test(pl) ? 1 : /^heap/.test(pl) ? 2 : 3;
 const KS = ['planks', 'rope', 'glass', 'metal'];
 
 /* the run, checked every half second from outside the model. o = { base: the game's stock when the job began, total: pieces placed, maxT, stopMid: stop at a moment with pieces in hands, on the pad and on heaps } */
@@ -105,12 +107,14 @@ if (want(2) || want(3)) { let P3 = null; try {
   const saved = await S(p, () => ({ ok: __gift.save(), key: (localStorage.getItem(__crew.SKEY) || '').length, game: (localStorage.getItem('li.gift.day1') || '').length }));
   ok(saved.ok && saved.key > 500 && saved.game > 100, 'the game\'s save and the crew\'s save are written together (' + saved.game + ' and ' + saved.key + ' characters, the crew under its own key)');
   /* ---- RELOAD in mid-job ---- */
-  await load(p, RELOAD);
+  await load(p, RELOAD); await settled(p);
   const b0 = await S(p, () => { __gift.setHour(10); const before = Object.assign({}, __gift.state().stock); __crew.start(); const c = __crew, M = window.LI_CREW_MODEL, J = c.model(); if (!J) return { started: false, why: c.why(), broken: c.broken(), errs: c.errs() }; c.advance(.01); return { started: c.started(), restored: c.restored(), why: c.why(), before, gstock: Object.assign({}, __gift.state().stock), counts: M.counts(J), credited: M.credited(J), places: J.pieces.map(q => [q.id, q.place, +q.x.toFixed(3), +q.z.toFixed(3)]), n: J.pieces.length, errs: c.errs(), view: c.view(), lent: __li.campstart.rt().sim().robots.filter(r => r.state === 'task').length }; });
   ok(b0.started && b0.restored, 'after the reload the saved job is carried on, not laid out again' + (b0.started ? '' : ' (' + b0.why + ' ' + JSON.stringify(b0.errs) + ')'));
   if (b0.started) {
-    ok(b0.n === s0.n && JSON.stringify(b0.places.map(q => q.slice(0, 2))) === JSON.stringify(a.places.map(q => q.slice(0, 2))), 'reload in mid-job: the same ' + s0.n + ' pieces, each at the place it was saved at (shore ' + b0.counts.shore + ', hand ' + b0.counts.hand + ', team ' + b0.counts.team + ', pad ' + b0.counts.intake + ', heap ' + b0.counts.heap + ')');
-    ok(KS.every(k => b0.before[k] === a.gstock[k] && b0.gstock[k] === a.gstock[k]) && JSON.stringify(b0.credited) === JSON.stringify(a.credited), 'reload in mid-job: the stock is unchanged and nothing is counted twice: ' + JSON.stringify(a.gstock) + ' -> ' + JSON.stringify(b0.gstock));
+    /* the page plays on by itself for a few seconds between the reload and this look, so a piece may have gone further (never back), and the stock may only have risen by the pieces counted in since */
+    const was = {}; a.places.forEach(q => { was[q[0]] = q[1]; });
+    ok(b0.n === s0.n && b0.places.every(q => was[q[0]] !== undefined && RANK(q[1]) >= RANK(was[q[0]])) && b0.counts.shore <= a.counts.shore && b0.counts.shore > 0, 'reload in mid-job: the same ' + s0.n + ' pieces by id, none back on the shore, none gone (shore ' + a.counts.shore + ' -> ' + b0.counts.shore + ', heap ' + a.counts.heap + ' -> ' + b0.counts.heap + ')');
+    ok(KS.every(k => b0.gstock[k] - b0.credited[k] === a.gstock[k] - a.credited[k] && b0.gstock[k] - s0.base[k] === b0.credited[k]), 'reload in mid-job: nothing is counted twice: stock minus pieces counted in is the same before and after: ' + JSON.stringify(a.gstock) + ' -> ' + JSON.stringify(b0.gstock) + ', counted in ' + JSON.stringify(b0.credited));
     ok(b0.lent >= 1 && b0.errs.length === 0, 'the camp robots are lent out again where they stood (' + b0.lent + ' at work), no crew error' + (b0.errs[0] ? ' ' + b0.errs[0] : ''));
   }
   /* ---- second half, to the end ---- */
@@ -150,7 +154,7 @@ if (want(2) || want(3)) { let P3 = null; try {
   ok(click && /build|cottage|cistern|jetty|hide|kiosk/i.test(after.text), 'the button offers the build choice (the game\'s own build card): "' + after.text.slice(0, 80).replace(/\s+/g, ' ') + '"');
   /* ---- RELOAD after the end ---- */
   const end = await S(p, () => { __gift.closeCard && __gift.closeCard(); const okS = __gift.save(); const J = __crew.model(), M = LI_CREW_MODEL; return { okS, gstock: Object.assign({}, __gift.state().stock), counts: M.counts(J), text: localStorage.getItem(__crew.SKEY) }; });
-  await load(p, RELOAD);
+  await load(p, RELOAD); await settled(p);
   const e1 = await S(p, () => { __gift.setHour(10); const before = Object.assign({}, __gift.state().stock); __crew.start(); const c = __crew, M = LI_CREW_MODEL, J = c.model(); if (!J) return { started: false, why: c.why() }; c.advance(20); return { started: c.started(), restored: c.restored(), done: J.done, before, gstock: Object.assign({}, __gift.state().stock), counts: M.counts(J), n: J.pieces.length, view: c.view(), errs: c.errs() }; });
   ok(e1.started && e1.restored && e1.done, 'reload after the end: the finished job is loaded as finished' + (e1.started ? '' : ' (' + e1.why + ')'));
   if (e1.started) {
@@ -158,9 +162,9 @@ if (want(2) || want(3)) { let P3 = null; try {
     ok(e1.n === s0.n && e1.counts.shore === 0 && e1.counts.heap === end.counts.heap && e1.counts.used === end.counts.used, 'reload after the end: the same ' + s0.n + ' pieces, none back on the shore (' + e1.counts.heap + ' on heaps, ' + e1.counts.used + ' used in a build)');
   }
   /* ---- a DAMAGED save: one heap piece is put back on the shore in the saved text (the shape of the old bug). The crew must refuse it. ---- */
-  await S(p, (text) => { const o = JSON.parse(text), q = o.model.pieces.find(x => /^heap:/.test(x.place)); q.place = 'shore'; localStorage.setItem(__crew.SKEY, JSON.stringify(o)); __gift.save = () => false; }, end.text);
-  await p.evaluate(() => { window.__noSave = true; });
-  await load(p, RELOAD);
+  const dmg = (() => { const o = JSON.parse(end.text), q = o.model.pieces.find(x => /^heap:/.test(x.place)); q.place = 'shore'; return JSON.stringify(o); })();
+  await p.addInitScript(t => { try { localStorage.setItem('li.gift.day1.crew', t); } catch (e) { } }, dmg);   /* set as the next page opens */
+  await load(p, RELOAD); await settled(p);
   const d1 = await S(p, () => { __gift.setHour(10); const before = Object.assign({}, __gift.state().stock); const r = __crew.start(); __crew.advance(15); return { r, started: __crew.started(), broken: __crew.broken(), why: __crew.why(), model: !!__crew.model(), before, gstock: Object.assign({}, __gift.state().stock), toast: __gift.toast(), hud: !!document.getElementById('crew-hud') }; });
   ok(!d1.started && d1.broken && !d1.model && /could not be read/.test(d1.why || ''), 'a damaged save is refused: the crew does not start and says why: "' + String(d1.why).slice(0, 110) + '"');
   ok(KS.every(k => d1.gstock[k] === d1.before[k] && d1.before[k] === end.gstock[k]), 'a damaged save: the stock is unchanged, nothing is laid out again or counted twice: ' + JSON.stringify(d1.gstock));
@@ -184,14 +188,17 @@ if (want(4)) { let P4 = null; try {
   ok(n1.notes.some(t => /sheltering from the night/.test(t)) && /sheltering/.test(n1.text), 'the player is told: "' + n1.notes.join(' ') + '"');
   await S(p, () => { __gift.setHour(10); }); await p.waitForTimeout(2500);
   /* the CAP (FINDING 6) */
-  const r = await S(p, () => { const c = __crew, M = LI_CREW_MODEL, J = c.model(); let k = 0, over = 0; while (k++ < 1500 && !(M.counts(J).heap === 7)) { c.advance(1); if (__gift.state().stock.glass > 60) over++; } c.advance(60); const cn = M.counts(J), gl = J.pieces.filter(q => q.kind === 'glass');
-    return { sh: c.sheltered(), done: J.done, cn, over, glass: __gift.state().stock.glass, gl: gl.map(q => q.place.split(':')[0]), notes: M.notes(J), text: c.text(), robots: J.robots.map(r => r.state), errs: c.errs() }; });
-  ok(r.sh === '' && r.cn.heap === 7, 'in the morning the crew works again: 7 of 8 are on the heaps (' + r.cn.heap + ')');
-  ok(r.glass === 60 && r.over === 0 && r.gl.sort().join() === 'heap,shore' && !r.done && r.cn.waiting === 1, 'the stock cap: one glass piece fits (stock 60, never over), the other waits on the shore, nothing is lost: glass pieces ' + r.gl.join(' and '));
+  /* (while the robots sheltered the camp had them back, and the game may have brought glass of its own: so one glass piece fits, or none) */
+  const r = await S(p, () => { const c = __crew, M = LI_CREW_MODEL, J = c.model(); let k = 0, over = 0; const rest = () => J.pieces.filter(q => q.kind !== 'glass' && !/^heap/.test(q.place)).length;
+    while (k++ < 1500 && !(rest() === 0 && __gift.state().stock.glass === 60 && M.counts(J).hand === 0 && M.counts(J).intake === 0)) { c.advance(1); if (__gift.state().stock.glass > 60) over++; } c.advance(60); const cn = M.counts(J), gl = J.pieces.filter(q => q.kind === 'glass');
+    return { sh: c.sheltered(), done: J.done, cn, over, rest: rest(), glass: __gift.state().stock.glass, gl: gl.map(q => q.place.split(':')[0] + (q.res ? '(claimed)' : '') + (q.credited ? '+' : '')), notes: M.notes(J), text: c.text(), robots: J.robots.map(r => r.state), errs: c.errs() }; });
+  const waitN = r.gl.filter(g => g === 'shore').length;
+  ok(r.sh === '' && r.rest === 0, 'in the morning the crew works again: the six pieces that are not glass are on their heaps (' + r.cn.heap + ' of 8 on heaps; ' + r.robots.join() + ')');
+  ok(r.glass === 60 && r.over === 0 && waitN >= 1 && r.gl.every(g => g === 'shore' || g === 'heap+' || g === 'heap') && !r.done && r.cn.waiting === waitN, 'the stock cap: the glass stock is 60 and never over; ' + waitN + ' glass piece(s) wait on the shore, untouched; nothing is lost: glass pieces ' + r.gl.join(' and '));
   ok(r.notes.some(t => /glass heap is full \(60\)/.test(t)) && /glass heap is full/.test(r.text), 'the player is told: "' + r.notes.join(' ') + '"');
   /* a build uses ten glass: the crew piece on top leaves by id, and the waiting piece is fetched */
   const r2 = await S(p, () => { const c = __crew, M = LI_CREW_MODEL, J = c.model(); const st = Object.assign({}, __gift.state().stock); st.glass = 50; __gift.stockSet(st); let k = 0; while (!J.done && k++ < 1500) c.advance(1); const cn = M.counts(J); return { done: J.done, cn, glass: __gift.state().stock.glass, line: c.line(), errs: c.errs() }; });
-  ok(r2.done && r2.cn.used === 1 && r2.cn.heap === 7 && r2.glass === 51 && r2.line === 'Cleared 8 of 8', 'after glass is used there is room: the top glass piece left by id (used), the waiting one was fetched and counted: glass ' + r2.glass + ', ' + r2.line);
+  ok(r2.done && r2.cn.heap + r2.cn.used === 8 && r2.cn.used === r.gl.filter(g => g === 'heap+').length && r2.glass === 50 + 2 - r2.cn.used && r2.line === 'Cleared 8 of 8', 'after ten glass are used there is room: a crew glass piece on top of the heap left by id (' + r2.cn.used + ' used), the ' + waitN + ' waiting were fetched and counted: glass ' + r2.glass + ', ' + r2.line);
   const click = await S(p, () => __gift.clickBtn('Choose what to build'));
   await p.waitForTimeout(800);
   const menu = await S(p, () => ({ open: !!(window.LI_MENU && window.LI_MENU.state && window.LI_MENU.state().open), txt: (document.body.innerText || '').slice(0, 4000) }));

@@ -49,11 +49,12 @@ function plan(nRobots) {
   const walk = mkWalk(r), inYard = walk.inYard;
   /* ONE test of the ground for the plan and for the walking (walk, half a metre clear): a place is used only when the model's own route finder finds a legal way to it from the apron,
      and a beam only where the model's own corridor measure (the one the carry is judged by) is clear all the way to the planks heap */
-  const RJ = { t: 0, walkable: walk, box: { x0: ap.x - 60, x1: ap.x + 60, z0: ap.z - 60, z1: ap.z + 60 } }, reach = (x, z) => walk(x, z) && !!MD.route(RJ, ap.x, ap.z, x, z);
+  const RJ = { t: 0, walkable: walk, box: { x0: ap.x - 60, x1: ap.x + 60, z0: ap.z - 60, z1: ap.z + 60 } }, reach = (x, z) => walk(x, z) && !!MD.route(RJ, ap.x, ap.z, x, z),
+    roomy = (x, z) => [0, 1, 2, 3, 4, 5, 6, 7].every(q => walk(x + Math.sin(q * Math.PI / 4) * .35, z + Math.cos(q * Math.PI / 4) * .35));   /* a standing place has open ground all round it (not a pocket at the edge of the yard) */
   const heaps = {};
   KINDS.forEach((k, i) => {
     const st = L.stores[i]; let best = null, bs = 1e9;
-    for (let a = 0; a < 16; a++) { const ang = a * Math.PI / 8, d0 = Math.atan2(ap.x - st.x, ap.z - st.z); const off = Math.abs(((ang - d0 + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI); const sx = st.x + Math.sin(ang) * 1.7, sz = st.z + Math.cos(ang) * 1.7; if (!reach(sx, sz)) continue; const sc = off + (hyp(sx - ap.x, sz - ap.z)) * .01; if (sc < bs) { bs = sc; best = { x: sx, z: sz }; } }
+    for (let a = 0; a < 16; a++) { const ang = a * Math.PI / 8, d0 = Math.atan2(ap.x - st.x, ap.z - st.z); const off = Math.abs(((ang - d0 + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI); const sx = st.x + Math.sin(ang) * 1.7, sz = st.z + Math.cos(ang) * 1.7; if (!reach(sx, sz)) continue; const sc = off + (hyp(sx - ap.x, sz - ap.z)) * .01 + (roomy(sx, sz) ? 0 : 10); if (sc < bs) { bs = sc; best = { x: sx, z: sz }; } }
     heaps[k] = { x: st.x, z: st.z, yaw: hy, stand: best || { x: st.x + (ap.x - st.x) * .2, z: st.z + (ap.z - st.z) * .2 }, via: [] };
   });
   /* the intake pad: a row of slots on the apron side of the heaps (each slot a low pallet), the row across the way from the apron to the heaps */
