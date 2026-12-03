@@ -44,7 +44,7 @@ function create(o) {
     if (!r || typeof r.id !== 'string' || ['hauler', 'sorter'].indexOf(r.role) < 0) fail('bad robot ' + (r && r.id));
     J.robots.push({ id: r.id, role: r.role, v: r.v || .8, x: r.x, z: r.z, yaw: r.yaw || 0, charge: num(r.charge) ? r.charge : 1, bay: r.bay || null, state: 'idle', path: [], timer: 0, piece: null, slot: null, at: { via: [], bay: !!r.bay }, moving: false, working: false, wait: 0, why: 'ready', trips: 0, team: null, arm: 'rest', phase: 0, ord: J.robots.length, sortingNow: false });
   }
-  if (J.external) for (const r of J.robots) if (r.bay && r.charge < C.JOIN) { r.state = 'recharge'; r.why = 'charging first: ' + Math.round(r.charge * 100) + ' percent'; }
+  if (J.external) for (const r of J.robots) if (r.bay && r.charge < C.JOIN) { r.state = 'recharge'; r.path = []; r.parked = true; r.why = 'charging first: ' + Math.round(r.charge * 100) + ' percent'; }
   if (J.lib && J.pieces.some(p => p.long)) {
     const L = J.ledger = J.lib.createTeamLedger();
     for (const r of J.robots) if (r.role === 'hauler') L.registerCarrier({ carrierId: r.id, tool: 'saddle', capacity: 5, maxSpeed: r.v, cause: r.id + ' is on duty' });
@@ -85,6 +85,8 @@ function walk(J, r, dt, vk) {
     if (r.wait > C.WAIT_SIDE && (r.id > blocker.id || !blocker.moving)) {   /* step aside: right of the way, then left */
       const hx = dx / d, hz = dz / d;
       for (const c of [[hz, -hx], [-hz, hx], [-hx * .7 + hz * .7, -hz * .7 - hx * .7], [-hx * .7 - hz * .7, -hz * .7 + hx * .7], [-hx, -hz]]) { if (c === undefined) continue; const ax = r.x + c[0] * C.SIDE_V * dt, az = r.z + c[1] * C.SIDE_V * dt; if (!J.walkable(ax, az)) continue; if (!blockerAt(J, r, ax, az, true)) { r.x = ax; r.z = az; r.moving = true; return false; } }   /* aside (right, left), then back off */
+      if (r.wait > 4 * C.WAIT_SIDE && r.id > blocker.id && !r.team) { const sp2 = yieldSpot(J, r, blocker); if (sp2) { r.path.unshift(sp2); r.wait = 0; return false; } }   /* a pinch point neither can pass: the later one backs out to the nearest free spot and lets the other by */
+      if (r.wait > 3 * C.WAIT_SIDE) for (let q = 0; q < 8; q++) { const an = q * Math.PI / 4 + (r.ord || 0) * .3, ax = r.x + Math.sin(an) * C.SIDE_V * dt, az = r.z + Math.cos(an) * C.SIDE_V * dt; if (hyp(blocker.x - ax, blocker.z - az) <= hyp(blocker.x - r.x, blocker.z - r.z) || !J.walkable(ax, az)) continue; if (!blockerAt(J, r, ax, az, true)) { r.x = ax; r.z = az; r.moving = true; return false; } }   /* a corner with no clean side: any open direction that opens the gap */
     }
     return false;
   }
@@ -93,6 +95,17 @@ function walk(J, r, dt, vk) {
   r.x = nx; r.z = nz; r.moving = true;
   if (stepL >= d - 1e-9) { r.path.shift(); return !r.path.length; }
   return false;
+}
+/* the nearest open spot (walkable, a clear line to it, 1.6 m from every robot) where r can stand aside */
+function yieldSpot(J, r, blk) {
+  let best = null, bd = 1e9;
+  for (let rad = 1.5; rad <= 5.01; rad += .5) for (let a = 0; a < 12; a++) {
+    const an = a * Math.PI / 6, cx = r.x + Math.sin(an) * rad, cz = r.z + Math.cos(an) * rad; let okc = J.walkable(cx, cz);
+    for (const o of J.robots) if (o !== r && hyp(o.x - cx, o.z - cz) < C.SEP + .1) okc = false;
+    for (let u = .25; okc && u < 1; u += .25) if (!J.walkable(r.x + (cx - r.x) * u, r.z + (cz - r.z) * u)) okc = false;
+    if (okc) { const d = rad - 0.3 * hyp(blk.x - cx, blk.z - cz); if (d < bd) { bd = d; best = [cx, cz]; } }
+  }
+  return best;
 }
 function blockerAt(J, r, nx, nz, side) {
   for (const o of J.robots) {
@@ -116,8 +129,7 @@ function nearest(r, list) { let best = null, bd = 1e9; for (const p of list) { c
 
 /* ---------------------------------------------------------------- the robots ---------------------------------------------------------------- */
 function goHome(J, r) {
-  if (!J.external) { r.state = 'recharge'; r.path = pathHome(J, r); }
-  else { r.state = 'recharge'; r.path = []; }
+  r.state = 'recharge'; r.path = pathHome(J, r); r.parked = false;   /* the model walks it home with the same separation rules; in external mode the page then hands it to the camp routine to charge */
   r.why = 'battery ' + Math.round(r.charge * 100) + ' percent: going to charge'; say(J, 'recharge', r.id, null, r.id + ' goes to charge at ' + Math.round(r.charge * 100) + ' percent');
 }
 function decide(J, r) {
@@ -209,7 +221,7 @@ function update(J, r, dt) {
       }
       break; }
     case 'recharge': {
-      if (J.external) { r.moving = false; break; }             /* the page owns charging (the camp routine); it calls rejoin() */
+      if (J.external) { if (r.path && r.path.length) { walk(J, r, dt); if (!r.path.length) { r.at = { via: [], bay: true }; r.parked = true; r.moving = false; } } else { r.moving = false; r.parked = true; } break; }   /* the page owns charging (the camp routine) once parked; it calls rejoin() */
       if (r.path.length) { r.charge = Math.max(0, r.charge - C.DRAIN_MOVE * dt); walk(J, r, dt); if (!r.path.length) { r.at = { via: [], bay: true }; } }
       else { r.moving = false; r.charge = Math.min(1, r.charge + C.CHARGE_RATE * dt); if (r.charge >= C.FULL) { r.state = 'idle'; r.why = 'ready'; say(J, 'ready', r.id, null, r.id + ' is charged and back at work'); } }
       break; }

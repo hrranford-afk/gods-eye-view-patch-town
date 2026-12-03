@@ -106,8 +106,9 @@ function driveRobots(dt) {
   for (const m of S.map) {
     const sr = sim.robots[m.i], mr = MD.robotOf(J, m.id); if (!sr || !mr) continue;
     if (mr.state === 'recharge') {
-      /* given back to the camp routine: it walks home and charges; taken again when it is charged and parked */
-      S.rel[m.id] = true; if (sr.state === 'task') { sr.treturn = true; sr.tmove = false; sr.twork = false; }
+      if (!mr.parked) { if (sr.state !== 'task') lend(sr); sr.x = mr.x; sr.z = mr.z; sr.yaw = mr.yaw; sr.tmove = !!mr.moving; sr.twork = false; sr.tstall = false; sr.why = null; mr.charge = sr.charge; continue; }   /* walks home on the model's own path (separation kept) */
+      /* parked at its bay: given back to the camp routine, which charges it; taken again when it is charged and parked */
+      if (!S.rel[m.id]) { S.rel[m.id] = true; if (sr.state === 'task') { const bay = sim.YP.bays[sr.bay]; sr.state = 'bay'; sr.timer = 2; sr.tmove = false; sr.twork = false; sr.x = bay.x; sr.z = bay.z; sr.yaw = bay.yaw; sr.moving = false; sr.since = 0; } }   /* it is already at its bay: put it on the charging post, no second walk through the yard */
       mr.x = sr.x; mr.z = sr.z; mr.yaw = sr.yaw; mr.charge = sr.charge; mr.moving = false;
       if (S.rel[m.id] && sr.state === 'bay' && sr.charge >= .8 && !shelter) { S.rel[m.id] = false; lend(sr); MD.rejoin(J, m.id, sr.x, sr.z, sr.yaw, sr.charge); }
       continue;
