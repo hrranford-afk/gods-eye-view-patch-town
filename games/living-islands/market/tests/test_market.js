@@ -71,7 +71,7 @@ function dock(m, sale, day, weather) { return m.arrive(C({ sale, day, weather: w
   check(m.totals().work.minutes === M.WORK.sort.minutes && m.totals().work.energy === M.WORK.sort.energy, 'the work meter shows one sort');
   refuses(m, () => m.sort(C({ unit: 'p1', witness: WS.sort })), /already sorted/, 'a unit cannot be sorted twice');
   refuses(m, () => m.clean(C({ unit: 'p2', grade: 'good', witness: WS.clean })), /sorted first/, 'a raw unit cannot be cleaned before it is sorted');
-  refuses(m, () => m.clean(C({ unit: 'p1', grade: 'shiny', witness: WS.clean })), /grade/, 'an unknown grade is refused');
+  refuses(m, () => m.clean(C({ unit: 'p1', grade: 'shiny', witness: WS.clean })), /good, poor or scrap/, 'an unknown grade is refused');
   refuses(m, () => m.sort(C({ unit: 'nope', witness: WS.sort })), /no unit/, 'an unknown unit is refused');
   const c = m.clean(C({ unit: 'p1', grade: 'good', witness: WS.clean }));
   check(c.cost.minutes === M.WORK.clean.minutes && m.unit('p1').level === 2 && m.unit('p1').grade === 'good', 'cleaning a good unit makes level 2 good');
@@ -153,7 +153,7 @@ function dock(m, sale, day, weather) { return m.arrive(C({ sale, day, weather: w
   check(M.nextBoatDay(0) === 2 && M.nextBoatDay(2) === 2 && M.nextBoatDay(3) === 5 && M.nextBoatDay(5) === 5 && M.nextBoatDay(6) === 8, 'nextBoatDay finds the next boat on or after a day');
   const m = fresh();
   refuses(m, () => dock(m, 's1', 3), /no parcel boat on day 3/, 'no boat on an off day');
-  refuses(m, () => dock(m, 's1', 2.5), /whole number/, 'a fractional day is refused');
+  refuses(m, () => dock(m, 's1', 2.5), /arrive: the day must be a whole number/, 'a fractional day is refused');
   refuses(m, () => dock(m, 's1', 2, 'tornado'), /not known/, 'an unknown weather is refused');
   refuses(m, () => m.arrive(C({ sale: 's1', day: 2, weather: 'fair' })), /witness/, 'a boat that docks needs the boatAtDock witness');
   refuses(m, () => m.arrive(C({ sale: 's1', day: 2, weather: 'fair', witness: { boatAtDock: false } })), /witness/, 'a false boatAtDock witness is refused');
@@ -288,9 +288,9 @@ function stocked() {
   refuses(m, () => m.receive(null), /arguments missing/, 'no arguments at all is refused');
   refuses(m, () => rec(m, [raw('a', 'rope', 2)]), /already exists/, 'a unit id cannot be received twice');
   refuses(m, () => rec(m, [raw('b', 'brass', 2)]), /unknown kind/, 'an unknown kind is refused');
-  refuses(m, () => rec(m, [raw('b', 'rope', 0)]), /weight/, 'a weight of 0 is refused');
-  refuses(m, () => rec(m, [raw('b', 'rope', 1.5)]), /weight/, 'a fractional weight is refused');
-  refuses(m, () => rec(m, [raw('b', 'rope', 41)]), /weight/, 'a very heavy unit is refused');
+  refuses(m, () => rec(m, [raw('b', 'rope', 0)]), /whole number of kg/, 'a weight of 0 is refused');
+  refuses(m, () => rec(m, [raw('b', 'rope', 1.5)]), /whole number of kg/, 'a fractional weight is refused');
+  refuses(m, () => rec(m, [raw('b', 'rope', 41)]), /whole number of kg/, 'a very heavy unit is refused');
   refuses(m, () => rec(m, [raw('c', 'rope', 2), raw('c', 'rope', 2)]), /already exists/, 'two new units with one id in a call are refused');
   refuses(m, () => rec(m, [raw('c', 'rope', 2), raw('b d', 'rope', 2)]), /plain id/, 'a bad id in the second unit refuses the first too');
   check(m.unit('c') === null, 'nothing was received from a refused list');
@@ -324,7 +324,7 @@ function stocked() {
   const old = m2.depart({ op: log[log.length - 1].op, cause: log[log.length - 1].cause, sale: 's1', weather: 'fair', witness: WS.depart });
   check(old.replayed === true, 'a restored ledger still knows the ops it has seen');
   M.audit(m); M.audit(m2);
-  const T = (name, fn) => { const s = JSON.parse(j); fn(s); check(throws(() => M.restoreMarket(s)), 'restore must reject a snapshot with ' + name); };
+  const T = (name, fn, replayOnly) => { const s = JSON.parse(j); fn(s); check(throws(() => M.restoreMarket(s)), 'restore must reject a snapshot with ' + name); const s2 = JSON.parse(j); fn(s2); if (!replayOnly) check(throws(() => M.checkSnapshot(s2)), 'the books audit alone must reject a snapshot with ' + name); };
   T('more cash paid', (s) => { s.cashPaid += 1; });
   T('less cash paid', (s) => { s.cashPaid -= 1; });
   T('a sale paying more', (s) => { s.sales[0].cash += 1; s.cashPaid += 1; });
@@ -333,10 +333,10 @@ function stocked() {
   T('an extra unit and the count raised', (s) => { s.units.extra = { id: 'extra', kind: 'rope', level: 0, grade: 'raw', kg: 2, status: 'stock', sale: null, src: 'dock' }; s.counts.intake += 1; });
   T('a sold unit back in stock', (s) => { s.units.t1.status = 'stock'; s.units.t1.sale = null; });
   T('a stock unit marked sold', (s) => { s.units.m1.status = 'sold'; });
-  T('a unit with a better level', (s) => { s.units.m1.level = 2; s.units.m1.grade = 'good'; });
+  T('a unit with a better level', (s) => { s.units.m1.level = 2; s.units.m1.grade = 'good'; }, true);
   T('a unit with a better grade', (s) => { s.units.r1.grade = 'sorted'; });
-  T('a heavier unit', (s) => { s.units.m1.kg += 5; });
-  T('a different kind', (s) => { s.units.m1.kind = 'glass'; });
+  T('a heavier unit', (s) => { s.units.m1.kg += 5; }, true);
+  T('a different kind', (s) => { s.units.m1.kind = 'glass'; }, true);
   T('a part that was never refined', (s) => { s.units.m1.level = 3; s.units.m1.grade = 'part'; s.units.m1.kind = 'tin_sheet'; });
   T('an unknown status', (s) => { s.units.m1.status = 'lost'; });
   T('a log entry removed', (s) => { s.log.splice(3, 1); });
@@ -345,9 +345,9 @@ function stocked() {
   T('a repeated op', (s) => { s.log[4].op = s.log[3].op; });
   T('a changed log cost', (s) => { s.log[1].cost.minutes += 1; });
   T('a changed work total', (s) => { s.work.energy += 1; });
-  T('a changed log argument', (s) => { s.log[0].args.units[0].id = 'p9'; });
-  T('a changed log result', (s) => { s.log[s.log.length - 1].result.cash += 1; });
-  T('a different sale day', (s) => { s.sales[0].day = 5; });
+  T('a changed log argument', (s) => { s.log[0].args.units[0].id = 'p9'; }, true);
+  T('a changed log result', (s) => { s.log[s.log.length - 1].result.cash += 1; }, true);
+  T('a different sale day', (s) => { s.sales[0].day = 5; }, true);
   T('a sale day with no boat', (s) => { s.sales[0].day = 3; });
   T('a storm sale that sailed', (s) => { s.sales[0].weather = 'storm'; });
   T('an unknown weather', (s) => { s.sales[0].weather = 'hail'; });
@@ -425,6 +425,134 @@ function stocked() {
   check(r0.work.minutes === 0 && r1.work.minutes > r0.work.minutes && r2.work.minutes > r1.work.minutes && r3.work.minutes > r2.work.minutes, 'and each step costs more robot minutes: ' + [r0.work.minutes, r1.work.minutes, r2.work.minutes, r3.work.minutes].join(' < '));
   check(r0.work.energy === 0 && r1.work.energy > 0 && r3.work.energy > r2.work.energy, 'and more energy');
   pass('the same two planks pay more at every ladder step, and every step costs more robot minutes and energy');
+}
+
+// ---------- 10b. the books audit, one broken rule at a time, on a ledger that has every state in it ----------
+function rich() {
+  const m = fresh();
+  rec(m, [raw('p1', 'planks', 4), raw('p2', 'planks', 4), raw('p3', 'planks', 4), raw('r1', 'rope', 2), raw('g1', 'glass', 3), raw('g2', 'glass', 3), raw('m1', 'metal', 3), raw('m2', 'metal', 3), raw('m3', 'metal', 3), raw('m4', 'metal', 3)]);
+  ladder(m, 'p1', 'good'); ladder(m, 'p2', 'good'); ladder(m, 'p3', 'poor'); ladder(m, 'r1', 'scrap'); ladder(m, 'm3', 'good');
+  m.sort(C({ unit: 'g1', witness: WS.sort }));
+  m.refine(C({ part: 'sawn_timber', inputs: ['p1', 'p2'], out: ['t1'], waste: ['w1'], witness: WS.refine }));
+  m.useInBuild(C({ units: ['m1'], build: 'cistern', witness: WS.build }));
+  m.arrive(C({ sale: 's2', day: 2, weather: 'storm' }));
+  dock(m, 's5', 5); m.offer(C({ sale: 's5', units: ['t1', 'p3', 'g1'] })); m.load(C({ sale: 's5', units: ['t1', 'p3'], witness: WS.load })); m.keep(C({ sale: 's5', units: ['g1'] }));
+  m.depart(C({ sale: 's5', weather: 'fair', witness: WS.depart }));
+  dock(m, 's8', 8); m.offer(C({ sale: 's8', units: ['g1', 'g2'] })); m.load(C({ sale: 's8', units: ['g2'], witness: WS.load })); m.abort(C({ sale: 's8', witness: WS.abort }));
+  dock(m, 's11', 11); m.offer(C({ sale: 's11', units: ['g1', 'g2', 'm2', 'm3'] })); m.load(C({ sale: 's11', units: ['g2', 'm2'], witness: WS.load })); m.keep(C({ sale: 's11', units: ['g1'] }));
+  return m;
+}
+{
+  const m = rich(); M.audit(m);
+  const t = m.totals();
+  check(t.stock === 2 && t.offered === 1 && t.boat === 2 && t.sold === 2 && t.built === 1 && t.consumed === 2 && t.waste === 2, 'the rich ledger has units in every state: ' + J(t));
+  check(m.sale('s2').state === 'cancelled' && m.sale('s5').state === 'sailed' && m.sale('s8').state === 'aborted' && m.sale('s11').state === 'docked', 'and sales in every state');
+  const j = J(m.snapshot());
+  check(M.checkSnapshot(JSON.parse(j)) === true && M.restoreMarket(JSON.parse(j)).totals().cashPaid === m.totals().cashPaid, 'the rich snapshot itself is accepted');
+  const syn = (o) => Object.assign({ id: 'sx', day: 14, weather: 'fair', state: 'aborted', offered: [], loaded: [], kept: [], cash: 0 }, o);
+  let nX = 0;
+  const X = (name, fn) => {
+    nX++;
+    const s = JSON.parse(j); fn(s);
+    check(throws(() => M.checkSnapshot(s)), 'the books audit must reject: ' + name);
+    const s2 = JSON.parse(j); fn(s2);
+    check(throws(() => M.restoreMarket(s2)), 'restore must reject: ' + name);
+  };
+  const sl = (s, id) => s.sales.find((x) => x.id === id);
+  X('more cash than the sales paid', (s) => { s.cashPaid += 1; });
+  X('a sale that paid more than its units are worth', (s) => { sl(s, 's5').cash += 1; s.cashPaid += 1; });
+  X('a boat at the dock that already paid', (s) => { sl(s, 's11').cash = 5; s.cashPaid += 5; });
+  X('a bad cash figure', (s) => { s.sales.push(syn({ cash: -1 })); });
+  X('a log gap', (s) => { s.log[3].n = 99; });
+  X('a log call the ledger does not have', (s) => { s.log[3].type = 'snapshot'; });
+  X('a repeated op', (s) => { s.log[3].op = s.log[2].op; });
+  X('more energy than the log shows', (s) => { s.work.energy += 1; });
+  X('more minutes than the log shows', (s) => { s.work.minutes += 1; });
+  X('a consumed unit back in stock', (s) => { s.units.p1.status = 'stock'; });
+  X('a unit with the wrong origin', (s) => { s.units.m4.src = 'refine'; });
+  X('a new dock unit with the counts raised', (s) => { s.units.zz = { id: 'zz', kind: 'rope', level: 0, grade: 'raw', kg: 1, status: 'stock', sale: null, src: 'dock' }; s.counts.intake += 1; });
+  X('a receive entry that lists fewer units than arrived', (s) => { s.log[0].units.pop(); });
+  X('a refine entry whose parts are not in the log counts', (s) => { s.log.find((e) => e.type === 'refine').outputs.push('t9'); });
+  X('a stock unit quietly turned into waste', (s) => { s.units.m4.status = 'waste'; s.units.m4.grade = 'scrap'; });
+  X('a refine that used three units and made two', (s) => { s.log.find((e) => e.type === 'refine').inputs.push('m4'); s.units.m4.status = 'consumed'; });
+  X('a loaded unit that was never offered', (s) => { sl(s, 's11').offered = sl(s, 's11').offered.filter((x) => x !== 'g2'); });
+  X('a unit offered twice', (s) => { sl(s, 's11').offered.push('m3'); });
+  X('a kept unit that is still in the sale', (s) => { sl(s, 's11').kept.push('g2'); });
+  X('a waiting unit that is not waiting', (s) => { s.units.m3.status = 'stock'; s.units.m3.sale = null; });
+  X('a loaded unit that is not on the boat', (s) => { s.units.g2.status = 'stock'; s.units.g2.sale = null; });
+  X('a sold unit that is not marked sold', (s) => { s.units.t1.status = 'boat'; });
+  X('a closed sale with a unit still waiting', (s) => { s.units.m4.status = 'offered'; s.units.m4.sale = 's8'; sl(s, 's8').offered.push('m4'); });
+  X('a cancelled sale that held units', (s) => { sl(s, 's2').offered.push('m4'); sl(s, 's2').kept.push('m4'); });
+  X('an aborted sale that still has loaded units', (s) => { s.units.m4.status = 'boat'; s.units.m4.sale = 's8'; sl(s, 's8').offered.push('m4'); sl(s, 's8').loaded.push('m4'); });
+  X('a boat with more than 24 loaded', (s) => {
+    const q = sl(s, 's11');
+    for (let i = 0; i < 25; i++) { const id = 'x' + i; s.units[id] = { id, kind: 'rope', level: 0, grade: 'raw', kg: 1, status: 'boat', sale: 's11', src: 'dock' }; q.offered.push(id); q.loaded.push(id); s.log[0].units.push(id); }
+    s.counts.intake += 25;
+  });
+  X('a boat that sailed empty', (s) => { s.sales.push(syn({ state: 'sailed' })); });
+  X('a boat that sailed in a storm', (s) => { s.sales.push(syn({ weather: 'storm' })); });
+  X('a sale in unknown weather', (s) => { s.sales.push(syn({ weather: 'hail' })); });
+  X('a sale on a day with no boat', (s) => { s.sales.push(syn({ day: 13 })); });
+  X('two sales on one day', (s) => { s.sales.push(syn({ day: 11 })); });
+  X('two boats at the dock', (s) => { s.sales.push(syn({ state: 'docked' })); });
+  X('a sale with an unknown state', (s) => { s.sales.push(syn({ state: 'lost' })); });
+  X('a sale with a bad id', (s) => { s.sales.push(syn({ id: 'bad id' })); });
+  X('a unit that names a sale that does not exist', (s) => { s.units.m3.sale = 'nope'; });
+  X('a stock unit that names a sale', (s) => { s.units.m4.sale = 's5'; });
+  X('a unit that is not listed in its sale', (s) => { sl(s, 's11').offered = sl(s, 's11').offered.filter((x) => x !== 'm3'); });
+  X('a unit with an unknown status', (s) => { s.units.m4.status = 'lost'; });
+  X('a unit whose id does not match its name', (s) => { s.units.m4.id = 'm9'; });
+  X('a unit with an impossible level', (s) => { s.units.m4.level = 9; });
+  X('a unit with a grade that does not fit its level', (s) => { s.units.m4.grade = 'good'; });
+  X('a unit with a kind that does not fit its level', (s) => { s.units.m4.kind = 'tin_sheet'; });
+  X('a part that came from the dock', (s) => { s.units.m4.level = 3; s.units.m4.grade = 'part'; s.units.m4.kind = 'tin_sheet'; });
+  X('a unit with no weight', (s) => { s.units.m4.kg = 0; });
+  X('a unit with no known origin', (s) => { s.units.m4.src = 'sky'; });
+  X('a waste unit with a stock grade', (s) => { s.units.r1.grade = 'good'; });
+  X('a bad version', (s) => { s.version = 2; });
+  X('units that are a list', (s) => { s.units = []; });
+  X('no counts', (s) => { delete s.counts; });
+  X('negative cash', (s) => { s.cashPaid = -1; });
+  X('negative work', (s) => { s.work.minutes = -1; });
+  X('no work block', (s) => { delete s.work; });
+  X('no sales list', (s) => { s.sales = null; });
+  pass('the books audit rejects ' + nX + ' separately broken rules, on its own and through restore');
+}
+
+// ---------- 10c. smaller things the ladder tests above must also pin down ----------
+{
+  check(M.WORK.sort.minutes >= 1 && M.WORK.sort.energy >= 1 && M.WORK.clean.minutes >= 1 && M.WORK.clean.energy >= 1, 'sorting and cleaning each cost at least 1 minute and 1 energy');
+  const m = fresh(); rec(m, [raw('a', 'rope', 2), raw('b', 'rope', 2)]);
+  check(m.log()[0].cause === 'test' && m.log()[0].type === 'receive' && Array.isArray(m.log()[0].units) && m.log()[0].args.units.length === 2, 'the log keeps the cause, the call and its arguments');
+  m.sort(C({ unit: 'a', witness: WS.sort }));
+  refuses(m, () => m.refine(C({ part: 'coiled_rope', inputs: ['a', 'b'], out: ['c'], waste: ['d'], witness: WS.refine })), /cleaned and graded/, 'units that are only sorted, or raw, cannot be refined');
+  dock(m, 'sx', 2);
+  refuses(m, () => m.offer(C({ sale: 'sx', units: ['bad id'] })), /plain id/, 'a unit name with odd characters is refused before anything else');
+  refuses(m, () => rec(m, [raw('__proto__', 'rope', 2)]), /plain id/, 'the id __proto__ is refused');
+  rec(m, [raw('constructor', 'rope', 2)]);
+  check(m.unit('constructor') !== null && m.unit('toString') === null && m.totals().stock === 3, 'an id like a built-in name is just a name');
+}
+
+// ---------- 11. boats come in order; the one door changes a copy and audits it before committing ----------
+{
+  const m = fresh();
+  m.arrive(C({ sale: 's5', day: 5, weather: 'storm' }));
+  refuses(m, () => dock(m, 's2', 2), /later boat/, 'an earlier boat cannot come after a later one');
+  refuses(m, () => dock(m, 's5b', 5), /already come/, 'the same day cannot have two boats');
+  dock(m, 's8', 8);
+  M.audit(m);
+  // a custom change that throws half way must leave nothing behind
+  const m2 = fresh(); rec(m2, [raw('a', 'rope', 2)]);
+  const before = J(m2.snapshot());
+  check(throws(() => m2.transact({ type: 'custom', op: 'c1', cause: 'test', args: {} }, (d) => { d.cashPaid = 77; d.units.a.status = 'sold'; throw new Error('half way'); })), 'a throwing change is refused');
+  check(J(m2.snapshot()) === before, 'a change that throws half way leaves the books untouched (it works on a copy)');
+  // a custom change that would break the books is refused before it is committed
+  check(throws(() => m2.transact({ type: 'custom', op: 'c2', cause: 'test', args: {} }, (d) => { d.cashPaid = 5; return { result: {} }; })), 'a change that breaks the books is refused');
+  check(J(m2.snapshot()) === before && m2.log().length === 1, 'and nothing is logged for it');
+  check(throws(() => m2.transact({ type: 'custom', op: 'c3', cause: 'test', args: {} }, (d) => { delete d.units.a; return { result: {} }; })), 'a unit that vanishes is refused');
+  check(throws(() => m2.transact({ type: 'custom', op: 'c4', cause: 'test', args: {} }, (d) => { d.units.ghost = { id: 'ghost', kind: 'rope', level: 0, grade: 'raw', kg: 1, status: 'stock', sale: null, src: 'dock' }; return { result: {} }; })), 'a unit that appears from nowhere is refused');
+  check(J(m2.snapshot()) === before, 'the books are still exactly as they were');
+  pass('boats come in day order; a change works on a copy and is audited before it is committed');
 }
 
 console.log('ALL ' + passes + ' MARKET TESTS PASSED');

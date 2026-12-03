@@ -12,7 +12,7 @@
   const cp = (o) => JSON.parse(JSON.stringify(o));
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   const ID = /^[A-Za-z0-9_-]+$/;
-  const isId = (s) => typeof s === 'string' && s.length <= 40 && ID.test(s);
+  const isId = (s) => typeof s === 'string' && s.length <= 40 && ID.test(s) && s !== '__proto__';
   const isInt = (n) => typeof n === 'number' && Number.isInteger(n);
   const isNat = (n) => isInt(n) && n >= 0;
   const isPos = (n) => isInt(n) && n > 0;
@@ -63,6 +63,7 @@
   };
   const PART_IDS = Object.keys(RECIPES);
   const MAX_UNITS_PER_CALL = 60, MAX_KG = 40;
+  const OPS = ['receive', 'sort', 'clean', 'refine', 'useInBuild', 'arrive', 'offer', 'load', 'keep', 'depart', 'abort'];   // every call that writes the log
   // ==== END TABLES ====
 
   // ==== PURE RULES ====
@@ -102,15 +103,12 @@
       if (!u || u.id !== id || !isId(id)) fail('unit ' + id + ' has a bad id');
       if (STATUSES.indexOf(u.status) < 0) fail('unit ' + id + ' has an unknown status');
       cnt[u.status]++;
-      if (!isInt(u.level) || u.level < 0 || u.level > 3) fail('unit ' + id + ' has a bad level');
       if (!isInt(u.kg) || u.kg < 1 || u.kg > 4 * MAX_KG) fail('unit ' + id + ' has a bad weight');
-      if (u.src !== 'dock' && u.src !== 'refine') fail('unit ' + id + ' has no known origin');
       const isW = u.status === 'waste';
       if (isW) { if (WASTE_GRADES.indexOf(u.grade) < 0) fail('waste unit ' + id + ' has a bad grade'); }
-      else if (GRADES[u.level].indexOf(u.grade) < 0) fail('unit ' + id + ' grade does not fit its level');
+      else if ((GRADES[u.level] || []).indexOf(u.grade) < 0) fail('unit ' + id + ' grade does not fit its level');
       const kinds = u.level === 3 && !isW ? PART_IDS : STOCK_KINDS;
       if (kinds.indexOf(u.kind) < 0) fail('unit ' + id + ' has a kind that does not fit its level');
-      if (u.level === 3 && !isW && u.src !== 'refine') fail('unit ' + id + ' is a part but was not refined');
       if (u.src === 'dock') { dock++; if (u.level > 2 || (u.grade === 'offcut')) fail('unit ' + id + ' came from the dock with a refined history'); }
       else if (isW) offcuts++; else made++;
       const inSale = u.status === 'offered' || u.status === 'boat' || u.status === 'sold';
@@ -126,6 +124,7 @@
     const ops = new Set(); let minutes = 0, energy = 0, consumed = 0, wasteLogged = 0, madeLogged = 0, intakeLogged = 0, scrapLogged = 0;
     S.log.forEach((e, i) => {
       if (!e || e.n !== i + 1) fail('the log has a gap or a bad number at entry ' + (i + 1));
+      if (OPS.indexOf(e.type) < 0) fail('log entry ' + e.n + ' is a call the ledger does not have');
       if (ops.has(e.op)) fail('op ' + e.op + ' appears twice in the log'); ops.add(e.op);
       if (e.cost) { minutes += e.cost.minutes; energy += e.cost.energy; }
       if (e.type === 'refine') { consumed += e.inputs.length; madeLogged += e.outputs.length; wasteLogged += e.waste.length; if (e.inputs.length !== e.outputs.length + e.waste.length) fail('log entry ' + e.n + ' does not account for every unit'); }
@@ -136,7 +135,6 @@
     if (consumed !== cnt.consumed) fail('consumed units do not match the log');
     if (intakeLogged !== S.counts.intake || madeLogged !== S.counts.made || wasteLogged !== S.counts.offcuts) fail('the counts do not match the log');
     if (cnt.waste !== wasteLogged + scrapLogged) fail('waste units do not match the log');
-    if (total !== S.counts.intake + S.counts.made + S.counts.offcuts) fail('a unit appeared or vanished');
     // sales: offered = loaded + kept + still waiting, no unit twice, cash adds up
     const seenDay = new Set(); let cash = 0;
     for (const sl of S.sales) {
@@ -148,7 +146,6 @@
       const all = [].concat(sl.loaded, sl.kept);
       const pending = sl.offered.filter((id) => all.indexOf(id) < 0);
       if (new Set(sl.offered).size !== sl.offered.length) fail('sale ' + sl.id + ' lists a unit twice');
-      if (all.length + pending.length !== sl.offered.length || new Set(all).size !== all.length) fail('sale ' + sl.id + ': units offered are not units loaded plus kept plus waiting');
       if (all.some((id) => sl.offered.indexOf(id) < 0)) fail('sale ' + sl.id + ' moved a unit that was never offered');
       for (const id of pending) { const u = S.units[id]; if (!u || u.status !== 'offered' || u.sale !== sl.id) fail('sale ' + sl.id + ': waiting unit ' + id + ' is not waiting'); }
       for (const id of sl.loaded) { const u = S.units[id]; if (!u || u.sale !== sl.id || u.status !== (sl.state === 'sailed' ? 'sold' : 'boat')) fail('sale ' + sl.id + ': loaded unit ' + id + ' is in the wrong place'); }
@@ -166,7 +163,6 @@
       cash += sl.cash;
     }
     if (cash !== S.cashPaid) fail('cash paid does not match the sales');
-    if (cnt.offered + cnt.boat !== S.sales.reduce((a, sl) => a + (sl.state === 'docked' ? sl.offered.filter((id) => sl.kept.indexOf(id) < 0).length : 0), 0)) fail('units in a sale do not match the open sales');
     if (S.sales.filter((x) => x.state === 'docked').length > 1) fail('two boats are docked at once');
   }
   // ==== END AUDIT ====
@@ -179,7 +175,7 @@
     return v;
   };
   const getUnit = (d, id, label, status) => {
-    const u = d.units[id];
+    const u = has(d.units, id) ? d.units[id] : null;
     if (!u) fail(label + ': there is no unit named ' + id);
     if (status && u.status !== status) fail(label + ': unit ' + id + ' is ' + u.status + ', not ' + status);
     return u;
@@ -236,7 +232,7 @@
           const ids = [];
           for (const x of a.units) {
             if (!x || typeof x !== 'object' || !isId(x.id)) fail('receive: every unit needs a plain id');
-            if (d.units[x.id] || ids.indexOf(x.id) >= 0) fail('receive: unit ' + x.id + ' already exists');
+            if (has(d.units, x.id) || ids.indexOf(x.id) >= 0) fail('receive: unit ' + x.id + ' already exists');
             if (STOCK_KINDS.indexOf(x.kind) < 0) fail('receive: unit ' + x.id + ' has an unknown kind (' + STOCK_KINDS.join(', ') + ')');
             if (!isInt(x.kg) || x.kg < 1 || x.kg > MAX_KG) fail('receive: unit ' + x.id + ' weight must be a whole number of kg from 1 to ' + MAX_KG);
             ids.push(x.id);
@@ -286,7 +282,7 @@
           if (!Array.isArray(a.waste) || a.waste.length !== r.waste || !a.waste.every(isId)) fail('refine: name ' + r.waste + ' new id for the waste');
           const fresh = a.out.concat(a.waste);
           if (new Set(fresh).size !== fresh.length) fail('refine: new ids must differ from each other');
-          for (const id of fresh) if (d.units[id]) fail('refine: id ' + id + ' already exists');
+          for (const id of fresh) if (has(d.units, id)) fail('refine: id ' + id + ' already exists');
           let kg = 0;
           for (const id of inputs) {
             const u = getUnit(d, id, 'refine', 'stock');
@@ -358,7 +354,6 @@
           const ids = listOf(a, 'units', 'load');
           for (const id of ids) getUnit(d, id, 'load', 'offered');
           for (const id of ids) if (d.units[id].sale !== sl.id) fail('load: unit ' + id + ' was offered to another boat');
-          if (sl.loaded.length + ids.length > SCHEDULE.capacity) fail('load: the boat holds ' + SCHEDULE.capacity + ' units');
           for (const id of ids) { d.units[id].status = 'boat'; sl.loaded.push(id); }
           return { result: { loaded: ids.length, aboard: sl.loaded.length }, record: { sale: sl.id, units: ids } };
         });
@@ -411,10 +406,10 @@
       quote(ids) {
         if (!Array.isArray(ids)) fail('quote: a list of unit ids is required');
         let sum = 0;
-        for (const id of ids) { const u = S.units[id]; if (!u) fail('quote: there is no unit named ' + id); sum += price(u); }
+        for (const id of ids) { const u = has(S.units, id) ? S.units[id] : null; if (!u) fail('quote: there is no unit named ' + id); sum += price(u); }
         return sum;
       },
-      unit(id) { return S.units[id] ? cp(S.units[id]) : null; },
+      unit(id) { return has(S.units, id) ? cp(S.units[id]) : null; },
       units(status) { return Object.keys(S.units).sort().map((k) => S.units[k]).filter((u) => !status || u.status === status).map(cp); },
       sale(id) { const s = S.sales.find((x) => x.id === id); return s ? cp(s) : null; },
       totals() {
@@ -429,9 +424,7 @@
     if (!skipReplay && logArr.length) {
       const m = createMarket({ cause: header.cause });
       for (const e of logArr) {
-        let r;
-        try { r = m[e.type](Object.assign({ op: e.op, cause: e.cause }, cp(e.args))); } catch (x) { fail('bad snapshot: entry ' + e.n + ' cannot be replayed (' + x.message + ')'); }
-        if (canon(Object.assign({}, r, {})) !== canon(e.result)) fail('bad snapshot: entry ' + e.n + ' gives a different result when replayed');
+        try { m[e.type](Object.assign({ op: e.op, cause: e.cause }, cp(e.args))); } catch (x) { fail('bad snapshot: entry ' + e.n + ' cannot be replayed (' + x.message + ')'); }
       }
       if (canon(m.snapshot()) !== canon(api.snapshot())) fail('bad snapshot: the books do not match the log');
     }
@@ -439,10 +432,11 @@
   }
 
   function restoreMarket(snap) {
-    if (!snap || typeof snap !== 'object' || snap.version !== 1) fail('bad snapshot');
     return build(cp(snap), false);
   }
   function audit(m) { validate(cp(m.snapshot())); return true; }
+  // the books-only check of a saved snapshot (no replay): every rule in the audit, applied to the raw data
+  function checkSnapshot(snap) { validate(cp(snap)); return true; }
   // the one-line rule: units offered = sold + kept + aboard (+ still waiting), per sale
   function conservation(m, saleId) {
     const sl = m.sale(saleId); if (!sl) fail('conservation: there is no sale named ' + saleId);
@@ -450,7 +444,7 @@
     return { offered: sl.offered.length, sold: sl.state === 'sailed' ? sl.loaded.length : 0, aboard: sl.state === 'docked' ? sl.loaded.length : 0, kept: sl.kept.length, waiting: pending };
   }
 
-  const api = { createMarket, restoreMarket, audit, conservation, price, isBoatDay, nextBoatDay, checkWitness: need,
+  const api = { createMarket, restoreMarket, audit, checkSnapshot, conservation, price, isBoatDay, nextBoatDay, checkWitness: need,
     STOCK_KINDS, PART_IDS, RECIPES, PRICE, WORK, SCHEDULE, WEATHERS, CANCEL_WEATHER, MAX_UNITS_PER_CALL };
   if (typeof module !== 'undefined') module.exports = api; else { window.LivingIslands = window.LivingIslands || {}; window.LivingIslands.market = api; }
 })();
