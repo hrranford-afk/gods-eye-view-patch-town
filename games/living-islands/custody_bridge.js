@@ -437,7 +437,7 @@ function doTransfer(j, o, node, sr, rg) {
   st.planks--; X.A().patch({ stock: st }); X.ph().b = tk.b; X.A().renderUi();   /* one unit leaves the yard stock and is in a hand, in the same step the ledger moved the plank */
   const sk = j.sk, pathBlocked = routeBlocked(j.pick.x, j.pick.z, j.r2, 1), tm = { attached: S.mesh.parent === rg.tip, blocked: pathBlocked, slope: X.A().slope(j.site.x, j.site.z), charge: simRobot(j.i).charge };
   try { L.advance({ jobId: j.id, phase: 'travel', witness: W.travel(tm), cause: 'cargo attached to the arm, route to the cistern: ' + pathBlocked + ' blocked samples' }); }
-  catch (e2) { S.refusal = 'travel refused: ' + e2.message; j.stuck = S.refusal; j.phase = 'putback'; j.t = 0; return; }
+  catch (e2) { S.refusal = 'travel refused: ' + e2.message; j.stuck = S.refusal; startPutback(j, 'travel refused after the lift: taking the plank back to the bench') || (j.phase = 'putback', j.t = 0); return; }   /* the errand is still at cgrab: it is replaced by a real putback errand; if no robot can be lent yet jobTick retries every second */
   o.cargo = true; j.localM = S.mesh.matrix.clone(); j.phase = 'carry'; j.t = 0; if (!LOW()) endAct(o); jobLog('carrying: plank parented to the arm'); S.sh.pose = Object.assign(S.sh.pose || {}, { carried: true });
 }
 function destStep(j, o, node, sr, dt) {
@@ -492,10 +492,19 @@ function adoptRebuilt(j) {
 }
 function lostErrand(j, o) {
   const L = S.sh.ledger, pl = where(); if (pl && pl.indexOf('gripper:') === 0 && simRobot(j.i) !== j.simRef && ['carry', 'dest', 'open'].indexOf(j.phase) >= 0) { if (adoptRebuilt(j)) return; if (!nodeOf(j.i)) return; }   /* the new camp is still loading its robots: wait */ if (pl === 'yard_bay') { try { L.abortJob({ jobId: j.id, cause: 'the robot was called away before it held the plank: nothing moved' }); } catch (e) { /* done */ } clearFlags(j.i); X.release(j.i); S.job = null; return; }
-  if (pl && pl.indexOf('gripper:') === 0 && j.phase !== 'putback') { const r = simRobot(j.i), rk = j.rk, tb = tabOf(rk.x, rk.z, rk.yaw), pick = stanceFor(tb.x, tb.z, rk.yaw), rt2 = planRoute(r.x, r.z, pick.x, pick.z, 1) || [pick], legs = rt2.slice(0, -1).map(q => ({ x: q.x, z: q.z })).concat([{ x: pick.x, z: pick.z }, { x: pick.x, z: pick.z, act: 'cputback', dur: 1e9, yaw: pick.yaw }]); const o2 = X.borrow(j.i, legs, 'ferry', { custody: true }); if (o2) { j.phase = 'putback'; j.t = 0; j.last = null; j.still = 0; jobLog('called away while carrying: taking the plank back to the bench'); } }
+  if (pl && pl.indexOf('gripper:') === 0) { if (j.phase !== 'putback') startPutback(j, 'called away while carrying: taking the plank back to the bench'); else retryPutback(j, 1 / 60); }   /* a putback whose errand was taken away is planned again, not waited on */
 }
+/* the plank is on the arm and the job cannot go on: a real errand walks the robot to the bench and sets the plank down (the ledger's own abortJob with a witnessed place ends the job) */
+function startPutback(j, msg) {
+  const r = simRobot(j.i), rk = j.rk; if (!r || !rk) return false; const tb = tabOf(rk.x, rk.z, rk.yaw), pick = stanceFor(tb.x, tb.z, rk.yaw), rt2 = planRoute(r.x, r.z, pick.x, pick.z, 1) || [pick], legs = rt2.slice(0, -1).map(q => ({ x: q.x, z: q.z })).concat([{ x: pick.x, z: pick.z }, { x: pick.x, z: pick.z, act: 'cputback', dur: 1e9, yaw: pick.yaw }]);
+  if (errandOf(j)) X.release(j.i);   /* the old errand (waiting at cgrab) is given up first */
+  const o2 = X.borrow(j.i, legs, 'ferry', { custody: true }); if (!o2) return false; j.phase = 'putback'; j.t = 0; j.last = null; j.still = 0; j.ctl = 0; j.pbR = 0; jobLog(msg); return true;
+}
+function retryPutback(j, dt) { j.pbR = (j.pbR || 0) + dt; if (j.pbR > 1) { j.pbR = 0; startPutback(j, 'putback planned again'); } }   /* bounded: one new plan per second until a robot can be lent */
 function putbackStep(j, o, node, sr, dt) {
-  const e = o.e, leg = e.legs[Math.min(e.i, e.legs.length - 1)]; if (!(e.working && leg && leg.act === 'cputback')) return; const L = S.sh.ledger, rk = j.rk, pg = plankGeom(), center = new T.Vector3(rk.x, plankRestY(), rk.z), settled = stillCheck(pg.c, dt);
+  const e = o.e, leg = e.legs[Math.min(e.i, e.legs.length - 1)]; if (!(leg && leg.act === 'cputback')) { retryPutback(j, dt); return; }   /* the errand is not a putback one (e.g. still waiting at cgrab): plan it again */
+  if (j.t > 90) { startPutback(j, 'putback took 90 s: planned again from where the robot stands'); return; }
+  if (!e.working) return; const L = S.sh.ledger, rk = j.rk, pg = plankGeom(), center = new T.Vector3(rk.x, plankRestY(), rk.z), settled = stillCheck(pg.c, dt);
   const ex = center.x - pg.c.x, ez = center.z - pg.c.z, uT = uOf(rk.yaw), dh = wrapA(Math.atan2(uT[0], uT[1]) - Math.atan2(pg.ux.x, pg.ux.z)), horiz = hypot(ex, ez); if (!settled) return;
   if (horiz > .02 || Math.abs(dh) > .05) { j.ctl = (j.ctl || 0) + dt; if (j.ctl > .3) { j.ctl = 0; nudge(o, clampN(ex * .6, -.12, .12), clampN(ez * .6, -.12, .12), clampN(dh * .6, -.08, .08)); j.last = null; j.still = 0; } return; }
   if (LOW() && !LOW().lowered()) return;   /* low pose: the arm sets it down first */

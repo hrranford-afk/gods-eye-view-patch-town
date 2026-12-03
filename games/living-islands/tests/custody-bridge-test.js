@@ -157,6 +157,34 @@ eq(withRestore.s.ledger.log(), straight.s.ledger.log(), 'and the identical log')
   ok(Math.abs(K.waterFill(x) - 1) < 1e-9 && K.waterFill(K.waterNew()) === 0, 'the fill fraction is 0 for empty and 1 for full');
 }
 
+/* ---- 6b. the putback fault: the ledger refuses 'travel' after 'transfer' succeeded; the plank is on the arm and the job must be recoverable ---- */
+{
+  const s = K.newShadow(), g = game(); STEPS.slice(0, 9).forEach(([, f]) => f(s, g)); const t0 = total(g);
+  eq(s.ledger.where(K.ID), 'gripper:rob1', 'putback fault: after the transfer the plank is on the arm');
+  ok(throws(() => advance(s.ledger, 'travel', { witness: K.W.travel({ attached: true, blocked: 3, slope: .1, charge: .6 }) })), 'putback fault reproduced: the travel step is refused after the transfer succeeded');
+  eq([s.ledger.where(K.ID), s.ledger.job('job1').status, s.ledger.job('job1').phase], ['gripper:rob1', 'active', 'transfer'], 'putback fault: the refusal changes nothing, the plank is still on the arm and the job still active');
+  const b0 = JSON.stringify(K.pack(s));
+  ok(throws(() => s.ledger.abortJob({ jobId: 'job1', cause: 'no support named' })) && JSON.stringify(K.pack(s)) === b0, 'an abort with no witnessed support is refused: the plank cannot be dropped into thin air');
+  ok(throws(() => s.ledger.abortJob({ jobId: 'job1', witness: { stableSupport: true, place: 'water' }, cause: 'in the sea' })) && JSON.stringify(K.pack(s)) === b0, 'an abort naming an unrecorded place (the sea) is refused');
+  ok(throws(() => s.ledger.abortJob({ jobId: 'job1', witness: { stableSupport: false, place: 'yard_bay' }, cause: 'unsupported' })) && JSON.stringify(K.pack(s)) === b0, 'an abort whose support is not witnessed stable is refused');
+  s.ledger.abortJob({ jobId: 'job1', witness: { stableSupport: true, place: 'yard_bay' }, cause: 'travel refused after the lift: the plank was carried back and set down on the yard bench' });
+  g.stock.planks++; g.hand.pop();   /* the game's own put-back step: the unit goes from the hand to the stock in the same step */
+  eq([s.ledger.where(K.ID), s.ledger.job('job1').status, s.ledger.reservations().length], ['yard_bay', 'aborted', 0], 'putback: the job ends aborted, the reservation is gone and the plank is in the yard bay');
+  ok(s.ledger.items().filter(x => x.id === K.ID).length === 1 && total(g) === t0, 'putback: exactly one plank-001 and the planks in the world are still ' + t0);
+  eq(K.auditCounts(s, { stock: g.stock, boatLoad: g.boatLoad, hand: g.hand, placed: g.placed }), [], 'putback: the ledger audit passes against the game counters');
+  ok(s.ledger.log().some(e => e.from === 'gripper:rob1' && e.to === 'yard_bay' && /carried back/.test(e.cause)), 'putback: the abort is in the log with its cause (gripper to yard bay)');
+  s.ledger.createJob({ jobId: 'job2', itemId: K.ID, robotId: 'rob1', dest: K.SOCK_PLACE, cause: 'a new job after the putback' });
+  advance(s.ledger, 'approach', { jobId: 'job2' });
+  eq([s.ledger.job('job2').status, s.ledger.job('job2').phase], ['active', 'approach'], 'putback: a new job can start for the same robot and plank and its first step is accepted');
+  const r = K.unpack(J(K.pack(s))); ok(r.ledger.where(K.ID) === 'yard_bay', 'putback: save and load keeps the one plank in the yard bay');
+  /* the bridge: the refused travel makes a real putback errand (not a bare phase flag), and a putback with no or wrong errand is planned again with dt-counted limits */
+  const src = (await import('node:fs')).readFileSync(new URL('../custody_bridge.js', import.meta.url), 'utf8');
+  const dt = src.slice(src.indexOf('function doTransfer'), src.indexOf('function destStep')), pb = src.slice(src.indexOf('function putbackStep'), src.indexOf('/* the stage gate'));
+  ok(/travel refused[^\n]*startPutback\(j,/.test(dt) && !/j\.phase = 'putback'; j\.t = 0; return; }/.test(dt), 'bridge: a refused travel after the transfer starts a real putback errand');
+  ok(/function startPutback[\s\S]*?cputback[\s\S]*?X\.borrow/.test(src) && /retryPutback\(j, dt\)/.test(pb) && /j\.t > 90/.test(pb), 'bridge: a putback with a missing or wrong errand is planned again every second, and a stalled walk after 90 s (seconds counted with dt)');
+  ok(/pl\.indexOf\('gripper:'\) === 0\) \{ if \(j\.phase !== 'putback'\) startPutback[^\n]*else retryPutback/.test(src), 'bridge: lostErrand no longer skips the putback phase');
+}
+
 /* ---- 7. rails ---- */
 {
   const src = (await import('node:fs')).readFileSync(new URL('../custody_bridge.js', import.meta.url), 'utf8'), a = src.slice(0, src.indexOf('if (typeof window')).replace(/\/\*[\s\S]*?\*\//g, '');
