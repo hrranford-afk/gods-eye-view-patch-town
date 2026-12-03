@@ -2256,7 +2256,7 @@ function stateHash(skipSail){let h=2166136261>>>0;const mix=v=>{h^=(v|0)&0xff;h=
 function sceneTris(){let t=0;scene.traverse(o=>{if(o.isMesh&&o.visible&&o!==floorMesh){const g=o.geometry;t+=(g.index?g.index.count/3:g.attributes.position.count/3)*(o.isInstancedMesh?o.count:g.isInstancedBufferGeometry?g.instanceCount:1);}if(o.isPoints)t+=0;});return Math.round(t);}
 
 let stopLoop=false;
-function build(){const t0=performance.now();
+function build(){const t0=performance.now();const prevScene=scene;
   if(scene){scene.traverse(o=>{if(o.geometry)o.geometry.dispose();});}
   scene=new THREE.Scene();
   if(!U.uGrain.value)U.uGrain.value=makeGrain();
@@ -2277,6 +2277,7 @@ function build(){const t0=performance.now();
   if(MDON)mdBuild();
   if(RPON)rpBuild();
   if(ULT.on)ultraAniso(scene);
+  if(prevScene&&window.LI_GIFT&&LI_GIFT.on){for(const n of['gift_day','boat_drive','spotter_group','storm_haul','storm_swirl']){const o=prevScene.getObjectByName(n);if(o&&o.parent===prevScene)scene.add(o);}}   /* g-vanish: a tier change rebuilds the scene; the gift modules' own top-level groups (and the custody plank, bench and bracket inside gift_day) move to the new one */
   stats.tris=sceneTris();stats.build=Math.round(performance.now()-t0);}
 function size(){const dpr=COSTK===1?Math.min(window.devicePixelRatio||1,QL().pr):Math.min(window.devicePixelRatio||1,QL().pr)*COSTK;const w=Math.max(2,Math.floor(innerWidth*dpr)),h=Math.max(2,Math.floor(innerHeight*dpr));
   if(ULT.on){const R=ultraRange();if(!ULT.range||Math.abs(R.min-ULT.range.min)>1e-6||Math.abs(R.max-ULT.range.max)>1e-6)ultraCtl();ultraUi();}   /* a new window or screen: the range and the UI size are worked out again */
@@ -3117,8 +3118,9 @@ function init(){
       msaa:(NOPOST||!renderer.capabilities.isWebGL2)?null:{get:()=>ULT.on?ULT.msaaGot:QL().msaa,set:n=>{if(ULT.on)ULT.msaaWant=n;else QL().msaa=n;size();},max:()=>renderer.capabilities.maxSamples||4},
       scale:{set:k=>{if(COSTK===k)return;COSTK=k;size();}},
       get bloom(){return(dsMat&&rtBig&&ULO&&ULO.bloom>0)?{get:()=>dsMat.uniforms.uBloom.value,set:v=>{dsMat.uniforms.uBloom.value=v;}}:null;}});}
-  if(window.LI_GIFT&&LI_GIFT.on)LI_GIFT.init({THREE,scene,camera,renderer,cam,W,people:()=>people,seed:SEED,H:(x,z)=>H(x,z),tide:()=>tide,ui:()=>(window.__li.ultra&&window.__li.ultra.ui())||1,li:()=>window.__li,man:()=>WV&&WV.man,tableR:()=>TABLE_R});   /* the Gift first day (gift_day.js, GIFT_FIRST_DAY.md) */
-  if(window.LI_POLISH)LI_POLISH.attach({THREE,scene,sceneNow:()=>scene,camera,cam,cur,HOME,clock,CKON,W,postMat:()=>postMat,smoke:()=>smoke,li:()=>window.__li});if(window.LI_GFXMENU)LI_GFXMENU.attach({setQuality,tierName,ultraOk});   /* &polish=1 / &gfx=1 only: the look polish and the player's Graphics setting; absent = nothing runs */
+  if(window.LI_GFXMENU)LI_GFXMENU.attach({setQuality,tierName,ultraOk});   /* &gfx=1: the Graphics setting may switch the tier here and setQuality() rebuilds the scene (a NEW THREE.Scene), so it runs BEFORE any module takes the scene: modules that kept the old one (the gift root, the custody plank, bench and bracket) drew into a scene nobody renders (g-vanish) */
+  if(window.LI_GIFT&&LI_GIFT.on)LI_GIFT.init({THREE,get scene(){return scene;},camera,renderer,cam,W,people:()=>people,seed:SEED,H:(x,z)=>H(x,z),tide:()=>tide,ui:()=>(window.__li.ultra&&window.__li.ultra.ui())||1,li:()=>window.__li,man:()=>WV&&WV.man,tableR:()=>TABLE_R});   /* the Gift first day (gift_day.js, GIFT_FIRST_DAY.md) */
+  if(window.LI_POLISH)LI_POLISH.attach({THREE,scene,sceneNow:()=>scene,camera,cam,cur,HOME,clock,CKON,W,postMat:()=>postMat,smoke:()=>smoke,li:()=>window.__li});   /* &polish=1 / &gfx=1 only: the look polish and the player's Graphics setting; absent = nothing runs */
 }
 setTimeout(init,40);
 })();
