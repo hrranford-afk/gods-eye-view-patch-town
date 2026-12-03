@@ -253,5 +253,38 @@ for (const [pid, kind, dest] of [['p1', 'planks', 'rest:intake:0'], ['c1', 'rope
   ok(/1\.10 m/.test(by.reach) && /N/.test(by.seat) && /20 mm/.test(by.lift) && /15 cm/.test(by.carry) && /intake:2/.test(by.lower) && /2 mm/.test(by.release) && /8 cm/.test(by.done), 'the causes carry the measured numbers (reach 1.10 m, lift 20 mm, clear 15 cm, rest 2 mm, hand 8 cm clear)');
   ok(L.log.filter(e => e.type === 'phase').every((e, i, a) => i === 0 || e.t >= a[i - 1].t), 'the phase times never run backwards'); }
 
+/* ---- the crab's own claws ---- */
+{ const L = G.create(); G.addRobot(L, { id: 'cr', payload: 25, reachMin: .5, reachMax: 2.6, claws: 2 }); G.addRobot(L, { id: 'one', payload: 25, reachMin: .5, reachMax: 2.6, claws: 1 }); G.addRobot(L, { id: 'no', payload: 25, reachMin: .5, reachMax: 2.6 });
+  G.addPiece(L, piece('p1', 'planks')); G.addPiece(L, piece('p2', 'planks', { mass: 22 })); G.addPiece(L, piece('c1', 'rope')); G.addPiece(L, piece('c2', 'rope', { tube: .1 })); G.addPiece(L, piece('g1', 'glass'));
+  refused(L, () => G.addRobot(L, { id: 'x', payload: 25, reachMin: .5, reachMax: 1, claws: 3 }), 'claws is', 'a robot with three claws is refused');
+  refused(L, () => G.begin(L, { robot: 'no', piece: 'p1', tool: 'claws', t: 0 }), 'has not the claws', 'claws: a robot with no claws cannot use them');
+  refused(L, () => G.begin(L, { robot: 'one', piece: 'p1', tool: 'claws', t: 0 }), 'has not the claws', 'claws: one claw is not enough for a timber');
+  refused(L, () => G.begin(L, { robot: 'cr', piece: 'g1', tool: 'claws', t: 0 }), 'does not take glass', 'claws: glass is not taken in the claws');
+  refused(L, () => G.begin(L, { robot: 'cr', piece: 'p1', tool: 'grapple', t: 0 }), 'not a claw grip', 'a tool head cannot be named as a claw grip');
+  refused(L, () => G.begin(L, { robot: 'cr', piece: 'p2', tool: 'claws', t: 0 }), 'too heavy for the claws', 'claws: a timber over the claw limit is refused');
+  refused(L, () => G.begin(L, { robot: 'cr', piece: 'c2', tool: 'claw', t: 0 }), 'too thick for the open claw', 'claw: a bundle thicker than the open claw is refused');
+  const id = G.begin(L, { robot: 'cr', piece: 'p1', tool: 'claws', t: 0 }); ok(L.grips[id].tool === 'claws' && L.robots.cr.tool === null, 'claws: the grip begins with no tool head mounted');
+  G.advance(L, id, 'unfold', W.unfold(), 1); G.advance(L, id, 'reach', W.reach(), 2);
+  const len = L.pieces.p1.len, cw = () => ({ handDist: .005, alignErr: .01, jaws: [{ along: -len / 2, gap: .001 }, { along: len / 2, gap: .002 }], level: .01 }), tw = f => { const w = cw(); f(w); return w; };
+  refused(L, () => G.advance(L, id, 'seat', tw(w => { w.jaws[1].gap = .02; }), 4), 'not pressing', 'claws: a claw 20 mm off the end is refused');
+  refused(L, () => G.advance(L, id, 'seat', tw(w => { w.jaws[0].gap = -.02; }), 4), 'not pressing', 'claws: a claw pushed 20 mm into the timber is refused');
+  refused(L, () => G.advance(L, id, 'seat', tw(w => { w.jaws.pop(); }), 4), 'both claws', 'claws: one claw measured is refused');
+  refused(L, () => G.advance(L, id, 'seat', tw(w => { w.jaws[1].along = -len / 2; }), 4), 'two ends', 'claws: both claws on the same end is refused');
+  refused(L, () => G.advance(L, id, 'seat', tw(w => { w.jaws[1].along = len / 2 - .1; }), 4), 'two ends', 'claws: a claw on the side, not the end, is refused');
+  refused(L, () => G.advance(L, id, 'seat', tw(w => { w.level = .05; }), 4), 'not level', 'claws: claws 50 mm out of level are refused');
+  refused(L, () => G.advance(L, id, 'seat', tw(w => { delete w.level; }), 4), 'not level', 'claws: a missing level measurement is refused');
+  refused(L, () => G.advance(L, id, 'seat', tw(w => { w.alignErr = .3; }), 4), 'lined up', 'claws: a timber not square to the claws is refused');
+  refused(L, () => G.advance(L, id, 'seat', cw(), 2.1), 'time to close', 'claws: closing takes its time');
+  let tc = 10; ok(L.pieces.p1.place === 'rest:shore', 'claws: refused seats change nothing');
+  G.advance(L, id, 'seat', cw(), 4); ok(L.pieces.p1.place === 'tool:cr' && /level/.test(L.log[L.log.length - 1].cause), 'claws: both claws on the ends, level: the timber is in the claws');
+  { const L2 = G.create(); G.addRobot(L2, { id: 'cr', payload: 25, reachMin: .5, reachMax: 2.6, claws: 2 }); G.addPiece(L2, piece('pc', 'planks', { com: .68 })); const i2 = G.begin(L2, { robot: 'cr', piece: 'pc', tool: 'claws', t: 0 }); G.advance(L2, i2, 'unfold', W.unfold(), 1); G.advance(L2, i2, 'reach', W.reach(), 2); const l2 = L2.pieces.pc.len;
+    refused(L2, () => G.advance(L2, i2, 'seat', { handDist: .005, alignErr: 0, jaws: [{ along: -l2 / 2, gap: 0 }, { along: l2 / 2, gap: 0 }], level: 0 }, 4), 'centre of mass', 'claws: a centre of mass at the very end is refused'); }
+  for (const [ph, w] of [['lift', W.lift()], ['carry', W.carry()], ['lower', W.lower('rest:heap:planks:0')], ['release', W.release()], ['done', W.done()]]) { tc += 2; G.advance(L, id, ph, w, tc); } G.audit(L);
+  ok(L.pieces.p1.place === 'rest:heap:planks:0' && !L.robots.cr.grip, 'claws: the whole grip runs to done and the audit passes');
+  const ic = G.begin(L, { robot: 'one', piece: 'c1', tool: 'claw', t: 30 }); G.advance(L, ic, 'unfold', W.unfold(), 31); G.advance(L, ic, 'reach', W.reach(), 32);
+  refused(L, () => G.advance(L, ic, 'seat', { handDist: .005, alignErr: 0, padGap: .16 }, 34), 'not squeezing', 'claw: an open pincer does not hold the rope');
+  refused(L, () => G.advance(L, ic, 'seat', { handDist: .005, alignErr: 0, padGap: .05 }, 34), 'crushing', 'claw: a crushing pincer is refused');
+  G.advance(L, ic, 'seat', { handDist: .005, alignErr: 0, padGap: .13 }, 34); ok(L.pieces.c1.place === 'tool:one', 'claw: one claw squeezes the coil and holds it');
+  const snap = G.snapshot(L), L3 = G.restore(snap); G.audit(L3); ok(L3.robots.cr.claws === 2 && L3.grips[ic].tool === 'claw', 'claws survive snapshot and restore'); }
 console.log(fails ? 'FAILED ' + fails + ' of ' + n : 'ALL PASS (' + n + ' checks)');
 process.exit(fails ? 1 : 0);

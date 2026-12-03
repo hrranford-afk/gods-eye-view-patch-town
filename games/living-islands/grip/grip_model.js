@@ -47,6 +47,9 @@ const TOOLS = {
   grapple: { kinds: ['planks'], maxMass: 40, span: .36, open: .34, closeT: .8, openT: .5, edge: .08 },             /* span: distance between the two jaw pairs along the timber. PROPOSAL: 40 kg from the atlas */
   pinch: { kinds: ['rope'], maxMass: 10, open: .30, squeezeMin: .01, crush: .6, closeT: .6, openT: .4 },          /* closes to the bundle's thickness less squeezeMin; never below crush x thickness */
   suction: { kinds: ['glass'], maxMass: 12, cups: 4, cupR: .035, dx: .10, dz: .07, vacMin: .6, closeT: .9, openT: .5 },   /* four cups at (+-dx, +-dz) from the head centre; vacMin is a fraction of full vacuum. PROPOSAL: there is no air model, the page ramps the number after contact */
+  /* a robot's OWN claws (the crab has two). Not mounted: begin() is told to use them. PROPOSAL numbers */
+  claws: { kinds: ['planks'], maxMass: 20, need: 2, level: .03, closeT: .6, openT: .4 },      /* two claws press on the two END faces of a timber and carry it level between them */
+  claw: { kinds: ['rope'], maxMass: 10, need: 1, open: .20, squeezeMin: .01, crush: .6, closeT: .6, openT: .4 },   /* one claw: its pincer closes sideways on the coil's bundle */
   magnet: { kinds: ['metal'], maxMass: 40, force: 600, safety: 2, gapLoss: 40, closeT: .3, openT: .3 }             /* holding force in N at zero gap, loses gapLoss N per mm. PROPOSAL numbers */
 };
 /* the pieces the page draws today (physical.js:257, crew.js:135/138); mass is an estimate from the size (PROPOSAL) */
@@ -71,7 +74,8 @@ function addRobot(L, o) {
   need(!L.robots[o.id], 'robot ' + o.id + ' is already known');
   need(num(o.payload) && o.payload > 0, 'robot ' + o.id + ' needs a payload in kg');
   need(num(o.reachMin) && num(o.reachMax) && o.reachMin >= 0 && o.reachMax > o.reachMin, 'robot ' + o.id + ' needs a reach window in metres');
-  L.robots[o.id] = { id: o.id, payload: o.payload, reachMin: o.reachMin, reachMax: o.reachMax, tool: null, grip: null };
+  need(o.claws === undefined || [0, 1, 2].includes(o.claws), 'robot ' + o.id + ': claws is 0, 1 or 2');
+  L.robots[o.id] = { id: o.id, payload: o.payload, reachMin: o.reachMin, reachMax: o.reachMax, tool: null, grip: null, claws: o.claws || 0 };
   say(L, 'robot', o.id, null, null, 'robot ' + o.id + ' joins: payload ' + o.payload + ' kg, reach ' + f2(o.reachMin) + ' to ' + f2(o.reachMax) + ' m');
   return L.robots[o.id];
 }
@@ -94,12 +98,15 @@ function addPiece(L, o) {
 }
 const holdForce = gap => Math.max(0, TOOLS.magnet.force - TOOLS.magnet.gapLoss * Math.max(0, gap) * 1000);
 /* the tool and the grip points for one piece on one robot. Pure: reads only. Throws a refusal that says why. */
-function plan(p, r) {
+function plan(p, r, own) {
   need(p && KINDS.includes(p.kind), 'not a known piece');
-  const tool = TOOL_FOR[p.kind], T = TOOLS[tool];
+  const tool = own || TOOL_FOR[p.kind], T = TOOLS[tool];
+  if (own) { need(T && T.need, own + ' is not a claw grip'); need(T.kinds.includes(p.kind), 'the ' + own + ' grip does not take ' + p.kind); need(r && (r.claws || 0) >= T.need, (r ? r.id : 'the robot') + ' has not the claws for it (' + T.need + ' needed)'); }
   if (num(p.len)) need(p.len <= C.SOLO_MAX_LEN, p.id + ' is too long for one robot (' + f2(p.len) + ' m, one robot takes ' + f2(C.SOLO_MAX_LEN) + ' m): it needs the two-robot beam carry');
   need(p.mass <= T.maxMass, p.id + ' is too heavy for the ' + tool + ' (' + p.mass + ' kg, it takes ' + T.maxMass + ' kg)');
   if (r) need(p.mass <= r.payload, p.id + ' is too heavy for ' + r.id + ' (' + p.mass + ' kg, payload ' + r.payload + ' kg)');
+  if (tool === 'claws') return { tool, at: p.com, points: [{ along: -p.len / 2 }, { along: p.len / 2 }], close: p.len };
+  if (tool === 'claw') { need(p.tube * 2 <= T.open - .02, p.id + ': the bundle is too thick for the open claw'); return { tool, at: p.R, points: [{ rim: p.R }], close: p.tube * 2 - T.squeezeMin }; }
   if (tool === 'grapple') {
     need(p.len >= T.span + 2 * T.edge, p.id + ' is too short for the two jaw pairs (' + f2(p.len) + ' m)');
     need(Math.abs(p.com) <= p.len / 2 - T.span / 2 - T.edge, p.id + ': its centre of mass is too near an end for both jaw pairs to straddle it');
@@ -141,8 +148,8 @@ function begin(L, o) {
   need(!r.grip, r.id + ' already has a grip in hand');
   need(!p.res, p.id + ' is already taken by ' + p.res);
   need(/^rest:/.test(p.place), p.id + ' is not lying anywhere a robot can take it from (' + p.place + ')');
-  const pl = plan(p, r);
-  need(r.tool === pl.tool, r.id + ' carries the ' + (r.tool || 'bare coupler') + ', ' + p.kind + ' needs the ' + pl.tool);
+  const pl = plan(p, r, o.tool);
+  if (!o.tool) need(r.tool === pl.tool, r.id + ' carries the ' + (r.tool || 'bare coupler') + ', ' + p.kind + ' needs the ' + pl.tool);
   const id = 'g' + (L.gseq + 1);
   L.gseq++; L.grips[id] = { id, robot: r.id, piece: p.id, tool: pl.tool, phase: 'approach', since: o.t, from: p.place, dest: null, plan: pl, w: {} };
   r.grip = id; p.res = r.id;
@@ -169,6 +176,15 @@ const CHECK = {
     need(num(w.handDist) && w.handDist <= C.HAND_TOL, 'the tool is not on the grip point (' + (num(w.handDist) ? mm(w.handDist) : 'not measured') + ' away, ' + mm(C.HAND_TOL) + ' allowed)');
     need(t - g.since >= T.closeT - 1e-9, 'the ' + g.tool + ' has not had time to close (' + f2(t - g.since) + ' s of ' + f2(T.closeT) + ' s)');
     if (g.tool !== 'magnet') need(num(w.alignErr) && Math.abs(w.alignErr) <= C.ALIGN_TOL, 'the tool is not lined up with the piece');
+    if (g.tool === 'claws') {
+      const j = w.jaws; need(Array.isArray(j) && 2 === j.length && j.every(q => q && num(q.gap) && num(q.along)), 'both claws must be measured');
+      need(j.every(q => Math.abs(q.gap) <= C.CONTACT), 'a claw is not pressing on the end of the timber (' + mm(Math.max(Math.abs(j[0].gap), Math.abs(j[1].gap))) + ' off)');
+      need(j[0].along * j[1].along < 0 && j.every(q => Math.abs(Math.abs(q.along) - p.len / 2) <= C.CONTACT + 1e-9), 'the claws are not on the two ends of the timber');
+      const lo = Math.min(j[0].along, j[1].along), hi = Math.max(j[0].along, j[1].along);
+      need(p.com >= lo + C.COM_MARGIN && p.com <= hi - C.COM_MARGIN, 'the centre of mass is not between the two claws');
+      need(num(w.level) && Math.abs(w.level) <= T.level, 'the two claws are not level: the timber would slide out');
+      return 'both claws press on the ends of the timber, ' + f2(hi - lo) + ' m apart and level within ' + mm(Math.abs(w.level));
+    }
     if (g.tool === 'grapple') {
       const j = w.jaws; need(Array.isArray(j) && j.length === 2 && j.every(q => q && num(q.along) && num(q.gap)), 'two jaw pairs must be measured');
       need(j.every(q => Math.abs(q.along) <= p.len / 2 - T.edge / 2), 'a jaw pair is off the end of the timber');
@@ -177,7 +193,7 @@ const CHECK = {
       need(lo + C.COM_MARGIN <= p.com && p.com <= hi - C.COM_MARGIN, 'the centre of mass is not between the two jaw pairs: the timber would tip out');
       return 'both jaw pairs touch the timber ' + f2(hi - lo) + ' m apart, the centre of mass is between them';
     }
-    if (g.tool === 'pinch') {
+    if (g.tool === 'pinch' || g.tool === 'claw') {
       need(num(w.padGap), 'the gripper opening must be measured');
       need(w.padGap <= 2 * p.tube - T.squeezeMin + 1e-9, 'the pads are not squeezing the rope (' + mm(w.padGap) + ' open on a ' + mm(2 * p.tube) + ' bundle)');
       need(w.padGap >= 2 * p.tube * T.crush, 'the pads are crushing the rope');
@@ -263,7 +279,7 @@ function audit(L) {
   for (const r of Object.values(L.robots)) {
     if (!r.grip) continue;
     const g = L.grips[r.grip]; if (!g || g.robot !== r.id || g.phase === 'done') bad(r.id + ' points at a grip that is not its own open grip');
-    if (g.tool !== r.tool) bad(r.id + ' grips with a tool it does not carry');
+    if (TOOLS[g.tool].need ? (r.claws || 0) < TOOLS[g.tool].need : g.tool !== r.tool) bad(r.id + ' grips with a tool it does not carry');
     const p = L.pieces[g.piece]; if (!p || p.res !== r.id) bad(r.id + ' grips a piece that is not reserved for it');
     const inTool = ['seat', 'lift', 'carry', 'lower'].includes(g.phase); if (inTool !== (p.place === 'tool:' + r.id)) bad(g.piece + ' is at ' + p.place + ' in phase ' + g.phase);
   }
