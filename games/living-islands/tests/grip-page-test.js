@@ -71,8 +71,8 @@ const installSampler = () => {
         const pr = M.prev && M.prev[rid];
         const mrp = __crew.model().robots.find(q => q.id === rid); if (pr && !(mrp && mrp.parked)) { const r = Math.abs(wrap(b.yaw - pr.yaw)) / dt; if (r > M.yawRate) { M.yawRate = r; M.yawWho = rid + ' at ' + M.t.toFixed(1) + ' s in ' + b.st; } }
         (M.states[rid] = M.states[rid] || {})[b.st] = 1;
-        if (b.st === 'unfold' && M.prevSt[rid] === 'approach' && b.piece) { const e = Math.abs(wrap(Math.atan2(b.piece[0] - b.node[0], b.piece[2] - b.node[2]) - (b.yaw + CFG[b.kind].turn))); M.faceErr = Math.max(M.faceErr, e); M.faceN++; }
-        if (b.held) { if (b.slip > M.slip) { M.slip = b.slip; M.slipWho = rid + ' ' + b.pid + ' in ' + b.st; } if (b.st === 'raise' && M.prevSt[rid] === 'close') { M.seatN++; M.handAtSeat = Math.max(M.handAtSeat, Math.abs(hyp(b.contact[0] - b.piece[0], b.contact[2] - b.piece[2]) - (b.tool === 'pinch' ? .2 : 0)));   /* the padded gripper takes a coil at its rim, 0.2 m from its middle */ } }
+        if (b.st === 'unfold' && M.prevSt[rid] === 'approach' && b.piece && b.tool !== 'claw') { const e = Math.abs(wrap(Math.atan2(b.piece[0] - b.node[0], b.piece[2] - b.node[2]) - (b.yaw + (b.tool === 'claws' ? 0 : CFG[b.kind].turn))));   /* own claws: the crab faces the timber head on (one claw on a coil stands beside it: not counted) */ M.faceErr = Math.max(M.faceErr, e); M.faceN++; }
+        if (b.held) { if (b.slip > M.slip) { M.slip = b.slip; M.slipWho = rid + ' ' + b.pid + ' in ' + b.st; } if (b.st === 'raise' && M.prevSt[rid] === 'close') { M.seatN++; M.handAtSeat = Math.max(M.handAtSeat, Math.abs(hyp(b.contact[0] - b.piece[0], b.contact[2] - b.piece[2]) - (b.tool === 'pinch' || b.tool === 'claw' ? .2 : 0)));   /* the padded gripper takes a coil at its rim, 0.2 m from its middle */ } }
         if (b.st === 'fold' && M.prevSt[rid] !== 'fold') { M.tools[b.tool] = (M.tools[b.tool] || 0) + 1; M.kinds[b.kind] = (M.kinds[b.kind] || 0) + 1; }
         if (b.held && b.st === 'carry' && ps[b.pid] && ps[b.pid].kind === 'planks') { const q = ps[b.pid], ux = Math.cos(q.yaw), uz = -Math.sin(q.yaw), rx = b.node[0] - q.pos[0], rz = b.node[2] - q.pos[2], s = Math.max(-.7, Math.min(.7, rx * ux + rz * uz)), d = hyp(rx - s * ux, rz - s * uz); M.plankN++; if (d < M.plankMin) { M.plankMin = d; M.plankWho = rid + ' (' + b.kind + ') ' + b.pid; } }
         M.prevSt[rid] = b.st;
@@ -118,7 +118,7 @@ async function job(label, extra, cap, whole) {
   ok(u.fallbacks === 0, label + ': HAND no piece is drawn by the old pinned-point fallback (' + u.fallbacks + ')');
   ok(M.plankN > 0 ? M.plankMin > .45 : !whole, label + ': CARRY a carried plank stays clear of the robot\'s middle: nearest ' + (M.plankN ? M.plankMin.toFixed(2) + ' m, ' + M.plankWho : 'no plank carried in this run') + ' (' + M.plankN + ' samples)');
   const tools = Object.keys(M.tools), kinds = Object.keys(M.kinds);
-  if (whole) ok(tools.length === 4 && kinds.length >= 3, label + ': every tool head and robot kind made grips: ' + JSON.stringify(M.tools) + ', ' + JSON.stringify(M.kinds));
+  if (whole) ok(tools.length >= 4 && M.tools.suction > 0 && M.tools.magnet > 0 && M.tools.claws > 0 && kinds.length >= 3, label + ': every tool head and robot kind made grips: ' + JSON.stringify(M.tools) + ', ' + JSON.stringify(M.kinds));
   else ok(tools.length >= 2 && kinds.length >= 2, label + ': tool heads and robot kinds that made grips: ' + JSON.stringify(M.tools) + ', ' + JSON.stringify(M.kinds));
   const stAll = {}; for (const r2 in M.states) for (const k in M.states[r2]) stAll[k] = 1;
   ok(['approach', 'unfold', 'hover', 'descend', 'close', 'raise', 'carry', 'over', 'lowering', 'open', 'fold'].every(k => stAll[k]), label + ': the drawn steps all happen: ' + Object.keys(stAll).join(', '));

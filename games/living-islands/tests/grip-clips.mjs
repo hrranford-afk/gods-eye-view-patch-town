@@ -8,7 +8,7 @@ import { createRequire } from 'node:module'; import path from 'node:path'; impor
 const require = createRequire(import.meta.url); const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (k, d) => { const a = process.argv.find(x => x.startsWith(k + '=')); return a ? a.slice(k.length + 1) : d; };
-const OUT = path.resolve(arg('out', 'grip/clips')), BOT = arg('bot', '0'), GRIPS = +arg('grips', '1'), FPS = +arg('fps', '10'), [W, H] = arg('size', '960x600').split('x').map(Number), EXTRA = arg('extra', ''), BEAM = arg('beam', '0') === '1', HUD = process.argv.includes('--hud'), PRE = arg('name', ''), KIND = arg('kind', '');
+const OUT = path.resolve(arg('out', 'grip/clips')), BOT = arg('bot', '0'), GRIPS = +arg('grips', '1'), FPS = +arg('fps', '10'), [W, H] = arg('size', '960x600').split('x').map(Number), EXTRA = arg('extra', ''), BEAM = arg('beam', '0') === '1', HUD = process.argv.includes('--hud'), PRE = arg('name', ''), KIND = arg('kind', ''), SKIP = +arg('skip', '0'), WALK = arg('walk', '0') === '1';   /* skip=<n>: pass over the first n matching grips (to pick a take in the open); walk=1: the take starts when the robot arrives, so the body's own last steps and turn onto the piece are in it */
 fs.mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--enable-webgl', '--ignore-gpu-blocklist'] });
 const c2 = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1 }); const three = process.env.THREE_JS || '/tmp/three.js';
@@ -45,14 +45,15 @@ if (BEAM) {
      tool comes over the piece, closes, lifts, a few seconds of carry, CUT (the walk is left out), then over the place, down, release. Three stills: seat, lift, release.
      Frames are written as they are taken; if the browser dies the clip is built from what is there. */
   for (let g = 0; g < GRIPS; g++) {
-    const st = await p.evaluate(a => { const rid = a.rid; let n = 0; while (n < 9000) { const b = __grip.state()[rid], mr = __crew.model().robots.find(r => r.id === rid); if (b.st === 'approach' && mr.state === 'pick' && (!a.kind || __grip.pieces()[b.pid].kind === a.kind)) return { kind: b.kind, tool: b.tool, pid: b.pid, pk: __grip.pieces()[b.pid].kind }; if (__crew.done()) return null; __crew.advance(.2); n++; } return null; }, { rid, kind: KIND });
+    const st = await p.evaluate(a => { const rid = a.rid, seen = window.__skipSeen = window.__skipSeen || {}; let n = 0; while (n < 9000) { const b = __grip.state()[rid], mr = __crew.model().robots.find(r => r.id === rid); if (b.st === 'approach' && mr.state === 'pick' && (!a.kind || __grip.pieces()[b.pid].kind === a.kind) && !seen[b.pid]) { if (Object.keys(seen).length < a.skip) seen[b.pid] = 1; else { seen[b.pid] = 1; a.skip = 0; return { kind: b.kind, tool: b.tool, pid: b.pid, pk: __grip.pieces()[b.pid].kind }; } } if (__crew.done()) return null; __crew.advance(.2); n++; } return null; }, { rid, kind: KIND, skip: g === 0 ? SKIP : 0 });
     if (!st) { console.log('no more grips for ' + rid); break; }
     const name = PRE + st.kind + '_' + st.tool + '_' + st.pk + '_' + st.pid, dir = path.join(OUT, '_frames_' + name); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
     let n = 0; const seen = [], fpath = k => path.join(dir, 'f' + String(k).padStart(4, '0') + '.jpg');
     const step = async rec => { const s2 = await p.evaluate(a => { __crew.advance(a.dt); return __grip.state()[a.rid].st; }, { dt: 1 / FPS, rid }); if (rec) { await p.evaluate(() => new Promise(res => { const f0 = window.__liFrames, t0 = performance.now(); const w = () => (window.__liFrames >= f0 + 1 || performance.now() - t0 > 8000) ? res() : setTimeout(w, 15); w(); })); await p.screenshot({ path: fpath(n), type: 'jpeg', quality: 88 }); seen.push(s2); n++; } return s2; };
     try {
       let s2 = 'approach', guard = 0;
-      while (s2 === 'approach' && guard++ < 3000) s2 = await step(false);
+      if (WALK) await p.evaluate(r => { __grip.follow(r); __grip.solo(r); __grip.shot(true); }, rid);
+      while (s2 === 'approach' && guard++ < 3000) s2 = await step(WALK && guard < 150);
       await p.evaluate(r => { __grip.follow(r); __grip.solo(r); __grip.shot(true); }, rid);
       let tail = -1; guard = 0;
       while (guard++ < 400) { s2 = await step(true); if (s2 === 'carry' && tail < 0) tail = n + Math.round(FPS * 2.5); if (tail >= 0 && n >= tail) break; if (s2 === 'approach') tail = -1; }

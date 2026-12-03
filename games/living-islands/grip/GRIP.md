@@ -17,7 +17,8 @@ Clips of the real page are in `grip/clips/`. They were made by `tests/grip-clips
 
 | Clip | Shows |
 |---|---|
-| `crab_grapple_planks_j05.mp4` | Crab's boom: timber grapple closes on a plank, lifts, lays it on the plank stack. |
+| `crab_claws_planks_j09.mp4` | Crab's own claws: it turns broadside, both claws close on the end faces of a plank, lift it level, carry it, set it on the plank stack. Shot from the front quarter so the plank is seen along its length. |
+| `crab_grapple_planks_j05.mp4` | Older take, before the claws: the crab's (then longer) boom with the timber grapple on a plank. |
 | `roller_pinch_rope_j02.mp4` | Roller's boom comes out from under the shell, padded gripper takes a rope coil, sets it on the intake pad. |
 | `family_magnet_metal_j04.mp4` | Family arm: magnet disc on a metal drum, lift, set-down. |
 | `family_suction_glass_j03.mp4` | Family arm: four cups on a glass pane, lift. At the set-down the pane is hidden behind the junk pile. |
@@ -77,16 +78,21 @@ The heads are built in code in real metres, so they fit the pieces at any robot 
 ## Which robot carries how
 
 - **Family collector**: it has real arm joints at its front. They are solved every frame so the wrist reaches the point. Its arm is not under its shell, and its shell is not driven.
-- **Roller and crab**: their rigs have no arm mesh. Each gets a two-link boom built in code. It lives under the shell on the robot's back. Both models have real `shell_l` and `shell_r` plates; these swing up, the boom unfolds out, works, folds back and the shell closes. No extra cover plate was needed.
+- **Roller and crab**: their rigs have no arm mesh. Each gets a short, thick two-link boom built in code (upper link 0.42 local units, about 0.87 m; the forearm is a sleeve of the same length with a rod that telescopes out to reach). Folded, both links fit inside the shell's own length and sit below the shell plates. It lives under the shell on the robot's back. Both models have real `shell_l` and `shell_r` plates; these swing up, the boom unfolds out, works, folds back and the shell closes. No extra cover plate was needed.
 - **Crab's plant pot**: the boom base sits beside it (the pot is on the other side of the back). The pot is not moved or covered.
 
-### Not done: the crab's claws
+### The crab's own claws
 
-The owner asked for the crab to grip with its own claws and keep the boom as a spare hand. **This is not built. The crab still grips with the boom.**
+With `&grip=1` the crab takes timber and rope with its own claws. Glass and metal still go to the boom, which stays under its shell as the third hand. `&claws=0` puts every piece back on the boom.
 
-What I found: the claws are usable. `claw_l` and `claw_r` are separate meshes that pivot at the shoulder, and each has its own jaw mesh (`claw_l_jaw`, `claw_r_jaw`) that can open and close. They do not need re-modelling.
+- **A claw is one rigid link.** `claw_l` and `claw_r` each turn about their shoulder pivot: a swing sideways and a dip. Nothing stretches. The grip layer commands where the contact point sits sideways and in height; the forward distance follows from the link.
+- **The body does the reaching.** The crab turns broadside to the plank and walks until the spot between its spread claws is on the plank's middle. While the claws close it creeps by the measured miss. No claw reaches further than its own length.
+- **Timber, two claws** (ledger tool `claws`): the claws spread wider than the plank, dip to its mid height, then each swings in until it is measured on its end face. The ledger wants both gaps within 4 mm, the two claws on opposite ends, the centre of mass between them, and the two contact points level within 30 mm. The plank then rides between the claws and turns with the body. On a slope each claw is trimmed so the two contact points stay at one height.
+- **Rope, one claw** (ledger tool `claw`): the left claw comes over the coil's rim at the side, its pincer jaw closes sideways on the bundle (same squeeze and crush rule as the padded gripper), and the coil is carried flat and rigid in that claw.
+- **Set-down:** the body walks and turns until the held piece is over its place, the claws dip until the underside is measured on the support, then they swing apart and tip up.
+- The pot is not touched. The boom stays folded and the shell stays shut during a claw grip.
 
-Why it is not a small change: a claw is one rigid link of fixed length, so it reaches points on a sphere, not anywhere. The grip layer assumes a wrist that can go straight down onto a point. The ledger also has no claw tool: its checks are for grapple jaws, a padded gripper, cups and a magnet. Claw grips need their own kinematics, a claw tool with its own contact checks in the ledger, and a two-claw hold for planks.
+Not built: the boom steadying the far end of a long plank while the claws hold it.
 
 ## What the review asked for
 
@@ -104,11 +110,13 @@ Why it is not a small change: a claw is one rigid link of fixed length, so it re
 
 | Test | Command | Result |
 |---|---|---|
-| Ledger | `node grip/tests/test_grip.js` | 165 checks pass |
-| Mutants | `python3 grip/mutants.py` | 129 of 129 caught |
+| Ledger | `node grip/tests/test_grip.js` | 190 checks pass |
+| Mutants | `python3 grip/mutants.py` | 146 of 146 caught |
 | Page | `NODE_PATH=$(npm root -g) node tests/grip-page-test.js` | 60 checks. See below. |
 
-After the unfold phase and the under-shell boom were added the full page test gave 59 of 60. The one failure: a held piece jumped 0.89 m when the quality tier changed while the roller was lowering it. That is fixed (the boom keeps its wrist point across the rebuild) and part 4 was re-run: 14 of 14. Parts 2 and 3 were not re-run after that last fix. The older numbers below are from before the unfold change.
+After the crab's claws and the shorter boom were added, parts 2 and 3 of the page test were run once on the final code: 41 of 41 pass (whole job at plain scale 16 of 16 cleared; with `&polish=1` the grips were pinch 3, magnet 3, one-claw rope 3, suction 3, grapple 2, two-claw timber 1; no jump, nothing loose, no fallback). Parts 1 and 4 (flag off; camera, button, tier change) were **not** re-run after the claws went in.
+
+Older runs: after the unfold phase and the under-shell boom were added the full page test gave 59 of 60. The one failure: a held piece jumped 0.89 m when the quality tier changed while the roller was lowering it. That is fixed (the boom keeps its wrist point across the rebuild) and part 4 was re-run: 14 of 14. Parts 2 and 3 were not re-run after that last fix. The older numbers below are from before the unfold change.
 
 The page test takes about five minutes on software GL. It runs the whole job at the plain robot scale (2.08) and 420 model seconds with `&polish=1` (2.0).
 
@@ -129,7 +137,11 @@ Measured in that run, whole job at plain scale: 16 of 16 pieces cleared, 30 grip
 - A held piece can still move fast: up to 0.46 m in one 0.1 s step was measured (a swing on a long arm, or the family arm changing its pose). It looks abrupt. Not fixed.
 - In the close-up, another robot or a tree can stand in front of the followed robot for a while. The camera looks for a clear side once a second.
 - Robots sometimes stand inside each other. That is a traffic fault in the crew model, not in the grip. It is being fixed on branch `g-traffic`.
-- The folded boom is not checked for fit: on the crab its folded links are slightly longer than the back.
+- The folded boom is not checked for fit by a test. It was made shorter and lower and looked at in frames only.
+- The boom passes through the robot's body as it rises out of the open shell.
+- The claws are not checked against the plank's cross-section or the ground: a claw tip can sink a little into the turf at the pick. The contact point is the tip of the inner finger, so the finger's own thickness overlaps the end of the plank by a centimetre or two.
+- The one-claw rope hold carries the coil flat and rigid from one side of its rim. A real coil would sag. The pincer jaw is drawn opening and closing by an angle worked out from the opening; the opening itself is the number the ledger checks.
+- To line up, the crab walks sideways and turns on the spot. Its legs do not step in time with that.
 - The arm is not checked against the robot's own body or the ground.
 - To get its arm in range the robot shuffles slowly. That moves the crew model's robot directly, outside its path rules.
 - The two-robot beam has no grip. The team ledger owns it. The grip layer only draws its lift and lower.
