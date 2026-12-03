@@ -16,7 +16,7 @@ const fin = Number.isFinite;
 /* ================= PART 1: pure ================= */
 const E = 1.6;                              /* the page scale of a 1 m machine (camp_start.js E_ROBOT) */
 /* model units (metres of the machine). hand: +1 a right-hand helix, -1 a left-hand one. The model's +x side is its left (port) side: the front is +z, up is +y. */
-const MODEL = { pitch: .25, turns: 4, track: .36, rDrum: .055, rBlade: .135, len: 1.0, axisY: .135, hand: { left: -1, right: 1 }, waterline: .215, reach: .92 };
+const MODEL = { pitch: .25, turns: 4, track: .36, rDrum: .078, rBlade: .135, len: 1.0, axisY: .135, hand: { left: -1, right: 1 }, waterline: .215, reach: .92 };
 const DRIVE = { pitch: MODEL.pitch * E, track: MODEL.track * E, hand: MODEL.hand, vWater: .8, vSand: .45, wMax: .9 };   /* page metres, page m/s, rad/s */
 /* The rotation (radians, about the forward axis) of each screw for a step of the machine: ds metres forward (negative = astern) and dyaw radians of turn (positive = toward the left side).
    Each screw rolls its own side's distance without slip: one turn moves that side one pitch. A helix of hand h turned by an angle a moves its thread h*a*pitch/TAU forward, and the thread must stand
@@ -154,12 +154,19 @@ function geoBuilder(THREE) {
 function screwGeo(THREE, hand, col) {
   const G = geoBuilder(THREE), M = MODEL, L = M.len, n = 12, ring = (r, z) => { const o = []; for (let j = 0; j < n; j++) { const a = j / n * TAU; o.push([r * Math.cos(a), r * Math.sin(a), z]); } return o; };
   G.loft([ring(.018, -L / 2 - .07), ring(M.rDrum, -L / 2 + .03), ring(M.rDrum, L / 2 - .03), ring(.018, L / 2 + .07)], () => col.drum, col.drum);
-  const per = 20, N = M.turns * per, th = .011;                         /* the blade: N segments, each a front face, a back face and the rim */
-  const at = i => { const z = -L / 2 + .02 + (L - .04) * i / N, a = hand * TAU * (z + L / 2) / M.pitch, k = Math.min(1, i / (per * .4), (N - i) / (per * .4)), r1 = M.rDrum - .006 + (M.rBlade - M.rDrum + .006) * (.35 + .65 * k), c = Math.cos(a), s = Math.sin(a);
-    return { i0f: [(M.rDrum - .006) * c, (M.rDrum - .006) * s, z + th], i0b: [(M.rDrum - .006) * c, (M.rDrum - .006) * s, z - th], o1f: [r1 * c, r1 * s, z + th * .45], o1b: [r1 * c, r1 * s, z - th * .45] }; };
+  const nDrum = G.n(), per = 20, N = M.turns * per, th = .017, ri = M.rDrum - .006, kk = hand * M.pitch / TAU;   /* the blade: N segments, each a front face, a back face and the rim */
+  const at = i => { const z = -L / 2 + .02 + (L - .04) * i / N, a = hand * TAU * (z + L / 2) / M.pitch, k = Math.min(1, i / (per * .5), (N - i) / (per * .5)), r1 = ri + (M.rBlade - ri) * (.12 + .88 * k), c = Math.cos(a), s = Math.sin(a);
+    return { c, s, r1, i0f: [ri * c, ri * s, z + th], i0b: [ri * c, ri * s, z - th], o1f: [r1 * c, r1 * s, z + th * .5], o1b: [r1 * c, r1 * s, z - th * .5] }; };
+  const NR = [];                                                          /* the normals of the blade are the helicoid's own (smooth along the thread: flat facets read as wheel spokes) */
+  const hn = (q, r, sg) => { const l = Math.hypot(kk, r) || 1; return [sg * kk * q.s / l, -sg * kk * q.c / l, sg * r / l]; }, rn = q => [q.c, q.s, 0];
+  const face = (a, b, c, d, na, nb, nc, nd, cl) => { G.quad(a, b, c, d, cl); NR.push(na, nb, nc, na, nc, nd); };
   let p = at(0);
-  for (let i = 1; i <= N; i++) { const q = at(i); G.quad(p.i0f, p.o1f, q.o1f, q.i0f, col.blade); G.quad(p.i0b, q.i0b, q.o1b, p.o1b, col.bladeB); G.quad(p.o1f, p.o1b, q.o1b, q.o1f, col.rim); p = q; }
-  return { geo: G.build(), tris: G.n() };
+  for (let i = 1; i <= N; i++) { const q = at(i);
+    face(p.i0f, p.o1f, q.o1f, q.i0f, hn(p, ri, 1), hn(p, p.r1, 1), hn(q, q.r1, 1), hn(q, ri, 1), col.blade);
+    face(p.i0b, q.i0b, q.o1b, p.o1b, hn(p, ri, -1), hn(q, ri, -1), hn(q, q.r1, -1), hn(p, p.r1, -1), col.bladeB);
+    face(p.o1f, p.o1b, q.o1b, q.o1f, rn(p), rn(p), rn(q), rn(q), col.rim); p = q; }
+  const geo = G.build(), nor = geo.attributes.normal.array; for (let i = 0; i < NR.length; i++) { nor[(nDrum * 3 + i) * 3] = NR[i][0]; nor[(nDrum * 3 + i) * 3 + 1] = NR[i][1]; nor[(nDrum * 3 + i) * 3 + 2] = NR[i][2]; }
+  return { geo, tris: G.n() };
 }
 function create(o) {
   const THREE = o.THREE, H = o.H, lin = o.lin || (c => c), sim = o.sim;
@@ -167,23 +174,24 @@ function create(o) {
   const group = new THREE.Group(); group.name = 'water_robot'; o.scene.add(group);
   const mat = o.propsMat || new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   const col = { hull: lin([.80, .79, .73]), hullD: lin([.56, .33, .20]), deck: lin([.46, .48, .49]), dark: lin([.20, .22, .24]), pod: lin([.44, .48, .42]), podD: lin([.33, .37, .32]), panel: lin([.10, .15, .24]), frame: lin([.58, .59, .58]),
-    drum: lin([.24, .26, .28]), blade: lin([.70, .71, .68]), bladeB: lin([.50, .52, .52]), rim: lin([.86, .62, .26]), wood: lin([.58, .50, .36]), woodD: lin([.40, .32, .22]), blue: lin([.18, .32, .55]), white: lin([.80, .80, .76]), steel: lin([.46, .48, .49]), rust: lin([.56, .33, .20]) };
+    drum: lin([.20, .22, .25]), blade: lin([.66, .67, .64]), bladeB: lin([.42, .44, .45]), rim: lin([.88, .58, .20]), wood: lin([.58, .50, .36]), woodD: lin([.40, .32, .22]), blue: lin([.18, .32, .55]), white: lin([.80, .80, .76]), steel: lin([.46, .48, .49]), rust: lin([.56, .33, .20]) };
   const M = MODEL, node = new THREE.Group(); node.name = 'water_robot_body'; node.scale.setScalar(E); node.rotation.order = 'YXZ'; group.add(node);
   const mesh = (geo, m, par) => { const k = new THREE.Mesh(geo, m || mat); k.castShadow = true; k.receiveShadow = true; k.frustumCulled = false; (par || node).add(k); return k; };
   let tris = 0;
   /* ---- the fixed body: two hulls, two cross beams with the screw hangers, the pod with its panel, the mast ---- */
   { const G = geoBuilder(THREE);
     for (const sx of [1, -1]) { const xc = sx * .43, W = .16, yt = .33;
-      const st = [[-.64, .5, .09], [-.54, 1, 0], [.30, 1, 0], [.52, .8, .04], [.68, .22, .12]].map(q => { const w = W * q[1], yb = .15 + q[2], z = q[0]; return [[xc - w / 2, yt, z], [xc + w / 2, yt, z], [xc + w / 2, yb + .07, z], [xc + w / 4, yb, z], [xc - w / 4, yb, z], [xc - w / 2, yb + .07, z]]; });
+      const st = [[-.64, .5, .09], [-.54, 1, 0], [.30, 1, 0], [.52, .8, .04], [.68, .22, .12]].map(q => { const w = W * q[1], yb = .115 + q[2], z = q[0]; return [[xc - w / 2, yt, z], [xc + w / 2, yt, z], [xc + w / 2, yb + .07, z], [xc + w / 4, yb, z], [xc - w / 4, yb, z], [xc - w / 2, yb + .07, z]]; });
       G.loft(st, (k, j) => j === 0 ? col.deck : (j === 2 || j === 3 || j === 4) ? col.hullD : col.hull, col.hull);
       G.box(xc, yt + .012, -.1, W * .62, .024, .62, col.dark);                                    /* a tread strip on the hull top */ }
     for (const z of [-.585, .585]) { G.box(0, .355, z, 1.0, .05, .06, col.frame);                 /* cross beam */
       for (const sx of [1, -1]) { G.box(sx * M.track / 2, .25, z, .05, .2, .05, col.deck); G.box(sx * M.track / 2, M.axisY, z, .075, .075, .05, col.dark); } }   /* hanger and bearing block */
-    for (const sx of [1, -1]) G.box(sx * .1, .37, 0, .035, .035, 1.2, col.frame);                 /* two rails carry the pod */
-    G.box(0, .47, -.06, .32, .15, .40, col.pod); G.box(0, .40, -.06, .26, .03, .34, col.podD);
-    G.box(0, .556, -.06, .30, .016, .36, col.panel); for (const z of [-.15, -.06, .03]) G.box(0, .566, z, .30, .004, .008, col.frame);   /* the solar lid */
-    G.box(.12, .62, -.22, .018, .16, .018, col.dark);                                            /* the lamp mast */
-    G.box(0, .47, .145, .2, .05, .012, col.dark);                                                /* a dark front band (no face: a sensor slot) */
+    for (const sx of [1, -1]) G.box(sx * .325, .37, 0, .03, .035, 1.2, col.frame);                /* two side rails tie the beams (outside the screws, so the screws show from above) */
+    G.box(0, .365, -.25, .68, .03, .035, col.frame);                                             /* the pod sits aft, on the stern beam and this one */
+    G.box(0, .47, -.42, .36, .15, .38, col.pod); G.box(0, .40, -.42, .30, .03, .32, col.podD);
+    G.box(0, .556, -.42, .34, .016, .34, col.panel); for (const z of [-.505, -.42, -.335]) G.box(0, .566, z, .34, .004, .008, col.frame);   /* the solar lid */
+    G.box(.13, .62, -.56, .018, .16, .018, col.dark);                                            /* the lamp mast */
+    G.box(0, .47, -.225, .22, .05, .012, col.dark);                                                /* a dark front band (no face: a sensor slot) */
     for (const sx of [1, -1]) G.box(sx * .27, .36, .6, .04, .09, .05, col.deck);                  /* the scoop's hinge blocks */
     mesh(G.build()); tris += G.n(); }
   /* ---- the screws ---- */
@@ -197,7 +205,7 @@ function create(o) {
     mesh(G.build(), null, scoop); tris += G.n(); }
   /* the lamp: amber while it looks, green while it carries (the other robots' two lamp colours) */
   const lampM = new THREE.MeshLambertMaterial({ color: 0x222222, emissive: 0xffa010 }); lampM.name = 'Lamp';
-  const lamp = mesh(new THREE.SphereGeometry(.034, 8, 6), lampM); lamp.position.set(.12, .715, -.22); tris += 8 * 2 + 8 * 2 * 4;
+  const lamp = mesh(new THREE.SphereGeometry(.034, 8, 6), lampM); lamp.position.set(.13, .715, -.56); tris += 8 * 2 + 8 * 2 * 4;
   /* ---- the pieces: one small shape per kind (in the scoop, and afloat off each site) ---- */
   const pieceGeo = {};
   { let G = geoBuilder(THREE); for (const [x, y, r] of [[-.07, 0, .1], [.06, .01, -.12], [0, .045, .02]]) { const c = Math.cos(r), s = Math.sin(r), w = .05, l = .2; G.loft([[[x - l * c - w * s, y, -l * s + w * c], [x - l * c + w * s, y, -l * s - w * c], [x - l * c + w * s, y + .03, -l * s - w * c], [x - l * c - w * s, y + .03, -l * s + w * c]], [[x + l * c - w * s, y, l * s + w * c], [x + l * c + w * s, y, l * s - w * c], [x + l * c + w * s, y + .03, l * s - w * c], [x + l * c - w * s, y + .03, l * s + w * c]]], (k, j) => j % 2 ? col.woodD : col.wood, col.woodD); } pieceGeo.wood = G.build();
