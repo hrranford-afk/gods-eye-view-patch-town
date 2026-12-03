@@ -84,6 +84,7 @@ body.noui #top,body.noui #bar,body.noui #info,body.noui #gpuInfo,body.noui #benc
 <script>if(/[?&]life=1/.test(location.search)&&/[?&]world=\d/.test(location.search)){const m=location.search.match(/[?&]world=(\d+)/);document.write('<script src="landform/worlds/seed'+('0000'+m[1]).slice(-4)+'/life.js"><\/script><script src="vendor/GLTFLoader.r128.js"><\/script><script src="assets/collector/collector_live_b64.js"><\/script><script src="animals.js"><\/script><script src="robots.js"><\/script>');}</script>
 <script>if(/[?&]start=camp/.test(location.search)){document.write('<script src="vendor/GLTFLoader.r128.js"><\/script>');if(!/[?&]campkit=fail/.test(location.search))document.write('<script src="assets/camp/kit_b64.js"><\/script>');document.write('<script src="camp_start.js"><\/script>');if(/[?&]world=\d/.test(location.search)&&!/[?&]life=1/.test(location.search)){const m=location.search.match(/[?&]world=(\d+)/);document.write('<script src="landform/worlds/seed'+('0000'+m[1]).slice(-4)+'/life.js"><\/script>');}}</script>
 <script>if(/[?&]start=camp/.test(location.search)&&/[?&]water=1(&|$)/.test(location.search))document.write('<script src="water_robot.js"><\/script>');</script>   <!-- the water robot on Archimedes screws (GIFT_MASTER_PLAN.md, "The water robot STAYS"): only with &water=1; no flag = the file is not fetched -->
+<script>if(/[?&]game=gift(&|$)/.test(location.search)&&/[?&](level|dress)=1(&|$)/.test(location.search)&&!/[?&]dress=0(&|$)/.test(location.search))document.write('<script src="dress.js"><\/script>');</script>   <!-- the camp and shore dressing (dress.js): thrift, clutter, lantern posts, a workbench; only with game=gift and &level=1 or &dress=1, never with &dress=0; no flag = the file is not fetched -->
 <script>
 (function(){
 'use strict';
@@ -2313,6 +2314,7 @@ function frame(now){if(stopLoop)return;requestAnimationFrame(frame);
   if(LTON)ltFrame(dt);
   if(MDON)mdFrame(dt);
   if(RPON)rpFrame(dt);
+  if(window.__dress)__dress.frame(clock.hold?0:dt);   /* dress.js only: lamps, the tide-line sheen, the gull */
   /* sun / shadow follow */
   const s=clamp(cur.dist*.62,30,WORLD?150:112);const tgt=new THREE.Vector3(cur.tx,0,cur.tz);sun.target.position.copy(tgt);sun.position.copy(tgt).addScaledVector(sunDir,230);sun.target.updateMatrixWorld();
   const sc=sun.shadow.camera;sc.left=-s;sc.right=s;sc.top=s;sc.bottom=-s;sc.updateProjectionMatrix();if(ULT.on&&ULO.fit)ultraShadowFit(tgt);
@@ -3128,6 +3130,7 @@ function init(){
   if(window.LI_GFXMENU)LI_GFXMENU.attach({setQuality,tierName,ultraOk});   /* &gfx=1: the Graphics setting may switch the tier here and setQuality() rebuilds the scene (a NEW THREE.Scene), so it runs BEFORE any module takes the scene: modules that kept the old one (the gift root, the custody plank, bench and bracket) drew into a scene nobody renders (g-vanish) */
   if(window.LI_GIFT&&LI_GIFT.on)LI_GIFT.init({THREE,get scene(){return scene;},camera,renderer,cam,W,people:()=>people,seed:SEED,H:(x,z)=>H(x,z),tide:()=>tide,ui:()=>(window.__li.ultra&&window.__li.ultra.ui())||1,li:()=>window.__li,man:()=>WV&&WV.man,tableR:()=>TABLE_R});   /* the Gift first day (gift_day.js, GIFT_FIRST_DAY.md) */
   if(window.LI_POLISH)LI_POLISH.attach({THREE,scene,sceneNow:()=>scene,camera,cam,cur,HOME,clock,CKON,W,postMat:()=>postMat,smoke:()=>smoke,li:()=>window.__li});   /* &polish=1 / &gfx=1 only: the look polish and the player's Graphics setting; absent = nothing runs */
+  if(window.LI_DRESS&&LI_DRESS.attach)LI_DRESS.attach({THREE,scene:()=>scene,camera,renderer,seed:SEED,H:(x,z)=>H(x,z),tide:()=>tide,tier:tierName,W,li:()=>window.__li,jetty:()=>RP.site,sun:()=>sun,sunElev:()=>(CKON&&CK.c&&CK.c.sun)?CK.c.sun.elev:null,robots:()=>(CP.rt?CP.rt.api.sim().robots:[])});   /* dress.js (game=gift with &level=1 or &dress=1 only): scenery for the camp and shore; absent = nothing runs */
 }
 setTimeout(init,40);
 })();
