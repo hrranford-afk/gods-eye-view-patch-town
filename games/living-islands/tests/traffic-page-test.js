@@ -1,6 +1,6 @@
 /* TRAFFIC (&traffic=1), page test: headless chromium on software GL (swiftshader). Slow: allow minutes.
    Run: NODE_PATH=/opt/node22/lib/node_modules node games/living-islands/tests/traffic-page-test.js
-   Reads the page's own state only: __li.campstart.rt().sim().robots (x, z, state, bay) and __gift.spots().S.ex (the exclusion circles, which with &traffic=1 also hold the yard's bays, piles, bench, stores and post).
+   Reads the page's own state only: __li.campstart.rt().sim().robots (x, z, state, bay) and LI_TRAFFIC.glue.world().circles (the page's S.ex exclusion circles minus the big yard circle; with &traffic=1 they also hold the yard's bays, piles, bench, stores and post).
    1 the flag loads traffic.js and the glue is on; zero console errors
    2 about 60 game seconds (0.5 s steps through the camp routine's own advance(), then real frames for the lent-out robots): at every sample no robot centre is inside a building circle other than its own dock
      (exempt: the one big yard circle, a robot's own bay, and for a lent-out robot the big site circles r >= 3 and the stock stores it fetches from), and no two robots are closer than the sum of their radii (0.84 m) */
@@ -27,7 +27,7 @@ await p.waitForTimeout(3000);
 const g = await p.evaluate(() => ({ on: !!(window.LI_TRAFFIC && LI_TRAFFIC.glue.on()), plans: window.LI_TRAFFIC ? LI_TRAFFIC.glue.stats.plans : -1 }));
 ok(g.on, 'traffic.js is loaded and the glue has its world (glue.on())');
 const res = await p.evaluate(async () => {
-  const rt = __li.campstart.rt(), sim = rt.sim(), S = __gift.spots().S, ex = S.ex, RAD = LI_TRAFFIC.glue.radius, out = { samples: 0, inBuilding: [], close: [], minSep: 1e9, tasks: 0, maxCirclesOwn: ex.filter(c => c.own).length, t: 0 };
+  const rt = __li.campstart.rt(), sim = rt.sim(), ex = LI_TRAFFIC.glue.world().circles, RAD = LI_TRAFFIC.glue.radius, out = { samples: 0, inBuilding: [], close: [], minSep: 1e9, tasks: 0, maxCirclesOwn: ex.filter(c => c.own).length, t: 0 };
   const check = tag => { out.samples++;
     sim.robots.forEach((r, i) => { if (r.state === 'task') out.tasks++;
       for (const c of ex) { if (c.r === 8.5 || (c.own === 'bay' && Math.hypot(c.x - sim.YP.bays[r.bay].x, c.z - sim.YP.bays[r.bay].z) < .1)) continue; if (r.state === 'task' && (c.r >= 3 || c.own === 'store')) continue;
