@@ -59,6 +59,14 @@ const near = (a, b, t) => Math.abs(a - b) <= t;
   const s = C.U.set({ bottomErr: .004, horiz: .01, slack: .03 }); ok(s.restsOnLanding && s.overLanding && s.slack, 'set down: rests on the landing within 1 cm, over it within 15 mm, line slack');
   const s2 = C.U.set({ bottomErr: .05, horiz: .01, slack: .03 }); ok(!s2.restsOnLanding, 'set down: 5 cm above the landing is not resting');
   const s3 = C.U.set({ bottomErr: undefined, horiz: undefined, slack: undefined }); ok(!s3.restsOnLanding && !s3.overLanding && !s3.slack, 'set down: nothing measured, nothing true');
+  /* the hoist's clock (counted with dt): a swing that can never finish fails within the limit; a normal lift and a normal swing finish inside it */
+  const dt = .016, lim = H.PHASE_LIMIT, never = { phase: 'swing' }; let tn = 0, ex = false; while (!ex && tn < 10 * lim) { tn += dt; ex = C.phaseExpired(never, dt); }
+  ok(ex && tn > lim && tn <= lim + dt + 1e-9, 'a swing that can never finish is failed after ' + tn.toFixed(2) + ' s (limit ' + lim + ' s, counted with dt)');
+  never.phase = 'set'; ok(!C.phaseExpired(never, dt), 'the clock starts again when the phase changes');
+  const lf = { phase: 'lift' }; let hy = 0, tl = 0, lx = false; while (hy < H.LIFT - 1e-9 && tl < 10 * lim) { hy = C.approach(hy, H.LIFT, H.LINE_RATE, dt); tl += dt; if (C.phaseExpired(lf, dt)) lx = true; }
+  ok(hy >= H.LIFT - 1e-9 && !lx && tl < lim, 'a normal lift completes (' + tl.toFixed(2) + ' s, inside the ' + lim + ' s limit)');
+  const aim = 50 * Math.PI / 180, sw = { phase: 'swing' }; let sp = 0, ts = 0, sx = false; while (Math.abs(sp - aim) > 1e-4 && ts < 10 * lim) { sp = C.slewStep(sp, aim, dt); ts += dt; if (C.phaseExpired(sw, dt)) sx = true; }
+  ok(Math.abs(sp - aim) <= 1e-4 && !sx && ts < lim, 'a normal swing across 50 degrees completes (' + ts.toFixed(2) + ' s, inside the ' + lim + ' s limit)');
 }
 console.log('\n' + (n - bad) + ' of ' + n + ' passed');
 process.exit(bad ? 1 : 0);
