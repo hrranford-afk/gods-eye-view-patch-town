@@ -99,6 +99,9 @@ const Hr = ramp(lxOf);
   const fr = K.choosePost(frame, Hr, 0.5, { free: (x, z) => lxOf(x, z) < 2.0 }); ok(fr.lx < 2.0 && fr.lx > 1.5, 'a blocked place is skipped (free callback): post at lx ' + fr.lx.toFixed(2));
   const al = K.choosePost(frame, Hr, 0.5, { dry: C.dryAlert, abs: true }); ok(Hr(al.x, al.z) >= C.dryAlert - 1e-9 && al.lx < p.lx - 1, 'weather coming: the post is on ground above ' + C.dryAlert + ' m (the surge peaks at 1.3) and further inland');
   const ab = K.choosePost(frame, Hr, 2.5, { dry: C.dryAlert, abs: true }); ok(Hr(ab.x, ab.z) >= 2.5 + C.dryWatch - 1e-9, 'weather coming at a high tide: never wetter than the watch rule');
+  const hump = (x, z) => 0.2 + 0.9 * Math.exp(-Math.pow((lxOf(x, z) + 3) / 2, 2));   /* never reaches the alert level, highest at lx -3 */
+  const hb = K.choosePost(frame, hump, 0.5, { dry: C.dryAlert, abs: true }); ok(hb.kind === 'fallback' && near(hb.lx, -3, C.scanStep), 'no ground dry enough: it stands on the highest free ground of the scan (lx ' + hb.lx.toFixed(2) + ')');
+  const hf = K.choosePost(frame, hump, 0.5, { dry: C.dryAlert, abs: true, free: (x, z) => lxOf(x, z) > -2.5 }); ok(hf.kind === 'fallback' && hf.lx > -2.5, 'the highest ground that is blocked is skipped in the fallback too');
   const nf = K.choosePost(frame, () => -5, 0.5, {}); ok(nf.kind === 'fallback' && near(nf.lx, C.scanTo), 'no dry ground: a fallback at the inland end, never nothing');
 }
 

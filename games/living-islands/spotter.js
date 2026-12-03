@@ -48,7 +48,10 @@ function choosePost(frame, H, tide, o) {
   for (let lx = CFG.scanFrom; lx >= CFG.scanTo - 1e-9; lx -= CFG.scanStep) {
     const p = frame.W(lx, side * CFG.lateral); if (H(p.x, p.z) >= need && free(p.x, p.z)) return { x: p.x, z: p.z, yaw: frame.seaYaw, lx, kind: lx >= 3.0 ? 'dock-end' : 'tide-line' };
   }
-  const p = frame.W(CFG.scanTo, side * CFG.lateral); return { x: p.x, z: p.z, yaw: frame.seaYaw, lx: CFG.scanTo, kind: 'fallback' };
+  let best = null;   /* nothing dry enough: stand on the highest free ground of the scan (ties go to the more inland point) */
+  for (let lx = CFG.scanFrom; lx >= CFG.scanTo - 1e-9; lx -= CFG.scanStep) { const p = frame.W(lx, side * CFG.lateral), h = H(p.x, p.z); if (free(p.x, p.z) && (!best || h >= best.h)) best = { x: p.x, z: p.z, h, lx }; }
+  if (!best) { const p = frame.W(CFG.scanTo, side * CFG.lateral); best = { x: p.x, z: p.z, h: 0, lx: CFG.scanTo }; }
+  return { x: best.x, z: best.z, yaw: frame.seaYaw, lx: best.lx, kind: 'fallback' };
 }
 
 /* the lookout rule. phase and n come from the storm layer's saved state (none, run, haul), gh is the game's hour, due the hour the next storm is due (storm.js nextDue), warnedFor the storm number already raised.
@@ -121,9 +124,11 @@ function b64buf(s) { const bin = atob(s), u8 = new Uint8Array(bin.length); for (
 
 /* the dock frame of the repair jetty; with no jetty the shore spot of the Gift (the sea lies away from the fire) */
 function dockFrame() {
-  if (P.frame) return P.frame;
+  if (P.frame && P.frame.dock) return P.frame;
   const li = A.li(), J = li && li.repair && li.repair.site && li.repair.site();
-  if (J) { P.frame = frameOf(J); return P.frame; }
+  if (J) { P.frame = frameOf(J); P.frame.dock = true; return P.frame; }
+  if (P.t < 10) return null;   /* the repair jetty is found a little after the first frames: wait for it (at most 10 s of play), then fall back to the Gift's shore spot */
+  if (P.frame) return P.frame;
   const sh = A.shore(), f = A.fire(); if (sh && f) { const d = hypot(sh.x - f.x, sh.z - f.z) || 1, ux = (sh.x - f.x) / d, uz = (sh.z - f.z) / d; P.frame = { ox: sh.x, oz: sh.z, psi: Math.atan2(-uz, ux), W: (lx, lz) => ({ x: sh.x + lx * ux - lz * uz, z: sh.z + lx * uz + lz * ux }), seaYaw: Math.atan2(ux, uz) }; }
   return P.frame;
 }
