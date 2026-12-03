@@ -17,7 +17,7 @@ const data = JSON.parse(fs.readFileSync(FILE, 'utf8'));
 // ---------- the real deck is accepted, with the two known notes
 const v = S.validateDeck(data);
 check(v.errors.length === 0, 'the real deck must pass the story rules, got: ' + v.errors.slice(0, 5).join(' | '));
-check(v.warnings.length === 2 && v.warnings.every((w) => w.indexOf('day_min 841') >= 0) && v.warnings.some((w) => w.indexOf('a3_great_wash_signs') === 0) && v.warnings.some((w) => w.indexOf('a3_great_wash:') === 0), 'the only notes on the real deck are the two Great Wash events that open on day 841 (the engine clamps them to 842): ' + v.warnings.join(' | '));
+check(v.warnings.length === 0, 'the real deck has no notes now that the Great Wash events open on day 842: ' + v.warnings.join(' | '));
 const D = S.loadDeck(data);
 check(D.events.length === 260 && D.events.filter((e) => e.act === 0).length === 7, 'the real deck has 260 events, 7 of them prelude');
 check(D.events.filter((e) => e.force).length === 41 && D.events.filter((e) => e.repeat === 'repeatable').length === 118, 'the real deck has 41 forced and 118 repeatable events');
