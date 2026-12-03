@@ -74,7 +74,7 @@ textarea{width:100%;min-height:200px;font:14px/1.4 ui-monospace,Menlo,monospace;
 <script>
 (function(){
 'use strict';
-var P=new URLSearchParams(location.search), SHORT=P.get('short')==='1';
+var P=new URLSearchParams(location.search), SHORT=P.get('short')==='1', LOG=P.get('log')==='1';
 var SETTLE=SHORT?3:10, SAMPLE=SHORT?5:30, CTL_SETTLE=SHORT?1:2, CTL_SAMPLE=SHORT?3:10;
 var scene='gift', qual='high', cancelled=false, lastText='';
 var $=function(i){return document.getElementById(i)};
@@ -119,12 +119,13 @@ function wait(sec,label,hud){
       hud.textContent=label+': getting ready '+Math.max(left,0)+' s';
       if(left<=0){res();return}setTimeout(tick,200);})();});
 }
-function sample(sec,label,hud){
+function sample(sec,label,hud,L){
   return new Promise(function(res){var last=0,t0=0,d=[],end=0;
     function f(t){
       if(cancelled){res(d);return}
-      if(!t0){t0=t;end=t+sec*1000}
+      if(!t0){t0=t;end=t+sec*1000;if(L)L.t0=t}
       if(last)d.push(t-last);
+      if(L)L.frame(t,last);
       last=t;
       hud.textContent=label+': measuring '+Math.max(Math.ceil((end-t)/1000),0)+' s';
       if(t>=end){res(d);return}
@@ -140,12 +141,75 @@ function stats(d){
     fps:sum>0?d.length/(sum/1000):NaN,
     o33:d.filter(function(x){return x>33}).length,o50:d.filter(function(x){return x>50}).length};
 }
-function runOne(url,settle,sec,tag){
+/* ?log=1 only: the freeze log. Records WHEN (offset into the sample) each frame over 50 ms happened and what the game was doing, so a one-off freeze can be matched to a game event. Observe only: it reads the game's public handles and wraps timers after the game has loaded. Not created unless ?log=1. */
+function makeLog(fr){
+  var L={on:true,t0:0,ev:[],ring:[],fz:[],lastSnap:0};
+  function now(){return performance.now()}
+  function ev(k,x){if(L.on&&L.ev.length<400)L.ev.push({t:now(),k:k,x:x})}
+  function snap(){
+    var o={},w;try{w=fr.contentWindow}catch(e){return {err:'no frame'}}
+    function g(k,fn){try{var v=fn();if(v!==undefined&&v!==null&&v!=='')o[k]=v}catch(e){}}
+    g('qual',function(){return qual});
+    g('stage',function(){return w.__gift.stage()});
+    g('clock',function(){return w.__gift.clockMode()});
+    g('weather',function(){return w.__gift.weather()});
+    g('wait',function(){return w.__gift.waitState().mode});
+    g('card',function(){return !!w.__gift.card()});
+    g('toast',function(){return String(w.__gift.toast()||'').slice(0,40)});
+    g('horn',function(){return w.__gift.hornCount()});
+    g('dlv',function(){return w.__gift.dlv()});
+    g('gerr',function(){return w.__gift.err().length});
+    g('sound',function(){var s=w.LI_AUDIO.stats();return s.state+'/'+s.voices+'v'});
+    g('heapMB',function(){return Math.round(w.performance.memory.usedJSHeapSize/1048576)});
+    return o;
+  }
+  L.snap=snap;
+  function diff(a,b){var r=[];for(var k in b)if(a[k]!==b[k])r.push(k+' '+(a[k]===undefined?'-':a[k])+'>'+b[k]);return r.join(', ')}
+  L.frame=function(t,last){
+    if(t-L.lastSnap>=500){L.lastSnap=t;L.ring.push({t:t,s:snap()});if(L.ring.length>12)L.ring.shift()}
+    if(last&&t-last>50&&L.fz.length<40){L.fz.push({off:t-L.t0,gap:t-last,start:last,s:snap(),prev:L.ring.length?L.ring[L.ring.length-1].s:{}})}
+  };
+  /* wrap the game's own timers, fetch, JSON.stringify and storage writes (after load) */
+  L.hook=function(){
+    var w;try{w=fr.contentWindow;if(!w||!w.setTimeout||String(w.location.href).indexOf('about:blank')===0)return}catch(e){return}
+    if(w.__probeHooked)return;w.__probeHooked=1;
+    function short(fn){return String(fn).replace(/\s+/g,' ').slice(0,60)}
+    var sT=w.setTimeout,sI=w.setInterval;
+    w.setTimeout=function(fn,d){var a=[].slice.call(arguments,2);if(typeof fn!=='function')return sT.apply(w,arguments);var n=short(fn);if(d>=100)ev('setTimeout '+d+' ms',n);
+      return sT.call(w,function(){var s=now();try{return fn.apply(this,a)}finally{var e=now()-s;if(e>16)ev('timer ran '+Math.round(e)+' ms',n)}},d)};
+    w.setInterval=function(fn,d){var a=[].slice.call(arguments,2);if(typeof fn!=='function')return sI.apply(w,arguments);var n=short(fn);ev('setInterval '+d+' ms',n);
+      return sI.call(w,function(){var s=now();try{return fn.apply(this,a)}finally{var e=now()-s;if(e>16)ev('interval ran '+Math.round(e)+' ms',n)}},d)};
+    try{var f0=w.fetch;if(f0)w.fetch=function(u){ev('fetch',String(u).slice(-50));return f0.apply(this,arguments)}}catch(e){}
+    try{var js=w.JSON.stringify;w.JSON.stringify=function(){var s=now(),r=js.apply(this,arguments),e=now()-s;if(e>4)ev('JSON.stringify '+e.toFixed(1)+' ms',(r&&r.length)+' chars');return r}}catch(e){}
+    try{var si=w.Storage.prototype.setItem;w.Storage.prototype.setItem=function(k,v){var s=now(),r=si.apply(this,arguments);ev('storage write '+(now()-s).toFixed(1)+' ms',k+' '+String(v).length+' chars');return r}}catch(e){}
+  };
+  /* the text: the freezes, each with the state at that moment, what changed since the last half second, and the game events in the 3 s before it */
+  L.text=function(){
+    var out=['LOG (?log=1): offsets are seconds after the measuring started'];
+    if(!L.fz.length){out.push('No frame over 50 ms was seen.');out.push('State at end: '+JSON.stringify(snap()));return out.join('\n')}
+    out.push('Frames over 50 ms: '+L.fz.length+(L.fz.length>=40?' (first 40 kept)':'')+': '+L.fz.map(function(z){return (z.off/1000).toFixed(1)+'s '+Math.round(z.gap)+'ms'}).join(', '));
+    var big=L.fz.slice().sort(function(a,b){return b.gap-a.gap}).slice(0,3);
+    big.forEach(function(z,i){
+      out.push('Freeze '+(i+1)+': '+Math.round(z.gap)+' ms, ended at '+(z.off/1000).toFixed(2)+' s (began about '+((z.start-L.t0)/1000).toFixed(2)+' s)');
+      out.push('  state then: '+JSON.stringify(z.s));
+      var d=diff(z.prev,z.s);out.push('  changed in the last half second: '+(d||'nothing'));
+      var near=L.ev.filter(function(e){return e.t>=z.start-3000&&e.t<=z.start+z.gap+50}).slice(-12);
+      out.push('  game events in the 3 s before to the end: '+(near.length?'':'none'));
+      near.forEach(function(e){out.push('    '+((e.t-L.t0)/1000).toFixed(2)+'s '+e.k+(e.x?' '+e.x:''))});
+    });
+    var heavy=L.ev.filter(function(e){return /ran|stringify|storage/.test(e.k)}).slice(-8);
+    if(heavy.length){out.push('Slow game callbacks (last 8):');heavy.forEach(function(e){out.push('  '+((e.t-L.t0)/1000).toFixed(2)+'s '+e.k+' '+(e.x||''))})}
+    return out.join('\n');
+  };
+  fr.addEventListener('load',function(){if(L.on)L.hook()});
+  return L;
+}
+function runOne(url,settle,sec,tag,L){
   var fr=$('frame'),hud=$('hud');
   fr.src=url||'about:blank';
   var size={w:Math.round(fr.clientWidth),h:Math.round(fr.clientHeight)};
-  return wait(settle,tag,hud).then(function(){return sample(sec,tag,hud)})
-    .then(function(d){fr.src='about:blank';var s=stats(d);s.size=size;return s});
+  return wait(settle,tag,hud).then(function(){return sample(sec,tag,hud,L)})
+    .then(function(d){fr.src='about:blank';if(L)L.on=false;var s=stats(d);s.size=size;if(L)s.logText=L.text();return s});
 }
 function f1(x){return isFinite(x)?x.toFixed(1):'n/a'}
 
@@ -154,7 +218,7 @@ function start(){
   $('run').classList.add('on');$('home').classList.add('hide');
   var url=sceneUrl(), pageUrl=new URL(url,location.href).href, ctl;
   runOne('',CTL_SETTLE,CTL_SAMPLE,'Do nothing test').then(function(r){ctl=r;
-    if(cancelled)return null;return runOne(url,SETTLE,SAMPLE,sceneName())}).then(function(g){
+    if(cancelled)return null;return runOne(url,SETTLE,SAMPLE,sceneName(),LOG?makeLog($('frame')):null)}).then(function(g){
     $('run').classList.remove('on');$('home').classList.remove('hide');
     if(cancelled||!g)return;
     show(ctl,g,pageUrl);
@@ -177,7 +241,7 @@ function show(ctl,g,pageUrl){
     lines('Game',g),
     'devicePixelRatio '+window.devicePixelRatio+', screen '+screen.width+'x'+screen.height+' css px, box '+g.size.w+'x'+g.size.h+' css px',
     'Device: '+dev,
-    'Time: '+now.toISOString().slice(0,16).replace('T',' ')+' UTC'+(SHORT?' (short mode)':'')].join('\n');
+    'Time: '+now.toISOString().slice(0,16).replace('T',' ')+' UTC'+(SHORT?' (short mode)':'')].join('\n')+(g.logText?'\n'+g.logText:'');
   lastText=text;
   $('cards').innerHTML=block('Do nothing (the floor)',ctl)+block('Game: '+sceneName()+', '+qual,g)+
     '<div class="card"><table>'+row('devicePixelRatio',window.devicePixelRatio)+row('Screen (css px)',screen.width+' x '+screen.height)+
