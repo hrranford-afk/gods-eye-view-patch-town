@@ -157,6 +157,27 @@ eq(withRestore.s.ledger.log(), straight.s.ledger.log(), 'and the identical log')
   ok(Math.abs(K.waterFill(x) - 1) < 1e-9 && K.waterFill(K.waterNew()) === 0, 'the fill fraction is 0 for empty and 1 for full');
 }
 
+/* ---- 6b. travel refused after the transfer succeeded: the putback must end, not wait for ever ---- */
+{
+  const s = K.newShadow(), g = game(); STEPS.slice(0, 5).forEach(([, f]) => f(s, g)); advance(s.ledger, 'approach'); advance(s.ledger, 'align'); advance(s.ledger, 'engage'); advance(s.ledger, 'transfer'); g.stock.planks--; g.hand.push('planks');
+  ok(s.ledger.where(K.ID) === 'gripper:rob1', 'fault set-up: transfer succeeded, the plank is on the arm');
+  ok(throws(() => advance(s.ledger, 'travel', { witness: K.W.travel({ attached: true, blocked: 3, slope: .1, charge: .6 }) })), 'fault reproduced: the ledger refuses travel after the transfer');
+  ok(s.ledger.where(K.ID) === 'gripper:rob1' && s.ledger.job('job1').status === 'active', 'after the refusal the job is still active and the plank still on the arm (the stuck state)');
+  /* the old behaviour: errand stuck at cgrab (not at cputback) with no recovery */
+  let t = 0, act = 'none'; for (let i = 0; i < 100000; i++) { const d = K.putbackDecision(false, t, true); if (d === 'force') { act = d; break; } t += .1; }
+  ok(act === 'force' && t <= 6.5, 'with no putback errand the phase ends by force within 6 s counted with dt (' + t.toFixed(1) + ' s)');
+  ok(K.putbackDecision(false, 0.5, false) === 'wait' && K.putbackDecision(false, 1.5, false) === 'rearm', 'a lost putback errand is made again after 1 s, once');
+  let t2 = 0, act2 = 'work'; for (let i = 0; i < 100000; i++) { act2 = K.putbackDecision(true, t2, true); if (act2 === 'force') break; t2 += .1; }
+  ok(act2 === 'force' && t2 <= 60.5, 'at the putback act but never settling: forced within 60 s (' + t2.toFixed(1) + ' s)');
+  /* the forced end goes through the ledger's own abortJob with a witnessed place */
+  s.ledger.abortJob({ jobId: 'job1', witness: { stableSupport: true, place: 'yard_bay' }, cause: 'putback could not progress in time: the plank was set down on the yard bench' }); g.hand.pop(); g.stock.planks++;
+  ok(s.ledger.job('job1').status !== 'active', 'the job has ended');
+  ok(s.ledger.where(K.ID) === 'yard_bay' && s.ledger.items().length === 1 && s.ledger.items().filter(i => i.id === K.ID).length === 1, 'the one plank is in exactly one real place: the yard bay, not duplicated, not vanished');
+  eq(K.auditCounts(s, g), [], 'the ledger audit passes and the counts agree (stock ' + g.stock.planks + ', hand ' + g.hand.length + ')');
+  let again = true; try { s.ledger.createJob({ jobId: 'job2', itemId: K.ID, robotId: 'rob1', dest: K.SOCK_PLACE, cause: 'new job after the putback' }); advance(s.ledger, 'approach', { jobId: 'job2' }); } catch (e) { again = false; console.log(e.message); }
+  ok(again, 'the robot is free: a new job on the same plank and robot starts and takes its first step');
+}
+
 /* ---- 7. rails ---- */
 {
   const src = (await import('node:fs')).readFileSync(new URL('../custody_bridge.js', import.meta.url), 'utf8'), a = src.slice(0, src.indexOf('if (typeof window')).replace(/\/\*[\s\S]*?\*\//g, '');

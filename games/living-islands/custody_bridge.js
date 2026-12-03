@@ -85,7 +85,9 @@ function waterDraw(w, use, litres) {
 }
 const waterLitres = w => w.ml / 1000, waterFill = w => w.ml / w.capMl;
 
-const CORE = { ID, BUILD, SOCKET, SOCK_PLACE, ROBOT_TOOL, ROBOT_CAP, PLANK_MASS, TOL, WATER, W, dist3, newShadow, auditCounts, reservedUnits, pack, unpack, waterNew, waterCheck, waterRain, waterDraw, waterLitres, waterFill, LED };
+/* the putback phase may never wait for ever: atAct = the errand stands at the cputback act; t = seconds in the phase (dt-counted); rearmed = a fresh putback errand was already made */
+function putbackDecision(atAct, t, rearmed) { if (atAct) return t > 60 ? 'force' : 'work'; if (!rearmed && t > 1) return 'rearm'; return t > 6 ? 'force' : 'wait'; }
+const CORE = { putbackDecision,  ID, BUILD, SOCKET, SOCK_PLACE, ROBOT_TOOL, ROBOT_CAP, PLANK_MASS, TOL, WATER, W, dist3, newShadow, auditCounts, reservedUnits, pack, unpack, waterNew, waterCheck, waterRain, waterDraw, waterLitres, waterFill, LED };
 if (typeof module !== 'undefined' && module.exports) module.exports = CORE;
 root.LI_CUSTODY = root.LI_CUSTODY || {}; root.LI_CUSTODY.core = CORE;
 if (typeof window === 'undefined' || typeof document === 'undefined') return;
@@ -437,7 +439,7 @@ function doTransfer(j, o, node, sr, rg) {
   st.planks--; X.A().patch({ stock: st }); X.ph().b = tk.b; X.A().renderUi();   /* one unit leaves the yard stock and is in a hand, in the same step the ledger moved the plank */
   const sk = j.sk, pathBlocked = routeBlocked(j.pick.x, j.pick.z, j.r2, 1), tm = { attached: S.mesh.parent === rg.tip, blocked: pathBlocked, slope: X.A().slope(j.site.x, j.site.z), charge: simRobot(j.i).charge };
   try { L.advance({ jobId: j.id, phase: 'travel', witness: W.travel(tm), cause: 'cargo attached to the arm, route to the cistern: ' + pathBlocked + ' blocked samples' }); }
-  catch (e2) { S.refusal = 'travel refused: ' + e2.message; j.stuck = S.refusal; j.phase = 'putback'; j.t = 0; return; }
+  catch (e2) { S.refusal = 'travel refused: ' + e2.message; j.stuck = S.refusal; j.phase = 'putback'; j.t = 0; j.rearmed = false; if (beginPutback(j, 'travel refused with the plank on the arm: taking it back to the bench')) j.rearmed = true; return; }
   o.cargo = true; j.localM = S.mesh.matrix.clone(); j.phase = 'carry'; j.t = 0; if (!LOW()) endAct(o); jobLog('carrying: plank parented to the arm'); S.sh.pose = Object.assign(S.sh.pose || {}, { carried: true });
 }
 function destStep(j, o, node, sr, dt) {
@@ -492,10 +494,23 @@ function adoptRebuilt(j) {
 }
 function lostErrand(j, o) {
   const L = S.sh.ledger, pl = where(); if (pl && pl.indexOf('gripper:') === 0 && simRobot(j.i) !== j.simRef && ['carry', 'dest', 'open'].indexOf(j.phase) >= 0) { if (adoptRebuilt(j)) return; if (!nodeOf(j.i)) return; }   /* the new camp is still loading its robots: wait */ if (pl === 'yard_bay') { try { L.abortJob({ jobId: j.id, cause: 'the robot was called away before it held the plank: nothing moved' }); } catch (e) { /* done */ } clearFlags(j.i); X.release(j.i); S.job = null; return; }
-  if (pl && pl.indexOf('gripper:') === 0 && j.phase !== 'putback') { const r = simRobot(j.i), rk = j.rk, tb = tabOf(rk.x, rk.z, rk.yaw), pick = stanceFor(tb.x, tb.z, rk.yaw), rt2 = planRoute(r.x, r.z, pick.x, pick.z, 1) || [pick], legs = rt2.slice(0, -1).map(q => ({ x: q.x, z: q.z })).concat([{ x: pick.x, z: pick.z }, { x: pick.x, z: pick.z, act: 'cputback', dur: 1e9, yaw: pick.yaw }]); const o2 = X.borrow(j.i, legs, 'ferry', { custody: true }); if (o2) { j.phase = 'putback'; j.t = 0; j.last = null; j.still = 0; jobLog('called away while carrying: taking the plank back to the bench'); } }
+  if (pl && pl.indexOf('gripper:') === 0 && j.phase === 'putback' && putbackDecision(false, j.t, true) === 'force') { forcePutback(j, null); return; }
+if (pl && pl.indexOf('gripper:') === 0 && j.phase !== 'putback') beginPutback(j, 'called away while carrying: taking the plank back to the bench');
+}
+/* send the robot that holds the plank back to the bench: a fresh errand ending in the cputback act (borrow replaces whatever errand it had). Returns true when the errand was made. */
+function beginPutback(j, why) {
+  const r = simRobot(j.i), rk = j.rk, tb = tabOf(rk.x, rk.z, rk.yaw), pick = stanceFor(tb.x, tb.z, rk.yaw), rt2 = planRoute(r.x, r.z, pick.x, pick.z, 1) || [pick], legs = rt2.slice(0, -1).map(q => ({ x: q.x, z: q.z })).concat([{ x: pick.x, z: pick.z }, { x: pick.x, z: pick.z, act: 'cputback', dur: 1e9, yaw: pick.yaw }]); const o2 = X.borrow(j.i, legs, 'ferry', { custody: true }); if (!o2) return false; j.phase = 'putback'; j.t = 0; j.last = null; j.still = 0; j.rearmed = true; jobLog(why); return true;
+}
+/* last resort of the putback phase (bounded wait over): the plank is set on the bench and the job aborted through the ledger's own abortJob, witnessed stable support in the yard bay, same one plank */
+function forcePutback(j, o) {
+  const L = S.sh.ledger; if (!S.mesh) return; dismountToWorld();
+  try { L.abortJob({ jobId: j.id, witness: { stableSupport: true, place: 'yard_bay' }, cause: 'putback could not progress in time: the plank was set down on the yard bench' }); }
+  catch (e2) { const nd = nodeOf(j.i); if (nd) mountOn(rigOf(nd).tip); S.refusal = 'put back refused: ' + e2.message; j.t = 0; return; }
+  const b = X.ph().b, ab = X.abortUnit(b); if (ab.ok) X.ph().b = ab.b; const st = Object.assign({}, X.stockOf()); st.planks = (st.planks || 0) + 1; X.A().patch({ stock: st }); X.A().renderUi(); clearFlags(j.i); if (o) endAct(o); X.release(j.i); S.job = null; jobLog('put back by the time limit');
 }
 function putbackStep(j, o, node, sr, dt) {
-  const e = o.e, leg = e.legs[Math.min(e.i, e.legs.length - 1)]; if (!(e.working && leg && leg.act === 'cputback')) return; const L = S.sh.ledger, rk = j.rk, pg = plankGeom(), center = new T.Vector3(rk.x, plankRestY(), rk.z), settled = stillCheck(pg.c, dt);
+  const e = o.e, leg = e.legs[Math.min(e.i, e.legs.length - 1)], atAct = !!(e.working && leg && leg.act === 'cputback'), dec = putbackDecision(atAct, j.t, !!j.rearmed);
+  if (dec === 'force') { forcePutback(j, o); return; } if (dec === 'rearm') { beginPutback(j, 'putback errand lost: made again'); j.rearmed = true; return; } if (!atAct) return; const L = S.sh.ledger, rk = j.rk, pg = plankGeom(), center = new T.Vector3(rk.x, plankRestY(), rk.z), settled = stillCheck(pg.c, dt);
   const ex = center.x - pg.c.x, ez = center.z - pg.c.z, uT = uOf(rk.yaw), dh = wrapA(Math.atan2(uT[0], uT[1]) - Math.atan2(pg.ux.x, pg.ux.z)), horiz = hypot(ex, ez); if (!settled) return;
   if (horiz > .02 || Math.abs(dh) > .05) { j.ctl = (j.ctl || 0) + dt; if (j.ctl > .3) { j.ctl = 0; nudge(o, clampN(ex * .6, -.12, .12), clampN(ez * .6, -.12, .12), clampN(dh * .6, -.08, .08)); j.last = null; j.still = 0; } return; }
   if (LOW() && !LOW().lowered()) return;   /* low pose: the arm sets it down first */
