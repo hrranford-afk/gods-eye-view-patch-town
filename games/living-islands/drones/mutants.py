@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-TESTS = ['test_drones.js', 'test_drones_ledgers.js']
+TESTS = ['test_drones.js', 'test_drones_ledgers.js', 'test_drones_cmd.js']
 JS, MD = 'drones.js', 'DRONES.md'
 
 # (name, file, old text (must occur exactly once), new text)
@@ -75,7 +75,7 @@ M = [
  ('climb_time_zero', JS, "else if (ph === 'climb') { d.charging = false; d.left = (CFG.agl - d.agl) / CFG.climb; }", "else if (ph === 'climb') { d.charging = false; d.left = 0; }"),
  ('survey_skipped', JS, "note('arrive', d.name + ' is over the spot.', { drone: d.id }); enter(d, 'survey'); return; }", "note('arrive', d.name + ' is over the spot.', { drone: d.id }); enter(d, 'home'); return; }"),
  ('upload_skipped_data_lost', JS, "d.carry.forEach((q) => {\n          const rec", "[].forEach((q) => {\n          const rec"),
- ('data_on_map_at_survey', JS, "note('survey', d.name + ' surveyed ' + cells.length + ' cells. The data is in the drone.', { drone: d.id, cell: s.cell });", "note('survey', d.name + ' surveyed ' + cells.length + ' cells. The data is in the drone.', { drone: d.id, cell: s.cell }); cells.forEach((k) => NEED[m.purpose].forEach((p) => { if (!S.known[k]) S.known[k] = {}; S.known[k][p] = Object.assign(measure(S.truth[k], p), { by: d.id, sortie: m.sortie, t: r6(S.t) }); }));"),
+ ('data_on_map_at_survey', JS, "note('survey', d.name + ' surveyed ' + cells.length + ' squares. The data is in the drone.', { drone: d.id, cell: s.cell });", "note('survey', d.name + ' surveyed ' + cells.length + ' squares. The data is in the drone.', { drone: d.id, cell: s.cell }); cells.forEach((k) => NEED[m.purpose].forEach((p) => { if (!S.known[k]) S.known[k] = {}; S.known[k][p] = Object.assign(measure(S.truth[k], p), { by: d.id, sortie: m.sortie, t: r6(S.t) }); }));"),
  ('data_on_map_at_launch_pad', JS, "function launch(d, mission, text) {\n      d.mission = mission;", "function launch(d, mission, text) {\n      mission.stops.forEach((s) => footprint(S.at, s.x, s.z).forEach((k) => { if (!S.known[k]) S.known[k] = {}; S.known[k].routes = Object.assign(measure(S.truth[k], 'routes'), { by: d.id, sortie: 1, t: 0 }); }));\n      d.mission = mission;"),
  ('upload_wrong_drone', JS, "{ by: d.id, sortie: q.sortie, t: q.t });", "{ by: 'D1', sortie: q.sortie, t: q.t });"),
  ('survey_collects_one_cell', JS, "cells.forEach((k) => NEED[m.purpose].forEach((p) => d.carry.push(", "cells.slice(0, 1).forEach((k) => NEED[m.purpose].forEach((p) => d.carry.push("),
@@ -136,20 +136,36 @@ M = [
  ('say_wait_reason', JS, "return w ? 'Waiting. ' + w.why.split('.')[0] + '.' :", "return w ? 'Waiting.' :"),
  ('say_survey_seconds', JS, "return SAY[m.purpose] + '. ' + rest() + ' s left.';", "return SAY[m.purpose] + '.';"),
  # ---- witnesses, routes and jobs
- ('witness_no_check', JS, "if (!r) return { ok: false, why: 'No drone has surveyed cell ' + k + ' for routes.' };", ""),
+ ('witness_no_check', JS, "if (!r) return { ok: false, why: 'No drone has surveyed square ' + k + ' for routes.' };", ""),
  ('witness_any_purpose', JS, "const r = S.known[k] && S.known[k].routes;\n          if (!r)", "const r = S.known[k] && (S.known[k].routes || S.known[k].soil);\n          if (!r)"),
  ('witness_truthy_extra', JS, "witness: { surveyorAtSite: true }, by:", "witness: { surveyorAtSite: true, toolAtSegment: true, routeClear: true }, by:"),
  ('witness_no_names', JS, "by: Array.from(by).sort(), sorties:", "by: [], sorties:"),
- ('soil_witness_any', JS, "if (!r) return { ok: false, why: 'No drone has taken a soil sample at cell ' + cell + '.' };", ""),
+ ('soil_witness_any', JS, "if (!r) return { ok: false, why: 'No drone has taken a soil sample at square ' + cell + '.' };", ""),
  ('soil_witness_extra_facts', JS, "witness: { groundExcavatable: true }, by: r.by", "witness: { groundExcavatable: true, toolTouchesGround: true, withinReach: true }, by: r.by"),
  ('soil_mass_density', JS, "const per = { sand: 1500, topsoil: 1100,", "const per = { sand: 1500, topsoil: 1000,"),
  ('soil_mass_unsampled', JS, "if (!r) return null;\n        const per", "if (false) return null;\n        const per"),
  ('routes_through_fog', JS, "const avoidAll = hide.concat((avoid || []).filter((k) => hide.indexOf(k) < 0)), out = [];", "const avoidAll = (avoid || []), out = [];"),
  ('routes_ignores_avoid', JS, "const avoidAll = hide.concat((avoid || []).filter((k) => hide.indexOf(k) < 0)), out = [];", "const avoidAll = hide, out = [];"),
- ('job_fog_check_off', JS, "if (!w.ok) return { ok: false, why: 'A shorter way is still in the fog. Survey more first.' };", ""),
+ ('job_fog_check_off', JS, "if (!w.ok) return { ok: false, why: 'The way is still in the fog. Survey more first.' };\n        const name", "        const name"),
  ('job_length_unchecked', JS, "if (plan.cells.length > 12) return { ok: false, why: 'Too far. A path is up to 12 steps.' };", ""),
- ('job_owned_unchecked', JS, "if (owned.indexOf(from) >= 0 || owned.indexOf(to) >= 0) return { ok: false, why: 'That route is on a path already.' };", ""),
+ ('job_owned_unchecked', JS, "if (owned.indexOf(to) >= 0) return { ok: false, why: 'That route is on a path already.' };", ""),
  ('job_cause_no_drone', JS, "cause: 'A drone surveyed this route: ' + w.by.join(' and ') + ', trips ' + w.sorties.join(', ')", "cause: 'A route'"),
+ ('route_start_owned_ok', JS, "if (taken.indexOf(from) < 0) return [from];", "return [from];"),
+ ('route_start_any_side', JS, "return nb.filter((k) => taken.indexOf(k) < 0);", "return nb;"),
+ ('job_plans_on_truth', JS, "const plan = bestPlan(Rt, grid, starts, to, owned.concat(fog));", "const plan = bestPlan(Rt, grid, starts, to, owned);"),
+ ('job_ledger_not_told_fog', JS, "Cheapest legal route over cells the drones surveyed', avoid: fog }", "Cheapest legal route over cells the drones surveyed' }"),
+ ('job_no_room_unchecked', JS, "if (!starts.length) return", "if (false) return"),
+ ('hint_sides_ignored', JS, "x.jobs > 0 && x.sides === 0", "x.jobs > 99 && x.sides === 0"),
+ ('hint_surveyed_ignored', JS, "x.reach > 0 && x.seen >= x.reach", "false"),
+ ('hint_free_ignored', JS, "x.jobs > 0 && x.free === 0", "false"),
+ ('recall_homing_not_counted', JS, "return { ok: n > 0 || homing > 0, n, homing };", "return { ok: n > 0, n, homing };"),
+ ('sweep_ignores_away_drone', JS, "joiners.forEach((d) => { d.campaign = cid; });", "idle.forEach((d) => { d.campaign = cid; });"),
+ ('restore_left_unbounded', JS, "if (d.left !== null && d.left > maxLeft(d) + 1e-6) fail(", "if (false) fail("),
+ ('restore_air_timer_null', JS, "if (d.phase !== 'pad' && d.left === null) fail(", "if (false) fail("),
+ ('restore_target_unchecked', JS, "if (!isNum(d.tx) || !isNum(d.tz)) fail(", "if (false) fail("),
+ ('restore_stop_off_square', JS, "if (!isNum(q.x) || !isNum(q.z) || dist(q.x, q.z, c.x, c.z) > 1e-6) fail(", "if (false) fail("),
+ ('restore_survey_hover_unfunded', JS, "(d.phase === 'survey' ? d.left * CFG.hoverDrain : 0)", "0"),
+ ('ledger_error_raw', JS, "return { ok: false, why: 'The path book said no. Nothing was changed.' }", "return { ok: false, why: 'The ledger said no: ' + e.message }"),
  # ---- coverage, goal, restore
  ('coverage_far_zero', JS, "o.far = S.truth.length - cover.size;", "o.far = 0;"),
  ('coverage_counts_all', JS, "S.known.forEach((k) => { if (!k) return; o.any++;", "S.known.forEach((k) => { if (!k) { o.any++; return; } o.any++;"),

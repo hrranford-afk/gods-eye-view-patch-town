@@ -108,6 +108,17 @@
     return best;
   }
 
+  // the longest a drone can honestly still have to wait in its phase
+  function maxLeft(d) {
+    const m = d.mission;
+    if (d.phase === 'pad') return d.charging ? (1 - d.battery) / CFG.chargeRate : 0;
+    if (d.phase === 'climb') return CFG.agl / CFG.climb;
+    if (d.phase === 'fly' || d.phase === 'home') return dist(d.x, d.z, d.phase === 'home' ? d.hx : d.tx, d.phase === 'home' ? d.hz : d.tz) / CFG.speed;
+    if (d.phase === 'survey') return m && CFG.survey[m.purpose] !== undefined ? CFG.survey[m.purpose] : 0;
+    if (d.phase === 'descend') return d.agl / CFG.climb;
+    return CFG.uploadT;
+  }
+
   // ---------------------------------------------------------------- the one rule set used by create and restore
   function validate(S) {
     if (!S || typeof S !== 'object' || S.version !== 1) fail('bad snapshot');
@@ -155,6 +166,9 @@
       if (!isNum(d.x) || !isNum(d.z) || !isNum(d.agl) || d.agl < -EPS || d.agl > CFG.agl + EPS) fail('drone ' + d.id + ' has a bad place');
       if (!isNum(d.battery) || d.battery < -EPS || d.battery > 1 + EPS) fail('drone ' + d.id + ' has a bad battery');
       if (!(isNum(d.left) && d.left >= 0) && d.left !== null) fail('drone ' + d.id + ' has a bad timer');   // null stands for "no end" (JSON has no Infinity)
+      if (!isNum(d.tx) || !isNum(d.tz)) fail('drone ' + d.id + ' has a bad target');
+      if (d.phase !== 'pad' && d.left === null) fail('drone ' + d.id + ' is in the air with a timer that never ends');
+      if (d.left !== null && d.left > maxLeft(d) + 1e-6) fail('drone ' + d.id + ' has a timer longer than its phase can last');
       if (d.campaign !== null && !campIds.has(d.campaign)) fail('drone ' + d.id + ' follows an unknown campaign');
       if (typeof d.charging !== 'boolean' || !isInt(d.sortie) || d.sortie < 0) fail('drone ' + d.id + ' has bad counts');
       if (!Array.isArray(d.carry)) fail('bad carried data');
@@ -163,10 +177,10 @@
         if (d.mission !== null || d.agl > EPS || dist(d.x, d.z, d.hx, d.hz) > 1e-6 || d.carry.length) fail('drone ' + d.id + ' is on the pad but is not');
       } else {
         if (!sameKeys(d.mission, ['order', 'campaign', 'purpose', 'stops', 'i', 'sortie', 'abort']) || PURPOSES.indexOf(d.mission.purpose) < 0 || !Array.isArray(d.mission.stops) || !isInt(d.mission.i) || d.mission.i < 0 || d.mission.i > d.mission.stops.length) fail('drone ' + d.id + ' is in the air with no mission');
-        d.mission.stops.forEach((q) => { if (!sameKeys(q, ['cell', 'x', 'z']) || !isInt(q.cell) || q.cell < 0 || q.cell >= N) fail('bad mission spot'); });
+        d.mission.stops.forEach((q) => { if (!sameKeys(q, ['cell', 'x', 'z']) || !isInt(q.cell) || q.cell < 0 || q.cell >= N) fail('bad mission spot'); const c = centre(at, q.cell); if (!isNum(q.x) || !isNum(q.z) || dist(q.x, q.z, c.x, c.z) > 1e-6) fail('a mission spot is not on its square'); });
         if (d.battery < -EPS) fail('drone ' + d.id + ' has a flat battery in the air');
         // the one rule that keeps a drone out of the sea: in the air it always holds the battery to get home, plus the reserve
-        if (d.phase !== 'upload' && d.battery + 1e-7 < returnCost(dist(d.x, d.z, d.hx, d.hz), d.agl) + CFG.reserve ) fail('drone ' + d.id + ' cannot get home on its battery');
+        if (d.phase !== 'upload' && d.battery + 1e-7 < returnCost(dist(d.x, d.z, d.hx, d.hz), d.agl) + CFG.reserve + (d.phase === 'survey' ? d.left * CFG.hoverDrain : 0)) fail('drone ' + d.id + ' cannot get home on its battery');
       }
       if (d.charging && d.phase !== 'pad' && d.phase !== 'upload') fail('drone ' + d.id + ' charges in the air');
     });
@@ -267,7 +281,7 @@
       if (d.phase === 'survey') {
         const s = m.stops[m.i], cells = footprint(S.at, s.x, s.z);
         cells.forEach((k) => NEED[m.purpose].forEach((p) => d.carry.push({ cell: k, purpose: p, sortie: m.sortie, t: r6(S.t) })));
-        note('survey', d.name + ' surveyed ' + cells.length + ' cells. The data is in the drone.', { drone: d.id, cell: s.cell });
+        note('survey', d.name + ' surveyed ' + cells.length + ' squares. The data is in the drone.', { drone: d.id, cell: s.cell });
         m.i++;
         if (m.i < m.stops.length) enter(d, 'fly'); else enter(d, 'home');
         return;
@@ -282,7 +296,7 @@
           if (!S.known[q.cell][q.purpose]) fresh++;
           S.known[q.cell][q.purpose] = rec; touched.add(q.cell);
         });
-        note('upload', d.name + ' sent its data. ' + touched.size + ' cells on the map.' + (m && m.abort ? ' (A short trip.)' : ''), { drone: d.id, cells: touched.size, fresh });
+        note('upload', d.name + ' sent its data. ' + touched.size + ' squares on the map.' + (m && m.abort ? ' (A short trip.)' : ''), { drone: d.id, cells: touched.size, fresh });
         d.carry = []; d.mission = null; d.charging = false;
         enter(d, 'pad');
         closeCampaigns();
@@ -332,6 +346,7 @@
         if (PURPOSES.indexOf(a.purpose) < 0) return { ok: false, code: 'purpose', why: 'Pick what to find out: routes, soil, water or everything.' };
         const w = weatherWhy(a.env); if (w) return { ok: false, code: w.code, why: w.why };
         const idle = S.drones.filter((d) => d.phase === 'pad' && d.campaign === null);
+        const joiners = S.drones.filter((d) => d.campaign === null);   // a drone that is away on a spot trip joins the sweep when it lands
         if (a.kind === 'spot') {
           if (!isInt(a.cell) || a.cell < 0 || a.cell >= S.truth.length) return { ok: false, code: 'cell', why: 'That is off the map.' };
           const c = centre(S.at, a.cell), dd = dist(S.pad.x, S.pad.z, c.x, c.z);
@@ -355,17 +370,18 @@
         S.campaigns.push({ id: cid, purpose: a.purpose, queue: reach, total: reach.length, abandoned: 0, status: 'active', started: r6(S.t), ended: null, stopped: false });
         if (S.campaigns.length > 24) { const k = S.campaigns.findIndex((c) => c.status === 'done'); if (k >= 0) S.campaigns.splice(k, 1); }
         note('order', 'Survey the island: ' + a.purpose + '. ' + reach.length + ' spots.', { order: S.orders });
-        idle.forEach((d) => { d.campaign = cid; });
+        joiners.forEach((d) => { d.campaign = cid; });
         S.drones.forEach((d) => tryLaunch(d, envOf(a.env)));
-        return { ok: true, order: S.orders, campaign: cid, spots: reach.length, drones: idle.map((d) => d.id) };
+        return { ok: true, order: S.orders, campaign: cid, spots: reach.length, drones: joiners.map((d) => d.id) };
       },
       recall(env) {   // bring every drone in the air home now. Nothing happens if none is flying.
         let n = 0;
         S.drones.forEach((d) => { if (d.phase === 'climb' || d.phase === 'fly' || d.phase === 'survey') { abort(d, 'recalled', 'Called home.'); n++; } });
         S.campaigns.forEach((c) => { if (c.status === 'active') { c.queue = []; c.stopped = true; } });
         S.drones.forEach((d) => { if (d.phase === 'pad') d.campaign = null; });
+        const homing = S.drones.filter((d) => d.phase === 'home' || d.phase === 'descend').length;   // already on their way back: that is not "nothing in the air"
         closeCampaigns();
-        return { ok: n > 0, n };
+        return { ok: n > 0 || homing > 0, n, homing };
       },
       // ---- what the page and the ledgers read (copies)
       drones() { return cp(S.drones); },
@@ -405,18 +421,18 @@
       },
       // ---- the witness the ledgers ask for. A drone that really surveyed the cells gives it; nobody else does.
       routeWitness(cells) {
-        if (!Array.isArray(cells) || !cells.length) return { ok: false, why: 'No cells to check.' };
+        if (!Array.isArray(cells) || !cells.length) return { ok: false, why: 'No squares to check.' };
         const by = new Set();
         for (const k of cells) {
           const r = S.known[k] && S.known[k].routes;
-          if (!r) return { ok: false, why: 'No drone has surveyed cell ' + k + ' for routes.' };
+          if (!r) return { ok: false, why: 'No drone has surveyed square ' + k + ' for routes.' };
           by.add(r.by);
         }
         return { ok: true, witness: { surveyorAtSite: true }, by: Array.from(by).sort(), sorties: Array.from(new Set(cells.map((k) => S.known[k].routes.sortie))).sort((a, b) => a - b) };
       },
       soilWitness(cell) {   // only the one fact a drone can know about the ground. Contact, reach and tool facts stay with the physical layer.
         const r = S.known[cell] && S.known[cell].soil;
-        if (!r) return { ok: false, why: 'No drone has taken a soil sample at cell ' + cell + '.' };
+        if (!r) return { ok: false, why: 'No drone has taken a soil sample at square ' + cell + '.' };
         return { ok: true, witness: { groundExcavatable: true }, by: r.by, sample: { kind: r.kind, depthCm: r.depthCm } };
       },
       // the cell the soil ledger (../soil/soil.js) would hold for a drone-sampled cell: dry mass in kg for 1 m x 1 m. Only sampled cells give one.

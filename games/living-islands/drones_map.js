@@ -113,7 +113,7 @@ function handleLog(from) {
   const lg = P.f.log(), u = U();
   for (let i = from; i < lg.length; i++) {
     const e = lg[i];
-    if (e.type === 'upload') { P.rev++; save(); if (e.fresh > 0) { P.toasts++; SOFT(() => u.toast(sayName(e.drone) + ' is back. ' + e.cells + ' cells are on the map.', 4200), 'toast'); } }
+    if (e.type === 'upload') { P.rev++; save(); if (e.fresh > 0) { P.toasts++; SOFT(() => u.toast(sayName(e.drone) + ' is back. ' + e.cells + ' squares are on the map.', 4200), 'toast'); } }
     else if (e.type === 'abort') { P.toasts++; SOFT(() => u.toast(e.text, 4200), 'toast'); }
     else if (e.type === 'campaign') { P.rev++; P.say = e.text; P.bad = false; save(); P.toasts++; SOFT(() => u.toast(e.text, 4200), 'toast'); }
     else if (e.type === 'launch' || e.type === 'land') P.rev++;
@@ -217,7 +217,7 @@ function mapView(c, u, X) {
   const air = P.f.drones().some(d => d.phase !== 'pad');
   bar.appendChild(bigBtn(u, 'island', 'Survey the island', () => { P.kind = 'island'; P.mode = 'pickPurpose'; P.say = ''; P.bad = false; rerender(); }, P.mode === 'pickPurpose' && P.kind === 'island' ? 'pri' : ''));
   bar.appendChild(bigBtn(u, 'here', 'Send a drone here', () => { P.kind = 'spot'; P.say = ''; P.bad = false; P.mode = P.sel >= 0 ? 'pickPurpose' : 'pickSpot'; rerender(); }, P.mode === 'pickSpot' || (P.mode === 'pickPurpose' && P.kind === 'spot') ? 'pri' : ''));
-  if (air) bar.appendChild(bigBtn(u, 'home', 'Bring them home', () => { const r = P.f.recall(env()); P.say = r.ok ? 'Calling them home.' : 'Nothing is in the air.'; P.bad = !r.ok; P.rev++; rerender(); }, ''));
+  if (air) bar.appendChild(bigBtn(u, 'home', 'Bring them home', () => { const r = P.f.recall(env()); P.say = r.n > 0 ? 'Calling them home.' : r.ok ? 'They are already coming home.' : 'Nothing is in the air.'; P.bad = !r.ok; P.rev++; rerender(); }, ''));
   rootEl.appendChild(bar);
   const sl = sayLine(), say = X.el('p', 'mn-line dm-say' + (sl[1] ? ' mn-why bad' : '')); say.id = 'dm-say'; say.textContent = sl[0]; rootEl.appendChild(say);
   if (P.mode === 'pickPurpose') {
