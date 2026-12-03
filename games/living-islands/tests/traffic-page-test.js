@@ -43,15 +43,15 @@ const res = await p.evaluate(async () => {
   /* a lent-out robot (custody bridge borrow): to the far side of the hut, one act leg, back to the apron */
   const i0 = sim.robots.findIndex(r => r.state === 'bay' || r.state === 'sort' || r.state === 'home' || r.state === 'out' || r.state === 'work');
   if (i0 >= 0 && hut) { const r = sim.robots[i0], dx = hut.x - r.x, dz = hut.z - r.z, d = Math.hypot(dx, dz) || 1, tx = hut.x + dx / d * 6, tz = hut.z + dz / d * 6, ap = sim.YP.apron;
-    X.borrow(i0, [{ x: tx, z: tz }, { x: tx, z: tz, act: 'work', dur: 2 }, { x: ap.x, z: ap.z }], 'test'); const o = X.P.err[i0]; out.lentLegs = o.e.legs.length;
-    await new Promise(res => { let n = 0; const f = () => { check('lent' + n); const q = sim.robots[i0]; out.hutMin = Math.min(out.hutMin, Math.hypot(q.x - hut.x, q.z - hut.z)); if (!X.P.err[i0]) { out.lentDone = true; res(); return; } if (++n < 6000) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); });
-    out.lentLegsAfter = o.e.legs.length; out.lentI = o.e.i; }
+    X.borrow(i0, [{ x: tx, z: tz }, { x: tx, z: tz, act: 'work', dur: 2 }, { x: ap.x, z: ap.z }], 'test'); const o = X.P.err[i0]; out.started = !!o && sim.robots[i0].state === 'task'; out.lentLegs = o ? o.e.legs.length : -1; out.lentFrom = { x: r.x, z: r.z }; out.lentMoved = 0; if (!o) { out.lentErr = 'borrow made no errand'; } else
+    await new Promise(res => { let n = 0; const f = () => { check('lent' + n); const q = sim.robots[i0]; out.hutMin = Math.min(out.hutMin, Math.hypot(q.x - hut.x, q.z - hut.z)); out.lentMoved = Math.max(out.lentMoved, Math.hypot(q.x - out.lentFrom.x, q.z - out.lentFrom.z)); if (!X.P.err[i0]) { out.lentDone = true; res(); return; } if (++n < 6000) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); });
+    out.lentLegsAfter = o.e.legs.length; } else out.lentErr = 'no robot or no hut';
   out.stats = LI_TRAFFIC.glue.stats; return out; });
 console.log('samples ' + res.samples + ', game seconds through advance ' + res.t + ', travelled m ' + JSON.stringify(res.travelled) + ', closest two robots ' + res.minSep.toFixed(2) + ' m, lent-out robot samples ' + res.tasks + ', hut closest ' + res.hutMin.toFixed(2) + ', own footprints in S.ex ' + res.own + ', legs ' + res.lentLegs + '->' + res.lentLegsAfter + ', glue stats ' + JSON.stringify(res.stats));
 ok(res.movers >= 3, 'at least 3 camp robots really travelled more than 5 m (' + res.movers + ')');
 ok(res.stats.plans > 0, 'the planner was used (glue.stats.plans ' + res.stats.plans + ')');
-ok(res.lentDone, 'the lent-out robot finished its errand with an act leg (legs ' + res.lentLegs + ' -> ' + res.lentLegsAfter + ')');
-ok(res.hutMin >= 4.2 - .1, 'the lent-out robot went round the hut (closest ' + res.hutMin.toFixed(2) + ' m, circle r 4.2)');
+ok(res.started && res.lentDone && res.lentMoved > 5, 'the lent-out robot started, walked more than 5 m and finished its errand with an act leg (legs ' + res.lentLegs + ' -> ' + res.lentLegsAfter + ', moved ' + (res.lentMoved || 0).toFixed(1) + (res.lentErr ? ', ' + res.lentErr : '') + ')');
+ok(res.hutMin < 40 && res.hutMin >= 4.2 - .1, 'the lent-out robot went round the hut (closest ' + res.hutMin.toFixed(2) + ' m, circle r 4.2)');
 ok(res.own >= 5, 'the yard footprints are in S.ex (' + res.own + ')');
 ok(res.inBuilding.length === 0, 'no robot centre inside a building circle other than its own dock' + (res.inBuilding.length ? ': ' + res.inBuilding.slice(0, 4).join('; ') : ''));
 ok(res.close.length === 0, 'no two robots closer than the sum of their radii' + (res.close.length ? ': ' + res.close.slice(0, 4).join('; ') : ''));
