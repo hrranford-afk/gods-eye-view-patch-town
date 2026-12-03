@@ -87,7 +87,8 @@ const HOIST = {
   EYE_TOL: .012,      /* m: the hook is closed on the sling eye when the measured hook-to-eye distance is within this */
   HORIZ_TOL: .015,    /* m: the hook is over the eye / the plank is over its place */
   SLACK: .02,         /* m: the line is slack when the plank rests and the hook is this far above its eye */
-  RAFT_FREE: .05
+  RAFT_FREE: .05,
+  PHASE_LIMIT: 15     /* s: a hoist phase that has not finished by then has failed (counted with dt, never frames or the clock) */
 };
 /* hook world position from the jib's heading phi (radians, in the deck frame), the line length, the mast foot and the mast top */
 function hookAt(foot, phi, line, mastH, jib) { jib = jib === undefined ? HOIST.JIB : jib; return { x: foot.x + Math.cos(phi) * jib, y: foot.y + mastH - line, z: foot.z + Math.sin(phi) * jib }; }
@@ -96,6 +97,8 @@ function hoistFor(foot, mastH, jib, px, py, pz) {
   jib = jib === undefined ? HOIST.JIB : jib; const dx = px - foot.x, dz = pz - foot.z, d = hyp(dx, dz); if (!(Math.abs(d - jib) <= .12)) return null; return { phi: Math.atan2(dz, dx), line: foot.y + mastH - py };
 }
 const slewStep = (phi, goal, dt) => { let d = goal - phi; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; const m = HOIST.SLEW_RATE * dt; return Math.abs(d) <= m ? goal : phi + Math.sign(d) * m; };
+/* the hoist's clock: the seconds (counted with the dt of each step) spent in the current phase. Returns true once that phase has run past HOIST.PHASE_LIMIT. The clock restarts when the phase changes. */
+function phaseExpired(u, dt) { if (u.clkPh !== u.phase) { u.clkPh = u.phase; u.pt = 0; } u.pt += num(dt) ? dt : 0; return u.pt > HOIST.PHASE_LIMIT; }
 /* witnesses of the unload, from measurements only; a missing or non-finite number is false */
 const U = {
   hooked: m => ({ hookOnEye: num(m.eyeDist) && m.eyeDist <= HOIST.EYE_TOL, lineTight: num(m.slack) && m.slack <= HOIST.EYE_TOL }),
@@ -103,7 +106,7 @@ const U = {
   set: m => ({ restsOnLanding: num(m.bottomErr) && Math.abs(m.bottomErr) <= .01, overLanding: num(m.horiz) && m.horiz <= HOIST.HORIZ_TOL, slack: num(m.slack) && m.slack >= HOIST.SLACK - 1e-9 })
 };
 
-const CORE = { ARM, HOIST, STANCE, solveLinear, lm, stepJoints, closeFinger, gapOf, carryY, approach, hookAt, hoistFor, slewStep, U, num };
+const CORE = { ARM, HOIST, STANCE, solveLinear, lm, stepJoints, closeFinger, gapOf, carryY, approach, hookAt, hoistFor, slewStep, phaseExpired, U, num };
 if (typeof module !== 'undefined' && module.exports) module.exports = CORE;
 root.LI_CUSTODY_ARM = { core: CORE };
 if (typeof window === 'undefined' || typeof document === 'undefined') return;
@@ -319,20 +322,29 @@ function hoistTick(dt) {
   u.t += dt; const m = measure(), goTo = (phi, y) => { h.phi = slewStep(h.phi, phi, dt); h.hookY = approach(h.hookY, y, HOIST.LINE_RATE, dt); };
   const follow = () => { const hk = hookL(h); S.mesh.position.set(hk.x, Math.max(hk.y - HO.eyeOff, u.rest), hk.z); S.mesh.rotation.set(0, 0, 0, 'YXZ'); };   /* the plank hangs from the hook by its eye, and cannot go below what it rests on */
   const ph = u.phase;
+  if (['lower', 'lift', 'swing', 'set'].includes(ph) && phaseExpired(u, dt)) { hoistFailed(u, ph); drawHoist(md); return; }   /* the time limit: a phase that cannot finish (the boat or raft moved away) fails instead of hanging */
   if (ph === 'lower') { u.rest = HO.plankY; goTo(phiEye, hoistEyeDeckY()); const w = U.hooked({ eyeDist: m.eyeDist, slack: Math.max(0, h.hookY - m.eyeL.y) }); if (w.hookOnEye && w.lineTight && Math.abs(h.phi - phiEye) < 1e-3) { u.hooked = { eyeDist: m.eyeDist }; u.phase = 'lift'; uToast('The hook is in the eye. The hoist takes the weight.', 2600); } }
   else if (ph === 'lift') { goTo(phiEye, hoistEyeDeckY() + HOIST.LIFT); follow(); const mm = measure(); if (U.lifted({ rise: mm.rise }).clearOfDeck && h.hookY >= hoistEyeDeckY() + HOIST.LIFT - 1e-6) { u.lifted = { rise: mm.rise }; u.phase = 'swing'; } }
-  else if (ph === 'swing') { goTo(phiRaft, hoistEyeDeckY() + HOIST.LIFT); follow(); const mm = measure(); if (Math.abs(h.phi - phiRaft) < 1e-4 && mm.horizRaft <= HOIST.HORIZ_TOL) u.phase = 'set'; }
+  else if (ph === 'swing') {   /* the jib aims at the raft where it is now (from the boat's frame, every step), not where it was when the lift began */
+    const aim = m.rtL ? Math.atan2(m.rtL.z - HO.foot.z, m.rtL.x - HO.foot.x) : phiRaft; goTo(aim, hoistEyeDeckY() + HOIST.LIFT); follow(); const mm = measure(), off = Math.atan2(Math.sin(h.phi - aim), Math.cos(h.phi - aim));
+    if (Math.abs(off) < 1e-4 && mm.horizRaft <= HOIST.HORIZ_TOL) u.phase = 'set';
+  }
   else if (ph === 'set') {
     u.rest = m.rtL.y + PLANK.th / 2; goTo(phiRaft, u.rest + HO.eyeOff - .03); follow(); const mm = measure(), w = U.set({ bottomErr: mm.bottomRaft, horiz: mm.horizRaft, slack: mm.slack });
     if (w.restsOnLanding && w.overLanding && w.slack) { u.set = { bottomErr: mm.bottomRaft, horiz: mm.horizRaft, slack: mm.slack }; u.phase = 'commit'; commitUnload(u, mm); }
   }
   else if (ph === 'free') { goTo(phiRaft, u.rest + HO.eyeOff + .30); if (h.hookY >= u.rest + HO.eyeOff + .30 - 1e-6) u.phase = 'return'; }
   else if (ph === 'return') { goTo(phiEye, hoistEyeDeckY() + .45); if (Math.abs(h.phi - phiEye) < 1e-4 && Math.abs(h.hookY - (hoistEyeDeckY() + .45)) < 1e-4) { L.unl = null; L.carryRaft = false; } }
-  else if (ph === 'back-lift') { u.rest = 0; goTo(phiRaft, hoistEyeDeckY() + HOIST.LIFT); follow(); if (h.hookY >= hoistEyeDeckY() + HOIST.LIFT - 1e-6) u.phase = 'back-swing'; }
+  else if (ph === 'back-lift') { u.rest = 0; goTo(h.phi, hoistEyeDeckY() + HOIST.LIFT); follow(); if (h.hookY >= hoistEyeDeckY() + HOIST.LIFT - 1e-6) u.phase = 'back-swing'; }
   else if (ph === 'back-swing') { goTo(phiEye, hoistEyeDeckY() + HOIST.LIFT); follow(); if (Math.abs(h.phi - phiEye) < 1e-4) u.phase = 'back-set'; }
   else if (ph === 'back-set') { u.rest = HO.plankY; goTo(phiEye, hoistEyeDeckY() - .03); follow(); const mm = measure(); if (mm.rise <= .003) u.phase = 'back-free'; }
   else if (ph === 'back-free') { goTo(phiEye, hoistEyeDeckY() + .45); if (Math.abs(h.hookY - (hoistEyeDeckY() + .45)) < 1e-4) L.unl = null; }
   drawHoist(md);
+}
+/* a hoist phase ran out of time: the ledger is not asked and nothing is dismounted. A plank not yet hooked has not moved, so the hook goes home; a plank on the hook is lowered back onto the deck (the same path as a refusal) */
+function hoistFailed(u, ph) {
+  S.refusal = 'the hoist gave up on the ' + ph + ' in time: the plank stays on the tender'; uToast('The hoist gave up: the plank stays on the tender.', 3600);
+  u.phase = ph === 'lower' ? 'return' : 'back-lift';
 }
 function commitUnload(u, mm) {
   const bd = I.bdPage(); I.dismountToWorld(); const pq = new T.Quaternion(); S.mesh.getWorldQuaternion(pq); const e = new T.Euler().setFromQuaternion(pq, 'YXZ'), w = S.mesh.getWorldPosition(new T.Vector3());
