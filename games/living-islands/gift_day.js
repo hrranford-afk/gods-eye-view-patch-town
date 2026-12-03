@@ -430,7 +430,9 @@ const PROPS = [
   { id: 'speaker', name: 'An old speaker', tris: 56, use: 'An old speaker on a short post by the flat rock. The cone is dusty and it makes no sound yet.', note: 'Look' }
 ];
 const PROP_TRIS_MAX = 160, propInfo = id => PROPS.find(p => 'prop_' + p.id === id) || null;
-const CORE = { PROPS, PROP_TRIS_MAX, propInfo, BOARDS_TAKE, BOARDS_WET, BOARDS_AFTER_H, BOARDS_STATES, boardsDue, boardsText, boardsStep, boardsLater, KEY_USES, keyOf, CAL_MONTHS, CAL_SEASONS, CAL_YEAR, CAL_MONTH, calOf, LETTER_DAYS, letterOk, STOP_ICONS, arrowDeg, PLACES, AMBIENT, ambientStep, STARTER, missingText, WAIT, waitStep, KITS, FIT_S, CAMP_CAP, modsOf, partsText, batteryLine, fitKit, ROBOT_RATE, HAND_UNIT_S, LITTER_UNITS, litterStock, rateText, handRate, handStep, STOCKS, BUILD_NEEDS, UNITS_PER_TRIP, STOCK_CAP, emptyStock, missing, needText, addHaul, setJob, START_CASH, START_CREDIT, START_HOUR, BASE_YEARLY, CATALOGUE, BUILDS, BOTTLES, FINDS, SHELTERS, LETTER1, LETTER2, STAGES, STAGE_LABEL, WEATHER_DELAY, SAVE_KEY, SAVE_VERSION,
+/* which parts of the Menu show, for a URL query string (&level=1 = build list first, tester tools only with &dev=1). Pure. */
+function menuSections(search) { const q = String(search || ''), lv = /[?&]level=1(&|$)/.test(q), dev = /[?&]dev=1(&|$)/.test(q), mn = /[?&]menu=1/.test(q); return { build: lv || mn, sound: true, tester: lv ? dev : true, level: lv }; }
+const CORE = { menuSections, PROPS, PROP_TRIS_MAX, propInfo, BOARDS_TAKE, BOARDS_WET, BOARDS_AFTER_H, BOARDS_STATES, boardsDue, boardsText, boardsStep, boardsLater, KEY_USES, keyOf, CAL_MONTHS, CAL_SEASONS, CAL_YEAR, CAL_MONTH, calOf, LETTER_DAYS, letterOk, STOP_ICONS, arrowDeg, PLACES, AMBIENT, ambientStep, STARTER, missingText, WAIT, waitStep, KITS, FIT_S, CAMP_CAP, modsOf, partsText, batteryLine, fitKit, ROBOT_RATE, HAND_UNIT_S, LITTER_UNITS, litterStock, rateText, handRate, handStep, STOCKS, BUILD_NEEDS, UNITS_PER_TRIP, STOCK_CAP, emptyStock, missing, needText, addHaul, setJob, START_CASH, START_CREDIT, START_HOUR, BASE_YEARLY, CATALOGUE, BUILDS, BOTTLES, FINDS, SHELTERS, LETTER1, LETTER2, STAGES, STAGE_LABEL, WEATHER_DELAY, SAVE_KEY, SAVE_VERSION,
   pound, signed, newLedger, spend, recent, entryLine, creditYears, creditNote, itemById, etaFor, placeOrder, resolveDelivery, etaText, bottleIndex, bottleMessage, pickFinds,
   newState, EASY, FAULTS, needsOf, applyEasyNeeds, sparesText, openSpares, fixRobot, easyHint, stageOf, progress, jobsDone, serialize, deserialize, validState, canned, hintFor, canBuild, doBuild, hashStr, mulberry };
 if (typeof module !== 'undefined' && module.exports) module.exports = CORE;
@@ -440,6 +442,7 @@ root.LI_GIFT = root.LI_GIFT || {}; root.LI_GIFT.core = CORE;
 if (typeof window === 'undefined' || typeof document === 'undefined') return;
 const Q0 = new URLSearchParams(location.search);
 const GIFT = Q0.get('game') === 'gift';
+const LEVEL_ON = GIFT && Q0.get('level') === '1'; if (LEVEL_ON) Q0.set('menu', '1');   /* &level=1 is &menu=1 plus the real Menu button (the build list first); no flag, nothing here runs */
 /* the switches the first day needs, turned on by this one (a switch given in the URL always wins) */
 const USER_WEATHER = Q0.has('weather') ? Q0.get('weather') : null;
 /* THE HOME ISLAND is one swap point: this world id (landform/worlds/seed<id>/) plus the page's own landing and camp scan, which place every story piece. A level can replace it with ?giftworld=<id> or by changing this one constant. */
@@ -1520,12 +1523,12 @@ function renderUi() {
     if (mk.plank) R.appendChild(mk.plank);
     if (main && mk[main]) R.appendChild(mk[main]);
     if (mk.build && main !== 'build') R.appendChild(mk.build);   /* OWNER 25 Nov: the Build button is permanent once the letter is read, not behind Menu */
-    const mb = btn(G.menuOpen ? 'Close menu' : 'Menu', () => { G.menuOpen = !G.menuOpen; document.body.classList.toggle('gd-menuopen', G.menuOpen); G.sig = null; renderUi(); }); mb.id = 'gd-menu-btn'; R.appendChild(mb);
-    const mn = h('div', 'gd-pill'); mn.id = 'gd-menu'; ['notes', 'cat', 'chart', 'sleep', 'wait'].forEach(k => { if (mk[k] && k !== main) mn.appendChild(mk[k]); }); mn.appendChild(sk);
-    if (GIFT && Q0.get('physical') !== '0') { const eb = btn('Start: ' + ((G.easyNext === undefined ? !!s.easy : G.easyNext) ? 'Easy' : 'Normal'), easyToggle); eb.id = 'gd-easy-btn'; mn.appendChild(eb); }
-    try { if (root.LI_GSOUND && root.LI_GSOUND.panel) mn.appendChild(root.LI_GSOUND.panel()); } catch (e) { /* no sound panel */ }
+    const lvSec = menuSections(location.search), mb = btn(G.menuOpen ? 'Close menu' : 'Menu', () => { if (LEVEL_ON && !lvSec.tester) { buildCard(); return; } G.menuOpen = !G.menuOpen; if (LEVEL_ON && G.menuOpen) buildCard(); document.body.classList.toggle('gd-menuopen', G.menuOpen); G.sig = null; renderUi(); }); mb.id = 'gd-menu-btn'; R.appendChild(mb);
+    const mn = h('div', 'gd-pill'); mn.id = 'gd-menu'; ['notes', 'cat', 'chart', 'sleep', 'wait'].forEach(k => { if (mk[k] && k !== main) mn.appendChild(mk[k]); }); if (lvSec.tester) mn.appendChild(sk);
+    if (lvSec.tester && GIFT && Q0.get('physical') !== '0') { const eb = btn('Start: ' + ((G.easyNext === undefined ? !!s.easy : G.easyNext) ? 'Easy' : 'Normal'), easyToggle); eb.id = 'gd-easy-btn'; mn.appendChild(eb); }
+    try { if (!LEVEL_ON && root.LI_GSOUND && root.LI_GSOUND.panel) mn.appendChild(root.LI_GSOUND.panel()); } catch (e) { /* no sound panel */ }
     try { if (root.LI_GFXMENU && root.LI_GFXMENU.panel) mn.appendChild(root.LI_GFXMENU.panel()); } catch (e) { /* no graphics panel: only with &gfx=1 */ }
-    const dv = btn(document.body.classList.contains('gd-showdev') ? 'Hide test controls' : 'Test controls', () => { document.body.classList.toggle('gd-showdev'); G.sig = null; renderUi(); }); dv.id = 'gd-dev-btn'; mn.appendChild(dv); R.appendChild(mn);
+    const dv = btn(document.body.classList.contains('gd-showdev') ? 'Hide test controls' : 'Test controls', () => { document.body.classList.toggle('gd-showdev'); G.sig = null; renderUi(); }); dv.id = 'gd-dev-btn'; if (lvSec.tester) mn.appendChild(dv); R.appendChild(mn);
   }
   try { const sc = root.LI_GSOUND && root.LI_GSOUND.chip && root.LI_GSOUND.chip(); if (sc) R.appendChild(sc); } catch (e) { /* no chip */ }   /* the 'Sound on' chip lives at the foot of the top right column until the sound runs */
   const L = G.ui.left; L.innerHTML = '';
