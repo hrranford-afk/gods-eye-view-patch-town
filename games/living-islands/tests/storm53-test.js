@@ -8,6 +8,7 @@ await import(path.join(here, '..', 'storm.js'));
 const A = globalThis.LI_STORM;
 const W = createRequire(import.meta.url)(path.join(here, '..', 'wrack', 'story_haul.js'));
 let fails = 0;
+process.on('uncaughtException', e => { console.log('FAIL crash: ' + e.message); process.exit(1); });
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 
 const H = (x, z) => { const r = Math.hypot(x, z); return 3.4 * Math.exp(-(r * r) / (2 * 20 * 20)) - .45 + .12 * Math.sin(x * .31) * Math.cos(z * .27) - .9 * Math.max(0, (r - 44) / 18); };
@@ -59,6 +60,17 @@ const seeds = []; for (let i = 0; i < 25; i++) seeds.push(1 + i * 37 + (i * i) %
 {
   const hs = A.planHeaps(mkEnv(8, { t53: true, tableR: 5, half: 8 })), L = A.ledger53(hs); ok(L.total === 53, 'a small table still accounts for 53 (' + hs.length + ' heaps, ' + L.byPlace.unplaced + ' unplaced)');
 }
+/* heaps with no free ground (the whole island is a keep-clear zone): the units are carried, not dropped */
+{
+  const hs = A.planHeaps(mkEnv(8, { t53: true, avoid: [{ x: 0, z: 0, r: 300 }] })), L = A.ledger53(hs);
+  ok(hs.length === 0 && hs.unplaced.length === 11 && L.byPlace.unplaced === 47 && L.total === 53, 'every heap blocked: 11 heaps carried as unplaced, 47 units, total still 53');
+  const rows = A.reserve53(hs).filter(e => e.place === 'unplaced'); ok(rows.reduce((s, e) => s + e.n, 0) === 47 && rows.every(e => A.T53_SOURCES.includes(e.src)), 'the unplaced rows name their wreck and add to 47');
+}
+/* the account refuses to be wrong */
+{
+  const hs = A.planHeaps(mkEnv(4, { t53: true })); hs[0].n0 += 1;
+  let threw = false; try { A.ledger53(hs); } catch (e) { threw = /54/.test(e.message); } ok(threw, 'a heap with one unit too many makes the account throw (54, not 53)');
+}
 /* determinism and tier independence */
 {
   const a = A.planHeaps(mkEnv(11, { t53: true })), b = A.planHeaps(mkEnv(11, { t53: true })), c = A.planHeaps(mkEnv(12, { t53: true }));
@@ -87,6 +99,9 @@ const seeds = []; for (let i = 0; i < 25; i++) seeds.push(1 + i * 37 + (i * i) %
   ok(JSON.stringify(t) === JSON.stringify(s), 'the record survives the save round trip');
   const junk = A.sanitize({ n: 1, phase: 'haul', t53: true, res: [{ stock: 'gold', src: 'barge', place: 'sunk', n: 1 }, { stock: 'rope', src: 'barge', place: 'sunk', n: -4 }, { stock: 'rope', src: 'barge', place: 'adrift', n: 1 }, 7] });
   ok(junk.res.length === 1 && junk.res[0].place === 'adrift', 'junk rows in a save are dropped');
+  const j2 = A.sanitize({ n: 1, phase: 'haul', t53: true, res: [{ stock: 'rope', src: 'barge', place: 'beach', n: 1 }, { stock: 'rope', src: 'the_moon', place: 'sunk', n: 1 }, { stock: 'rope', src: 'barge', place: 'sunk', n: 0 }, { stock: 'rope', src: 'barge', place: 'sunk', n: 1 }] });
+  ok(j2.res.length === 1 && j2.res[0].place === 'sunk', 'a row in the beach place, with an unknown wreck, or with no units is dropped');
+  ok(A.sanitize({ n: 1, t53: 'yes' }).t53 === undefined && A.sanitize({ n: 1, t53: 1 }).t53 === undefined && A.sanitize({ n: 1, t53: false }).t53 === undefined, 'only a true flag is kept in a save');
   ok(A.sanitize({ n: 1, phase: 'haul', res }).res === undefined && A.sanitize({ n: 1 }).t53 === undefined, 'no flag in the save, no record');
 }
 

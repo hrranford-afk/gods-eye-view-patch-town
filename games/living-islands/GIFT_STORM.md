@@ -100,3 +100,23 @@ The **Storm** panel has a **Debris bench** button. It first shows a warning: *it
 * `tests/storm-test.js`: all pass (pure node).
 * `tests/storm-page-test.js` (software GL): sections 1 to 8 pass across runs (the default page is 8d962c0c and 88,790 triangles; full storm with 0 console errors; hand pick; robot gather; save and reload; letter nine; hulk; iPad 400 pieces, 9 batches, 93k triangles in all; AR 150 pieces, 9k haul triangles; desktop 3000, 20 batches, 246k haul triangles; Radeon 20000, 1.6M haul triangles per pass; the bench stops by itself at the knee).
 * `gift-day-page-test.js quick=1` 108 of 108, `gift-day-test.js` 115 of 115, `boat-drive-test.js` 89 of 89, `camp-test.js` pass.
+
+## 11 &storm53=1: the first storm washes up 53 pieces (off by default)
+
+Harry chose 53 pieces for the first storm, some left over for later. With `&storm53=1` (and only for the first, small storm) the haul is the three wrecks of the standalone wrack ledger (`wrack/story_haul.js`: boathouse 24, pier line 14, barge 15), counted in the four stock kinds. Without the flag nothing changes (8 heaps, no new save keys, no tags; the default page is still 8d962c0c and 88,790 triangles).
+
+| Stock | Lies ashore (heaps now) | Adrift (later tide or storm) | Sunk | Total |
+|---|---|---|---|---|
+| planks | 16 (boathouse 14, pier line 2) | 0 | 0 | 16 |
+| rope | 7 (pier line, all net and rope) | 1 (pier line) | 0 | 8 |
+| glass | 15 (pier line 4, barge 11) | 4 (barge) | 0 | 19 |
+| metal | 9 (boathouse) | 0 | 1 (boathouse) | 10 |
+| all | 47 in 11 heaps of 3 to 5 | 5 | 1 | 53 |
+
+Why it is believable: the boathouse is timber, tin and metal; the pier line is net, floats and a few planks; the barge sheds glass floats and shells. Mapping (a choice, not a measurement): net counts as rope; float and shell count as glass; tin counts as metal (as in the ledger). Nothing is new: every row is the ledger's own place and wreck, checked by `tests/storm53-test.js` against `story_haul.js` for five seeds.
+
+* **Heaps.** Per stock, units are put in wreck order and cut into heaps of at most 5 (even sizes), then put in a seeded order. Each heap has `src = { storm: 1, wrecks: { boathouse: n, ... } }` (data only; nothing reads it yet).
+* **Left over.** `state.storm.res` is a list of rows `{ stock, src, place: adrift | sunk | unplaced, n }` (3 rows today), with `state.storm.t53 = true`. A heap that finds no ground is not dropped: its units become `unplaced` rows, so the total stays 53. `carryOver(res)` says what a later storm may bring in (adrift and unplaced) and what stays down (sunk). Nothing calls `carryOver` yet: no later storm uses the leftovers until that is wired.
+* **Not leftover.** What the tide takes back from the heaps after the haul window is not recorded as leftover (it is the existing soft loss).
+* **Sunk.** The wrack ledger already has the `sunk` place; nothing was added to it. Here, sunk is a row of the record only.
+* Tests: `tests/storm53-test.js` (pure node, 25 seeds), `tests/storm53-page-test.js` (browser), `python3 tests/storm53_mutants.py` (38 mutants of the pure part).
