@@ -2232,7 +2232,7 @@ function clampCam(){cam.phi=clamp(cam.phi,CKON?.03:.2,1.5);cam.dist=clamp(cam.di
 function setupControls(el){const ptr=new Map();let last=null;
   el.addEventListener('pointerdown',e=>{el.setPointerCapture(e.pointerId);ptr.set(e.pointerId,{x:e.clientX,y:e.clientY,b:e.button,s:e.shiftKey});last=null;});
   el.addEventListener('pointermove',e=>{if(!ptr.has(e.pointerId))return;const p=ptr.get(e.pointerId);const dx=e.clientX-p.x,dy=e.clientY-p.y;
-    if(ptr.size===1){if(p.b===2||p.s||e.shiftKey){pan(dx,dy);}else{cam.theta-=dx*.0055;cam.phi+=dy*.0045;}}
+    if(ptr.size===1){if(p.b===2||p.s||e.shiftKey){pan(dx,dy);}else{const zk=Math.min(1,Math.max(.3,cam.dist/110));cam.theta-=dx*.0055*zk;cam.phi+=dy*.0045*zk;}}   /* OWNER 3 Dec: the turn slows as you zoom in (it swept round on the iPad when close); full speed from 110 m out, 30% at the closest */
     else if(ptr.size===2){const o=[...ptr.entries()].find(([id])=>id!==e.pointerId)[1];const d0=Math.hypot(p.x-o.x,p.y-o.y);
       p.x=e.clientX;p.y=e.clientY;const d1=Math.hypot(p.x-o.x,p.y-o.y);if(d0>5&&d1>5)cam.dist*=d0/d1;pan(dx*.5,dy*.5);clampCam();return;}
     p.x=e.clientX;p.y=e.clientY;clampCam();});
