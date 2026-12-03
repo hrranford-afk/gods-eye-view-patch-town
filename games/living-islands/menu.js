@@ -188,7 +188,7 @@ root.LI_MENU = root.LI_MENU || {}; root.LI_MENU.core = CORE;
 
 /* ====================================================================== PART B: the page layer ====================================================================== */
 if (typeof window === 'undefined' || typeof document === 'undefined') return;
-if (!/[?&]menu=1/.test(location.search) || !/[?&]game=gift/.test(location.search)) return;   /* no flag: nothing below runs */
+if (!/[?&](menu|level)=1/.test(location.search) || !/[?&]game=gift/.test(location.search)) return;   /* no flag: nothing below runs */
 
 const CSS = `
 body.mn-on.gd-clean #gd-toast{top:10px;left:310px;transform:none;max-width:min(560px,calc(100vw - 490px));font-size:18px;text-align:left}
@@ -233,8 +233,13 @@ body #gd .gd-card.mn-card .mn-bar button{min-height:56px;font-size:20px;font-wei
 @media (orientation:landscape) and (min-width:900px){#gd .mn-pv{grid-template-columns:1fr 360px;grid-template-areas:"a b" "c b";column-gap:16px}#gd .mn-pa{grid-area:a}#gd .mn-pb{grid-area:b}#gd .mn-pc{grid-area:c}}
 #gd #mn-say{white-space:pre-line}
 #gd .mn-job{margin:6px 0;padding:8px 12px;border:2px solid #5a4a30;border-radius:10px;background:#f4ecd6;font-size:20px;font-weight:700}
+#gd .mn-sound{margin-top:12px;padding-top:8px;border-top:3px solid #d9cba8}
+#gd .mn-sound #gs-panel,#gd .mn-sound #gs-panel b,#gd .mn-sound #gs-panel label,#gd .mn-sound #gs-panel .gs-state,#gd .mn-sound #gs-panel button{font-size:18px}
+#gd .mn-sound #gs-panel button{min-height:48px}
+#gd .mn-sound #gs-panel input[type=range]{min-height:48px}
 @media (max-width:600px){#gd .mn-row{flex-wrap:wrap}#gd .mn-act{flex-basis:100%}}
 `;
+const LV = /[?&]level=1/.test(location.search);   /* the real menu: the Menu button opens this list first (gift_day.js), tester tools hidden unless &dev=1 */
 const HK = () => root.LI_MENU.hooks || {};   /* optional add-ons (drones_map.js, &drones=1) set LI_MENU.hooks: tabLabel, mapView, goal. None set = the menu is exactly as before. */
 const U = () => root.__giftUi || null;
 const CG = () => (root.LI_GIFT && root.LI_GIFT.core) || null;
@@ -305,6 +310,7 @@ function render() {
     nextRows(u.state()).forEach(r => c.appendChild(rowEl(r, u)));
   } else if (HK().mapView) HK().mapView(c, u, { el, esc, icon, buildGrid, plainPathWhy, jobLines, wornRoutes, state: M });
   else pathsView(c, u);
+  if (LV && CG().menuSections(location.search).sound) { try { const sp = root.LI_GSOUND && root.LI_GSOUND.panel && root.LI_GSOUND.panel(); if (sp) { const w = el('div', 'mn-sound'); w.appendChild(sp); c.appendChild(w); } } catch (e) { /* no sound panel */ } }   /* &level=1: the sound controls stay, below the build list */
   M.shown = M.tab; return true;
 }
 function open() { try { if (!U() || !CG() || !U().ready()) return false; return render(); } catch (e) { return false; } }
@@ -382,7 +388,7 @@ function chipTick() {
   const t = chip.querySelector('span'); if (t.textContent !== g.text) t.textContent = g.text; chip.dataset.rule = g.id;
 }
 function start() {
-  const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+  const st = document.createElement('style'); st.textContent = CSS + (LV ? '\nbody.gd-clean #gd #gd-menu-btn{font-size:20px;min-height:52px}' : ''); document.head.appendChild(st);
   setInterval(chipTick, 400);
 }
 root.LI_MENU.open = open;
