@@ -427,7 +427,7 @@ function buildUi() {
   const cap = document.createElement('div'); cap.id = 'grip-cap'; cap.setAttribute('aria-live', 'polite');
   cap.style.cssText = 'position:fixed;left:50%;bottom:calc(152px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:41;background:rgba(32,28,22,.82);color:#f3ead4;font:600 15px/1.35 system-ui,sans-serif;padding:8px 14px;border-radius:12px;border:1px solid rgba(255,235,190,.35);pointer-events:none;text-align:center;max-width:min(92vw,720px);box-sizing:border-box';
   const btn = document.createElement('button'); btn.id = 'grip-island'; btn.type = 'button'; btn.textContent = 'Island view';
-  btn.style.cssText = 'position:fixed;left:calc(12px + env(safe-area-inset-left,0px));top:calc(236px + env(safe-area-inset-top,0px));z-index:42;min-height:44px;min-width:44px;padding:8px 14px;border-radius:12px;border:1px solid rgba(255,235,190,.5);background:rgba(32,28,22,.86);color:#f3ead4;font:600 15px system-ui,sans-serif;cursor:pointer';
+  btn.style.cssText = 'position:fixed;left:calc(12px + env(safe-area-inset-left,0px));top:calc(236px + env(safe-area-inset-top,0px));z-index:42;min-height:44px;min-width:44px;padding:8px 14px;border-radius:12px;border:1px solid rgba(255,235,190,.5);background:rgba(32,28,22,.86);color:#f3ead4;font:600 15px system-ui,sans-serif;cursor:pointer;pointer-events:auto';
   btn.addEventListener('click', e => { e.stopPropagation(); island(); });
   const host = (A.root && A.root()) || document.body; host.appendChild(cap); host.appendChild(btn); V.ui = { cap, btn };
   /* tap a robot to follow it: a short tap that did not drag, nearest crew robot on the screen */

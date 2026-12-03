@@ -1,14 +1,14 @@
 /* THE GRIP: clips from the real page (&crew=1&grip=1&gripcam=1), headless chromium on software GL. See grip/GRIP.md.
    Every frame is the page itself after one fixed step of the same crew step the game runs (__crew.advance(1/fps)); the page's own frame tick of the crew is held still while recording so time is even.
    Nothing is posed for the camera: the tool, the arm and the piece are where the grip layer put them. The game's other HUD cards are hidden (--hud keeps them); the grip caption and the crew line stay.
-   Run: NODE_PATH=$(npm root -g) node tests/grip-clips.mjs out=<dir> bot=<0|1|2> grips=<n> [fps=10] [size=960x600] [extra=&polish=1] [beam=1] [name=<prefix>]
+   Run: NODE_PATH=$(npm root -g) node tests/grip-clips.mjs out=<dir> bot=<0|1|2> grips=<n> [fps=10] [size=960x600] [extra=&polish=1] [beam=1] [name=<prefix>] [kind=planks|rope|glass|metal]
      bot    which crew robot the close-up camera follows; one mp4 per grip of that robot: <prefix><kind>_<tool>_<piece>.mp4
      beam=1 instead records the two-robot beam: lift, carry, lower (island camera near the beam) */
 import { createRequire } from 'node:module'; import path from 'node:path'; import fs from 'node:fs'; import { fileURLToPath } from 'node:url'; import { execFileSync } from 'node:child_process';
 const require = createRequire(import.meta.url); const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (k, d) => { const a = process.argv.find(x => x.startsWith(k + '=')); return a ? a.slice(k.length + 1) : d; };
-const OUT = path.resolve(arg('out', 'grip/clips')), BOT = arg('bot', '0'), GRIPS = +arg('grips', '1'), FPS = +arg('fps', '10'), [W, H] = arg('size', '960x600').split('x').map(Number), EXTRA = arg('extra', ''), BEAM = arg('beam', '0') === '1', HUD = process.argv.includes('--hud'), PRE = arg('name', '');
+const OUT = path.resolve(arg('out', 'grip/clips')), BOT = arg('bot', '0'), GRIPS = +arg('grips', '1'), FPS = +arg('fps', '10'), [W, H] = arg('size', '960x600').split('x').map(Number), EXTRA = arg('extra', ''), BEAM = arg('beam', '0') === '1', HUD = process.argv.includes('--hud'), PRE = arg('name', ''), KIND = arg('kind', '');
 fs.mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--enable-webgl', '--ignore-gpu-blocklist'] });
 const c2 = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1 }); const three = process.env.THREE_JS || '/tmp/three.js';
@@ -25,7 +25,7 @@ async function record(name, until, maxFrames) {
   const dir = path.join(OUT, '_frames_' + name); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true }); let n = 0, tail = -1;
   while (n < maxFrames) {
     const done = await p.evaluate(a => { __crew.advance(a.dt); return a.f ? (new Function('return ' + a.f))()(a.rid) : false; }, { dt: 1 / FPS, f: until.toString(), rid });
-    await p.evaluate(() => new Promise(res => { const f0 = window.__liFrames, t0 = performance.now(); const w = () => (window.__liFrames >= f0 + 2 || performance.now() - t0 > 8000) ? res() : setTimeout(w, 15); w(); }));   /* the page has drawn this step before the frame is taken */
+    await p.evaluate(() => new Promise(res => { const f0 = window.__liFrames, t0 = performance.now(); const w = () => (window.__liFrames >= f0 + 1 || performance.now() - t0 > 8000) ? res() : setTimeout(w, 15); w(); }));   /* the page has drawn this step before the frame is taken */
     await p.screenshot({ path: path.join(dir, 'f' + String(n).padStart(4, '0') + '.jpg'), type: 'jpeg', quality: 88 }); n++;
     if (done && tail < 0) tail = n + Math.round(FPS * 1.5); if (tail >= 0 && n >= tail) break;
   }
@@ -42,7 +42,7 @@ if (BEAM) {
   else console.log('no beam team came up');
 } else {
   for (let g = 0; g < GRIPS; g++) {
-    const st = await p.evaluate(rid => { let n = 0; while (n < 6000) { const b = __grip.state()[rid], mr = __crew.model().robots.find(r => r.id === rid); if (b.st === 'approach' && mr.state === 'pick') return { kind: b.kind, tool: b.tool, pid: b.pid, pk: __grip.pieces()[b.pid].kind }; if (__crew.done()) return null; __crew.advance(.2); n++; } return null; }, rid);
+    const st = await p.evaluate(a => { const rid = a.rid; let n = 0; while (n < 9000) { const b = __grip.state()[rid], mr = __crew.model().robots.find(r => r.id === rid); if (b.st === 'approach' && mr.state === 'pick' && (!a.kind || __grip.pieces()[b.pid].kind === a.kind)) return { kind: b.kind, tool: b.tool, pid: b.pid, pk: __grip.pieces()[b.pid].kind }; if (__crew.done()) return null; __crew.advance(.2); n++; } return null; }, { rid, kind: KIND });
     if (!st) { console.log('no more grips for ' + rid); break; }
     await record(PRE + st.kind + '_' + st.tool + '_' + st.pk + '_' + st.pid, rid => { const b = __grip.state()[rid]; return b.st === 'fold' || b.st === 'idle'; }, 700);
   }

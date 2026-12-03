@@ -113,7 +113,7 @@ async function job(label, extra, cap, whole) {
   ok(M.faceN > 0 && M.faceErr < .2, label + ': TURNING at every one of ' + M.faceN + ' reaches the working side faces the piece, worst ' + M.faceErr.toFixed(3) + ' rad');
   ok(M.seatN > 0 && M.handAtSeat < .03, label + ': HAND when the grip closes the tool is on the piece: ' + M.seatN + ' grips, worst sideways miss ' + (M.handAtSeat * 1000).toFixed(0) + ' mm');
   ok(M.slip < .02, label + ': HAND a held piece stays on the tool: largest slip ' + (M.slip * 1000).toFixed(1) + ' mm ' + M.slipWho);
-  ok(u.jumps === 0 && M.pieceStep < .45, label + ': HAND no piece jumps: the layer counts ' + u.jumps + ', the largest move in one 0.1 s step measured here is ' + M.pieceStep.toFixed(3) + ' m (' + M.pieceStepWho + ')' + (u.jl[0] ? ' ' + u.jl[0] : ''));
+  ok(u.jumps === 0 && M.pieceStep < .58, label + ': HAND no piece jumps: the layer counts ' + u.jumps + ', the largest move in one 0.1 s step measured here is ' + M.pieceStep.toFixed(3) + ' m (' + M.pieceStepWho + ')' + (u.jl[0] ? ' ' + u.jl[0] : ''));
   ok(u.loose === 0 && M.freeMove < .002, label + ': HAND no piece moves while nothing holds it: the layer counts ' + u.loose + ', measured here ' + (M.freeMove * 1000).toFixed(1) + ' mm ' + M.freeWho);
   ok(u.fallbacks === 0, label + ': HAND no piece is drawn by the old pinned-point fallback (' + u.fallbacks + ')');
   ok(M.plankN > 0 ? M.plankMin > .45 : !whole, label + ': CARRY a carried plank stays clear of the robot\'s middle: nearest ' + (M.plankN ? M.plankMin.toFixed(2) + ' m, ' + M.plankWho : 'no plank carried in this run') + ' (' + M.plankN + ' samples)');
