@@ -21,16 +21,16 @@
   /* per tier: how many of each. Triangles per piece are in TRI (the builders in part B are held to them by the page check). */
   const TIERS = {
     low: { thrift: 24, grass: 50, shells: 10, stoneGap: 1.6, posts: 4, crates: 2, drums: 1, coils: 1, bags: 1, lanterns: 2, bench: 1, pathStep: 3, sheen: 300, sheenR: 26, sheenCell: 1.6, light: 0, gull: 1, shadow: false },
-    high: { thrift: 124, grass: 250, shells: 50, stoneGap: .6, posts: 8, crates: 8, drums: 4, coils: 5, bags: 3, lanterns: 4, bench: 1, pathStep: 1, sheen: 3600, sheenR: 44, sheenCell: 1.0, light: 1, gull: 1, shadow: true },
-    ultra: { thrift: 124, grass: 250, shells: 50, stoneGap: .6, posts: 8, crates: 8, drums: 4, coils: 5, bags: 3, lanterns: 4, bench: 1, pathStep: 1, sheen: 3600, sheenR: 44, sheenCell: 1.0, light: 1, gull: 1, shadow: true }
+    high: { thrift: 110, grass: 250, shells: 50, stoneGap: .6, posts: 8, crates: 8, drums: 4, coils: 5, bags: 3, lanterns: 4, bench: 1, pathStep: 1, sheen: 2400, sheenR: 44, sheenCell: 1.0, light: 1, gull: 1, shadow: true },
+    ultra: { thrift: 110, grass: 250, shells: 50, stoneGap: .6, posts: 8, crates: 8, drums: 4, coils: 5, bags: 3, lanterns: 4, bench: 1, pathStep: 1, sheen: 2400, sheenR: 44, sheenCell: 1.0, light: 1, gull: 1, shadow: true }
   };
   /* triangles for one of each: the most a piece can have (a stacked crate, a four-float bag). The page check holds the built meshes to the estimate made from these. */
-  const TRI = { thrift: 44, grass: 7, shells: 8, stone: 15, post: 200, crate: 260, drum: 200, coil: 340, bag: 600, lantern: 160, bench: 2250, pathPer: 8, lamp: 8, sprite: 2, gull: 40 };
+  const TRI = { thrift: 44, grass: 7, shells: 8, stone: 15, post: 200, crate: 260, drum: 200, coil: 340, bag: 600, lantern: 160, bench: 2250, pathPer: 8, lamp: 8, sprite: 2, gull: 40, caster: 800 };
   const BUDGET = { low: { tris: 8000, calls: 12 }, high: { tris: 25000, calls: 40 }, ultra: { tris: 25000, calls: 40 } };
   function triEstimate(P) {
     const c = P.counts;
     return c.thrift * TRI.thrift + c.grass * TRI.grass + c.shells * TRI.shells + c.stones * TRI.stone + c.posts * TRI.post + c.crates * TRI.crate + c.drums * TRI.drum + c.coils * TRI.coil + c.bags * TRI.bag +
-      c.lanterns * TRI.lantern + c.bench * TRI.bench + Math.ceil(c.path / (TIERS[P.tier].pathStep || 1)) * TRI.pathPer + c.lamps * (TRI.lamp + 2 * TRI.sprite) + TRI.gull + 6 * TRI.sprite + TIERS[P.tier].sheen;
+      c.lanterns * TRI.lantern + c.bench * TRI.bench + Math.ceil(c.path / (TIERS[P.tier].pathStep || 1)) * TRI.pathPer + c.lamps * (TRI.lamp + 2 * TRI.sprite) + TRI.gull + 6 * TRI.sprite + TIERS[P.tier].sheen + (TIERS[P.tier].shadow ? 2 * TRI.caster : 0);   /* the shadow boxes are drawn twice: once into the shadow map, once (writing nothing) in the main pass */
   }
   function segDist(px, pz, ax, az, bx, bz) { const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz; let k = L2 > 0 ? ((px - ax) * dx + (pz - az) * dz) / L2 : 0; k = clamp(k, 0, 1); return hypot(px - (ax + dx * k), pz - (az + dz * k)); }
   /* a keep-out is a circle {x,z,r,what} or a capsule {ax,az,bx,bz,r,what} */
@@ -106,8 +106,8 @@
 
     /* ---- thrift and grass in clumps; shells high on the dry sand ---- */
     const cx = (A.x + B.x) / 2, cz = (A.z + B.z) / 2, reach = Math.max(18, L0 * .5 + 14);
-    const nearThings = () => { const pick = R(); if (pick < .4 && P.pathDry.length) { const p = P.pathDry[Math.floor(R() * P.pathDry.length)], sd = R() < .5 ? 1 : -1, off = HALF + .5 + R() * 2.4; return { x: p.x + p.nx * sd * off, z: p.z + p.nz * sd * off }; }
-      if (pick < .62 && P.solid.length) { const s = P.solid[Math.floor(R() * P.solid.length)], a = R() * TAU, rr = s.r + .25 + R() * .9; return { x: s.x + Math.cos(a) * rr, z: s.z + Math.sin(a) * rr }; }
+    const nearThings = () => { const pick = R(); if (pick < .5 && P.pathDry.length) { const p = P.pathDry[Math.floor(R() * P.pathDry.length)], sd = R() < .5 ? 1 : -1, off = HALF + .5 + R() * 2.4; return { x: p.x + p.nx * sd * off, z: p.z + p.nz * sd * off }; }
+      if (pick < .8 && P.solid.length) { const s = P.solid[Math.floor(R() * P.solid.length)], a = R() * TAU, rr = s.r + .25 + R() * .9; return { x: s.x + Math.cos(a) * rr, z: s.z + Math.sin(a) * rr }; }
       const a = R() * TAU, rr = Math.sqrt(R()) * reach; return { x: cx + Math.cos(a) * rr, z: cz + Math.sin(a) * rr }; };
     const flora = (list, n, r, spread, per) => { let tries = 0; while (list.length < n && tries < n * 30) { tries++; const c = nearThings(); const m = Math.min(n - list.length, per[0] + Math.floor(R() * (per[1] - per[0] + 1)));
       for (let k = 0; k < m; k++) { const a = R() * TAU, rr = Math.sqrt(R()) * spread, x = c.x + Math.cos(a) * rr, z = c.z + Math.sin(a) * rr;
@@ -143,7 +143,7 @@
     wood: lin([.62, .50, .36]), woodD: lin([.42, .32, .22]), woodG: lin([.56, .54, .50]), rope: lin([.80, .68, .46]), ropeD: lin([.60, .48, .30]),
     cream: lin([.93, .88, .74]), teal: lin([.42, .66, .62]), yellow: lin([.95, .72, .16]), red: lin([.74, .30, .22]), rust: lin([.58, .30, .15]), rustD: lin([.36, .19, .11]), primer: lin([.50, .46, .42]),
     steel: lin([.50, .52, .53]), dark: lin([.17, .17, .18]), tin: lin([.72, .74, .74]), glassG: lin([.36, .80, .66]), glassB: lin([.40, .74, .84]), net: lin([.40, .32, .20]),
-    gravel: lin([.74, .68, .58]), gravelD: lin([.60, .55, .48]), stone: lin([.62, .60, .56]), stoneD: lin([.40, .39, .38]), shell: lin([.96, .90, .82]), shellP: lin([.95, .76, .70]),
+    gravel: lin([.80, .72, .58]), gravelD: lin([.66, .58, .46]), stone: lin([.62, .60, .56]), stoneD: lin([.40, .39, .38]), shell: lin([.96, .90, .82]), shellP: lin([.95, .76, .70]),
     leaf: lin([.46, .56, .30]), leafD: lin([.26, .36, .20]), straw: lin([.66, .64, .38]), pink: lin([.94, .50, .72]), pinkL: lin([.98, .70, .84]), pinkD: lin([.80, .36, .62]), white: lin([.94, .94, .92]), gullG: lin([.62, .66, .70]), beak: lin([.94, .70, .20])
   };
   const PAINTS = ['cream', 'teal', 'yellow', 'red'];
@@ -223,7 +223,7 @@
     /* the gravel way: a ribbon on the ground, only where the ground is dry */
     { const st = TIERS[P.tier].pathStep || 1, pts = P.path.filter((q, k) => k % st === 0 || k === P.path.length - 1), HALF = .85; for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i], b = pts[i + 1]; if (!a.dry || !b.dry) continue; const ja = (hash(i, 3) - .5) * .12, jb = (hash(i + 1, 3) - .5) * .12;
       const pt = (p, k, j) => { const x = p.x + p.nx * k * (HALF + j), z = p.z + p.nz * k * (HALF + j); return [x, H(x, z) + .035 + .02 * (1 - Math.abs(k)), z]; }, ks = [-1, -.45, .05, .5, 1];
-      for (let q = 0; q < 4; q++) { const sh = .82 + .3 * hash(i * 4 + q, 19), mid = q === 1 || q === 2, c = (mid ? COL.gravel : COL.gravelD).map(v2 => v2 * sh); B.quad(pt(a, ks[q + 1], q === 3 ? ja : 0), pt(b, ks[q + 1], q === 3 ? jb : 0), pt(b, ks[q], q === 0 ? jb : 0), pt(a, ks[q], q === 0 ? ja : 0), c); } } }
+      for (let q = 0; q < 4; q++) { const sh = .93 + .12 * hash(i * 4 + q, 19), mid = q === 1 || q === 2, c = (mid ? COL.gravel : COL.gravelD).map(v2 => v2 * sh); B.quad(pt(a, ks[q + 1], q === 3 ? ja : 0), pt(b, ks[q + 1], q === 3 ? jb : 0), pt(b, ks[q], q === 0 ? jb : 0), pt(a, ks[q], q === 0 ? ja : 0), c); } } }
     mark('path'); const paintOf = i => COL[PAINTS[i % PAINTS.length]];
     /* crates: weathered boards; some painted and chipped, one in three with a hazard-yellow corner band */
     for (const c of P.crates) { const y = H(c.x, c.z), painted = c.paint < 2; B.reset().at(c.x, y, c.z, c.yaw);
@@ -300,6 +300,19 @@
     mark('bench'); const geo = B.build(); geo.userData.parts = parts; return geo;
   }
 
+  /* ---------- what casts the shadows: plain boxes standing in for the props (a few hundred triangles), drawn only into the shadow map. The detailed mesh casts none, so the sun's pass stays cheap. ---------- */
+  function buildCaster(THREE, P, H) {
+    const B = builder(THREE), c = [1, 1, 1];
+    for (const k of P.crates) { B.reset().at(k.x, H(k.x, k.z), k.z, k.yaw); B.box(0, k.h / 2, 0, k.w, k.h, k.w * .78, c); if (k.stack) B.box(.04, k.h + k.h * .4, -.03, k.w * .7, k.h * .8, k.w * .55, c); }
+    for (const d of P.drums) { B.reset().at(d.x, H(d.x, d.z), d.z, d.yaw); if (d.lying) B.box(0, .3, 0, .58, .58, .88, c); else B.cyl(0, 0, 0, .29, .29, .88, 6, c, 1); }
+    for (const k of P.coils) { B.reset().at(k.x, H(k.x, k.z), k.z, k.yaw); B.box(0, .5, 0, .09, 1.0, .09, c); B.box(0, .6, .1, .44, .44, .1, c); }
+    for (const g of P.bags) { B.reset().at(g.x, H(g.x, g.z), g.z, g.yaw); B.box(0, .22, 0, .8, .44, .6, c); }
+    for (const q of P.posts) { B.reset().at(q.x, H(q.x, q.z) - .1, q.z, q.yaw, q.lean, q.lean * .6); B.box(0, .9, 0, .1, 1.8, .1, c); B.box(0, 1.66, .16, .06, .06, .42, c); B.box(0, 1.46, .32, .13, .26, .13, c); }
+    if (P.bench) { const b = P.bench; B.reset().at(b.x, H(b.x, b.z), b.z, b.yaw); for (const sx of [1, -1]) { B.box(sx * 1.25, 1.0, -.7, .1, 2.0, .1, c); B.box(sx * 1.25, 1.2, .75, .1, 2.4, .1, c); }
+      B.push().at(0, 2.27, .03, 0, -.27); B.box(0, .03, 0, 2.95, .03, 1.95, c); B.pop(); B.box(0, .95, -.72, 2.5, 1.5, .03, c); B.box(0, .84, -.3, 1.9, .07, .62, c); B.box(-.5, .56, -.3, .5, .5, .46, c); }
+    return B.build();
+  }
+
   /* ---------- glow sprites: billboards (the halo round a lamp, the gull never) and flat pools of warm light on the ground; one draw call ---------- */
   function spriteMesh(THREE, n) {
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
@@ -356,7 +369,8 @@
     const tex = rustTexture(THREE), mats = [];
     const mPaint = new THREE.MeshLambertMaterial({ vertexColors: true, map: tex }), mPlain = new THREE.MeshLambertMaterial({ vertexColors: true }), mFlora = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); mats.push(mPaint, mPlain, mFlora);
     const lamps = [];
-    const stat = new THREE.Mesh(buildStatic(THREE, P, H, lamps), mPaint); stat.name = 'dress_static'; stat.castShadow = !!T.shadow; stat.receiveShadow = true; group.add(stat);
+    const stat = new THREE.Mesh(buildStatic(THREE, P, H, lamps), mPaint); stat.name = 'dress_static'; stat.castShadow = false; stat.receiveShadow = true; group.add(stat);
+    if (T.shadow) { const mc = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); mats.push(mc); const cast = new THREE.Mesh(buildCaster(THREE, P, H), mc); cast.name = 'dress_caster'; cast.castShadow = true; cast.renderOrder = -1; group.add(cast); }
     const dummy = new THREE.Object3D(), tint = new THREE.Color();
     const inst = (name, geo, mat, list, f) => { if (!list.length) return null; const m = new THREE.InstancedMesh(geo, mat, list.length); m.name = name; list.forEach((o, i) => { f(o, i); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); m.setColorAt(i, tint); }); m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.receiveShadow = true; m.frustumCulled = false; group.add(m); return m; };
     const thr = inst('dress_thrift', thriftGeo(THREE), mFlora, P.thrift, o => { dummy.position.set(o.x, H(o.x, o.z) - .01, o.z); dummy.rotation.set(0, o.yaw, 0); dummy.scale.setScalar(o.s * 1.25); const k = .8 + o.v * .4; tint.setRGB(k, .85 + o.v * .3, k); });
@@ -410,7 +424,7 @@
     if (any) { D.lampM.instanceColor.needsUpdate = true; col.needsUpdate = true; }
     if (D.light) { const b = L.find(l => l.kind === 'bench'); D.light.intensity = b ? b.lvl * 1.5 : 0; D.light.visible = D.light.intensity > .01; }
     /* the sheen follows the tide and takes the colour of the light */
-    { const u = D.sheen.material.uniforms; u.uTide.value = C.tide(); const day = clamp((elev + 5) / 14, .06, 1), low = clamp(1 - elev / 30, 0, 1); u.uCol.value.setRGB(.55 + .45 * low, .6 + .1 * low, .68 - .3 * low); u.uK.value = (.3 * day + .16 * day * low) * (D.sheenBoost || 1); }
+    { const u = D.sheen.material.uniforms; u.uTide.value = C.tide(); const day = clamp((elev + 5) / 14, .06, 1), low = clamp(1 - elev / 30, 0, 1); u.uCol.value.setRGB(.55 + .45 * low, .6 + .1 * low, .68 - .3 * low); u.uK.value = (.6 * day + .3 * day * low) * (D.sheenBoost || 1); }
     /* a warmer key light: the page sets the sun's colour, this leans it a little toward amber (only once for each value the page writes) */
     try { const sun = C.sun && C.sun(); if (sun && C.warm !== false) { const o = D.sunOut; if (!o || Math.abs(sun.color.r - o[0]) > 1e-6 || Math.abs(sun.color.g - o[1]) > 1e-6 || Math.abs(sun.color.b - o[2]) > 1e-6) { sun.color.setRGB(sun.color.r * 1.06, sun.color.g * .985, sun.color.b * .86); D.sunOut = [sun.color.r, sun.color.g, sun.color.b]; } } } catch (e) { /* the page's light stays */ }
     /* the gull: stands on a post; a robot within five metres sends it to the next free post */
@@ -429,7 +443,9 @@
       lamps: () => D ? D.lamps.map(l => ({ kind: l.kind, x: l.x, y: l.y, z: l.z, lvl: l.lvl })) : [], lit: () => D ? D.lamps.filter(l => l.lvl > .5).length : 0, elev: () => D && D.elev, forceElev: v => { if (D) D.forceElev = v; }, settle: () => { if (D) for (let i = 0; i < 80; i++) frame(.1); },
       bench: () => D && D.P.bench, jetty: () => D && D.env.jetty, yard: () => D && D.env.yard, posts: () => D ? D.P.posts.map(p => ({ x: p.x, z: p.z })) : [], path: () => D ? D.P.path.map(p => ({ x: p.x, z: p.z, dry: p.dry })) : [], keep: () => D ? D.env.keep : [],
       gull: () => D && D.gull ? { at: D.gull.at, to: D.gull.to, hops: D.gull.hops, x: D.gull.m.position.x, y: D.gull.m.position.y, z: D.gull.m.position.z } : null, shoo: () => { if (D) { D.shoo = true; if (D.gull) { D.gull.calm = 9; D.gull.chk = 0; } } },
-      sheenK: v => { if (D) D.sheenBoost = v; }, barge: () => !!(D && D.weathered && C.scene().getObjectByName('water_robot_body')), show: on => { if (D) D.group.visible = !!on; }, warm: on => { C.warm = !!on; }, light: () => !!(D && D.light), frame
+      sheenK: v => { if (D) D.sheenBoost = v; }, /* what the dressing costs in this view: the scene drawn once with it and once without (shadow pass included), straight to the canvas. For the page check. */
+      measure: () => { if (!D || !C.renderer) return null; const info = C.renderer.info, ar = info.autoReset, sc = C.scene(), one = () => { info.reset(); C.renderer.render(sc, C.camera); return { calls: info.render.calls, tris: info.render.triangles }; }; info.autoReset = false; const was = D.group.visible; D.group.visible = true; one(); const a = one(); D.group.visible = false; const b = one(); D.group.visible = was; info.autoReset = ar; return { calls: a.calls - b.calls, tris: a.tris - b.tris, withIt: a, without: b }; },
+      barge: () => !!(D && D.weathered && C.scene().getObjectByName('water_robot_body')), show: on => { if (D) D.group.visible = !!on; }, warm: on => { C.warm = !!on; }, light: () => !!(D && D.light), frame
     };
     return root.__dress;
   }

@@ -39,7 +39,7 @@ else {
   let dusk = 19.5; for (let h = 17; h <= 22; h += .1) { await S(g => { __gift.setHour(g); }, h); await p.waitForTimeout(120); const e = await S(() => __dress.elev()); if (e !== null && e < +(arg('duskElev') || -.5)) { dusk = h; break; } }
   const J = await S(() => __dress.jetty());
   cams = { dusk, day: +(arg('day') || 18.3), sheen: { tx: J.x - J.dx * 1.5, tz: J.z - J.dz * 1.5 + 4, dist: 15, phi: .42, theta: Math.atan2(J.dx, J.dz) + Math.PI + .5, fov: 34, ty: .6 },
-    wide: { tx: mid.x, tz: mid.z, dist: 30, phi: .42, theta: along + Math.PI + .75, fov: 36, ty: await H(mid.x, mid.z) },
+    wide: { tx: mid.x * .7 + d.yard.x * .3, tz: mid.z * .7 + d.yard.z * .3, dist: 33, phi: .52, theta: along + 2.2, fov: 36, ty: await H(mid.x, mid.z) },
     duskCam: { tx: mid.x, tz: mid.z, dist: 17, phi: .3, theta: along + Math.PI + .35, fov: 36, ty: (await H(mid.x, mid.z)) + .8 },
     bench: d.bench ? { tx: d.bench.x, tz: d.bench.z, dist: 8.5, phi: .3, theta: d.bench.yaw - .5, fov: 30, ty: (await H(d.bench.x, d.bench.z)) + .9 } : null };
   for (const k of ['wide', 'duskCam', 'bench']) for (const f of ['dist', 'phi', 'theta', 'fov']) { const v = arg(k + '.' + f); if (v !== undefined && cams[k]) cams[k][f] = f === 'theta' ? cams[k][f] + (+v) : +v; }
