@@ -70,7 +70,7 @@ Duplicate or malformed ids; ids that do not start with their act; unregistered k
 - Nothing is wired into any page. No pixel, sound or screen was touched or checked; the panel is text only.
 - The simulated caller is a stand-in (a fixed place and weather pattern, flags that follow fixed days). It proves the engine, not the pacing of the real game. The real-deck run is one seed; it says nothing about how often a real player sees each event.
 - The 118 repeatable events and the 253 drawn events are not play-tested for dead stretches (that is `gift/test_events.py`, which uses a different stand-in).
-- Text rules are word lists. They catch what is listed and nothing else; a human must still read the deck (for example `hoover`, a generic word for a real brand, is not on the list and appears in three events).
+- Text rules are word lists. They catch what is listed and nothing else; a human must still read the deck (for example `vacuum`, a generic word for a real brand, is not on the list and appears in three events).
 - Great Wash day: `storm.js` chooses it from its own seed (days 842 to 886). The deck's signs event is a drawn event that needs storm or rain weather at the beach, so the deck route is not guaranteed to fire on the same day, or at all, unless the caller reports that weather. The engine gates both but does not unify the two authorities.
 - The save format here (`story`) is separate from the page save in `gift_day.js`; how they sit together is not designed.
 - Performance in a browser, and the cost of `due` on every frame (it checks all 260 events), are not measured; the node runs take about 1 to 3 seconds for a full three-year trace with a restore at every step.
@@ -87,7 +87,7 @@ Duplicate or malformed ids; ids that do not start with their act; unregistered k
 7. L11 (a4_L11_last) names a stock effect (planks 10, rope 6, metal 6, glass 4). That is allowed by the engine only because the caller applies it through a ledger; the owner may prefer the last parcel to arrive as a delivery rather than from a letter.
 8. 33 events and a set of flags use the internal kind `uncle` and the flag prefix `uncle_`. They are never in the text, but `due()` reports `kind: "uncle"`, so a page must not show it.
 9. The deck's flag registry has 13 game-set flags (`robot_started`, `has_boat`, the `built_*` flags and so on) and 81 events need one or more of them in `flags_all` or `flags_any`; the caller must supply those.
-10. Brand check: `hoover` (p0_flat, a1_cousin_belt, a1_cousin_board) is a real brand used as a common noun; the deck's own tests accept it. The engine's list does not include it. Suggest "vacuum robot".
+10. Brand check: `vacuum` (p0_flat, a1_cousin_belt, a1_cousin_board) is a real brand used as a common noun; the deck's own tests accept it. The engine's list does not include it. Suggest "vacuum robot".
 11. Nothing in the deck or in the letters shows or names the helper as an AI in act one, states a relation as fact in an official voice, names a real place, or is gory. The rules found no hit (the one-line family phrase is not used in the deck at all).
 
 ## Letters and the first 20 events: built, not wired, or on paper

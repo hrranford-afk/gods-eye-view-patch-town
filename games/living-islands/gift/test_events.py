@@ -384,7 +384,7 @@ class Content(unittest.TestCase):
         self.assertEqual(len(scenes), 5)
         for e in pre: self.assertTrue(e["force"])
         self.assertEqual(len(BY_ID["p0_flat"]["choices"]), 4)      # seeds, tide book, lamp, toolbox
-        self.assertIn("hoover", BY_ID["p0_flat"]["text"]); self.assertIn("post", BY_ID["p0_flat"]["text"])
+        self.assertIn("vacuum", BY_ID["p0_flat"]["text"]); self.assertIn("post", BY_ID["p0_flat"]["text"])
         office = BY_ID["p0_office"]; self.assertEqual(office["voice"], "office")
         self.assertIn(COMPANY, BY_ID["p0_P1"]["text"]); self.assertIn("unable to answer questions", office["text"])
         self.assertIn("unable to answer questions", BY_ID["a3_office_cannot_say"]["text"])    # the late letter echoes P1
