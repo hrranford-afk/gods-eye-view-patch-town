@@ -117,7 +117,7 @@
     const H = ctx.H, deckY = ctx.J.deckY;
     /* A: cylinders (pilings, lantern posts, mooring posts, bottles, drums), unit height 1 so the instance scale sets the height */
     const cyl = new t.CylinderGeometry(1, 1, 1, 6, 1, false);
-    const A = S.ims.cyl = mk(cyl, 0xffffff, 96, sh);
+    const A = S.ims.cyl = mk(cyl, 0xffffff, 96, false);
     P.pilings.forEach((p, k) => { const base = Math.min(H(p.x, p.z), ctx.tide || 0) - .25, h = p.top - base; put(A, p.x, base + h / 2, p.z, p.r * (1 + hash(k, 2) * .1), h, p.r * (1 + hash(k, 3) * .1), hash(k, 4) * 3, 0, 0, pick(WOOD, k)); });
     P.lanternPosts.forEach((p, k) => { const base = (p.land ? H(p.x, p.z) : Math.min(H(p.x, p.z), ctx.tide || 0)) - .25, h = p.top - base; put(A, p.x, base + h / 2, p.z, p.r, h, p.r, 0, 0, 0, 0x4d4033); });
     P.moor.forEach((p, k) => { const base = H(p.x, p.z) - .1, h = p.top - base; put(A, p.x, base + h / 2, p.z, p.r, h, p.r, k, 0, 0, pick(WOOD, k + 9)); });
