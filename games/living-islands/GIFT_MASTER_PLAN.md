@@ -77,6 +77,5 @@ Open problem: the story clock runs in game days up to day 842, but a game hour i
 - Town orders: orders/ (T-01 to T-07 and three design orders).
 - Every flag and its link: the Lab page (living-islands-lab).
 
-## Retired: the water (pontoon) robot
-Owner's decision (3 Dec): the water robot, the Archimedes screw and the pontoon plan are dropped. The default camp never fields a pontoon (camp_start.js pickBots skips plan 'pontoon', and the blender recipe no longer draws it). Legacy data still holds it: robots.js kind table, 12 world life.json files (seed0139 and others), and tests/robots-world-test.js expect all eight plans. Removing it fully deletes world data and changes those tests. Not done: needs the owner's yes (deleting).
-Atlas Sheet 02 (screw, pontoon) and Sheet 06 pattern 4 (amphibious handoff) are not to be built.
+## The water robot STAYS (owner's correction, 3 Dec)
+Earlier note here said it was retired. That was a misreading. The owner wants the water (pontoon) robot kept, but its drive must be ARCHIMEDES SCREWS (atlas Sheet 02, no. 6: dual screws, land, mud, marsh and shallow water, about 1.0 m/s, 350 kg) and NOT paddle wheels on the sides ("pedal boat" look). Work: change the model and its clip from paddle_spin to a screw spin, re-allow the plan in the default camp choice, keep the water rules (shallow water, not on cliffs, beached on land), re-run the robot-world tests. The pontoon floats and the screws are the drive. Atlas Sheet 06 pattern 4 (amphibious handoff) stays valid.
