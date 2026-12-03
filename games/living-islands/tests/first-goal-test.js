@@ -60,6 +60,21 @@ ok(K.levelGoal({ stage: 'dock', easy: false, pos }) === null, 'not Easy start: n
 ok(K.levelGoal(null) === null && K.levelGoal(undefined) === null, 'no state: no level goal');
 /* if the world has no free plank the goal does not stall on a plank that is not there */
 ok(K.levelGoal({ stage: 'dock', easy: true, sparesOpen: true, faultIdx: -1, plankOk: false, plankGot: false, mk: 'float', pos }).id === 'row', 'no plank in the world: the goal does not wait for one');
+/* the tutorial fault moves to a robot that exists at every tier (high 3, low 2, ar 1) */
+for (const [tier, nb] of [['high', 3], ['low', 2], ['ar', 1]]) {
+  const st = { fault: [null, null, 'battery'], robots: [true, true, false], jobs: ['planks', 'metal', null] };
+  const p = K.levelFault(st, nb), fault = p ? p.fault : st.fault, robots = p ? p.robots : st.robots, fi = fault.findIndex(Boolean);
+  ok(fi >= 0 && fi < nb && fault.filter(Boolean).length === 1 && robots[fi] === false, tier + ' tier (' + nb + ' robots): the battery fault is on robot ' + fi + ', which exists and is switched off');
+  const g = K.levelGoal({ stage: 'dock', easy: true, sparesOpen: true, faultIdx: fi, partName: 'battery', fitting: false, plankOk: true, pos });
+  ok(g.id === 'robot', tier + ' tier: the goal is still the battery');
+}
+ok(K.levelFault({ fault: [null, null, 'battery'], robots: [true, true, false], jobs: [] }, 3) === null, 'three robots: nothing moves');
+ok(K.levelGoal({ stage: 'dock', easy: true, sparesOpen: true, faultIdx: null, plankOk: true, plankGot: false, pos }).id === 'plank', 'a null fault index is no fault (not index 0)');
+ok(K.levelGoal({ stage: 'dock', easy: true, sparesOpen: true, faultIdx: -1, plankOk: true, plankGot: false, pos }).id === 'plank', 'no fault at this tier: the goal passes to the plank');
+/* a reload keeps the plank: the flag goes through the save */
+{ const s0 = K.newState(1122, { easy: true }); s0.plankGot = true; const back = K.deserialize(K.serialize(s0)); ok(back && back.plankGot === true, 'the picked-up plank survives save and load');
+  const s1 = K.newState(1122, { easy: true }); const b1 = K.deserialize(K.serialize(s1)); ok(b1 && !b1.plankGot, 'a new game has no plank flag (old saves unchanged)'); }
+
 /* plain short words */
 const texts = seen.filter(Boolean).map(g => g.text);
 ok(texts.every(t => t.split(/\s+/).length <= 8 && !/[;:]/.test(t) && /[.]$/.test(t)), 'every goal text is one short plain sentence (at most 8 words): ' + texts.join(' | '));

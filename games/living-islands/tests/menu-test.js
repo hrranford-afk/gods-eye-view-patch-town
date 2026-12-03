@@ -262,14 +262,14 @@ const goalOf = (s, o) => K.nextGoal(s, Object.assign({ stage: G.stageOf(s), mark
   const M = rd('menu.js'), GD = rd('gift_day.js'), HT = rd('islands_look.html');
   const partA = M.slice(0, M.indexOf('PART B: the page layer')), codeA = partA.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
   ok(!/Math\.random|Date\.now|performance\.now|new Date|document\.|window\.|setTimeout|setInterval|localStorage/.test(codeA), 'part A uses no random, no clock, no timer, no page and no storage');
-  ok(/if \(!\/\[\?&\]menu=1\/\.test\(location\.search\) \|\| !\/\[\?&\]game=gift\/\.test\(location\.search\)\) return;/.test(M), 'part B returns unless the page has game=gift and menu=1');
+  ok(/if \(!\/\[\?&\]\(menu\|level\)=1\/\.test\(location\.search\) \|\| !\/\[\?&\]game=gift\/\.test\(location\.search\)\) return;/.test(M), 'part B returns unless the page has game=gift and menu=1');
   const hookLines = GD.split('\n').filter(l => /MENU_ON|LI_MENU|__giftUi/.test(l));
   ok(hookLines.length >= 2 && hookLines.length <= 4, 'gift_day.js has ' + hookLines.length + ' lines that mention the menu (limit 4)');
   const tokens = (GD.match(/MENU_ON|LI_MENU|__giftUi/g) || []).length;
   ok(tokens >= 5 && tokens <= 6, 'gift_day.js mentions the menu ' + tokens + ' times in all (limit 6)');
   ok(/const MENU_ON = GIFT && Q0\.get\('menu'\) === '1';/.test(GD) && /if \(MENU_ON\) root\.__giftUi = /.test(GD) && /if \(MENU_ON && root\.LI_MENU && root\.LI_MENU\.open\(\)\) return;/.test(GD), 'the hook lines are flag-gated: MENU_ON needs GIFT and menu=1');
   ok(/MENU HOOK \(&menu=1 only/.test(GD), 'the hook block is clearly marked');
-  ok(/&&\/\[\?&\]menu=1\/\.test\(location\.search\)\)document\.write\('<script src="paths\/terrain\.js"><\\\/script><script src="paths\/route\.js"><\\\/script><script src="paths\/paths\.js"><\\\/script><script src="menu\.js">/.test(HT) && /game=gift\/\.test\(location\.search\)&&\/\[\?&\]menu=1/.test(HT), 'the page loads the menu and the three paths files only with game=gift and menu=1');
+  ok(/&&\/\[\?&\]\(menu\|level\)=1\/\.test\(location\.search\)\)document\.write\('<script src="paths\/terrain\.js"><\\\/script><script src="paths\/route\.js"><\\\/script><script src="paths\/paths\.js"><\\\/script><script src="menu\.js">/.test(HT) && /game=gift\/\.test\(location\.search\)&&\/\[\?&\]\(menu\|level\)=1/.test(HT), 'the page loads the menu and the three paths files only with game=gift and menu=1');
   const css = /const CSS = `([\s\S]*?)`;/.exec(M)[1], sizes = [...css.matchAll(/font-size:\s*(\d+)px/g)].map(x => +x[1]).concat([...css.matchAll(/font:\s*[\w ]*?(\d+)px/g)].map(x => +x[1]));
   ok(sizes.length >= 12 && Math.min(...sizes) >= 18, 'every font size in the menu CSS is at least 18 px (smallest ' + Math.min(...sizes) + ', ' + sizes.length + ' sizes)');
   const mins = [...css.matchAll(/min-height:\s*(\d+)px/g)].map(x => +x[1]);
@@ -306,6 +306,21 @@ const goalOf = (s, o) => K.nextGoal(s, Object.assign({ stage: G.stageOf(s), mark
   /* 11: the legend is true: the grey cross is steep ground AND animal ground */
   const Ms = rd('menu.js'), Dm = rd('drones_map.js');
   ok(/Grey: steep or animals/.test(Ms) && /Grey: steep or animals/.test(Dm) && !/Grey: steep</.test(Ms) && !/Grey: steep'/.test(Dm), 'both legends say grey is steep or animals');
+}
+/* ---------------- the real menu (&level=1): which sections show ---------------- */
+{
+  const S = G.menuSections;
+  eq(S(''), { build: false, sound: true, tester: true, level: false }, 'no flags: the Menu is as it was (tester tools stay, no build list)');
+  eq(S('?game=gift&level=1'), { build: true, sound: true, tester: false, level: true }, '&level=1: build list and sound, tester tools hidden');
+  eq(S('?game=gift&level=1&dev=1'), { build: true, sound: true, tester: true, level: true }, '&level=1&dev=1: build list, sound and tester tools');
+  eq(S('?game=gift&menu=1'), { build: true, sound: true, tester: true, level: false }, '&menu=1 alone: unchanged, tester tools stay');
+  eq(S('?game=gift&dev=1'), { build: false, sound: true, tester: true, level: false }, '&dev=1 alone changes nothing');
+  eq(S('?game=gift&level=10').level, false, '&level=10 is not &level=1');
+  ok(/\(menu\|level\)=1/.test(rd('islands_look.html')) && /\(menu\|level\)=1/.test(rd('menu.js')), '&level=1 loads exactly what &menu=1 loads (one regex each, no copied code)');
+  ok(/if \(LEVEL_ON\) Q0\.set\('menu', '1'\)/.test(rd('gift_day.js')), '&level=1 turns the existing menu hooks on through the same flag (no second hook path)');
+  ok(/\['notes', 'cat', 'chart', 'sleep', 'wait'\]\.forEach\(k => \{ if \(mk\[k\] && k !== main\) mn\.appendChild\(mk\[k\]\); \}\); if \(lvSec\.tester\) mn\.appendChild\(sk\);/.test(rd('gift_day.js')), 'the Skip tool is added only when menuSections says tester');
+  ok(/if \(lvSec\.tester && GIFT && Q0\.get\('physical'\) !== '0'\) \{ const eb/.test(rd('gift_day.js')) && /dv\.id = 'gd-dev-btn'; if \(lvSec\.tester\) mn\.appendChild\(dv\);/.test(rd('gift_day.js')), 'the Easy toggle and the Test controls button are added only when menuSections says tester');
+  ok(/tester: lv \? dev : true/.test(rd('gift_day.js')), 'with &level=1 the tester tools follow dev=1 only');
 }
 console.log(n - bad + ' of ' + n + ' checks passed' + (bad ? ' (' + bad + ' FAILED)' : ''));
 process.exit(bad ? 1 : 0);

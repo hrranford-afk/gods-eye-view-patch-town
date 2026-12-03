@@ -27,7 +27,7 @@ const shown = p => p.evaluate(() => {
   const vis = e => { if (!e) return false; const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity) > .05; };
   const out = [];
   const hint = document.getElementById('gd-hint'); if (hint && vis(hint) && hint.textContent.trim()) out.push({ el: 'hint', text: hint.textContent.trim() });
-  const toast = document.getElementById('gd-toast'); if (toast && toast.classList.contains('on') && vis(toast) && toast.textContent.trim()) out.push({ el: 'toast', text: toast.textContent.trim() });
+  const toast = document.getElementById('gd-toast'); if (toast && toast.classList.contains('on') && toast.getBoundingClientRect().width > 0 && toast.textContent.trim()) out.push({ el: 'toast', text: toast.textContent.trim() });
   const chip = document.getElementById('mn-goal'); if (chip && vis(chip)) out.push({ el: 'goalbox', text: chip.textContent.trim() });
   return { out, chipExists: !!chip, hintText: hint ? hint.textContent.trim() : null };
 });
@@ -63,6 +63,11 @@ const boat0 = await p.evaluate(() => { const b = LI_BOAT_DRIVE.page.state(); ret
 const seq = []; const poll = setInterval(async () => { try { const l = await p.evaluate(() => { const l = __gift.level(); return l && l.goal ? l.goal.id : null; }); if (l && seq[seq.length - 1] !== l) seq.push(l); } catch (e) { /* page busy */ } }, 400);
 
 let l = await checkGoal(p, 'spares', 'goal 1 (the crate)');
+await p.evaluate(() => __gift.say('Slow down. The boat is full.', 8000)); await p.waitForTimeout(400);
+let tt = await shown(p);
+await p.evaluate(() => document.getElementById('gd-toast').classList.remove('on'));
+await p.evaluate(() => __gift.say('A gull sits on the roof.', 6000)); await p.waitForTimeout(400);
+tt = await shown(p); ok(!tt.out.some(o => /gull/.test(o.text)) && (await lvl(p)).queued === 'A gull sits on the roof.', 'an ordinary message is held, not shown, and kept (latest only)');
 ok(await tapTarget(p, 'spares'), 'tapped the spares crate'); await p.waitForTimeout(800);
 ok(await clickCard(p, 'Open it'), 'pressed "Open it"');
 
@@ -115,6 +120,19 @@ const sh = await shown(p); ok(sh.out.length === 1, 'goal 5 (the boat): exactly o
 ok(errs.length === 0, 'flag on: zero console errors' + (errs.length ? ' ' + errs.slice(0, 3).join(' | ') : ''));
 const gerr = await p.evaluate(() => __gift.err()); ok(gerr.length === 0, 'flag on: no errors inside the game layer ' + JSON.stringify(gerr.slice(0, 3)));
 await p.close();
+
+/* ============ 1b. q=low: two robots, the fault must still be fixable ============ */
+{
+  const { p: q, errs: e3 } = await open('?game=gift&level=1&q=low&ui=0&seed=1122');
+  await checkGoal(q, 'spares', 'q=low goal 1'); ok(await tapTarget(q, 'spares'), 'q=low: tapped the crate'); await q.waitForTimeout(800); await clickCard(q, 'Open it');
+  const f = await checkGoal(q, 'robot', 'q=low goal 2'); const fi2 = await q.evaluate(() => __gift.state().fault.findIndex(Boolean));
+  ok(fi2 >= 0 && f.goal.target !== null, 'q=low: the stalled robot is carrier ' + (fi2 + 1) + ' and the goal has a target');
+  ok(await tapTarget(q, 'bot' + fi2), 'q=low: tapped the stalled robot'); await q.waitForTimeout(600); ok(await clickCard(q, 'Fit a battery'), 'q=low: pressed "Fit a battery"');
+  await checkGoal(q, 'post', 'q=low goal 3'); await q.evaluate(() => __gift.handHold('fitpost', 10));
+  await q.waitForFunction(i => __gift.state().fault[i] === null && __gift.state().robots[i] === true, fi2, { timeout: 300000, polling: 300 });
+  await waitGoal(q, 'plank'); ok(true, 'q=low: the robot is awake and the goal moved on to the plank');
+  ok(e3.length === 0, 'q=low: zero console errors' + (e3.length ? ' ' + e3[0] : '')); await q.close();
+}
 
 /* ============ 2. the flag OFF: the old page ============ */
 {

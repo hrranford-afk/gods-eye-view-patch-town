@@ -3,13 +3,16 @@
    The logic is the pure model in crew/crew_model.js (tested in plain node, mutants.py) on top of the team carry ledger team/team.js. This file is the page half:
      1  PLACE   a fixed number of junk pieces (24: six of each kind, two of the planks are long beams) on dry shore ground near the yard; an intake pad and the four stock heaps as the sorting yard.
      2  LEND    the camp robots are lent out the same way physical.js lends them (sim state 'task', the page writes x, z, yaw, tmove, twork); a robot with a low battery is given back to the camp routine
-              (it walks home and charges there) and taken again when it is full. At rain and at night the crew stops taking new pieces (a piece in the hand is finished first).
+              (it walks home and charges there) and taken again when it is full. At rain and at night the page tells the model (setPaused) and the MODEL stops the crew: no new piece, a piece in the
+              hand is finished, a beam in the air is carried to the heap, then every robot walks home. The job starts with the robots that are free now; a robot the player gave a job joins when it is free.
      3  DRAW    each piece is an instanced mesh: on the shore, in a robot's arms (the robot's arm joints are posed when its rig has them), on the intake pad, in a team's hold (two robots, one beam), on a heap.
-              The heaps ARE the stock heaps of physical.js: the crew draws the pieces it set there and tells physical.js how many (root.__crewDrawn), physical.js draws the rest.
-     4  STOCK   the game's stock goes up by one in the same tick the model sets a piece on a heap, by the model's own count; never otherwise.
+              The heaps ARE the stock heaps of physical.js. ONE list per heap (the model's heap stack) says what lies in which slot: a unit of the game's own stock, or a crew piece by id.
+              physical.js draws the game's units in their slots, this file draws the crew's pieces in theirs (root.__crewHeap gives physical.js the list). A piece taken for a build leaves the heap by id.
+     4  STOCK   the model's reconcile() adds one to the game's stock for each piece on a heap, once, by id; a piece the stock has no room for (cap 60) stays on its heap, visible, not counted, until
+              there is room (and the robots do not bring more to a full heap). When the game spends stock, the top unit of that heap leaves; if it was a crew piece, that piece is marked used.
      5  SAY     one line 'Cleared 7 of 24' and the heaps; when the shore is clear one card offers the build choice (the menu when &menu=1, else the game's own build card).
    HONEST: the arm pose is a posed pair of joints, not a solved reach; the carried piece is attached to the robot's front, not gripped by measured fingers; the team witnesses are the model's own measured
-   distances and a walkable() corridor, not 3D contact; robots are not stopped by trees (the walkable() test keeps the route off water and the page's own obstacles only). */
+   distances and a walkable() corridor, not 3D contact; the walkable() test is the page's free() (the game's exclusion circles: huts, rocks, sites, and dry ground): a tree that is not in that list does not stop a robot. */
 (function (root) {
 'use strict';
 root.LI_CREW = root.LI_CREW || {};
@@ -23,7 +26,7 @@ const KINDS = MD.KINDS;
 const PIECE_COL = { planks: [0xa88a5c, 0x9a7448, 0xb59868], rope: [0xb19a6b, 0xa68f60, 0xc2ad7c], glass: [0x58b8a4, 0x6fb9a8, 0x4aa38f], metal: [0x8d9291, 0x7b8180, 0x9a6a4a] };   /* the colours physical.js gives its heap pieces (so a piece set on a heap does not change colour) */
 const TOTAL = Math.max(8, Math.min(40, parseInt(Q0.get('crewn') || '24', 10) || 24));
 let A = null, T = null, J = null;
-const S = { on: false, ready: false, started: false, t: 0, errs: [], credited: { planks: 0, rope: 0, glass: 0, metal: 0 }, base: null, map: [], rel: {}, hud: null, cardShown: false, toasted: {}, view: null, plan: null, calls: 0, arm: {} };
+const S = { on: false, ready: false, started: false, t: 0, errs: [], roles: [], map: [], rel: {}, hud: null, cardShown: false, toasted: {}, view: null, plan: null, calls: 0, arm: {} };
 const SOFT = (f, tag) => { try { return f(); } catch (e) { if (S.errs.length < 30) S.errs.push(tag + ' ' + e.message); return undefined; } };
 const rt = () => { try { return A.li().campstart.rt(); } catch (e) { return null; } };
 const simR = () => { const r = rt(); try { return r && r.sim(); } catch (e) { return null; } };
@@ -32,19 +35,26 @@ const gy = (x, z) => A.groundY(x, z);
 function hashI(k, salt) { let h = Math.imul(k | 0, 374761393) + Math.imul(salt | 0, 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; }
 
 /* ---------------------------------------------------------------- the place: junk field, intake pad, heaps ---------------------------------------------------------------- */
-function plan() {
+/* where a robot may put its feet: dry enough, and clear of trees, rocks and camp pieces by half a metre. ONE test for the plan, the walking and the beam's corridor. */
+function mkWalk(r) {
+  const Y = r.yard(), LCmp = root.LI_CAMP, inYard = (x, z) => { try { return LCmp.rectDist(Y, x, z) < 1.5; } catch (e) { return false; } };   /* the yard rectangle is an exclusion for the page's pieces, but it is where the robots live: they walk through it */
+  const walk = (x, z) => A.H(x, z) > A.tide() + .3 && (A.free(x, z, .5) || inYard(x, z));
+  walk.inYard = inYard; return walk;
+}
+function plan(nRobots) {
   const r = rt(), sim = simR(), PH = PHYS(); if (!r || !sim || !PH || !r.ready()) { S.why = 'camp or physical not ready'; return null; }
   const L = PH.page.layout(); if (!L || !L.stores) { S.why = 'no physical layout'; return null; }
   const C = A.C(), tan = C.W.camp.rt, hy = Math.atan2(tan[0], tan[1]) + 1.57, YP = sim.YP, ap = YP.apron, tide = A.tide(), seed = (A.seed() >>> 0) || 1;
   const dry = (x, z) => A.H(x, z) > 1.1 && A.H(x, z) < 4.6;
-  const Y = r.yard(), LCmp = root.LI_CAMP, inYard = (x, z) => { try { return LCmp.rectDist(Y, x, z) < 1.5; } catch (e) { return false; } };   /* the yard rectangle is an exclusion for the page's pieces, but it is where the robots live: they walk through it */
-  const walk = (x, z) => A.H(x, z) > A.tide() + .3 && (A.free(x, z, .5) || inYard(x, z));
-  const soft = (x, z) => A.H(x, z) > A.tide() + .3 && (A.free(x, z, .2) || inYard(x, z));   /* a point a robot may pass: dry enough, not inside a tree, a rock or a camp piece */
-  const clearLine = (ax, az, bx, bz, w) => { const n = Math.max(2, Math.ceil(hyp(bx - ax, bz - az) / 1.2)); for (let i = 0; i <= n; i++) { const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n; if (!soft(x, z)) return false; if (w) { const dx = (bz - az), dz = -(bx - ax), d = hyp(dx, dz) || 1; for (const k of [w, -w]) if (!soft(x + dx / d * k, z + dz / d * k)) return false; } } return true; };
+  const walk = mkWalk(r), inYard = walk.inYard;
+  /* ONE test of the ground for the plan and for the walking (walk, half a metre clear): a place is used only when the model's own route finder finds a legal way to it from the apron,
+     and a beam only where the model's own corridor measure (the one the carry is judged by) is clear all the way to the planks heap */
+  const RJ = { t: 0, walkable: walk, box: { x0: ap.x - 60, x1: ap.x + 60, z0: ap.z - 60, z1: ap.z + 60 } }, reach = (x, z) => walk(x, z) && !!MD.route(RJ, ap.x, ap.z, x, z),
+    roomy = (x, z) => [0, 1, 2, 3, 4, 5, 6, 7].every(q => walk(x + Math.sin(q * Math.PI / 4) * .35, z + Math.cos(q * Math.PI / 4) * .35));   /* a standing place has open ground all round it (not a pocket at the edge of the yard) */
   const heaps = {};
   KINDS.forEach((k, i) => {
     const st = L.stores[i]; let best = null, bs = 1e9;
-    for (let a = 0; a < 16; a++) { const ang = a * Math.PI / 8, d0 = Math.atan2(ap.x - st.x, ap.z - st.z); const off = Math.abs(((ang - d0 + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI); const sx = st.x + Math.sin(ang) * 1.7, sz = st.z + Math.cos(ang) * 1.7; if (!walk(sx, sz) || !clearLine(ap.x, ap.z, sx, sz, 0)) continue; const sc = off + (hyp(sx - ap.x, sz - ap.z)) * .01; if (sc < bs) { bs = sc; best = { x: sx, z: sz }; } }
+    for (let a = 0; a < 16; a++) { const ang = a * Math.PI / 8, d0 = Math.atan2(ap.x - st.x, ap.z - st.z); const off = Math.abs(((ang - d0 + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI); const sx = st.x + Math.sin(ang) * 1.7, sz = st.z + Math.cos(ang) * 1.7; if (!reach(sx, sz)) continue; const sc = off + (hyp(sx - ap.x, sz - ap.z)) * .01 + (roomy(sx, sz) ? 0 : 10); if (sc < bs) { bs = sc; best = { x: sx, z: sz }; } }
     heaps[k] = { x: st.x, z: st.z, yaw: hy, stand: best || { x: st.x + (ap.x - st.x) * .2, z: st.z + (ap.z - st.z) * .2 }, via: [] };
   });
   /* the intake pad: a row of slots on the apron side of the heaps (each slot a low pallet), the row across the way from the apron to the heaps */
@@ -60,13 +70,13 @@ function plan() {
   if (!intake) { S.why = 'no room for the intake pad'; return null; }
   /* the junk field: dry ground above the highest tide near the yard, a clear straight way from the apron, spread out */
   const taken = [], pts = []; intake.forEach(s => taken.push([s.x, s.z, 2.5])); KINDS.forEach(k => taken.push([heaps[k].x, heaps[k].z, 2.8])); YP.bays.forEach(b => taken.push([b.x, b.z, 2.5]));
-  const ok = (x, z, minGap) => A.H(x, z) > 1.05 && A.H(x, z) < 3.6 && A.free(x, z, .9) && walk(x, z) && clearLine(ap.x, ap.z, x, z, 0) && taken.every(t => hyp(x - t[0], z - t[1]) > t[2] && minGap !== undefined) && pts.every(p => hyp(x - p.x, z - p.z) > minGap);
+  const ok = (x, z, minGap) => A.H(x, z) > 1.05 && A.H(x, z) < 3.6 && A.free(x, z, .9) && walk(x, z) && taken.every(t => hyp(x - t[0], z - t[1]) > t[2] && minGap !== undefined) && pts.every(p => hyp(x - p.x, z - p.z) > minGap) && reach(x, z);
   const cand = []; for (let rr = 6; rr <= 36; rr += 1) for (let a = 0; a < 72; a++) { const ang = a * Math.PI / 36 + hashI(a, seed) * .05, x = ap.x + Math.sin(ang) * rr, z = ap.z + Math.cos(ang) * rr; cand.push({ x, z, rr, h: hashI(a * 31 + (rr * 10 | 0), seed) }); }
   cand.sort((p, q) => (p.rr + p.h * 7) - (q.rr + q.h * 7));
   const kinds = []; for (let i = 0; i < TOTAL; i++) kinds.push(KINDS[i % 4]);
   /* the two long beams first: a straight, wide way to the planks heap */
-  const junk = [], nLong = TOTAL >= 12 ? 2 : 0, ph = heaps.planks;
-  for (const c of cand) { if (junk.filter(p => p.long).length >= nLong) break; if (!ok(c.x, c.z, 4) || !clearLine(c.x, c.z, ph.x, ph.z, 1.5) || hyp(c.x - ph.x, c.z - ph.z) < 7) continue; const yaw = Math.atan2(ph.x - c.x, ph.z - c.z), id = 'j' + String(junk.length + 1).padStart(2, '0'); pts.push(c); junk.push({ id, kind: 'planks', x: c.x, z: c.z, yaw, long: true, via: [] }); }
+  const junk = [], nLong = TOTAL >= 12 && nRobots >= 2 ? 2 : 0, ph = heaps.planks;   /* a long timber needs two robots: with one robot none is laid out (start() says so) */
+  for (const c of cand) { if (junk.filter(p => p.long).length >= nLong) break; if (hyp(c.x - ph.x, c.z - ph.z) < 7 || !ok(c.x, c.z, 4) || MD.beamWay(walk, c, ph) < 3) continue; const yaw = Math.atan2(ph.x - c.x, ph.z - c.z), id = 'j' + String(junk.length + 1).padStart(2, '0'); pts.push(c); junk.push({ id, kind: 'planks', x: c.x, z: c.z, yaw, long: true, via: [] }); }
   let guard = 0; for (const c of cand) { if (junk.length >= TOTAL) break; if (!ok(c.x, c.z, 1.9)) continue; guard++; const longN = junk.filter(p => p.long).length; const want = (function () { const cnt = {}; junk.forEach(p => { cnt[p.kind] = (cnt[p.kind] || 0) + 1; }); const tgt = TOTAL / 4; let best = 'planks', bn = 1e9; KINDS.forEach(k => { const n = cnt[k] || 0; if (n < tgt && n < bn) { bn = n; best = k; } }); return best; })(); const id = 'j' + String(junk.length + 1).padStart(2, '0'); pts.push(c); junk.push({ id, kind: want, x: c.x, z: c.z, yaw: hashI(junk.length, seed + 5) * 6.28, long: false, via: [] }); }
   if (junk.length < Math.min(TOTAL, 12)) { S.why = 'only ' + junk.length + ' junk places found'; return null; }
   S.why = 'ok ' + junk.length;
@@ -74,56 +84,114 @@ function plan() {
   return { junk, heaps, intake, apron: { x: ap.x, z: ap.z }, hy, walk, bays };
 }
 /* ---------------------------------------------------------------- the crew ---------------------------------------------------------------- */
+/* the roles are fixed for the camp's robots (up to four): the camp's sorter sorts (else the last one), the others haul. A robot keeps its role whenever it joins. */
 function chooseRoles(sim) {
-  const rs = sim.robots.map((r, i) => ({ i, kind: r.kind, role: r.role })).filter(q => !sim.robots[q.i].off || true);
-  const n = Math.min(rs.length, 4); if (n < 1) return [];
-  const out = rs.slice(0, n).map(q => Object.assign({}, q, { crew: 'hauler' }));
+  const n = Math.min(sim.robots.length, 4); if (n < 1) return [];
+  const out = []; for (let i = 0; i < n; i++) out.push({ i, kind: sim.robots[i].kind, role: sim.robots[i].role, crew: 'hauler' });
   if (n >= 2) { let si = out.findIndex(q => q.role === 'sorter'); if (si < 0) si = n - 1; out[si].crew = 'sorter'; }
   return out;
 }
+/* a robot the player gave a hauling job is the player's: the crew does not take it */
+const playerJob = i => { try { return !!((A.S().jobs || [])[i]); } catch (e) { return false; } };
+const freeNow = (sim, i) => { const s = sim.robots[i]; return !!s && s.state === 'bay' && !s.load && !playerJob(i); };
+const botOf = (sim, q) => { const s = sim.robots[q.i], bay = sim.YP.bays[s.bay]; return { id: 'r' + q.i, role: q.crew, x: s.x, z: s.z, yaw: s.yaw, v: s.v, charge: s.charge, bay: { x: bay.x, z: bay.z, fx: bay.fx, fz: bay.fz, yaw: bay.yaw } }; };
+const COUNT = ['No', 'One', 'Two', 'Three', 'Four'];
+/* ---- save and load (the job survives a reload: the pieces with their ids and places, the heaps, what was already added to the game's stock) ----
+   Written together with the game's own save (gift_day.js save() calls save() here; a credit to the stock calls the game's save), so the two never tell different stories. Its own key. */
+const SKEY = 'li.gift.day1.crew';
+function save() {
+  if (!S.started || !J || !A.saveOk || !A.saveOk()) return false;
+  try { const pl = S.plan; localStorage.setItem(SKEY, JSON.stringify({ v: 1, seed: A.seed() >>> 0, model: MD.snapshot(J), plan: { junk: pl.junk, heaps: pl.heaps, intake: pl.intake, apron: pl.apron, hy: pl.hy }, map: S.map, rel: S.rel })); S.savedAt = S.t; return true; } catch (e) { return false; }
+}
+function readSaved() {
+  if (!A.saveOk || !A.saveOk()) return null; let t = null; try { t = localStorage.getItem(SKEY); } catch (e) { return null; } if (!t) return null;
+  if (!A.fromSave || !A.fromSave()) return null;   /* the game did not load its save (a new game, or a ?stage= page): its stock is new, so the old clearing job is not this game's. It is not read; the next save writes both anew, together. */
+  try { const o = JSON.parse(t); if (!o || o.v !== 1 || !o.model || !o.plan || !Array.isArray(o.map)) throw new Error('not a crew save'); if (o.seed !== (A.seed() >>> 0)) { localStorage.removeItem(SKEY); return null; }   /* another island: not this game's job */
+    return o; } catch (e) { return { bad: e.message }; }
+}
+function restoreFrom(sv) {
+  const sim = simR(), r = rt(), walk = mkWalk(r), num = v => typeof v === 'number' && isFinite(v), pl = sv.plan;
+  if (!KINDS.every(k => pl.heaps && pl.heaps[k] && num(pl.heaps[k].x) && num(pl.heaps[k].z)) || !Array.isArray(pl.intake) || !Array.isArray(pl.junk) || !pl.apron || !num(pl.hy)) throw new Error('the saved yard is damaged');
+  const j = MD.restore(sv.model, { walkable: walk, team: TEAM || null, external: true });   /* throws on damaged data: every field checked, the pieces must be the ones placed, the full audit must pass */
+  for (const m of sv.map) if (!m || !sim.robots[m.i] || m.id !== 'r' + m.i || !MD.robotOf(j, m.id)) throw new Error('the saved crew names a robot that is not here');
+  J = j; S.plan = { junk: pl.junk, heaps: pl.heaps, intake: pl.intake, apron: pl.apron, hy: pl.hy, walk, bays: sim.YP.bays };
+  S.map = sv.map.map(m => ({ i: m.i, id: m.id, crew: m.crew })); S.rel = Object.assign({}, sv.rel || {}); S.roles = chooseRoles(sim); S.started = true; S.t = 0; S.restored = true;
+  root.__crewHeap = heapList;
+  /* the robots stand where they stood when the job was saved (a robot that was charging at its bay is left with the camp routine) */
+  for (const m of S.map) { const sr = sim.robots[m.i], mr = MD.robotOf(J, m.id); if (S.rel[m.id] || ((mr.state === 'recharge' || mr.state === 'home') && mr.parked)) { S.rel[m.id] = true; continue; } lend(sr); sr.x = mr.x; sr.z = mr.z; sr.yaw = mr.yaw; }
+  for (const m of S.map) { const sr = sim.robots[m.i], mr = MD.robotOf(J, m.id); if (sr && mr) sr.charge = mr.charge; }   /* the camp does not save its batteries: a robot the game's own routine held at its 30 percent cap before the crew was loaded would otherwise hand that to the model (driveRobots copies the camp's charge into the model every tick) and the whole crew would go to charge */
+  buildViews(); buildHud(); if (J.done) S.cardShown = true;   /* the clear card was already shown before the reload */
+  return true;
+}
 function start() {
-  if (S.started) return true; const sim = simR(), r = rt(); if (!sim || !r) return false;
-  const pl = S.plan || (S.plan = plan()); if (!pl) return false;
+  if (S.started) return true; if (S.broken) return false; const sim = simR(), r = rt(); if (!sim || !r) return false;
+  if (S.saved === undefined) S.saved = readSaved();
+  if (S.saved) {
+    /* a saved job is carried on, never laid out again (laying it out again would put pieces back on the shore that are already in the stock) */
+    if (!r.ready()) return false;
+    let okR = false; if (!S.saved.bad) try { okR = restoreFrom(S.saved); } catch (e) { S.saved.bad = e.message; }
+    if (!okR) { S.broken = true; S.why = 'the saved clearing job could not be read (' + S.saved.bad + '): the crew does not start again, so no piece is counted twice'; SOFT(() => A.toast('The saved clearing job could not be read. The crew will not lay the pieces out again, so nothing is counted twice.', 9000), 'toast'); return false; }
+    SOFT(() => A.toast(J.done ? 'The shore is clear: the crew finished before.' : 'The robots carry on clearing the shore where they stopped.', 6000), 'toast');
+    return true;
+  }
   const roles = chooseRoles(sim); if (!roles.length) return false;
-  /* the robots must be free: in their bays (not lent out to the dock, not out on the shore with a load) */
-  if (!roles.every(q => { const s = sim.robots[q.i]; return s.state === 'bay' && !s.load; })) { S.why = 'robots are busy'; return false; }   /* a flat battery is no reason to wait: it charges in its bay first (see create) */
-  const bots = roles.map(q => { const s = sim.robots[q.i], bay = sim.YP.bays[s.bay]; return { id: 'r' + q.i, role: q.crew, x: s.x, z: s.z, yaw: s.yaw, v: s.v, charge: s.charge, bay: { x: bay.x, z: bay.z, fx: bay.fx, fz: bay.fz, yaw: bay.yaw } }; });
-  J = MD.create({ apron: pl.apron, junk: pl.junk, heaps: pl.heaps, intake: pl.intake, robots: bots, walkable: pl.walk, team: TEAM || null, external: true });
-  S.map = roles.map(q => ({ i: q.i, id: 'r' + q.i, crew: q.crew }));
-  S.base = Object.assign({}, A.stock()); S.credited = { planks: 0, rope: 0, glass: 0, metal: 0 }; S.started = true; S.t = 0;
-  root.__crewDrawn = { planks: 0, rope: 0, glass: 0, metal: 0 };
+  /* START WITH THE ROBOTS THAT ARE FREE NOW (in their bays, no load, no job from the player). The others join when they are free (joinLate). A flat battery is no reason to wait: it charges in its bay first. */
+  const free = roles.filter(q => freeNow(sim, q.i)); if (!free.length) { S.why = 'no robot is free yet'; return false; }
+  const pl = S.plan || (S.plan = plan(roles.length)); if (!pl) return false;
+  J = MD.create({ apron: pl.apron, junk: pl.junk, heaps: pl.heaps, intake: pl.intake, robots: free.map(q => botOf(sim, q)), walkable: pl.walk, team: TEAM || null, external: true });
+  S.roles = roles; S.map = free.map(q => ({ i: q.i, id: 'r' + q.i, crew: q.crew }));
+  MD.reconcile(J, GAME);   /* the heaps start with the game's own stock in them, so the cap is known before the first piece is claimed */
+  S.started = true; S.t = 0;
+  root.__crewHeap = heapList;
   buildViews(); buildHud();
-  SOFT(() => A.toast('The robots are clearing the shore: haulers carry, the sorter stacks, two haulers lift the long timber together.', 7000), 'toast');
+  const busy = roles.length - free.length, beams = pl.junk.filter(p => p.long).length;
+  SOFT(() => A.toast((busy ? COUNT[free.length] + (free.length === 1 ? ' robot is' : ' robots are') + ' free and ' + (free.length === 1 ? 'starts' : 'start') + ' clearing the shore. ' + (busy === 1 ? 'The other one joins' : 'The others join') + ' when ' + (busy === 1 ? 'its' : 'their') + ' own job is done.'
+    : 'The robots are clearing the shore: haulers carry, the sorter stacks' + (beams ? ', two robots lift the long timber together.' : '.')) + (roles.length < 2 ? ' One robot cannot lift a long timber, so none is laid out.' : ''), 8000), 'toast');
   if (Q0.get('crewcam') !== '0') SOFT(() => { const c = pl.intake[1] || pl.intake[0]; const mx = (c.x + pl.apron.x) / 2, mz = (c.z + pl.apron.z) / 2; A.focus(mx, mz, 40, undefined, .62); }, 'cam');
   return true;
 }
-const has = i => !!(S.started && J && S.map.some(m => m.i === i));
+const has = i => !!(S.started && J && S.map.some(m => m.i === i && !(MD.robotOf(J, m.id) || {}).leave));
 /* ---------------------------------------------------------------- driving the camp robots ---------------------------------------------------------------- */
 function lend(sr) { sr.state = 'task'; sr.timer = 0; sr.since = 0; sr.tmove = false; sr.twork = false; sr.tstall = false; sr.path = null; sr.why = null; sr.at = 'at the sorting yard'; }
+/* a robot that was busy when the job started joins when it is free; the player is told */
+function joinLate(sim) {
+  for (const q of S.roles) { if (S.map.some(m => m.i === q.i) || !freeNow(sim, q.i)) continue;
+    MD.addRobot(J, botOf(sim, q)); S.map.push({ i: q.i, id: 'r' + q.i, crew: q.crew });
+    SOFT(() => A.toast('Another robot is free now and joins the crew as a ' + q.crew + '.', 5000), 'toast'); }
+}
 function driveRobots(dt) {
   const sim = simR(); if (!sim) return; const shelter = sheltered();
-  J.paused = shelter;
+  MD.setPaused(J, !!shelter, shelter);   /* SHELTER: the model stops the crew (no new piece, finish what is held, walk home) */
+  joinLate(sim);
   for (const m of S.map) {
     const sr = sim.robots[m.i], mr = MD.robotOf(J, m.id); if (!sr || !mr) continue;
-    if (mr.state === 'recharge') {
+    const job = playerJob(m.i);
+    if (job && !mr.leave) { MD.leave(J, m.id); SOFT(() => A.toast('You gave a crew robot another job: it finishes what it holds, then leaves the crew.', 6000), 'toast'); }
+    else if (!job && mr.leave) MD.leave(J, m.id, false);
+    if (mr.state === 'recharge' || mr.state === 'home') {
       if (!mr.parked) { if (sr.state !== 'task') lend(sr); sr.x = mr.x; sr.z = mr.z; sr.yaw = mr.yaw; sr.tmove = !!mr.moving; sr.twork = false; sr.tstall = false; sr.why = null; mr.charge = sr.charge; continue; }   /* walks home on the model's own path (separation kept) */
-      /* parked at its bay: given back to the camp routine, which charges it; taken again when it is charged and parked */
+      /* parked at its bay: given back to the camp routine, which charges it (or sends it on the player's job); taken again when it is charged, the shelter is over and it has no other job */
       if (!S.rel[m.id]) { S.rel[m.id] = true; if (sr.state === 'task') { const bay = sim.YP.bays[sr.bay]; sr.state = 'bay'; sr.timer = 2; sr.tmove = false; sr.twork = false; sr.x = bay.x; sr.z = bay.z; sr.yaw = bay.yaw; sr.moving = false; sr.since = 0; } }   /* it is already at its bay: put it on the charging post, no second walk through the yard */
       mr.x = sr.x; mr.z = sr.z; mr.yaw = sr.yaw; mr.charge = sr.charge; mr.moving = false;
-      if (S.rel[m.id] && sr.state === 'bay' && sr.charge >= .8 && !shelter) { S.rel[m.id] = false; lend(sr); MD.rejoin(J, m.id, sr.x, sr.z, sr.yaw, sr.charge); }
+      if (S.rel[m.id] && sr.state === 'bay' && !sr.load && !shelter && !mr.leave && sr.charge >= (mr.state === 'recharge' ? .8 : MD.C.JOIN) && MD.rejoin(J, m.id, sr.x, sr.z, sr.yaw, sr.charge)) { S.rel[m.id] = false; lend(sr); }
       continue;
     }
-    if (sr.state !== 'task') { if (sr.state === 'bay' || sr.state === 'out' || sr.state === 'home' || sr.state === 'sort') lend(sr); else continue; }
+    if (sr.state !== 'task') { if (sr.state === 'bay' || (!job && (sr.state === 'out' || sr.state === 'home' || sr.state === 'sort'))) lend(sr); else continue; }
     sr.x = mr.x; sr.z = mr.z; sr.yaw = mr.yaw; sr.tmove = !!mr.moving; sr.twork = !!mr.working; sr.tstall = false;
     sr.why = mr.why && /^waiting/.test(mr.why) ? 'wait_player' : null;
     mr.charge = sr.charge;
   }
 }
-function sheltered() { try { const w = A.weather(); return !!(w === 'storm' || w === 'rain' || w === 'showers' || A.isNight()); } catch (e) { return false; } }
+/* the reason to shelter in one plain word ('' = no shelter) */
+function sheltered() { try { const w = A.weather(); return w === 'storm' ? 'storm' : (w === 'rain' || w === 'showers') ? 'rain' : A.isNight() ? 'night' : ''; } catch (e) { return ''; } }
+/* THE STOCK. The model's reconcile() is the one place a crew piece is added to the game's stock (once, by id) and the one place a spent unit leaves a heap. */
+const GAME = { stock: k => (A.stock()[k] || 0), add: k => { const b = A.stock()[k] || 0; A.addStock(k, 1); return (A.stock()[k] || 0) === b + 1; }, get cap() { return A.stockCap ? A.stockCap() : 60; } };
 function creditStock() {
-  for (const k of KINDS) { const d = J.stock[k] - S.credited[k]; if (d > 0) { root.__crewDrawn[k] = J.heaps[k].n; A.addStock(k, d); S.credited[k] += d; } }
-  for (const k of KINDS) root.__crewDrawn[k] = J.heaps[k].n;
+  const ch = MD.reconcile(J, GAME);
+  if (ch || S.t - (S.savedAt || 0) > 5) { S.savedAt = S.t; if (!(A.save && A.save())) save(); }   /* the game's save and the crew's save are written in the same breath (the game's save() calls ours) */
 }
+/* what lies in which slot of a heap, for physical.js (it draws the game's own units, in their slots) */
+function heapList(k) { return J ? MD.heapView(J, k) : null; }
 /* ---------------------------------------------------------------- the picture ---------------------------------------------------------------- */
 function mat(col, o) { return new T.MeshStandardMaterial(Object.assign({ color: new T.Color(col).convertSRGBToLinear(), roughness: .85, metalness: .02, flatShading: true }, o || {})); }
 function inst(geo, m, n, shadow) { const im = new T.InstancedMesh(geo, m, n); im.frustumCulled = false; im.castShadow = !!shadow; im.receiveShadow = true; im.setColorAt(0, new T.Color(1, 1, 1)); im.count = 0; return im; }
@@ -141,17 +209,19 @@ function buildViews() {
 }
 const hold = (r, h) => ({ x: r.x + Math.sin(r.yaw) * .42, z: r.z + Math.cos(r.yaw) * .42, y: gy(r.x, r.z) + h });
 function drawPieces() {
-  const V = S.view, PH = PHYS(); if (!V || !PH) return; const cnt = {}, cap = 30, core = PH.core, st = A.stock(), hy = S.plan.hy, cy = Math.cos(hy), sy = Math.sin(hy);
+  const V = S.view, PH = PHYS(); if (!V || !PH) return; const cnt = {}, core = PH.core, cap = PH.page.heapCap ? PH.page.heapCap() : core.HEAP_CAP, hy = S.plan.hy, cy = Math.cos(hy), sy = Math.sin(hy);   /* the cap is physical.js's own (30, 20 or 10 by tier) */
   KINDS.forEach(k => { cnt[k] = 0; }); let nb = 0;
-  const baseNp = {}; KINDS.forEach((k, ki) => { baseNp[k] = core.heapPieces(Math.max(0, (st[k] || 0) - (root.__crewDrawn[k] || 0)), cap); });
+  const hv = {}; KINDS.forEach(k => { hv[k] = MD.heapView(J, k); });   /* slot of every crew piece on a heap, by id (the model's heap stack) */
   for (const p of J.pieces) {
-    const pl = p.place.split(':')[0], k = p.kind; let x = p.x, z = p.z, y = 0, yaw = p.yaw || 0, rx = 0, rz = 0, sc = [1, 1, 1], col = PIECE_COL[k][p.id.charCodeAt(2) % 3];
+    const pl = p.place.split(':')[0], k = p.kind; if (pl === 'used') continue;   /* taken for a build: it left the heap in a robot's hands (physical.js) */
+    let x = p.x, z = p.z, y = 0, yaw = p.yaw || 0, rx = 0, rz = 0, sc = [1, 1, 1], col = PIECE_COL[k][p.id.charCodeAt(2) % 3];
     if (pl === 'shore' || pl === 'intake') { y = gy(x, z) + (k === 'planks' ? .06 : k === 'rope' ? .14 : k === 'glass' ? .1 : .24); if (pl === 'intake') y += .1; if (k === 'glass') rz = Math.PI / 2; }
     else if (pl === 'hand') { const r = MD.robotOf(J, p.place.slice(5)), h = hold(r, .95); x = h.x; z = h.z; y = h.y; yaw = r.yaw + Math.PI / 2; if (k === 'glass') rz = Math.PI / 2; if (k === 'rope') rx = 0; }
     else if (pl === 'team') { const T0 = J.teams.find(t => t.piece === p.id), rf = MD.robotOf(J, T0.front), rr = MD.robotOf(J, T0.rear); x = (rf.x + rr.x) / 2 - T0.n.x * 1.25; z = (rf.z + rr.z) / 2 - T0.n.z * 1.25; yaw = Math.atan2(T0.d.x, T0.d.z); const g0 = gy(x, z); y = g0 + .09 + p.lift * .9; }
     else if (pl === 'heap') {
-      const slotN = +p.place.split(':')[2], ki = KINDS.indexOf(k), base = PH.page.layout().stores[ki], slot = core.heapSlot(k, baseNp[k] + slotN), gH = gy(base.x, base.z);
-      x = base.x + slot.x * cy + slot.z * sy; z = base.z - slot.x * sy + slot.z * cy; y = gH + slot.y + (p.long ? .08 : 0); yaw = hy + slot.yaw; if (k === 'glass') { rz = Math.PI / 2 + slot.tilt; }
+      const si = hv[k].at[p.id]; if (si === undefined || si >= cap) continue;   /* above the cap the heap is drawn as a bigger pile, not as more pieces (physical.js's rule) */
+      const ki = KINDS.indexOf(k), base = PH.page.layout().stores[ki], slot = core.heapSlot(k, si), gH = gy(base.x, base.z), hs = core.heapScale(hv[k].x.length, cap), lx = slot.x * hs, lz = slot.z * hs;
+      x = base.x + lx * cy + lz * sy; z = base.z - lx * sy + lz * cy; y = gH + slot.y * hs + (p.long ? .08 : 0); yaw = hy + slot.yaw; if (k === 'glass') { rz = Math.PI / 2 + slot.tilt; }
     }
     if (p.long) { setI(V.beams, nb, x, y + .06, z, 1, 1, 1, (pl === 'team' ? yaw : (pl === 'heap' ? yaw : yaw)) - Math.PI / 2, 0, 0, 0x9a7448); nb++; continue; }
     const im = V.im[k]; setI(im, cnt[k], x, y, z, 1, 1, 1, yaw, rx, rz, col); cnt[k]++;
@@ -175,13 +245,20 @@ function poseArms(dt) {
 function buildHud() {
   if (S.hud) return; const el = document.createElement('div'); el.id = 'crew-hud'; el.setAttribute('aria-live', 'polite');
   el.style.cssText = 'position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:40;background:rgba(32,28,22,.78);color:#f3ead4;font:600 15px/1.35 system-ui,sans-serif;padding:7px 14px;border-radius:12px;border:1px solid rgba(255,235,190,.35);pointer-events:none;text-align:center;max-width:92vw';
-  el.innerHTML = '<div id="crew-line" style="font-size:17px"></div><div id="crew-heaps" style="font-weight:500;font-size:13px;opacity:.9"></div><div id="crew-who" style="font-weight:500;font-size:12px;opacity:.75"></div>';
+  el.innerHTML = '<div id="crew-line" style="font-size:17px"></div><div id="crew-heaps" style="font-weight:500;font-size:13px;opacity:.9"></div><div id="crew-who" style="font-weight:500;font-size:13px;opacity:.85"></div><div id="crew-robots" style="font-weight:500;font-size:13px;opacity:.85"></div><div id="crew-notes" style="font-weight:600;font-size:14px;color:#ffd98a"></div>';
   (A.root() || document.body).appendChild(el); S.hud = el;
 }
 const NAME = { planks: 'Planks', rope: 'Rope', glass: 'Glass', metal: 'Metal' };
-function hudText() { const p = MD.progress(J), c = MD.counts(J); return { line: MD.line(J) + (J.done ? ': the shore is clear' : ''), heaps: KINDS.map(k => NAME[k] + ' ' + J.heaps[k].n).join('   '), who: 'on the shore ' + p.shore + '  carried ' + p.carried + '  on the intake pad ' + p.intake }; }
+const ROLE = m => { const same = S.map.filter(q => q.crew === m.crew); return (m.crew === 'sorter' ? 'Sorter' : 'Hauler') + (same.length > 1 ? ' ' + (same.indexOf(m) + 1) : ''); };
+function hudText() {
+  const p = MD.progress(J), notes = MD.notes(J).slice();
+  return { line: MD.line(J) + (J.done ? ': the shore is clear' : ''), heaps: KINDS.map(k => NAME[k] + ' ' + J.heaps[k].n).join('   '),
+    who: 'On the shore ' + p.shore + '.  Being carried ' + p.carried + '.  On the sorting pad ' + p.intake + '.',
+    robots: S.map.map(m => ROLE(m) + ': ' + MD.doing(J, MD.robotOf(J, m.id))).join('.   ') + '.', notes: notes.join(' ') };
+}
 function hudTick() {
-  if (!S.hud) return; const t = hudText(); S.hud.querySelector('#crew-line').textContent = t.line; S.hud.querySelector('#crew-heaps').textContent = t.heaps; S.hud.querySelector('#crew-who').textContent = t.who + '   -   ' + S.map.map(m => m.crew + ' ' + (MD.robotOf(J, m.id).why || '')).join('  |  ').slice(0, 140);
+  if (!S.hud) return; const t = hudText(), q = id => S.hud.querySelector(id);
+  q('#crew-line').textContent = t.line; q('#crew-heaps').textContent = t.heaps; q('#crew-who').textContent = t.who; q('#crew-robots').textContent = t.robots; q('#crew-notes').textContent = t.notes; q('#crew-notes').style.display = t.notes ? '' : 'none';
   S.hud.dataset.line = t.line;
 }
 function clearCard() {
@@ -196,7 +273,7 @@ function clearCard() {
 /* ---------------------------------------------------------------- tick ---------------------------------------------------------------- */
 function tick(dt) {
   if (!S.on) return; dt = clamp(dt, 0, .25); S.t += dt;
-  if (!S.started) { if (S.t > 2 && (S.calls++ % 10 === 0) && A.ready()) SOFT(start, 'start'); if (!S.started) return; }
+  if (!S.started) { if (!S.broken && S.t > 2 && (S.calls++ % 10 === 0) && A.ready()) SOFT(start, 'start'); if (!S.started) return; }
   SOFT(() => { driveRobots(dt); stepModel(dt); }, 'step');
   SOFT(creditStock, 'stock'); SOFT(drawPieces, 'draw'); SOFT(() => poseArms(dt), 'arms'); SOFT(hudTick, 'hud');
   if (J.done && !S.cardShown) clearCard();
@@ -213,14 +290,14 @@ function advance(sec) {
   }
   SOFT(drawPieces, 'draw'); SOFT(() => poseArms(.1), 'arms'); SOFT(hudTick, 'hud'); return progress();
 }
-const progress = () => J ? Object.assign({ t: J.t }, MD.progress(J), { stock: Object.assign({}, J.stock), base: S.base, credited: Object.assign({}, S.credited) }) : null;
+const progress = () => J ? Object.assign({ t: J.t }, MD.progress(J), { stock: Object.assign({}, J.stock), credited: MD.credited(J) }) : null;
 function attach(a) { if (A) return api; A = a; T = a.THREE(); S.on = true; return api; }
 const api = {
-  tick, start, advance, progress, attach,
+  tick, start, advance, progress, attach, save, SKEY, broken: () => !!S.broken, restored: () => !!S.restored,
   has, model: () => J, plan: () => S.plan && { heaps: S.plan.heaps, intake: S.plan.intake, junk: S.plan.junk.map(p => Object.assign({}, p)), apron: S.plan.apron }, map: () => S.map.slice(),
   probe: (x, z) => { const Y = rt().yard(); return { H: +A.H(x, z).toFixed(2), free: A.free(x, z, .5), free9: A.free(x, z, .9), tide: A.tide(), rect: root.LI_CAMP.rectDist(Y, x, z) }; },
   started: () => S.started, why: () => S.why || null, errs: () => S.errs.slice(), hud: () => S.hud && S.hud.dataset.line, text: () => S.hud && S.hud.textContent, view: () => S.view && { beams: S.view.beams.count, planks: S.view.im.planks.count, rope: S.view.im.rope.count, glass: S.view.im.glass.count, metal: S.view.im.metal.count },
-  line: () => J && MD.line(J), done: () => !!(J && J.done), log: () => J ? J.log.slice() : [], arm: () => Object.assign({}, S.arm), sheltered
+  line: () => J && MD.line(J), words: () => J && hudText(), roles: () => S.roles.slice(), heapList, done: () => !!(J && J.done), log: () => J ? J.log.slice() : [], arm: () => Object.assign({}, S.arm), sheltered
 };
 root.LI_CREW.page = api; root.LI_CREW.attach = attach; root.__crew = api;
 })(typeof window !== 'undefined' ? window : globalThis);

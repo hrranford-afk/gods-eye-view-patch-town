@@ -64,7 +64,7 @@ body.noui #top,body.noui #bar,body.noui #info,body.noui #gpuInfo,body.noui #benc
 
 <script>if(/[?&]game=gift/.test(location.search)&&/[?&]crew=1(&|$)/.test(location.search)&&!/[?&]physical=0/.test(location.search))document.write('<script src="team/team.js"><\/script><script src="crew/crew_model.js"><\/script><script src="crew.js"><\/script>');</script>   <!-- the clearing crew (CREW.md): only with &crew=1; no flag = none of these files is fetched -->
 <script>if(/[?&]game=gift/.test(location.search)&&/[?&]spotter=1/.test(location.search))document.write('<script src="spotter.js"><\/script>');</script>   <!-- the lookout robot (GIFT_SPOTTER.md): only with &spotter=1; no flag = the file is never fetched -->
-<script>if(/[?&]game=gift/.test(location.search)&&/[?&]menu=1/.test(location.search))document.write('<script src="paths/terrain.js"><\/script><script src="paths/route.js"><\/script><script src="paths/paths.js"><\/script><script src="menu.js"><\/script>');</script>   <!-- the plain build menu (MENU.md): only with &menu=1; no flag = none of these files is fetched -->
+<script>if(/[?&]game=gift/.test(location.search)&&/[?&](menu|level)=1/.test(location.search))document.write('<script src="paths/terrain.js"><\/script><script src="paths/route.js"><\/script><script src="paths/paths.js"><\/script><script src="menu.js"><\/script>');</script>   <!-- the plain build menu (MENU.md): only with &menu=1; no flag = none of these files is fetched -->
 <script>if(/[?&]game=gift/.test(location.search)&&/[?&]menu=1/.test(location.search)&&/[?&]drones=1/.test(location.search))document.write('<script src="drones/drones.js"><\/script><script src="drones_world.js"><\/script><script src="drones_map.js"><\/script>');</script>   <!-- the drone survey map (DRONES.md): only with &drones=1 and &menu=1; no flag = none of these files is fetched -->
 <script>if(/[?&]game=gift/.test(location.search)&&!/[?&]waves=0/.test(location.search)||/[?&]waves=1/.test(location.search))document.write('<script src="sea_waves.js"><\/script>');</script>
 <script>if(/[?&]game=gift/.test(location.search)&&!/[?&]storm=0/.test(location.search))document.write('<script src="storm.js"><\/script>');</script>
@@ -82,6 +82,7 @@ body.noui #top,body.noui #bar,body.noui #info,body.noui #gpuInfo,body.noui #benc
 <script>if(/[?&]world=\d/.test(location.search)){const m=location.search.match(/[?&]world=(\d+)/);document.write('<script src="landform/worlds/index.js"><\/script><script src="landform/worlds/seed'+('0000'+m[1]).slice(-4)+'/world.js"><\/script><script src="world_view.js"><\/script>');}</script>
 <script>if(/[?&]life=1/.test(location.search)&&/[?&]world=\d/.test(location.search)){const m=location.search.match(/[?&]world=(\d+)/);document.write('<script src="landform/worlds/seed'+('0000'+m[1]).slice(-4)+'/life.js"><\/script><script src="vendor/GLTFLoader.r128.js"><\/script><script src="assets/collector/collector_live_b64.js"><\/script><script src="animals.js"><\/script><script src="robots.js"><\/script>');}</script>
 <script>if(/[?&]start=camp/.test(location.search)){document.write('<script src="vendor/GLTFLoader.r128.js"><\/script>');if(!/[?&]campkit=fail/.test(location.search))document.write('<script src="assets/camp/kit_b64.js"><\/script>');document.write('<script src="camp_start.js"><\/script>');if(/[?&]world=\d/.test(location.search)&&!/[?&]life=1/.test(location.search)){const m=location.search.match(/[?&]world=(\d+)/);document.write('<script src="landform/worlds/seed'+('0000'+m[1]).slice(-4)+'/life.js"><\/script>');}}</script>
+<script>if(/[?&]start=camp/.test(location.search)&&/[?&]water=1(&|$)/.test(location.search))document.write('<script src="water_robot.js"><\/script>');</script>   <!-- the water robot on Archimedes screws (GIFT_MASTER_PLAN.md, "The water robot STAYS"): only with &water=1; no flag = the file is not fetched -->
 <script>
 (function(){
 'use strict';
@@ -759,6 +760,9 @@ function campBuild(){
     mode:{kit:/^(fail|bad)$/.test(Q.get('campkit')||'')?Q.get('campkit'):'',bots:/^(fail|simple|fallback)$/.test(Q.get('campbots')||'')?(Q.get('campbots')==='fail'?'simple':Q.get('campbots')):''},
     night,rain:wxRain,hud:true,base:'',hero:ULT.on&&ULO.herolod,heroDist:ULT.on&&ULO.herolod?ULO.kitd:0,lodScale:ULT.on?1.8:1,onHero:g=>{if(ULT.on)ultraAniso(g);},warm:Q.get('campwarm')!==null?parseFloat(Q.get('campwarm')):14});}
   catch(e){CP.err=String(e&&e.stack||e);console.log('camp start failed: '+CP.err);}
+  /* the water robot (water_robot.js, only with &water=1): a screw-driven pontoon that brings floating pieces from the shallows to the shore work sites; it reads the camp's own sim and the wave height */
+  CP.water=null;if(CP.rt&&window.LI_WATER_ROBOT&&Q.get('water')==='1'){try{CP.water=LI_WATER_ROBOT.create({THREE,scene,H:(x,z)=>H(x,z),tide:()=>tide,waveH:(x,z)=>wvH(x,z),sim:CP.rt.api.sim(),lin,propsMat:propsMesh.material,rectDist:LI_CAMP.rectDist});
+    window.__water=Object.assign({},CP.water.api,{advance:s=>CP.water.api.advance(s,d=>CP.rt.api.advance(d))});}catch(e){CP.waterErr=String(e&&e.stack||e);console.log('water robot failed: '+CP.waterErr);}}
 }
 /* ============ the repair pilot (&repair=1, see REPAIR_PILOT.md) ============
    The wrecked jetty (assets/kit, committed GLB, page twin assets/repair/jetty_b64.js) stands on a shore found by a scan of the page's own height function. Its frame is static; the deck planks that
@@ -2303,7 +2307,7 @@ function frame(now){if(stopLoop)return;requestAnimationFrame(frame);
   U.uTide.value=tide;U.uTime.value=clock.t;waterMesh.position.y=tide;
   if(SEA2){const u=waterMesh.material.uniforms;u.uSeaT.value=SEAT===null?clock.t:SEAT;u.uPix.value=2*Math.tan(camera.fov*Math.PI/360)/Math.max(1,renderH());u.uQ.value=QL().hiWaves;if(WVS.on){wvUpdate(dt);wvSprayUpdate();}}
   el.tideLbl.textContent=(tide>=0?'+':'')+tide.toFixed(2)+' m';
-  if(FLOW){FL.Tcur=flowTime();if(MC.dirtyFlow){MC.dirtyFlow=false;flowTexUpdate(FL.Tcur,true);}}applyCam(dt);if(window.LI_POLISH)LI_POLISH.cam(dt);if(XB.cam)XB.cam(dt);animate(dt);if(LIFE_RT)LIFE_RT.frame(dt,clock.t);if(CP.rt)CP.rt.frame(clock.hold?0:dt,clock.t);if(FLOW)flowFrame(dt);if(SB)sbOverlayFrame();if(WXR){WXR.frame(dt,camera);wxChipUpdate();}
+  if(FLOW){FL.Tcur=flowTime();if(MC.dirtyFlow){MC.dirtyFlow=false;flowTexUpdate(FL.Tcur,true);}}applyCam(dt);if(window.LI_POLISH)LI_POLISH.cam(dt);if(XB.cam)XB.cam(dt);animate(dt);if(LIFE_RT)LIFE_RT.frame(dt,clock.t);if(CP.rt)CP.rt.frame(clock.hold?0:dt,clock.t);if(CP.water)CP.water.frame(clock.hold?0:dt,clock.t);if(FLOW)flowFrame(dt);if(SB)sbOverlayFrame();if(WXR){WXR.frame(dt,camera);wxChipUpdate();}
   if(CKON)ckFrame(dt);
   if(LTON)ltFrame(dt);
   if(MDON)mdFrame(dt);
