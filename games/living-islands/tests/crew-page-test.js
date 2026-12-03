@@ -85,8 +85,8 @@ if (want(1)) {
 }
 
 /* ================= 2 + 3. flag on: the job, a reload in the middle, a build, a reload after, a damaged save ================= */
-if (want(2) || want(3)) {
-  const { p, errs, reqs } = await open(CREW);
+if (want(2) || want(3)) { let P3 = null; try {
+  const { p, errs, reqs } = await open(CREW); P3 = p;
   const hasCrew = await S(p, () => typeof window.__crew);
   ok(hasCrew === 'object', 'flag on: the crew layer is loaded');
   ok(reqs.some(u => /crew_model\.js/.test(u)) && reqs.some(u => /team\/team\.js/.test(u)), 'flag on: the model and the team ledger are the files that load');
@@ -114,6 +114,7 @@ if (want(2) || want(3)) {
     ok(b0.lent >= 1 && b0.errs.length === 0, 'the camp robots are lent out again where they stood (' + b0.lent + ' at work), no crew error' + (b0.errs[0] ? ' ' + b0.errs[0] : ''));
   }
   /* ---- second half, to the end ---- */
+  if (!b0.started) throw new Error('no job after the reload: ' + b0.why);
   const run = await S(p, runFn, arg);
   ok(run.bad.length === 0, 'second half, EVERY half second: the same checks (' + run.steps + ' checks, to ' + run.t.toFixed(0) + ' s of play)' + (run.bad[0] ? ': ' + run.bad.join(' | ') : ''));
   ok(run.done, 'the robots clear all ' + s0.n + ' pieces across the reload: ' + run.line + (run.done ? '' : ' | ' + run.robots.join() + ' | ' + run.notes.join(' ')));
@@ -165,10 +166,10 @@ if (want(2) || want(3)) {
   ok(KS.every(k => d1.gstock[k] === d1.before[k] && d1.before[k] === end.gstock[k]), 'a damaged save: the stock is unchanged, nothing is laid out again or counted twice: ' + JSON.stringify(d1.gstock));
   ok(errs.length === 0, 'zero console errors across the three reloads' + (errs[0] ? ' ' + errs[0] : ''));
   await p.close();
-}
+} catch (e) { ok(false, 'the flag-on run broke off: ' + String(e && e.message).slice(0, 300)); if (P3) await P3.close(); } }
 /* ================= 4. a short job: night, the stock cap, the end ================= */
-if (want(4)) {
-  const { p, errs } = await open(CREW + '&menu=1&crewn=8');
+if (want(4)) { let P4 = null; try {
+  const { p, errs } = await open(CREW + '&menu=1&crewn=8'); P4 = p;
   /* the glass stock is one under the cap: one of the two glass pieces fits */
   const s0 = await S(p, () => { __gift.setHour(10); const st = Object.assign({}, __gift.state().stock); st.glass = 59; __gift.stockSet(st); __crew.start(); return { started: __crew.started(), why: __crew.why(), n: __crew.model() && __crew.model().pieces.length, base: st }; });
   ok(s0.started && s0.n === 8, 'a short job (crewn=8) starts: ' + s0.n + ' pieces (' + s0.why + ')');
@@ -198,7 +199,7 @@ if (want(4)) {
   ok(menu.open || /NOW|Build|Now/.test(menu.txt), 'with &menu=1 the menu (menu.js) opens: ' + (menu.open ? 'LI_MENU open' : 'text has the menu'));
   ok(errs.length === 0 && r.errs.length === 0 && r2.errs.length === 0 && n1.errs.length === 0, 'the short job: zero console errors and no crew error' + (errs[0] ? ' ' + errs[0] : '') + (r.errs[0] || r2.errs[0] || n1.errs[0] || ''));
   await p.close();
-}
+} catch (e) { ok(false, 'the short job broke off: ' + String(e && e.message).slice(0, 300)); if (P4) await P4.close(); } }
 await browser.close();
 console.log((fails ? 'FAIL ' : 'PASS ') + (n - fails) + ' of ' + n);
 process.exit(fails ? 1 : 0);

@@ -138,6 +138,7 @@ function start() {
   const pl = S.plan || (S.plan = plan(roles.length)); if (!pl) return false;
   J = MD.create({ apron: pl.apron, junk: pl.junk, heaps: pl.heaps, intake: pl.intake, robots: free.map(q => botOf(sim, q)), walkable: pl.walk, team: TEAM || null, external: true });
   S.roles = roles; S.map = free.map(q => ({ i: q.i, id: 'r' + q.i, crew: q.crew }));
+  MD.reconcile(J, GAME);   /* the heaps start with the game's own stock in them, so the cap is known before the first piece is claimed */
   S.started = true; S.t = 0;
   root.__crewHeap = heapList;
   buildViews(); buildHud();
@@ -249,7 +250,6 @@ const NAME = { planks: 'Planks', rope: 'Rope', glass: 'Glass', metal: 'Metal' };
 const ROLE = m => { const same = S.map.filter(q => q.crew === m.crew); return (m.crew === 'sorter' ? 'Sorter' : 'Hauler') + (same.length > 1 ? ' ' + (same.indexOf(m) + 1) : ''); };
 function hudText() {
   const p = MD.progress(J), notes = MD.notes(J).slice();
-  const left = J.pieces.length - p.cleared - (p.used || 0);
   return { line: MD.line(J) + (J.done ? ': the shore is clear' : ''), heaps: KINDS.map(k => NAME[k] + ' ' + J.heaps[k].n).join('   '),
     who: 'On the shore ' + p.shore + '.  Being carried ' + p.carried + '.  On the sorting pad ' + p.intake + '.',
     robots: S.map.map(m => ROLE(m) + ': ' + MD.doing(J, MD.robotOf(J, m.id))).join('.   ') + '.', notes: notes.join(' ') };

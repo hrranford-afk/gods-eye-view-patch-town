@@ -1,57 +1,63 @@
 # The crew (&crew=1): a clearing job on the camp robots
 
-Flag: `&crew=1` on the gift page (`?game=gift`). Off: nothing loads (no crew script, no team script, no global), the default look page keeps hash 8d962c0c and 88,790 triangles, `&custody=1` is unchanged (tests/crew-page-test.js checks all of this).
+Flag: `&crew=1` on the gift page (`?game=gift`). Off: nothing loads (no crew script, no team script, no global, no save key), the default look page keeps hash 8d962c0c and 88,790 triangles, `&custody=1` is unchanged (tests/crew-page-test.js checks all of this).
 
 Lab URL: `islands_look.html?game=gift&q=high&device=desktop&stage=jobs&crew=1`
-Options: `&menu=1` (the build choice opens menu.js instead of the game's own build card), `&crewn=N` (fewer pieces), `&crewcam=0` (leave the camera alone), `&weather=fair` (the crew shelters in rain, storm and at night, like the camp).
+Options: `&menu=1` (the build choice opens menu.js instead of the game's own build card), `&crewn=N` (fewer pieces; under 12 no long timber is laid out), `&crewcam=0` (leave the camera alone), `&weather=fair`.
+Note: a `?stage=` page starts from a canned state and never reads a save. To see a reload carry the job on, reload WITHOUT `stage=`.
 
 ## What it does
 
-A fixed number of junk pieces lie on the shore, each a tracked object with an id and a kind (planks, rope, glass, metal). Three camp robots with different roles clear them: two haulers pick a piece up, carry it, and set it down; a sorter stands at an intake pad, looks each piece over and stacks it on the heap of its kind. One long beam is carried by two haulers together on the real `team/team.js` ledger (approach, align, engage, lift, carry, align at the destination, lower, release, return). A pill reads "Cleared 7 of 16" and the four heaps grow by kind. When the shore is clear the game says so and offers "Choose what to build" (the game's build card; menu.js with `&menu=1`). What to build is the player's choice.
+A fixed number of junk pieces lie on the shore, each a tracked object with an id and a kind (planks, rope, glass, metal). The camp robots clear them: haulers pick a piece up, carry it, and set it down; a sorter stands at an intake pad, looks each piece over and stacks it on the heap of its kind. Long timbers are carried by two robots together on the real `team/team.js` ledger. A pill reads "Cleared 7 of 16", with plain words under it: what each robot is doing, and anything the player should know (sheltering, a heap that is full, a piece that cannot be reached). When the shore is clear the game says so and offers "Choose what to build".
 
 ## Files
 
 | file | what |
 |---|---|
-| `crew/crew_model.js` | the pure model (no DOM, no clock): places, reservations, separation, the sorter, the ledger, battery, `audit()` |
-| `crew/tests/test_crew.js` | locked model test (FAIL:/PASS: lines, ends "ALL PASS") |
-| `crew/mutants.py` | 42 mutants of the model; each must make the test print FAIL: (42 of 42 caught on the last run) |
-| `crew.js` | the page layer: plans the junk, lends robots to the model, draws pieces, credits stock, HUD, end card |
-| `tests/crew-page-test.js` | page test, 30 checks |
-| `capture/crew_footage/run_crew.js` | stepped capture driver (method of `chain_footage/run_chain.js`) |
+| `crew/crew_model.js` | the pure model (no DOM, no clock): places, routes, reservations, separation, the sorter, the team ledger, battery, shelter, the heap stacks and the stock bridge, save and load, `audit()` |
+| `crew/tests/test_crew.js` | locked model test (FAIL:/PASS: lines, ends "ALL PASS"), 44 PASS lines, about one minute |
+| `crew/mutants.py` | 106 mutants of the model; each must make the test print FAIL: |
+| `crew.js` | the page layer: plans the junk, lends robots to the model, draws pieces, calls the stock bridge, saves, HUD, end card |
+| `tests/crew-page-test.js` | page test (slow: allow 30 minutes) |
+| `capture/crew_footage/run_crew.js` | stepped capture driver (made before the review fixes; not re-run) |
 | `CREW_AUDIT.md` | what each robot could do before this, with file:line proof |
 
-Edits to old files (all marked `CREW HOOK` or gated): `gift_day.js` (attach, a tick line, one guard in `holdRobots`), `physical.js` (one line: the stock heap draws its count minus what the crew draws itself), `islands_look.html` (one loader line for `&crew=1`).
+Edits to old files (marked `CREW HOOK` or gated): `gift_day.js` (attach, a tick line, a guard in `holdRobots`, save() also saves the crew, wipe removes the crew key, `G.fromSave`), `physical.js` (the stock heap asks the crew which slots hold the game's own units; `heapCap()` on the page API), `islands_look.html` (one loader line).
 
-## The rules it keeps
+## The rules it keeps (REAL: tested, with mutants)
 
-- Stock equals the pieces on heaps. The model owns the count; the page adds the same number to the game stock in the same tick. The page test checks `stock - start value == heap pieces` every half second of a full run, and the model's `audit()` throws on any breach. A mutant that breaks it is caught.
-- None vanish, none appear: every piece is on the shore, in a hand, in a team, on the intake pad, or on a heap, exactly once.
-- No double-take: a piece, an intake slot and a heap slot are reserved by one robot.
-- No walking through each other: separation 1.5 m (hard floor 1.3 m), the lower id goes first, a waiting robot steps aside, and at a pinch point the later robot backs out to the nearest open spot. Team partners carrying a beam are the one allowed exception (they hold it 1.2 to 1.3 m apart on purpose).
-- Robots charge: below 20 percent a robot walks home on the model's own path (separation kept), is put on the charging post, and is taken back at 80 percent.
+- **Every piece is accounted for, by id.** The ids are fixed when the job is made (`J.ids`, `J.made`). `audit()` checks every step that exactly those ids exist, each once, each at one place: shore, hand, team, intake pad, heap, or used (taken for a build). It no longer compares a total with itself.
+- **One stock bridge.** `reconcile()` in the model is the only place a crew piece is added to the game's stock: one unit, once, by id (`credited`). The page test checks every half second: stock rise == pieces counted in == pieces on heaps or used.
+- **One owner of the heap picture.** Each heap has a stack: a list of what lies in which slot (a game unit, or a crew piece id). physical.js draws the game units in their slots, crew.js draws the crew pieces in theirs. When the game spends stock, the top counted thing leaves the stack; a crew piece leaves by id and becomes `used`. Slots below do not shuffle.
+- **The stock cap (60) loses nothing.** A piece whose heap is full is not fetched: it waits on the shore and the HUD says "The glass heap is full (60). 1 piece waits until some is used." If a heap fills while a piece is on its way, the piece is set on the heap, drawn, not counted, and counted when there is room.
+- **The job survives a reload.** The crew saves under its own key `li.gift.day1.crew`, written in the same call as the game's save. On load every field is checked, the ids must be the ones placed, and the full audit must pass. A damaged save is refused: the crew does not start and says why. It never lays the pieces out again over a game that already counted them.
+- **Robots walk real routes.** `route()` is a grid search (cells of 0.5 m) over the page's `walkable`; every step of every walk is checked again; if the way shuts the robot replans. A piece with no way to it is not claimed: it stays on the shore with a plain reason and is counted "cannot reach"; it is tried again later.
+- **Beam carries cannot freeze the job.** The same corridor measure is used to plan and to carry. A way that is too narrow is found before a team forms. If the ledger refuses during a carry, refusals are bounded (6), then the beam is lowered to the ground through team.js `abortJob` (the real safe-lowering path), the haulers are freed, and the beam is tried again later.
+- **Shelter.** In rain, storm or at night the model takes no new piece; a robot holding a piece finishes it, a lifted beam is carried on or set down safely, then every robot walks to its own bay. The HUD says "sheltering from the night".
+- **Team battery.** A team forms only if both robots have enough charge for the whole carry plus a margin; otherwise they charge first. During the carry, below 22 percent the beam is set down safely and the robots go to charge.
+- **Fewer than two haulers.** The sorter helps lift a long timber. With one robot in all, no long timber is laid out and the player is told.
+- **Start.** The job starts with the robots that are free now (in a bay, no load, no job from the player) and says so. Others join when free. A robot the player gives a job to finishes what it holds and leaves the crew.
+- **Separation: one number, 1.3 m** between robot centres (`C.HARD`), in the model, the audit, the model test, the page test. Allowed exceptions: two partners holding a beam (not while walking to it), robots both parked at their bays.
+- **Idle robots** step aside; they do not walk home in mid-job. They walk home and park when the shore is clear.
 
 ## Real motion versus handle calls
 
-REAL: the walking, picking, carrying and setting down are the camp sim robots (`state 'task'`) moved by the game's own tick, one model step per tick. The camp robots keep their own battery drain and charging. Pieces ride in the robot's hands (or two-robot carry) and are drawn at heap slots.
+REAL: the walking, picking, carrying and setting down are the camp sim robots (`state 'task'`) moved by the game's own tick, one model step per tick. The camp keeps the robots' battery and charging. 
 
-HANDLE: `__crew.start()` (also run by the page itself once the game is ready), `__crew.advance(s)` (tests only: the same step, faster), `__gift.clickBtn` (the player's tap on a card button), the camera (`__gift.focus`). In the capture driver also `__gift.setHour(10)`, `&weather=fair`, and one write of the robots' charge to .9 before the start (the game holds unstarted robots at .3 and recharging takes minutes). These are written on the frames and in `log.json`.
+HANDLE (tests only): `__crew.start()`, `__crew.advance(s)` (the same step, faster), `__gift.setHour`, `__gift.stockSet` (stands in for a build spending stock, and for a nearly full stock), `__gift.save`, `__gift.clickBtn`.
 
-## What is simplified or not proven
+## NOT REAL, simplified, or not proven
 
-- The arm is a pose of the existing `arm_base/arm_mid/arm_tip` joints, not inverse kinematics. `custody_arm.js` is plank specific and was not reused.
-- The team witnesses (sensors the ledger asks for: clear corridor, grip, traction) are measured by the model; traction is a constant true. The model does not measure slope or grip. Tree collisions are not modelled; the walkable test is the page's own `free()`.
-- Stock addition goes through `addStock`, which the game caps at 60 per kind.
-- The junk count is whatever the island holds: 16 on the default island at q=high (4 per kind, 1 long beam). More than 16 does not fit without crowding.
-- The lookout role is left out. storm.js heaps are not integrated: the crew uses its own junk field.
-- Throughput is slow (about 11 minutes of game time for 16 pieces) because robots stop to charge.
-- Software GL only: the page test and the capture ran on swiftshader, not on a device. Not run on a phone or tablet. The crew was not tested together with `&custody=1` in the same page.
-- The yard/pad geometry is searched at start; on other seeds it may report "no room" (the job then does not start and says why in `__crew.why()`).
-
-## The clip
-
-`capture/crew_footage/crew.mp4` (800x520, 12 fps, 312 frames, 4.4 MB, STEPPED CAPTURE, not real time: 2 s of game time per frame, about 24x). Driver `capture/crew_footage/run_crew.js`; how every non-loop action was reached is in `capture/crew_footage/log.json`. Re-run: `NODE_PATH=$(npm root -g) node capture/crew_footage/run_crew.js --out DIR --stride 8 --frames 460`.
-
-What the frames show (read frame by frame): the camp robots do move and carry. Seen: two robots walking a long plank together, a robot with a piece at the intake pad, the heap counter going 0 to 16 with the game stock matching (P4 R4 G4 M4 at the end), the robots going to charge around 13 of 16, then "Cleared 16 of 16: the shore is clear" and the game build card "What do you build first?" after the scripted tap.
-
-What is weak: the camera is a steep top-down that follows the middle of the three robots; the robots are small (about 40 px); the camera often shows the cistern frame or the cottage more than the junk; the heaps are small piles that are hard to tell apart at this size. The clip shows the motion is real; it does not make a good film. A lower, closer camera on one robot would be a second pass.
+- `walkable` on the page is the game's own `free()`. What `free()` does not know (some trees) does not stop a robot.
+- The team witnesses (clear corridor, grip, traction) are measured by the model; traction is a constant true. No slope, no grip physics.
+- A lone robot on a short trip is not stopped if its battery reaches zero on the way (it goes home below 20 percent before a trip, not during one).
+- The crew uses robots the player has not yet woken in the story, as before.
+- A damaged crew save means no clearing job for that saved game (safe, but the pieces not yet cleared are gone from play). There is no repair.
+- The heap picture shows at most the cap of physical.js (30, 20 on a light device, 10 in AR). Above it, the heap is a bigger pile; pieces above the cap are counted, not drawn one by one.
+- "A build takes stock" is tested with `stockSet`, not with a real build played through.
+- Pieces taken for a build (`used`) are not drawn riding to the build site by the crew; physical.js shows the hauling of stock as it did before.
+- The arm is a pose of the existing joints, not inverse kinematics (the visual pick-up is another branch's work).
+- The lookout role is left out. storm.js heaps are not integrated.
+- Software GL only (swiftshader). Not run on a phone or tablet. Not tested together with `&custody=1` in one page.
+- The yard geometry is searched at start; on other seeds it may report "no room" (`__crew.why()`).
+- The clip in `capture/crew_footage/` was made before these fixes.
