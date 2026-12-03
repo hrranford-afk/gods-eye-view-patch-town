@@ -92,6 +92,8 @@ function boxOf(J) {
   for (const q of J.intake || []) { add(q.x, q.z); add(q.stand.x, q.stand.z); } for (const r of J.robots || []) { add(r.x, r.z); if (r.bay) { add(r.bay.x, r.bay.z); add(r.bay.fx, r.bay.fz); } }
   return { x0: x0 - C.ROUTE_PAD, x1: x1 + C.ROUTE_PAD, z0: z0 - C.ROUTE_PAD, z1: z1 + C.ROUTE_PAD };
 }
+/* is the line between two neighbouring cell centres legal ground? sampled every CELL/4 (12.5 cm); a quarter of the cell is the thinnest wall this finds (a thinner strip is crossed by a step, see walk()) */
+function edgeOk(J, ax, az, bx, bz) { for (let q = 1; q < 4; q++) if (!J.walkable(ax + (bx - ax) * q / 4, az + (bz - az) * q / 4)) return false; return true; }
 function route(J, ax, az, bx, bz) {
   if (!num(ax) || !num(az) || !num(bx) || !num(bz)) return null;
   if (clearWay(J, ax, az, bx, bz)) return [[bx, bz]];
@@ -118,6 +120,7 @@ function route(J, ax, az, bx, bz) {
     for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
       const ni = i + di, nj = j + dj; if (ni < 0 || nj < 0 || ni >= W || nj >= H) continue; const nk = nj * W + ni; if (shut[nk] || !ok(nk)) continue;
       if (di && dj && (!ok(j * W + ni) || !ok(nj * W + i))) continue;   /* no cutting of a corner */
+      if (!edgeOk(J, cx(i), cz(j), cx(ni), cz(nj))) continue;   /* the line between two cell centres must be legal ground too: a wall thinner than one cell (0.5 m) between two open cells is not a way (found on the page: a ring of bad ground round a pocket at the yard's edge; the route went through it and the robot stood at it for ever) */
       const c = g[k] + (di && dj ? 1.4142 : 1) * cs; if (c < g[nk] - 1e-12) { g[nk] = c; from[nk] = k; push(c + hh(nk), nk); }
     }
   }
@@ -160,9 +163,13 @@ function walk(J, r, dt, vk) {
   if (!stepOk(J, r, nx, nz)) for (const f of [.5, .25]) { const l = stepL * f, x = r.x + dx / d * l, z = r.z + dz / d * l; if (stepOk(J, r, x, z)) { stepL = l; nx = x; nz = z; break; } }
   if (!stepOk(J, r, nx, nz)) {   /* the next step is not legal ground: look for another way to the end of this walk; none (three tries without a step) = the way is cut, and the caller decides */
     const end = r.path[r.path.length - 1];
-    if (r.rpx !== r.x || r.rpz !== r.z) { r.replan = 0; r.rpx = r.x; r.rpz = r.z; }   /* the three tries are counted at one spot (a side-step is a new spot) */
+    /* The three tries are counted per walk, NOT per spot: they start again only for another end, or when the robot has really come closer to the end (1 m) since the tries began.
+       (Counted per spot, the robot that steps back and forth over a sliver of bad ground, one spot then the next, never used up its tries: a livelock seen on the page, the robot
+       stood 20 minutes of game time at the yard's edge with its piece claimed, fixed in the model: stallcheck in test_crew.js.) */
+    const dEnd = hyp(end[0] - r.x, end[1] - r.z);
+    if (!r.rpe || hyp(r.rpe[0] - end[0], r.rpe[1] - end[1]) > .01 || dEnd < (r.rpd === undefined ? Infinity : r.rpd) - 1) { r.replan = 0; r.rpe = [end[0], end[1]]; r.rpd = dEnd; }
     if ((r.replan || 0) < 3) { r.replan = (r.replan || 0) + 1; const alt = route(J, r.x, r.z, end[0], end[1]); if (alt) { r.path = alt; return false; } }
-    r.cut = true; r.replan = 0; r.why = 'the way is cut'; return false;   /* (the next walk has its own three tries) */
+    r.cut = true; r.replan = 0; r.rpe = null; r.rpd = undefined; r.why = 'the way is cut'; return false;   /* (the next walk has its own three tries) */
   }
   const blocker = blockerAt(J, r, nx, nz);
   if (blocker) {
@@ -175,7 +182,7 @@ function walk(J, r, dt, vk) {
     }
     return false;
   }
-  r.wait = 0; r.why = ''; r.replan = 0; r.cut = false;
+  r.wait = 0; r.why = ''; r.cut = false;   /* (the replan tries are NOT reset by a step: see the note at the replan) */
   if (d > .02) r.yaw = Math.atan2(dx, dz);
   r.x = nx; r.z = nz; r.moving = true;
   if (stepL >= d - 1e-9) { r.path.shift(); return !r.path.length; }

@@ -119,6 +119,7 @@ function restoreFrom(sv) {
   root.__crewHeap = heapList;
   /* the robots stand where they stood when the job was saved (a robot that was charging at its bay is left with the camp routine) */
   for (const m of S.map) { const sr = sim.robots[m.i], mr = MD.robotOf(J, m.id); if (S.rel[m.id] || ((mr.state === 'recharge' || mr.state === 'home') && mr.parked)) { S.rel[m.id] = true; continue; } lend(sr); sr.x = mr.x; sr.z = mr.z; sr.yaw = mr.yaw; }
+  for (const m of S.map) { const sr = sim.robots[m.i], mr = MD.robotOf(J, m.id); if (sr && mr) sr.charge = mr.charge; }   /* the camp does not save its batteries: a robot the game's own routine held at its 30 percent cap before the crew was loaded would otherwise hand that to the model (driveRobots copies the camp's charge into the model every tick) and the whole crew would go to charge */
   buildViews(); buildHud(); if (J.done) S.cardShown = true;   /* the clear card was already shown before the reload */
   return true;
 }
