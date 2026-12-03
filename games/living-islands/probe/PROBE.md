@@ -22,6 +22,10 @@ Add `?short=1` to the address for a 20 second test run (3 s settle, 5 s sample).
 - Compare the game with the "Do nothing" floor. The floor shows what the iPad does with nothing to draw.
 - Settle time is 10 s before measuring; sampling is 30 s.
 
+## Finding a one-off freeze: add `?log=1`
+
+Use `probe.html?log=1` (the numbers are the same; the copied text gets a LOG block). It lists every frame over 50 ms with its time (seconds after measuring started), and for the three worst: the game state at that moment (stage, clock mode, weather, quality, sound state, last toast, JS heap MB), what changed in the last half second, and the game's own timers, fetches, big JSON.stringify and storage writes in the 3 s before. Steps on the iPad: open `probe.html?log=1`, choose Gift first day and Low, Start test, do not touch, Copy result, paste. To split the cause, run again with `&extra=sound%3D0`, then `&extra=storm%3D0`, then `&extra=physical%3D0`, then `&extra=waves%3D0` (one at a time) and see which one removes the freeze. Test: `probe/tests/probe-log-test.js`.
+
 ## Honest limits
 
 - It is a PROXY frame-time probe, not a GPU measurement. The game runs in an iframe on the same origin, so it shares the page's event loop. This page counts its own animation frames. If the game is slow, those frames get long. It does not read the GPU.
