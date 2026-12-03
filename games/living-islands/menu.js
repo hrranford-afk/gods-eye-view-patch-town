@@ -184,18 +184,18 @@ if (typeof window === 'undefined' || typeof document === 'undefined') return;
 if (!/[?&]menu=1/.test(location.search) || !/[?&]game=gift/.test(location.search)) return;   /* no flag: nothing below runs */
 
 const CSS = `
-body.mn-on #gd-toast{top:150px}
+body.mn-on.gd-clean #gd-toast{top:10px;left:310px;transform:none;max-width:min(560px,calc(100vw - 490px));font-size:18px;text-align:left}
 #mn-goal{position:absolute;left:10px;top:76px;max-width:calc(100vw - 200px);padding:8px 14px;border-radius:14px;background:#fff7c2;border:3px solid #7a5b00;color:#1d1a14;font:700 22px/1.25 Verdana,"Trebuchet MS",system-ui,sans-serif;letter-spacing:.02em;pointer-events:none;z-index:1}
 #mn-goal b{display:block;font-size:18px;color:#7a5b00;letter-spacing:.08em}
 #mn-goal.mn-hide{display:none}
 #gd .gd-card.mn-card{left:50%;top:156px;transform:translateX(-50%);width:min(780px,calc(100vw - 20px));max-height:calc(100vh - 266px);padding:14px 16px;font:18px/1.5 Verdana,"Trebuchet MS",system-ui,sans-serif;letter-spacing:.02em;color:#1d1a14;background:#fffdf6;border:3px solid #5a4a30;overflow:auto}
 #gd .gd-card.mn-card h2{margin:0 0 8px;font-size:30px}
+@media (orientation:portrait) and (min-width:700px){#gd .gd-card.mn-card{left:10px;transform:none;width:calc(100vw - 154px)}}
 @media (orientation:landscape) and (min-width:900px){#gd .gd-card.mn-card{left:300px;top:100px;transform:none;width:min(740px,calc(100vw - 430px));max-height:calc(100vh - 210px)}}
-#gd .mn-card .gd-x{min-height:56px;min-width:56px;font-size:30px}
-#gd .mn-card button{font-family:inherit}
+body #gd .gd-card.mn-card .gd-x{min-height:56px;min-width:56px;font-size:30px}
+body #gd .gd-card.mn-card button{font-family:inherit;font-size:20px;min-height:56px}
 #gd .mn-tabs{display:flex;gap:8px;margin:6px 0 10px}
-#gd .mn-tabs button{flex:1;min-height:56px;font-size:22px;border-radius:14px;border:3px solid #5a4a30;background:#fff;color:#1d1a14;font-weight:800;cursor:pointer;touch-action:manipulation}
-#gd .mn-tabs button.on{background:#1d4fb8;border-color:#1d4fb8;color:#fff}
+body #gd .gd-card.mn-card .mn-tabs button{flex:1;min-height:56px;font-size:22px;border-radius:14px;border:3px solid #5a4a30;background:#fff;color:#1d1a14;font-weight:800;cursor:pointer;touch-action:manipulation}
 #gd .mn-line{margin:6px 0;font-size:20px;font-weight:700}
 #gd .mn-row{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:2px solid #d9cba8}
 #gd .mn-row.next{opacity:.8;background:#f1eee6}
@@ -212,17 +212,19 @@ body.mn-on #gd-toast{top:150px}
 #gd .mn-badge.ready{background:#0a5a22;border-color:#0a5a22;color:#fff}
 #gd .mn-badge.short{background:#8f0f0f;border-color:#8f0f0f;color:#fff}
 #gd .mn-badge.next{background:#555;border-color:#555;color:#fff}
+body #gd .gd-card.mn-card .mn-act button.dim,body #gd .gd-card.mn-card .mn-act button[disabled]{opacity:1;background:#e9e4d6;color:#3b352a;border-color:#7a7260}
 #gd .mn-why{margin:2px 0;font-size:18px;font-weight:700}
 #gd .mn-why.bad{color:#8f0f0f}
 #gd .mn-act{flex:0 0 auto}
-#gd .mn-act button{min-width:120px;min-height:56px;font-size:22px;font-weight:800}
+body #gd .gd-card.mn-card .mn-act button{min-width:120px;min-height:56px;font-size:22px;font-weight:800}
 #gd .mn-map{display:block;width:100%;max-width:440px;margin:6px auto;border:3px solid #5a4a30;border-radius:8px;background:#9fc7e8;touch-action:manipulation}
 #gd .mn-legend{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0}
 #gd .mn-bar{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
-#gd .mn-bar button{min-height:56px;font-size:20px;font-weight:800;padding:8px 16px}
+body #gd .gd-card.mn-card .mn-bar button{min-height:56px;font-size:20px;font-weight:800;padding:8px 16px}
 #gd .mn-pv{display:grid;grid-template-columns:1fr}
 #gd .mn-pa{grid-area:auto}
-@media (orientation:landscape) and (min-width:900px){#gd .mn-pv{grid-template-columns:1fr 400px;grid-template-areas:"a b" "c b";column-gap:16px}#gd .mn-pa{grid-area:a}#gd .mn-pb{grid-area:b}#gd .mn-pc{grid-area:c}}
+@media (orientation:landscape) and (min-width:900px){#gd .mn-pv{grid-template-columns:1fr 360px;grid-template-areas:"a b" "c b";column-gap:16px}#gd .mn-pa{grid-area:a}#gd .mn-pb{grid-area:b}#gd .mn-pc{grid-area:c}}
+#gd #mn-say{white-space:pre-line}
 #gd .mn-job{margin:6px 0;padding:8px 12px;border:2px solid #5a4a30;border-radius:10px;background:#f4ecd6;font-size:20px;font-weight:700}
 @media (max-width:600px){#gd .mn-row{flex-wrap:wrap}#gd .mn-act{flex-basis:100%}}
 `;
@@ -309,10 +311,10 @@ function mapSvg(u) {
   });
   const yard = u.yard(), worn = wornRoutes(yard);
   worn.forEach(r => { const pts = [r.from].concat(r.via, [r.to]).map(p => xy(p.x, p.z).join(',')).join(' '); s += '<polyline data-wear="' + r.wear.toFixed(2) + '" points="' + pts + '" fill="none" stroke="#5a3a12" stroke-width="' + (r.wear > 0 ? 7 : 2) + '" stroke-opacity="' + (r.wear > 0 ? (.35 + .65 * r.wear).toFixed(2) : '.45') + '" stroke-linecap="round"' + (r.wear > 0 ? '' : ' stroke-dasharray="3 5"') + '/>'; });
-  if (yard && yard.apron) { const a = xy(yard.apron.x, yard.apron.z); s += '<rect x="' + (a[0] - 9) + '" y="' + (a[1] - 9) + '" width="18" height="18" fill="#fff" stroke="#2b2118" stroke-width="3"/><text x="' + (a[0] + 13) + '" y="' + (a[1] + 6) + '" font-size="18" font-weight="800" fill="#2b2118" stroke="#fff" stroke-width="4" paint-order="stroke">Yard</text>'; }
+  if (yard && yard.apron) { const a = xy(yard.apron.x, yard.apron.z); s += '<rect x="' + (a[0] - 9) + '" y="' + (a[1] - 9) + '" width="18" height="18" fill="#fff" stroke="#2b2118" stroke-width="3"/><text x="' + (a[0] + 13) + '" y="' + (a[1] + 6) + '" font-size="24" font-weight="800" fill="#2b2118" stroke="#fff" stroke-width="4" paint-order="stroke">Yard</text>'; }
   ledger.segments().forEach(sg => { const pts = sg.cells.map(c => { const p = xzOfCell(M.at, c.cell); return xy(p.x, p.z).join(','); }).join(' '); s += '<polyline points="' + pts + '" fill="none" stroke="#d2143a" stroke-width="5" stroke-dasharray="1 9" stroke-linecap="round"/>'; });
-  ledger.paths().forEach(p => [p.from, p.to].forEach((k, q) => { const c = xzOfCell(M.at, k), a = xy(c.x, c.z); s += '<circle cx="' + a[0] + '" cy="' + a[1] + '" r="9" fill="#fff" stroke="#d2143a" stroke-width="3"/><text x="' + a[0] + '" y="' + (a[1] + 5) + '" font-size="14" font-weight="800" text-anchor="middle" fill="#d2143a">' + (q ? 'B' : 'A') + '</text>'; }));
-  [M.from, M.to].forEach((k, q) => { if (k >= 0 && M.mode !== 'idle') { const c = xzOfCell(M.at, k), a = xy(c.x, c.z); s += '<circle cx="' + a[0] + '" cy="' + a[1] + '" r="10" fill="#ffe34d" stroke="#2b2118" stroke-width="3"/><text x="' + a[0] + '" y="' + (a[1] + 5) + '" font-size="14" font-weight="800" text-anchor="middle" fill="#2b2118">' + (q ? 'B' : 'A') + '</text>'; } });
+  ledger.paths().forEach(p => [p.from, p.to].forEach((k, q) => { const c = xzOfCell(M.at, k), a = xy(c.x, c.z); s += '<circle cx="' + a[0] + '" cy="' + a[1] + '" r="14" fill="#fff" stroke="#d2143a" stroke-width="3"/><text x="' + a[0] + '" y="' + (a[1] + 7) + '" font-size="24" font-weight="800" text-anchor="middle" fill="#d2143a">' + (q ? 'B' : 'A') + '</text>'; }));
+  [M.from, M.to].forEach((k, q) => { if (k >= 0 && M.mode !== 'idle') { const c = xzOfCell(M.at, k), a = xy(c.x, c.z); s += '<circle cx="' + a[0] + '" cy="' + a[1] + '" r="14" fill="#ffe34d" stroke="#2b2118" stroke-width="3"/><text x="' + a[0] + '" y="' + (a[1] + 7) + '" font-size="24" font-weight="800" text-anchor="middle" fill="#2b2118">' + (q ? 'B' : 'A') + '</text>'; } });
   return s + '</svg>';
 }
 function pathsView(c, u) {
@@ -330,7 +332,7 @@ function pathsView(c, u) {
     if (k < 0) return; mapTap(k, u);
   });
   const lg = el('div', 'mn-legend'); lg.innerHTML = '<span class="mn-chip ok">Green: ok</span><span class="mn-chip no">&#10007; Blue: wet</span><span class="mn-chip no">&#10007; Grey: steep</span>'; B.appendChild(lg);
-  const say = el('p', 'mn-line' + (M.bad ? ' mn-why bad' : '')); say.id = 'mn-say'; say.textContent = M.mode === 'start' ? 'Tap the START on the map.' : M.mode === 'end' ? 'Now tap the END.' : (M.say || ''); C.appendChild(say);
+  const say = el('p', 'mn-line' + (M.bad ? ' mn-why bad' : '')); say.id = 'mn-say'; say.textContent = M.bad && M.say ? M.say : M.mode === 'start' ? 'Tap the START on the map.' : M.mode === 'end' ? 'Now tap the END.' : (M.say || ''); C.appendChild(say);
   const bar = el('div', 'mn-bar');
   bar.appendChild(u.btn(M.mode === 'idle' ? 'Mark a path' : 'Stop marking', () => { M.mode = M.mode === 'idle' ? 'start' : 'idle'; M.from = M.to = -1; M.say = ''; M.bad = false; render(); }, M.mode === 'idle' ? 'pri' : ''));
   if (M.ledger.paths().length) bar.appendChild(u.btn('Clear my marks', () => { M.ledger = null; try { root.localStorage && root.localStorage.removeItem(KEY); } catch (e) { /* none */ } M.from = M.to = -1; M.say = 'Marks cleared.'; M.bad = false; render(); }));
@@ -345,7 +347,7 @@ function mapTap(k, u) {
   if (M.mode === 'end') {
     const r = markPath(M.ledger, M.grid, M.from, k);
     if (!r.ok) { M.say = r.why; M.bad = true; M.mode = 'start'; M.from = -1; render(); return; }
-    pathsSave(); M.mode = 'idle'; M.from = M.to = -1; M.bad = false; M.say = 'Path marked. It waits for a robot.'; render();
+    pathsSave(); M.mode = 'idle'; M.from = M.to = -1; M.bad = false; M.say = 'Path marked. Waiting for a robot.\nNo robot can do this yet.'; render();
   }
 }
 

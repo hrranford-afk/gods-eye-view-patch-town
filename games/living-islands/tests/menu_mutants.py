@@ -90,7 +90,7 @@ M = [
  ('chip_font_small', S, "font:700 22px/1.25 Verdana", "font:700 15px/1.25 Verdana"),
  ('chip_catches_taps', S, "letter-spacing:.02em;pointer-events:none;z-index:1}", "letter-spacing:.02em;pointer-events:auto;z-index:1}"),
  ('row_font_small', S, "#gd .mn-does{margin:2px 0;font-size:18px}", "#gd .mn-does{margin:2px 0;font-size:13px}"),
- ('button_short', S, "#gd .mn-act button{min-width:120px;min-height:56px;", "#gd .mn-act button{min-width:120px;min-height:36px;"),
+ ('button_short', S, ".mn-act button{min-width:120px;min-height:56px;", ".mn-act button{min-width:120px;min-height:36px;"),
  ('flag_ignored', S, "if (!/[?&]menu=1/.test(location.search) || !/[?&]game=gift/.test(location.search)) return;", "if (false) return;"),
  ('part_a_random', S, "const lower = t => t.charAt(0).toLowerCase() + t.slice(1);", "const lower = t => t.charAt(0).toLowerCase() + t.slice(1) + (Math.random() > 2 ? '' : '');"),
  ('touch_handler_added', S, "function start() {", "function start() { document.addEventListener('touchstart', () => 0);"),
