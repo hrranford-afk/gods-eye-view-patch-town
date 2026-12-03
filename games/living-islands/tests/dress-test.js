@@ -59,11 +59,11 @@ for (const tier of ['low', 'high', 'ultra']) {
   ok(P.counts.posts >= 3 && P.counts.bench === 1 && P.tris <= C.BUDGET.high.tris, 'made-up island: dressed and within budget (' + P.tris + ' triangles, ' + P.counts.posts + ' posts)'); }
 /* the lamps: one after another at dusk, out one after another at dawn */
 { const N = 12, lit = e => { let c = 0; for (let i = 0; i < N; i++) if (C.lampOn(i, N, e)) c++; return c; };
-  ok(lit(30) === 0 && lit(5) === 0, 'lamps: none lit by day (sun 30 and 5 degrees up)');
+  ok(lit(30) === 0 && lit(9) === 0, 'lamps: none lit by day (sun 30 and 9 degrees up)');
   ok(lit(-6) === N && lit(-30) === N, 'lamps: all lit at night');
-  let mono = true, steps = 0, prev = 0; for (let e = 5; e >= -6; e -= .1) { const c = lit(e); if (c < prev) mono = false; if (c > prev) { if (c - prev > 1) mono = false; steps++; } prev = c; }
+  let mono = true, steps = 0, prev = 0; for (let e = 10; e >= -6; e -= .1) { const c = lit(e); if (c < prev) mono = false; if (c > prev) { if (c - prev > 1) mono = false; steps++; } prev = c; }
   ok(mono && steps === N, 'lamps: through dusk they come on one at a time, ' + steps + ' steps for ' + N + ' lamps, never two at once');
-  ok(C.lampOn(0, N, 3) && !C.lampOn(N - 1, N, 3) && C.lampOn(0, 1, 3), 'lamps: the first by the yard lights first; a single lamp works too'); }
+  ok(C.lampOn(0, N, 3) && !C.lampOn(N - 1, N, 3) && C.lampOn(0, 1, 3), 'lamps: the first lights at golden hour, the last after sunset; a single lamp works too'); }
 /* the switch */
 ok(C.wanted('?game=gift&level=1') && C.wanted('?game=gift&dress=1') && C.wanted('?game=gift&level=1&crew=1&moods=1'), 'switch: on with game=gift and level=1 or dress=1');
 ok(!C.wanted('') && !C.wanted('?game=gift') && !C.wanted('?level=1') && !C.wanted('?game=gift&level=1&dress=0') && !C.wanted('?game=gift&dress=0') && !C.wanted('?dress=1'), 'switch: off on the default page, on the plain Gift, without game=gift, and with dress=0');

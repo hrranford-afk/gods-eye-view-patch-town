@@ -20,12 +20,12 @@
   const DRY_Y = 1.1, SOLID_Y = 1.25;   /* metres above mean sea level. Nothing is placed below DRY_Y (the highest tide is 1.01); crates, drums, coils, floats and the bench stand higher still (SOLID_Y), up the beach from where a storm leaves most of its pieces */
   /* per tier: how many of each. Triangles per piece are in TRI (the builders in part B are held to them by the page check). */
   const TIERS = {
-    low: { thrift: 30, grass: 60, shells: 10, stoneGap: 1.6, posts: 4, crates: 3, drums: 1, coils: 1, bags: 1, lanterns: 2, bench: 1, pathStep: 3, sheen: 450, sheenR: 26, sheenCell: 1.6, light: 0, gull: 1, shadow: false },
-    high: { thrift: 130, grass: 260, shells: 50, stoneGap: .6, posts: 8, crates: 8, drums: 4, coils: 5, bags: 3, lanterns: 4, bench: 1, pathStep: 1, sheen: 3600, sheenR: 44, sheenCell: 1.0, light: 1, gull: 1, shadow: true },
-    ultra: { thrift: 130, grass: 260, shells: 50, stoneGap: .6, posts: 8, crates: 8, drums: 4, coils: 5, bags: 3, lanterns: 4, bench: 1, pathStep: 1, sheen: 3600, sheenR: 44, sheenCell: 1.0, light: 1, gull: 1, shadow: true }
+    low: { thrift: 24, grass: 50, shells: 10, stoneGap: 1.6, posts: 4, crates: 2, drums: 1, coils: 1, bags: 1, lanterns: 2, bench: 1, pathStep: 3, sheen: 300, sheenR: 26, sheenCell: 1.6, light: 0, gull: 1, shadow: false },
+    high: { thrift: 124, grass: 250, shells: 50, stoneGap: .6, posts: 8, crates: 8, drums: 4, coils: 5, bags: 3, lanterns: 4, bench: 1, pathStep: 1, sheen: 3600, sheenR: 44, sheenCell: 1.0, light: 1, gull: 1, shadow: true },
+    ultra: { thrift: 124, grass: 250, shells: 50, stoneGap: .6, posts: 8, crates: 8, drums: 4, coils: 5, bags: 3, lanterns: 4, bench: 1, pathStep: 1, sheen: 3600, sheenR: 44, sheenCell: 1.0, light: 1, gull: 1, shadow: true }
   };
   /* triangles for one of each: the most a piece can have (a stacked crate, a four-float bag). The page check holds the built meshes to the estimate made from these. */
-  const TRI = { thrift: 44, grass: 7, shells: 8, stone: 15, post: 200, crate: 260, drum: 200, coil: 340, bag: 600, lantern: 160, bench: 1650, pathPer: 4, lamp: 8, sprite: 2, gull: 40 };
+  const TRI = { thrift: 44, grass: 7, shells: 8, stone: 15, post: 200, crate: 260, drum: 200, coil: 340, bag: 600, lantern: 160, bench: 2250, pathPer: 8, lamp: 8, sprite: 2, gull: 40 };
   const BUDGET = { low: { tris: 8000, calls: 12 }, high: { tris: 25000, calls: 40 }, ultra: { tris: 25000, calls: 40 } };
   function triEstimate(P) {
     const c = P.counts;
@@ -42,7 +42,7 @@
   }
   const EDGE = { corridor: .45, apron: 1.2 };   /* for stones, flowers, grass and shells */
   /* lamp i of n lights when the sun is lower than its own mark, so they come on one after another through dusk, and go out one after another through dawn. Pure. */
-  function lampMark(i, n) { return 3.6 - 5.2 * (n > 1 ? i / (n - 1) : 0); }
+  function lampMark(i, n) { return 8 - 10 * (n > 1 ? i / (n - 1) : 0); }   /* the first at golden hour (sun 8 degrees up), the last just after sunset */
   function lampOn(i, n, sunElevDeg) { return sunElevDeg < lampMark(i, n); }
 
   /* the whole plan in world metres. env: { H(x,z), keep [..], yard {x,z,yaw,apron{x,z}}, jetty {x,z,dx,dz} (root and seaward direction), dryY? }. The same (seed, tier, env) gives the same plan. */
@@ -61,7 +61,7 @@
     /* the way: the cheapest walk over a one-metre grid that keeps 1.3 m off everything hard and likes dry ground, then pulled straight and rounded */
     const samp = []; { const pad = 14, x0 = Math.floor(Math.min(A.x, B.x) - pad), z0 = Math.floor(Math.min(A.z, B.z) - pad), nx = Math.ceil(Math.abs(A.x - B.x) + 2 * pad) + 1, nz = Math.ceil(Math.abs(A.z - B.z) + 2 * pad) + 1, N = nx * nz;
       const cellCost = new Float32Array(N), id = (i, j) => j * nx + i, ci = p => clamp(Math.round(p.x - x0), 0, nx - 1), cj = p => clamp(Math.round(p.z - z0), 0, nz - 1);
-      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = x0 + i, z = z0 + j, h = H(x, z); cellCost[id(i, j)] = hits(x, z, 1.3, keep, SOFT) ? 60 : 1 + (h < dry ? 2.5 + (dry - h) * 4 : 0) + (hits(x, z, .9, keep, { corridor: 0 }) ? .6 : 0); }
+      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = x0 + i, z = z0 + j, h = H(x, z); cellCost[id(i, j)] = hits(x, z, 1.3, keep, SOFT) ? 200 : 1 + (h < dry ? 6 + (dry - h) * 30 : 0) + (hits(x, z, .9, keep, { corridor: 0 }) ? .6 : 0); }
       const s0 = id(ci(A), cj(A)), s1 = id(ci(B), cj(B)), dist = new Float32Array(N).fill(1e9), prev = new Int32Array(N).fill(-1), done = new Uint8Array(N); dist[s0] = 0;
       for (let it = 0; it < N; it++) { let u = -1, bd = 1e9; for (let k = 0; k < N; k++) if (!done[k] && dist[k] < bd) { bd = dist[k]; u = k; } if (u < 0 || u === s1) break; done[u] = 1; const ui = u % nx, uj = (u - ui) / nx;
         for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { if (!di && !dj) continue; const vi = ui + di, vj = uj + dj; if (vi < 0 || vj < 0 || vi >= nx || vj >= nz) continue; const v = id(vi, vj), w = (di && dj ? 1.4142 : 1) * (cellCost[u] + cellCost[v]) * .5; if (dist[u] + w < dist[v]) { dist[v] = dist[u] + w; prev[v] = u; } } }
@@ -115,7 +115,7 @@
     flora(P.thrift, T.thrift, .22, 1.3, [3, 7]);
     flora(P.grass, T.grass, .16, 1.1, [2, 6]);
     /* shells: laid along the edges of the way, between the stones (someone lined the path with them), and a few by the bench */
-    { let tries = 0; const pd = P.pathDry; while (P.shells.length < T.shells && tries < T.shells * 40 && pd.length) { tries++; let x, z; if (P.bench && R() < .15) { const a = R() * TAU, rr = 2 + R() * .8; x = P.bench.x + Math.cos(a) * rr; z = P.bench.z + Math.sin(a) * rr; } else { const p = pd[Math.floor(R() * pd.length)], sd = R() < .5 ? 1 : -1, off = HALF + .02 + R() * .3; x = p.x + p.nx * sd * off; z = p.z + p.nz * sd * off; }
+    { let tries = 0; const pd = P.pathDry; while (P.shells.length < T.shells && tries < T.shells * 40 && pd.length) { tries++; let x, z; { const p = pd[Math.floor(R() * pd.length)], sd = R() < .5 ? 1 : -1, off = HALF + .02 + R() * .3; x = p.x + p.nx * sd * off; z = p.z + p.nz * sd * off; }
       if (!dryAt(x, z, .1) || hits(x, z, .1, keep, EDGE) || !freeOf(x, z, .1)) continue; P.shells.push({ x, z, r: .1, yaw: R() * TAU, s: .7 + R() * .6, v: R() }); } }
 
     const lamps = P.posts.length + P.lanterns.length + (P.bench ? 1 : 0);
@@ -222,12 +222,12 @@
     const B = builder(THREE), R = rng(P.seed * 7 + 3), parts = {}; let n0 = 0; const mark = k => { parts[k] = B.n() - n0; n0 = B.n(); };
     /* the gravel way: a ribbon on the ground, only where the ground is dry */
     { const st = TIERS[P.tier].pathStep || 1, pts = P.path.filter((q, k) => k % st === 0 || k === P.path.length - 1), HALF = .85; for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i], b = pts[i + 1]; if (!a.dry || !b.dry) continue; const ja = (hash(i, 3) - .5) * .12, jb = (hash(i + 1, 3) - .5) * .12;
-      const L = (p, sd, j) => { const x = p.x + p.nx * sd * (HALF + j), z = p.z + p.nz * sd * (HALF + j); return [x, H(x, z) + .035, z]; }, Cm = p => [p.x, H(p.x, p.z) + .05, p.z];
-      B.quad(L(a, 1, ja), L(b, 1, jb), Cm(b), Cm(a), COL.gravelD, COL.gravel); B.quad(Cm(a), Cm(b), L(b, -1, -jb), L(a, -1, -ja), COL.gravel, COL.gravelD); } }
+      const pt = (p, k, j) => { const x = p.x + p.nx * k * (HALF + j), z = p.z + p.nz * k * (HALF + j); return [x, H(x, z) + .035 + .02 * (1 - Math.abs(k)), z]; }, ks = [-1, -.45, .05, .5, 1];
+      for (let q = 0; q < 4; q++) { const sh = .82 + .3 * hash(i * 4 + q, 19), mid = q === 1 || q === 2, c = (mid ? COL.gravel : COL.gravelD).map(v2 => v2 * sh); B.quad(pt(a, ks[q + 1], q === 3 ? ja : 0), pt(b, ks[q + 1], q === 3 ? jb : 0), pt(b, ks[q], q === 0 ? jb : 0), pt(a, ks[q], q === 0 ? ja : 0), c); } } }
     mark('path'); const paintOf = i => COL[PAINTS[i % PAINTS.length]];
     /* crates: weathered boards; some painted and chipped, one in three with a hazard-yellow corner band */
     for (const c of P.crates) { const y = H(c.x, c.z), painted = c.paint < 2; B.reset().at(c.x, y, c.z, c.yaw);
-      const one = (y0, w, h, d, pc) => { B.weather({ rust: pc ? .35 : .12, chip: pc ? .12 : .03, y0, y1: y0 + h, tex: true }); B.box(0, y0 + h / 2, 0, w, h, d, pc || (R() < .5 ? COL.wood : COL.woodG), 2); B.weather(null);
+      const one = (y0, w, h, d, pc) => { B.weather({ rust: pc ? .35 : .12, chip: pc ? .12 : .03, y0, y1: y0 + h, tex: true }); B.box(0, y0 + h / 2, 0, w, h, d, pc || (R() < .5 ? COL.wood : COL.woodG), pc ? 3 : 2); B.weather(null);
         for (const sx of [1, -1]) for (const sz of [1, -1]) B.box(sx * (w / 2 + .012), y0 + h / 2, sz * (d / 2 + .012), .05, h + .02, .05, COL.woodD);
         B.box(0, y0 + h * .5, d / 2 + .014, w, .055, .02, COL.woodD); B.box(0, y0 + h * .5, -d / 2 - .014, w, .055, .02, COL.woodD);
         if (pc && c.paint === 1) { B.weather({ rust: .3, chip: .3, y0, y1: y0 + h, tex: true }); B.box(-w / 2 + .09, y0 + h - .07, d / 2 + .02, .16, .1, .02, COL.yellow, 2); B.weather(null); } };
@@ -236,7 +236,7 @@
     mark('crates');
     /* drums: ribbed, painted, rust gathering at the foot; a few lie on their side with wedges */
     for (const d of P.drums) { const y = H(d.x, d.z), pc = [COL.teal, COL.cream, COL.red][d.paint % 3]; B.reset().at(d.x, y, d.z, d.yaw); if (d.lying) B.at(0, .3, 0, 0, Math.PI / 2);
-      B.weather({ rust: .6, chip: .1, y0: 0, y1: .88, tex: true }); B.cyl(0, 0, 0, .29, .29, .88, 10, pc, 4, COL.steel); B.weather({ rust: .5, chip: .1, y0: 0, y1: .88, tex: true });
+      B.weather({ rust: .6, chip: .1, y0: 0, y1: .88, tex: true }); B.cyl(0, 0, 0, .29, .29, .88, 10, pc, 5, COL.steel); B.weather({ rust: .5, chip: .1, y0: 0, y1: .88, tex: true });
       for (const yy of [.02, .3, .58, .84]) B.cyl(0, yy, 0, .305, .305, yy + .035, 10, d.paint === 1 ? COL.yellow : pc, 1, false); B.weather(null); B.cyl(.14, .88, .06, .035, .035, .9, 5, COL.dark, 1);
       if (d.lying) { B.reset().at(d.x, y, d.z, d.yaw); for (const s of [1, -1]) B.box(s * .2, .05, .44, .14, .1, .16, COL.woodD); } }
     mark('drums');
@@ -273,7 +273,7 @@
       for (const sx of [1, -1]) { B.box(sx * 1.25, 1.0, -.7, .1, 2.0, .1, COL.woodD); B.box(sx * 1.25, 1.2, .75, .1, 2.4, .1, COL.woodD); B.push().at(sx * 1.25, 2.2, .03, 0, -.27); B.box(0, 0, 0, .08, .08, 1.75, COL.wood); B.pop(); }
       B.box(0, 1.98, -.7, 2.6, .08, .08, COL.wood); B.box(0, 2.38, .75, 2.6, .08, .08, COL.wood);
       /* the roof: five corrugated sheets, each its own faded paint, rust running down */
-      B.push().at(0, 2.27, .03, 0, -.27); for (let k = 0; k < 5; k++) { B.weather({ rust: .5, chip: .1, y0: -.6, y1: .9, tex: true }); B.box(-1.16 + k * .58, .03 + (k & 1) * .012, 0, .6, .025, 1.95, [COL.cream, COL.teal, COL.rust, COL.cream, COL.teal][k], 3); } B.weather(null); B.pop();
+      B.push().at(0, 2.27, .03, 0, -.27); for (let k = 0; k < 5; k++) { B.weather({ rust: .5, chip: .1, y0: -.6, y1: .9, tex: true }); B.box(-1.16 + k * .58, .03 + (k & 1) * .012, 0, .6, .025, 1.95, [COL.cream, COL.teal, COL.rust, COL.cream, COL.teal][k], 4); } B.weather(null); B.pop();
       /* a half wall of boards at the back, with a tool board */
       for (let k = 0; k < 9; k++) B.box(-1.12 + k * .28, .95 + (hash(k, 4) - .5) * .1, -.72, .25, 1.5 + (hash(k, 6) - .5) * .2, .03, k % 3 ? COL.woodG : COL.wood);
       B.box(.1, 1.45, -.69, 1.3, .6, .02, COL.woodD);
@@ -289,6 +289,7 @@
       B.push().at(-.62, .882, -.12, .3); B.box(0, 0, 0, .26, .012, .2, COL.red, 2); B.pop();
       B.weather({ rust: .25, chip: .3, y0: .875, y1: .97, tex: true }); B.cyl(.32, .875, -.12, .045, .048, .965, 8, COL.cream, 1, COL.dark); B.weather(null); B.push().at(.375, .92, -.12, 0, 0, Math.PI / 2); B.torus(0, 0, 0, .026, .007, 6, 3, COL.cream); B.pop();
       B.cyl(.32, .958, -.12, .05, .05, .968, 8, lin([.2, .3, .5]), 1, false);   /* the blue rim of the mug */
+      { const w = new THREE.Vector3(-.2, .876, -.42).applyMatrix4(new THREE.Matrix4().makeRotationY(b.yaw).setPosition(b.x, y, b.z)); storm(w.x, w.y, w.z, b.yaw + .6); B.reset().at(b.x, y, b.z, b.yaw); }
       /* a bucket of thrift by the front post, a spare plank leaning (too tidy to be salvage) */
       { const w = new THREE.Vector3(1.0, 0, .95).applyMatrix4(new THREE.Matrix4().makeRotationY(b.yaw).setPosition(b.x, y, b.z)); B.reset().at(b.x, y + (H(w.x, w.z) - y), b.z, b.yaw); }
       B.weather({ rust: .55, chip: .1, y0: 0, y1: .3, tex: true }); B.cyl(1.0, 0, .95, .13, .17, .3, 8, COL.teal, 2, COL.woodD); B.weather(null);
@@ -335,7 +336,7 @@
     { const hb = keep.filter(k => k.what === 'heap'); for (let i = 0; i + 1 < hb.length; i++) if (hypot(hb[i].x - hb[i + 1].x, hb[i].z - hb[i + 1].z) < 3.2) keep.push({ ax: hb[i].x, az: hb[i].z, bx: hb[i + 1].x, bz: hb[i + 1].z, r: 1.4, what: 'heap' }); }
     add(S.crate && S.crate.x, S.crate && S.crate.z, 1.6, 'building'); if (S.tender && S.tender.drop) add(S.tender.drop.x, S.tender.drop.z, 1.8, 'heap'); if (S.hut) add(S.hut.x, S.hut.z, 4.5, 'building'); if (S.stump) add(S.stump.x, S.stump.z, 3.2, 'building'); if (S.wreck) add(S.wreck.x, S.wreck.z, 5.5, 'building'); if (S.barrel) add(S.barrel.x, S.barrel.z, 2.2, 'building'); if (S.shore) add(S.shore.x, S.shore.z, 2.5, 'shore');
     for (const k in (S.build || {})) add(S.build[k].x, S.build[k].z, 4.6, 'building'); for (const f of S.finds || []) add(f.x, f.z, 1.3, 'heap');
-    try { const o = G.objs(); if (o.post) add(o.post.position.x, o.post.position.z, 1.2, 'building'); for (const s of o.seals || []) add(s.position.x, s.position.z, 2, 'building'); } catch (e) { /* none */ }
+    try { const o = G.objs(); if (o.post) add(o.post.position.x, o.post.position.z, 1.2, 'building'); } catch (e) { /* none */ }
     keep.push({ ax: J.ox - J.dx * 2.2, az: J.oz - J.dz * 2.2, bx: J.ox + J.dx * 13, bz: J.oz + J.dz * 13, r: 2.6, what: 'jetty' });
     /* the page's own scenery (rocks, trees, tents, the fire): anything in its lists with a place */
     const W = C.W || {}, each = (a, f) => { if (Array.isArray(a)) for (const o of a) if (o && typeof o.x === 'number' && typeof o.z === 'number') f(o); };
@@ -361,7 +362,7 @@
     const thr = inst('dress_thrift', thriftGeo(THREE), mFlora, P.thrift, o => { dummy.position.set(o.x, H(o.x, o.z) - .01, o.z); dummy.rotation.set(0, o.yaw, 0); dummy.scale.setScalar(o.s * 1.25); const k = .8 + o.v * .4; tint.setRGB(k, .85 + o.v * .3, k); });
     const grs = inst('dress_grass', grassGeo(THREE), mFlora, P.grass, o => { dummy.position.set(o.x, H(o.x, o.z) - .01, o.z); dummy.rotation.set(0, o.yaw, 0); dummy.scale.set(o.s * 1.2, o.s * (1 + o.v * .6), o.s * 1.2); tint.setRGB(.8 + o.v * .35, .85 + o.v * .2, .7 + o.v * .3); });
     inst('dress_stones', stoneGeo(THREE), mPlain, P.stones, o => { dummy.position.set(o.x, H(o.x, o.z) - .02, o.z); dummy.rotation.set(0, o.yaw, 0); dummy.scale.set(o.r * 1.2, o.r * 1.5 * o.sq, o.r * 1.1); const k = .78 + hash(Math.round(o.x * 50), Math.round(o.z * 50)) * .4; tint.setRGB(k, k * .98, k * .94); });
-    inst('dress_shells', shellGeo(THREE), mFlora, P.shells, o => { dummy.position.set(o.x, H(o.x, o.z) + .005, o.z); dummy.rotation.set(0, o.yaw, 0); dummy.scale.setScalar(o.s * 1.3); tint.setRGB(1, .9 + o.v * .1, .85 + o.v * .15); });
+    inst('dress_shells', shellGeo(THREE), mFlora, P.shells, o => { dummy.position.set(o.x, H(o.x, o.z) + .005, o.z); dummy.rotation.set(0, o.yaw, 0); dummy.scale.setScalar(o.s * .95); tint.setRGB(.9, .8 + o.v * .1, .72 + o.v * .15); });
     /* the lamp glasses: one instanced set, a colour each (dull by day, amber when lit) */
     lamps.sort((a, b) => (a.kind === 'post' ? a.post : a.kind === 'bench' ? -1 : 100) - (b.kind === 'post' ? b.post : b.kind === 'bench' ? -1 : 100));
     const lg = builder(THREE); lg.ball(0, 0, 0, 1, 1, 1, [1, 1, 1], false); const mLamp = new THREE.MeshBasicMaterial({ vertexColors: false }); mats.push(mLamp);
@@ -388,9 +389,9 @@
     const scene = C.scene(), node = scene.getObjectByName('water_robot_body'); if (!node) return false; let n = 0;
     node.traverse(o => { if (!o.isMesh || !o.geometry || o.userData.dressed) return; const g = o.geometry, c = g.attributes.color, p = g.attributes.position; if (!c || !p) return; o.userData.dressed = true; n++;
       let y0 = 1e9, y1 = -1e9; for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y < y0) y0 = y; if (y > y1) y1 = y; }
-      for (let i = 0; i < c.count; i += 3) { const f = i / 3, yn = y1 > y0 ? (p.getY(i) - y0) / (y1 - y0) : .5, chip = hash(f, 91) < .1, k = clamp((.16 + .5 * (1 - yn)) * (.2 + 1.3 * hash(f, 33)), 0, .8);
-        for (let j = 0; j < 3 && i + j < c.count; j++) { let r = c.getX(i + j), g2 = c.getY(i + j), b = c.getZ(i + j); const lum = r * .3 + g2 * .59 + b * .11; if (lum > .28 && hash(f, 5) < .3) { const pc = hash(f, 6) < .5 ? COL.cream : COL.teal; r += (pc[0] - r) * .45; g2 += (pc[1] - g2) * .45; b += (pc[2] - b) * .45; }
-          const kk = k * (.7 + .6 * hash(i + j, 9)), rc = chip ? COL.rustD : COL.rust, kc = chip ? Math.max(kk, .7) : kk; c.setXYZ(i + j, r + (rc[0] - r) * kc, g2 + (rc[1] - g2) * kc, b + (rc[2] - b) * kc); } }
+      for (let i = 0; i < c.count; i += 3) { const f = i / 3, yn = y1 > y0 ? (p.getY(i) - y0) / (y1 - y0) : .5, chip = hash(f, 91) < .05, k = clamp((.05 + .34 * (1 - yn) * (1 - yn)) * (.2 + 1.3 * hash(f, 33)), 0, .6);
+        for (let j = 0; j < 3 && i + j < c.count; j++) { let r = c.getX(i + j), g2 = c.getY(i + j), b = c.getZ(i + j); const lum = r * .3 + g2 * .59 + b * .11; if (lum > .28 && hash(f, 5) < .45) { const pc = hash(f, 6) < .5 ? COL.cream : COL.teal; r += (pc[0] - r) * .6; g2 += (pc[1] - g2) * .6; b += (pc[2] - b) * .6; }
+          const kk = k * (.7 + .6 * hash(i + j, 9)), rc = chip ? COL.rustD : COL.rust, kc = chip ? Math.max(kk, .55) : kk; c.setXYZ(i + j, r + (rc[0] - r) * kc, g2 + (rc[1] - g2) * kc, b + (rc[2] - b) * kc); } }
       c.needsUpdate = true; });
     return n > 0;
   }
@@ -405,11 +406,11 @@
     /* the lamps */
     const L = D.lamps, n = L.length, col = D.SP.aCol; let any = false; const c = new C.THREE.Color();
     for (let i = 0; i < n; i++) { const l = L[i], on = lampOn(i, n, elev) ? 1 : 0, rate = on > l.lvl ? 1.6 : .7; l.lvl += clamp(on - l.lvl, -dt * rate, dt * rate); const fl = l.lvl * (.9 + .06 * Math.sin(t * 7.3 + l.ph) + .04 * Math.sin(t * 13.1 + l.ph * 2));
-      if (Math.abs(fl - (l.shown || 0)) > .002) { any = true; l.shown = fl; c.setRGB(.2 + 1.0 * fl, .17 + .62 * fl, .12 + .2 * fl); D.lampM.setColorAt(i, c); const dark = clamp((6 - elev) / 10, .25, 1); col.setXYZW(i * 2, 1, .62, .25, fl * .8 * dark); col.setXYZW(i * 2 + 1, 1, .58, .24, fl * .5 * dark); } }
+      if (Math.abs(fl - (l.shown || 0)) > .002) { any = true; l.shown = fl; c.setRGB(.2 + 1.0 * fl, .17 + .62 * fl, .12 + .2 * fl); D.lampM.setColorAt(i, c); const dark = clamp((14 - elev) / 14, .4, 1); col.setXYZW(i * 2, 1, .62, .25, fl * .8 * dark); col.setXYZW(i * 2 + 1, 1, .58, .24, fl * .5 * dark); } }
     if (any) { D.lampM.instanceColor.needsUpdate = true; col.needsUpdate = true; }
     if (D.light) { const b = L.find(l => l.kind === 'bench'); D.light.intensity = b ? b.lvl * 1.5 : 0; D.light.visible = D.light.intensity > .01; }
     /* the sheen follows the tide and takes the colour of the light */
-    { const u = D.sheen.material.uniforms; u.uTide.value = C.tide(); const day = clamp((elev + 5) / 14, .06, 1), low = clamp(1 - elev / 30, 0, 1); u.uCol.value.setRGB(.55 + .45 * low, .6 + .1 * low, .68 - .3 * low); u.uK.value = .3 * day + .16 * day * low; }
+    { const u = D.sheen.material.uniforms; u.uTide.value = C.tide(); const day = clamp((elev + 5) / 14, .06, 1), low = clamp(1 - elev / 30, 0, 1); u.uCol.value.setRGB(.55 + .45 * low, .6 + .1 * low, .68 - .3 * low); u.uK.value = (.3 * day + .16 * day * low) * (D.sheenBoost || 1); }
     /* a warmer key light: the page sets the sun's colour, this leans it a little toward amber (only once for each value the page writes) */
     try { const sun = C.sun && C.sun(); if (sun && C.warm !== false) { const o = D.sunOut; if (!o || Math.abs(sun.color.r - o[0]) > 1e-6 || Math.abs(sun.color.g - o[1]) > 1e-6 || Math.abs(sun.color.b - o[2]) > 1e-6) { sun.color.setRGB(sun.color.r * 1.06, sun.color.g * .985, sun.color.b * .86); D.sunOut = [sun.color.r, sun.color.g, sun.color.b]; } } } catch (e) { /* the page's light stays */ }
     /* the gull: stands on a post; a robot within five metres sends it to the next free post */
@@ -428,7 +429,7 @@
       lamps: () => D ? D.lamps.map(l => ({ kind: l.kind, x: l.x, y: l.y, z: l.z, lvl: l.lvl })) : [], lit: () => D ? D.lamps.filter(l => l.lvl > .5).length : 0, elev: () => D && D.elev, forceElev: v => { if (D) D.forceElev = v; }, settle: () => { if (D) for (let i = 0; i < 80; i++) frame(.1); },
       bench: () => D && D.P.bench, jetty: () => D && D.env.jetty, yard: () => D && D.env.yard, posts: () => D ? D.P.posts.map(p => ({ x: p.x, z: p.z })) : [], path: () => D ? D.P.path.map(p => ({ x: p.x, z: p.z, dry: p.dry })) : [], keep: () => D ? D.env.keep : [],
       gull: () => D && D.gull ? { at: D.gull.at, to: D.gull.to, hops: D.gull.hops, x: D.gull.m.position.x, y: D.gull.m.position.y, z: D.gull.m.position.z } : null, shoo: () => { if (D) { D.shoo = true; if (D.gull) { D.gull.calm = 9; D.gull.chk = 0; } } },
-      barge: () => !!(D && D.weathered && C.scene().getObjectByName('water_robot_body')), show: on => { if (D) D.group.visible = !!on; }, warm: on => { C.warm = !!on; }, light: () => !!(D && D.light), frame
+      sheenK: v => { if (D) D.sheenBoost = v; }, barge: () => !!(D && D.weathered && C.scene().getObjectByName('water_robot_body')), show: on => { if (D) D.group.visible = !!on; }, warm: on => { C.warm = !!on; }, light: () => !!(D && D.light), frame
     };
     return root.__dress;
   }

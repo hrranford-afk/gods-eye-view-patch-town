@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const arg = k => (process.argv.find(a => a.startsWith(k + '=')) || '').split('=')[1];
+const arg = k => { const a = process.argv.find(q2 => q2.startsWith(k + '=')); return a === undefined ? undefined : a.slice(k.length + 1); };
 const OUT = arg('out') || path.join(ROOT, 'shots', 'dress'); fs.mkdirSync(OUT, { recursive: true });
 const mode = arg('mode') || 'after', tag = mode === 'before' ? 'before' : (arg('tag') || 'after'), q = arg('q') || 'high';
 const only = arg('only') ? arg('only').split(',') : null, want = k => !only || only.indexOf(k) >= 0;
@@ -32,13 +32,14 @@ const camFile = path.join(OUT, 'cams.json');
 if (mode === 'before') cams = JSON.parse(fs.readFileSync(camFile, 'utf8'));
 else {
   const d = await S(() => ({ bench: __dress.bench(), posts: __dress.posts(), path: __dress.path(), counts: __dress.counts(), tris: __dress.tris(), meshes: __dress.meshes(), est: __dress.estimate(), tier: __dress.tier(), hash: __dress.hash(), yard: (() => { const y = __li.campstart.rt().yard(); return { x: y.x, z: y.z }; })() }));
-  console.log('dress', JSON.stringify({ tier: d.tier, tris: d.tris, est: d.est, meshes: d.meshes, hash: d.hash, counts: d.counts })); console.log('parts', JSON.stringify(await S(() => __dress.parts())));
+  console.log('dress', JSON.stringify({ tier: d.tier, tris: d.tris, est: d.est, meshes: d.meshes, hash: d.hash, counts: d.counts })); console.log('parts', JSON.stringify(await S(() => __dress.parts())), JSON.stringify(await S(() => ({ url: location.search, j: __dress.jetty(), y: __dress.yard(), water: !!window.__water, pth: __dress.plan().path.filter((q2, i) => i % 10 === 0).map(q2 => q2.x.toFixed(1) + ',' + q2.z.toFixed(1) + ',' + __li.H(q2.x, q2.z).toFixed(2)).join(' '), by: (() => { const by = {}; for (const k of __dress.keep()) by[k.what] = (by[k.what] || 0) + 1; return by; })(), heaps: __dress.keep().filter(k => k.what === 'heap').map(k => k.ax !== undefined ? 'cap' : [k.x.toFixed(1), k.z.toFixed(1), k.r].join(',')).join(' ') }))));
   const dry = d.path.filter(q2 => q2.dry), a = d.path[0], b = dry[dry.length - 1], mid = dry[Math.floor(dry.length * .5)], H = async (x, z) => S(v => __li.H(v[0], v[1]), [x, z]);
   const along = Math.atan2(b.x - a.x, b.z - a.z);
   /* find the hour of dusk: the sun about two degrees under the horizon, when most lamps are lit and there is still colour in the sky */
   let dusk = 19.5; for (let h = 17; h <= 22; h += .1) { await S(g => { __gift.setHour(g); }, h); await p.waitForTimeout(120); const e = await S(() => __dress.elev()); if (e !== null && e < +(arg('duskElev') || -.5)) { dusk = h; break; } }
-  cams = { dusk, day: +(arg('day') || 17.6),
-    wide: { tx: (a.x + b.x) / 2 + (d.yard.x - a.x) * .3, tz: (a.z + b.z) / 2 + (d.yard.z - a.z) * .3, dist: 30, phi: .5, theta: along + 2.2, fov: 34, ty: await H(mid.x, mid.z) },
+  const J = await S(() => __dress.jetty());
+  cams = { dusk, day: +(arg('day') || 18.3), sheen: { tx: J.x - J.dx * 1.5, tz: J.z - J.dz * 1.5 + 4, dist: 15, phi: .42, theta: Math.atan2(J.dx, J.dz) + Math.PI + .5, fov: 34, ty: .6 },
+    wide: { tx: mid.x, tz: mid.z, dist: 30, phi: .42, theta: along + Math.PI + .75, fov: 36, ty: await H(mid.x, mid.z) },
     duskCam: { tx: mid.x, tz: mid.z, dist: 17, phi: .3, theta: along + Math.PI + .35, fov: 36, ty: (await H(mid.x, mid.z)) + .8 },
     bench: d.bench ? { tx: d.bench.x, tz: d.bench.z, dist: 8.5, phi: .3, theta: d.bench.yaw - .5, fov: 30, ty: (await H(d.bench.x, d.bench.z)) + .9 } : null };
   for (const k of ['wide', 'duskCam', 'bench']) for (const f of ['dist', 'phi', 'theta', 'fov']) { const v = arg(k + '.' + f); if (v !== undefined && cams[k]) cams[k][f] = f === 'theta' ? cams[k][f] + (+v) : +v; }
@@ -47,6 +48,8 @@ else {
 try { await S(() => { __boat.setMode('docked'); }); } catch (e) { /* no boat layer */ }
 if (want('wide')) { await hour(cams.day); await view(cams.wide); await shoot('wide'); }
 if (want('bench') && cams.bench) { await hour(cams.day); await view(cams.bench); await shoot('bench'); }
+if (want('sheen') && cams.sheen) { await hour(cams.day); await view(cams.sheen); if (arg('sheenK') && mode !== 'before') await S(k => __dress.sheenK(k), +arg('sheenK')); await shoot('sheen'); if (mode !== 'before') await S(() => __dress.sheenK(1)); }
+if (want('barge')) { const st = await S(() => window.__water ? (__water.hold(true), __water.state()) : null); if (st) { await S(b => { __water.pose(b.berth.x, b.berth.z, b.berth.yaw + Math.PI, 1.1, -1.1, -.5, null); }, st); const s2 = await S(() => __water.state()); await hour(cams.day); await view({ tx: s2.x, tz: s2.z, dist: 9, phi: .5, theta: s2.yaw + .6, fov: 22, ty: s2.y + .4 }); console.log('barge weathered:', await S(() => __dress.barge())); await shoot('barge'); } else console.log('no water robot on this page'); }
 if (want('dusk')) { await hour(cams.dusk); if (mode !== 'before') { await S(() => __dress.settle()); console.log('dusk hour', cams.dusk, 'sun', await S(() => __dress.elev()), 'lit', await S(() => __dress.lit()), 'of', await S(() => __dress.lamps().length)); } await view(cams.duskCam); await shoot('dusk'); }
 console.log('console errors:', errs.length, errs.slice(0, 3).join(' | ').slice(0, 600));
 await browser.close();
