@@ -341,7 +341,7 @@ const rateStr = v => (Math.round(v * 10) / 10).toFixed(1);
 const handRate = () => 60 / HAND_UNIT_S;
 function rateText(stockId) { return 'By hand: about ' + rateStr(handRate()) + ' a minute.' + (stockId && ROBOT_RATE[stockId] ? ' This robot on ' + stockById(stockId).short + ': about ' + rateStr(ROBOT_RATE[stockId]) + ' a minute.' : ''); }
 /* one frame of a hold: progress seconds in, whole units out */
-function handStep(p, dt, holding) { if (!holding) return { p, units: 0 }; p += dt; let u = 0; while (p >= HAND_UNIT_S) { p -= HAND_UNIT_S; u++; } return { p, units: u }; }
+function handStep(p, dt, holding, unit) { if (!holding) return { p, units: 0 }; unit = unit || HAND_UNIT_S; p += dt; let u = 0; while (p >= unit) { p -= unit; u++; } return { p, units: u }; }
 /* WAIT FOR DAWN (Job 6b). mode: null, 'manual' (the Menu button: the night goes by at 8 times speed, ramped in over RAMP_S) or 'auto' (nothing needs you for IDLE_S at night: a gentle 3 times, ramped). Any player action cancels either; dawn ends either. Pure: waitStep(w, dt, o) with
    o = { start: the button, stop: the button again, night, dark (dusk or night), idle: seconds since the last action, busy: something needs the player, act: the player acted since the last step }. */
 const WAIT = { idleS: 45, manualSpeed: 8, autoSpeed: 3, rampS: 5 };
@@ -430,7 +430,19 @@ const PROPS = [
   { id: 'speaker', name: 'An old speaker', tris: 56, use: 'An old speaker on a short post by the flat rock. The cone is dusty and it makes no sound yet.', note: 'Look' }
 ];
 const PROP_TRIS_MAX = 160, propInfo = id => PROPS.find(p => 'prop_' + p.id === id) || null;
-const CORE = { PROPS, PROP_TRIS_MAX, propInfo, BOARDS_TAKE, BOARDS_WET, BOARDS_AFTER_H, BOARDS_STATES, boardsDue, boardsText, boardsStep, boardsLater, KEY_USES, keyOf, CAL_MONTHS, CAL_SEASONS, CAL_YEAR, CAL_MONTH, calOf, LETTER_DAYS, letterOk, STOP_ICONS, arrowDeg, PLACES, AMBIENT, ambientStep, STARTER, missingText, WAIT, waitStep, KITS, FIT_S, CAMP_CAP, modsOf, partsText, batteryLine, fitKit, ROBOT_RATE, HAND_UNIT_S, LITTER_UNITS, litterStock, rateText, handRate, handStep, STOCKS, BUILD_NEEDS, UNITS_PER_TRIP, STOCK_CAP, emptyStock, missing, needText, addHaul, setJob, START_CASH, START_CREDIT, START_HOUR, BASE_YEARLY, CATALOGUE, BUILDS, BOTTLES, FINDS, SHELTERS, LETTER1, LETTER2, STAGES, STAGE_LABEL, WEATHER_DELAY, SAVE_KEY, SAVE_VERSION,
+/* LEVEL 1 (&level=1): the ONE current goal for the opening, from the game's step state. Pure: no page, no clock.
+   st = { stage, easy, sparesOpen, faultIdx, partName, fitting, plankOk, plankGot, dockDone, mk, pos: { spares, robot, post, plank, glow } }
+   Returns { id, text, target } or null (not in the opening: the game's own hints speak). Order: crate, battery (tap, then hold), first plank on the beach, and only then the boat. */
+function levelGoal(st) {
+  if (!st || !st.easy || (st.stage && st.stage !== 'dock')) return null;
+  const P = st.pos || {}, g = (id, text, target) => ({ id, text, target: target || null });
+  if (!st.sparesOpen) return g('spares', 'Open the spares crate.', P.spares);
+  if (st.faultIdx >= 0) return st.fitting ? g('post', 'Hold on the charging post.', P.post) : g('robot', 'Fit a ' + (st.partName || 'part') + ' to the stalled robot.', P.robot);
+  if (st.plankOk && !st.plankGot) return g('plank', 'Pick up the plank on the beach.', P.plank);
+  if (!st.dockDone) return g('row', st.mk === 'unload' ? 'Row in and unload at the beach.' : 'Row out to the glow.', P.glow);
+  return null;
+}
+const CORE = { levelGoal, PROPS, PROP_TRIS_MAX, propInfo, BOARDS_TAKE, BOARDS_WET, BOARDS_AFTER_H, BOARDS_STATES, boardsDue, boardsText, boardsStep, boardsLater, KEY_USES, keyOf, CAL_MONTHS, CAL_SEASONS, CAL_YEAR, CAL_MONTH, calOf, LETTER_DAYS, letterOk, STOP_ICONS, arrowDeg, PLACES, AMBIENT, ambientStep, STARTER, missingText, WAIT, waitStep, KITS, FIT_S, CAMP_CAP, modsOf, partsText, batteryLine, fitKit, ROBOT_RATE, HAND_UNIT_S, LITTER_UNITS, litterStock, rateText, handRate, handStep, STOCKS, BUILD_NEEDS, UNITS_PER_TRIP, STOCK_CAP, emptyStock, missing, needText, addHaul, setJob, START_CASH, START_CREDIT, START_HOUR, BASE_YEARLY, CATALOGUE, BUILDS, BOTTLES, FINDS, SHELTERS, LETTER1, LETTER2, STAGES, STAGE_LABEL, WEATHER_DELAY, SAVE_KEY, SAVE_VERSION,
   pound, signed, newLedger, spend, recent, entryLine, creditYears, creditNote, itemById, etaFor, placeOrder, resolveDelivery, etaText, bottleIndex, bottleMessage, pickFinds,
   newState, EASY, FAULTS, needsOf, applyEasyNeeds, sparesText, openSpares, fixRobot, easyHint, stageOf, progress, jobsDone, serialize, deserialize, validState, canned, hintFor, canBuild, doBuild, hashStr, mulberry };
 if (typeof module !== 'undefined' && module.exports) module.exports = CORE;
@@ -453,6 +465,8 @@ if (GIFT) {
 root.LI_GIFT.on = GIFT;
 if (!GIFT) { root.LI_GIFT.init = function () { return null; }; return; }
 
+const LEVEL = /[?&]level=1(&|$)/.test(location.search);   /* &level=1: one goal at a time, the camera goes to it, the shore first, no rowing needed (see levelGoal) */
+const LEVEL_UNIT_S = 15;   /* level 1: seconds of holding for one unit by hand (the normal rate is HAND_UNIT_S) */
 const DEV = Q0.get('dev') === '1';                  /* &dev=1 keeps the page's test chrome and the old crowded HUD (every pilot and test button) */
 const GD_CLEAN = !DEV;
 const AUTOMATION = !!(navigator.webdriver);
@@ -556,7 +570,8 @@ function seaRide(o) {
   const n = w.n(o.position.x, o.position.z), c = Math.cos(o.rotation.y), s = Math.sin(o.rotation.y), lx = n[0] * c - n[2] * s, lz = n[0] * s + n[2] * c;
   o.rotation.order = 'YXZ'; o.position.y = w.h(o.position.x, o.position.z) + .03; o.rotation.x = Math.atan2(lz, n[1]); o.rotation.z = -Math.atan2(lx, n[1]);
 }
-function toast(t, ms) { G.toast = t; const e = G.ui.toast; e.textContent = t; e.classList.add('on'); clearTimeout(G.toastT); G.toastT = setTimeout(() => e.classList.remove('on'), ms || 4200); }
+function toast(t, ms) { G.toast = t; const e = G.ui.toast; if (LEVEL) { let on = null; try { on = levelNow(); } catch (x) { on = null; } if (on) { e.classList.remove('on'); return; } }   /* level 1: while a goal is current, nothing else is told */
+   e.textContent = t; e.classList.add('on'); clearTimeout(G.toastT); G.toastT = setTimeout(() => e.classList.remove('on'), ms || 4200); }
 function closeCard() { G.ui.layer.innerHTML = ''; G.cardOpen = null; }
 function card(id, html, cls) {
   closeCard(); const c = h('div', 'gd-card gd-pill ' + (['cat', 'build', 'ledger', 'notes', 'shelter', 'confirm', 'barrel', 'hut'].includes(id) ? 'gd-side ' : '') + (cls || ''), html); c.id = 'gd-card-' + id; G.ui.layer.appendChild(c); G.cardOpen = id; return c;
@@ -946,7 +961,7 @@ function inspectInfo(id) {
   if (!i) { const e = INSPECT.find(q => q.re.test(id)); if (e) { try { i = e.f(s, id); } catch (x) { i = null; } } }
   if (!i) return null; return Object.assign({ id, needs: null, action: null, locked: null }, i);
 }
-function goldId() { { const s0 = G.s; if (s0 && s0.easy) { if (!(s0.spares && s0.spares.open)) return 'spares'; const fi = faultIdx(s0); if (fi >= 0 && !G.fit) return 'bot' + fi; } } try { const g = PHYS() && PHYS().goldId && PHYS().goldId(); if (g) return g; } catch (e) { /* none */ } const s = G.s; if (!s.letter1 && !G.crateDone) return 'crate0'; if (exploreInfo() && exploreHint(s)) return 'dest'; return null; }
+function goldId() { if (LEVEL) { const g = levelNow(); if (g) { if (g.id === 'post') return 'fitpost'; if (g.id === 'plank') return 'litter' + LV.plankI; if (g.id === 'robot') return 'bot' + faultIdx(G.s); if (g.id === 'spares') return 'spares'; } } { const s0 = G.s; if (s0 && s0.easy) { if (!(s0.spares && s0.spares.open)) return 'spares'; const fi = faultIdx(s0); if (fi >= 0 && !G.fit) return 'bot' + fi; } } try { const g = PHYS() && PHYS().goldId && PHYS().goldId(); if (g) return g; } catch (e) { /* none */ } const s = G.s; if (!s.letter1 && !G.crateDone) return 'crate0'; if (exploreInfo() && exploreHint(s)) return 'dest'; return null; }
 const INS = { hov: null, hovT: 0, sel: null, el: null, ring: null, gring: null, mx: -1, my: -1, coarse: false };
 function inspectDom() {
   if (INS.el) return; const d = (cls, css) => { const e = document.createElement('div'); e.className = cls; e.style.cssText = css; document.body.appendChild(e); return e; };
@@ -987,11 +1002,12 @@ function onTap(cx, cy) {
 }
 function wireInput() {
   const el = C.renderer.domElement, pts = new Map(); let down = null, multi = false;
-  el.addEventListener('pointerdown', e => { pts.set(e.pointerId, 1); if (pts.size > 1) multi = true; down = { x: e.clientX, y: e.clientY, t: e.timeStamp }; G.actAt = performance.now(); G.idle = 0; ensureAudio();
+  el.addEventListener('pointerdown', e => { pts.set(e.pointerId, 1); if (pts.size > 1) multi = true; down = { x: e.clientX, y: e.clientY, t: e.timeStamp }; G.actAt = performance.now(); G.idle = 0; ensureAudio(); if (LEVEL) levelUser();
     if (pts.size === 1 && !G.cardOpen) { try { const T = targets().filter(t => /^(litter|heap)\d+$/.test(t.id) || t.id === 'fitpost'); let best = null, bd = 1e9; for (const t of T) { const d = Math.hypot(t.x - e.clientX, t.y - e.clientY); if (d < t.r * 1.15 && d < bd) { bd = d; best = t; } } if (best) handStart(best.id, e.clientX, e.clientY); } catch (x) { /* a courtesy */ } } }, true);
   el.addEventListener('pointerup', e => { handStop(); pts.delete(e.pointerId); const d = down; if (!pts.size) { down = null; const was = multi; multi = false; if (d && !was && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 10 && e.timeStamp - d.t < 700) onTap(e.clientX, e.clientY); } }, true);
   el.addEventListener('pointercancel', e => { handStop(); pts.delete(e.pointerId); if (!pts.size) { down = null; multi = false; } }, true);
   el.addEventListener('pointermove', e => { if (G.hand && G.hand.down && Math.hypot(e.clientX - G.hand.sx, e.clientY - G.hand.sy) > 18) handStop(); try { inspectMove(e); } catch (x) { /* the layer is a courtesy */ } }, true);
+  if (LEVEL) el.addEventListener('wheel', levelUser, { passive: true, capture: true });
   el.addEventListener('pointerleave', () => { if (INS.hov) { INS.hov = null; hideInspect(); } }, true);
 }
 
@@ -1021,10 +1037,10 @@ function handTick(dt) {
   const H = G.hand; litRing(); fitFx(!!G.fit && fitReady());
   if (H && H.down && H.fit) { if (!fitReady()) { handStop(); return; } H.p += dt; G.fit.p = H.p; const b = document.getElementById('gd-hand-b'); if (b) b.style.width = Math.round(100 * Math.min(1, H.p / FIT_S)) + '%'; if (H.p >= FIT_S) { handStop(); G.hand = null; finishFit(); } return; }
   if (!H || !H.down) return; const inf = handInfo(H.id); if (!inf || !handOk(inf.x, inf.z, true) || (G.s.stock[inf.stock] || 0) >= STOCK_CAP) { handStop(); return; }
-  const r = handStep(H.p, dt, true); H.p = r.p; const b = document.getElementById('gd-hand-b'); if (b) b.style.width = Math.round(100 * (H.p / HAND_UNIT_S)) + '%';
+  const r = handStep(H.p, dt, true, LEVEL ? LEVEL_UNIT_S : 0); H.p = r.p; const b = document.getElementById('gd-hand-b'); if (b) b.style.width = Math.round(100 * (H.p / (LEVEL ? LEVEL_UNIT_S : HAND_UNIT_S))) + '%';
   for (let u = 0; u < r.units; u++) {
     if (inf.kind === 'heap') { const t = SHP().handUnit(inf.i); if (!t) { handStop(); return; } addStockUnits(t.stock, 1); toast('+1 ' + stockById(t.stock).short.toLowerCase() + ' by hand.', 1800); }
-    else { addStockUnits(inf.stock, 1); H.got++; toast('+1 ' + stockById(inf.stock).short.toLowerCase() + ' by hand.', 1800); if (H.got >= LITTER_UNITS) { try { const sim = C.li().campstart.rt().sim(); sim.litter[inf.i].taken = true; sim.litter[inf.i].back = 150; } catch (e) { /* none */ } H.got = 0; handStop(); G.hand = null; break; } }
+    else { addStockUnits(inf.stock, 1); H.got++; if (LEVEL && inf.i === LV.plankI && inf.stock === 'planks') LV.plankGot = true; toast('+1 ' + stockById(inf.stock).short.toLowerCase() + ' by hand.', 1800); if (H.got >= LITTER_UNITS) { try { const sim = C.li().campstart.rt().sim(); sim.litter[inf.i].taken = true; sim.litter[inf.i].back = 150; } catch (e) { /* none */ } H.got = 0; handStop(); G.hand = null; break; } }
     G.hands = (G.hands || 0) + 1;
   }
   if (G.hand) { G.sig = null; }
@@ -1103,6 +1119,53 @@ function focusTick(dt) {
   cam.tx += (f.tx - cam.tx) * k; cam.tz += (f.tz - cam.tz) * k; cam.dist += (f.dist - cam.dist) * k; cam.phi += (f.phi - cam.phi) * k;
   let dth = f.theta - cam.theta; while (dth > Math.PI) dth -= 2 * Math.PI; while (dth < -Math.PI) dth += 2 * Math.PI; cam.theta += dth * k;
   f.t += dt; if (f.t > (f.slow ? 7 : 2.4) || (Math.hypot(f.tx - cam.tx, f.tz - cam.tz) < .2 && Math.abs(f.dist - cam.dist) < .5)) { G.focusT = null; }
+}
+
+/* ---------------- LEVEL 1 (&level=1): one goal, the camera on it, the shore before the boat ---------------- */
+const LV = { cur: null, age: 0, userT: -1e9, userSince: false, recentred: false, plankI: -1, plankGot: false, tries: 0, g: null, css: false };
+function levelUser() { LV.userT = performance.now(); LV.userSince = true; }
+function levelPlank() {   /* the first plank: the dry wood pile nearest the yard that no robot is on. It is kept for the player (sim.keep), so no robot takes it first. */
+  if (LV.plankI >= 0 || LV.tries > 400) return; LV.tries++;
+  const rt = C.li().campstart.rt(); if (!rt || !rt.ready()) return; const sim = rt.sim(), a = rt.yard().points.apron; let best = -1, bd = 1e9;
+  sim.pl.work.forEach((w, i) => { if (w.kind !== 'wood' || w.dead || w.haul !== undefined || sim.litter[i].taken) return; if (w.y !== undefined && !(w.y > sim.env.tide + .3)) return; if (sim.robots.some(r => r.siteI === i && (r.state === 'out' || r.state === 'work'))) return; const d = Math.hypot(w.x - a.x, w.z - a.z); if (d < bd) { bd = d; best = i; } });
+  if (best >= 0) { LV.plankI = best; sim.keep = sim.keep || {}; sim.keep[best] = true; }
+}
+function levelState() {
+  const s = G.s, fi = faultIdx(s), pos = {}; let sim = null, mk = null;
+  if (G.spares) pos.spares = { x: G.spares.pos.x, z: G.spares.pos.z };
+  if (fi >= 0) { const b = robotState(fi); if (b) pos.robot = { x: b.x, z: b.z }; }
+  if (G.objs.post) pos.post = { x: G.objs.post.position.x, z: G.objs.post.position.z };
+  try { sim = C.li().campstart.rt().sim(); } catch (e) { sim = null; }
+  if (sim && LV.plankI >= 0) { const w = sim.pl.work[LV.plankI]; pos.plank = { x: w.x, z: w.z }; if (sim.litter[LV.plankI].taken) LV.plankGot = true; }
+  try { mk = PHYS() && PHYS().state().marker; } catch (e) { mk = null; }
+  if (mk && mk.x !== undefined) pos.glow = { x: mk.x, z: mk.z };
+  return { stage: stageOf(s), easy: !!s.easy, sparesOpen: !!(s.spares && s.spares.open), faultIdx: fi, partName: fi >= 0 ? FAULTS[s.fault[fi]].partName : null, fitting: !!(G.fit && G.fit.kit === 'fix'), plankOk: LV.plankI >= 0, plankGot: LV.plankGot, dockDone: !!s.dockDone, mk: mk && mk.tag, pos };
+}
+function levelNow() {
+  if (!LEVEL || !G.ready || !G.s) return null;
+  const g = levelGoal(levelState()); if (g) g.fi = faultIdx(G.s); return g;
+}
+const levelText = () => { try { const g = levelNow(); return g ? g.text : null; } catch (e) { return null; } };
+root.LI_GIFT.levelGoalNow = () => { const g = LEVEL ? levelNow() : null; return g ? { id: 'L1-' + g.id, text: g.text } : null; };
+root.LI_GIFT.levelRowOk = () => { if (!LEVEL) return true; try { const g = levelNow(); return !g || g.id === 'row'; } catch (e) { return true; } };
+function levelInView(t) {
+  const sc = screenOf(t.x, groundY(t.x, t.z) + .5, t.z); if (!sc) return false; const r = C.renderer.domElement.getBoundingClientRect();
+  return sc.x > r.left + r.width * .08 && sc.x < r.left + r.width * .92 && sc.y > r.top + r.height * .12 && sc.y < r.top + r.height * .78;
+}
+function levelInfo() { const g = LV.g; return { goal: g ? { id: g.id, text: g.text, target: g.target } : null, age: LV.age, plankI: LV.plankI, plankGot: LV.plankGot, inView: !!(g && g.target && levelInView(g.target)), recentred: LV.recentred, userSince: LV.userSince, userAgoMs: performance.now() - LV.userT, glide: !!G.focusT }; }
+function levelTick(dt) {
+  if (!G.ready || !C.cam) return;
+  if (!LV.css) { LV.css = true; const st = document.createElement('style'); st.textContent = '#mn-goal{display:none !important}'; document.head.appendChild(st); }   /* the one goal is the hint line: the yellow box would be a second place to read it */
+  levelPlank(); const g = levelNow(); LV.g = g; LV.age += dt;
+  if (!g || !g.target) { LV.cur = g ? g.id : null; return; }
+  let boatOut = false; try { boatOut = g.id === 'row' && BDP().state().mode !== 'idle'; } catch (e) { boatOut = false; }
+  if (boatOut || G.cardOpen) return;   /* a driven boat has its own follow camera; a card has its own focus */
+  const now = performance.now(), cam = C.cam;
+  const glide = () => { const d = cam.dist > 45 ? 30 : cam.dist < 12 ? 16 : cam.dist; focus(g.target.x, g.target.z, d); };
+  if (g.id !== LV.cur) { LV.cur = g.id; LV.age = 0; LV.recentred = false; glide(); return; }
+  if (G.focusT || (G.hand && G.hand.down)) return;
+  if (now - LV.userT < 4000) return;   /* the player is steering: never fight them */
+  if (!levelInView(g.target)) { if (LV.userSince) { if (LV.recentred) return; LV.recentred = true; LV.userSince = false; } glide(); }
 }
 
 /* ---------------- actions: the beats ---------------- */
@@ -1490,12 +1553,12 @@ function sleepToMorning() {
 function pulse(which) { G.pulse = which; setTimeout(() => { if (G.pulse === which) G.pulse = null; renderUi(); }, 9000); renderUi(); }
 function renderUi() {
   if (!G.ui.strip) return; const s = G.s, stage = stageOf(s);
-  const sig = [stage, s.easy, s.spares && s.spares.open, partsLine(s), String(G.easyNext), (s.fault || []).join(), jobsDone(s), s.plank, s.letter1, s.letter2, s.build, s.ledger.cash, s.ledger.credit, s.parts, s.water, G.pulse, G.helpPlank, G.crates.length, dayNo(), s.dry, s.crate1, s.finds.length, s.shipSeen, s.bottle, s.robots.join(), stockLine(s.stock), (s.jobs || []).join(), s.ordered, G.bottleOn, s.night, (PHYS() && PHYS().buildLine && PHYS().buildLine()) || '', (PHYS() && PHYS().hint && PHYS().hint()) || '', exploreHint(s) || '', fitHint() || '', JSON.stringify(s.mods || []), JSON.stringify(s.kits || {}), phaseNow(), G.wait ? G.wait.mode : '', lanternOn(), G.fit ? G.fit.i + G.fit.kit : ''].join('|');
+  const sig = [stage, s.easy, s.spares && s.spares.open, partsLine(s), String(G.easyNext), (s.fault || []).join(), jobsDone(s), s.plank, s.letter1, s.letter2, s.build, s.ledger.cash, s.ledger.credit, s.parts, s.water, G.pulse, G.helpPlank, G.crates.length, dayNo(), s.dry, s.crate1, s.finds.length, s.shipSeen, s.bottle, s.robots.join(), stockLine(s.stock), (s.jobs || []).join(), s.ordered, G.bottleOn, s.night, (PHYS() && PHYS().buildLine && PHYS().buildLine()) || '', (PHYS() && PHYS().hint && PHYS().hint()) || '', exploreHint(s) || '', fitHint() || '', JSON.stringify(s.mods || []), JSON.stringify(s.kits || {}), phaseNow(), G.wait ? G.wait.mode : '', lanternOn(), G.fit ? G.fit.i + G.fit.kit : '', LEVEL ? levelText() : ''].join('|');
   const tm = document.getElementById('gd-time'); if (tm) tm.textContent = hhmm(s.gh);
   const wx = document.getElementById('gd-wx'); if (wx && wx.textContent !== weatherState()) wx.textContent = weatherState();
   const bp = document.getElementById('gd-barrel'); if (bp) bp.textContent = 'Barrel: ' + Math.round(G.barrel || 0) + ' of 40 litres';   /* updated in place: a rebuilt HUD every frame while it rains made buttons impossible to press */
   if (sig === G.sig) return; G.sig = sig; const P = progress(s);
-  const hintText = (G.wait && G.wait.mode ? (G.wait.mode === 'manual' ? 'Waiting for dawn. Tap anywhere to stop.' : 'Time is passing. Tap anywhere to stop.') : null) || (!G.fit && easyHint(G.s)) || (PHYS() && PHYS().hint && PHYS().hint()) || fitHint() || exploreHint(s) || nightHint(s) || (GD_CLEAN ? shortHint(s) : hintFor(s));
+  const hintText = (LEVEL && levelText()) || (G.wait && G.wait.mode ? (G.wait.mode === 'manual' ? 'Waiting for dawn. Tap anywhere to stop.' : 'Time is passing. Tap anywhere to stop.') : null) || (!G.fit && easyHint(G.s)) || (PHYS() && PHYS().hint && PHYS().hint()) || fitHint() || exploreHint(s) || nightHint(s) || (GD_CLEAN ? shortHint(s) : hintFor(s));
   G.ui.hint.innerHTML = ''; const sp = h('span', '', hintText); G.ui.hint.appendChild(sp);
   const mk = {};   /* every action button, made once; where it goes depends on the HUD mode */
   if (s.letter1) { const led = btn('<small style="display:block;font-weight:600;opacity:.7">Ledger</small>Cash ' + pound(s.ledger.cash) + '<br>Credit ' + pound(s.ledger.credit), ledgerCard, G.pulse === 'ledger' ? 'pulse' : ''); led.id = 'gd-ledger-btn'; led.style.textAlign = 'right'; led.style.lineHeight = '1.25'; mk.ledger = led; }
@@ -1614,6 +1677,7 @@ function tick(dt) {
   else ring.material.opacity += (0 - ring.material.opacity) * Math.min(1, dt * 4);
   ring.visible = ring.material.opacity > .02;
   G.hudT = (G.hudT || 0) + dt; if (G.hudT > 1) { G.hudT = 0; renderUi(); }
+  if (LEVEL) { try { levelTick(dt); } catch (e) { if (G.err.length < 20) G.err.push('level ' + e.message); } }
   hudTick(dt);
 }
 /* HUD helpers: the one-time plank hint near the jetty, and no wooden rim above the horizon in portrait (cheap: the page's own rim switch) */
@@ -1626,6 +1690,7 @@ function hudTick(dt) {
 function hintLocked(w) { try { const sc = screenOf(w.x, groundY(w.x, w.z) + .5, w.z); if (!sc) return false; let best = null, bd = 1e9; for (const t of targets()) { const d = Math.hypot(t.x - sc.x, t.y - sc.y); if (d < t.r * 1.2 && d < bd) { bd = d; best = t; } } const i = best && inspectInfo(best.id); return !!(i && i.locked); } catch (e) { return false; } }
 function hintTarget() {
   const s = G.s, S = G.spots, st = stageOf(s); if (!S) return null;
+  if (LEVEL) { const g = levelNow(); if (g && g.target) return { x: g.target.x, z: g.target.z, r: 2 }; }
   try { const bd = BDP(), t = bd && bd.hintTarget && bd.hintTarget(); if (t && st !== 'arrive' && st !== 'jobs') return t; } catch (e) { /* none */ }
   try { const t = SHP() && SHP().hintTarget(); if (t && st === 'done') return t; } catch (e) { /* none */ }
   if (st === 'arrive') return { x: S.crate.x, z: S.crate.z, r: 1.7 };
@@ -1786,6 +1851,7 @@ function init(ctx) {
     ,stops: () => { const out = []; try { const sim = C.li().campstart.rt().sim(); (sim.robots || []).forEach((r, i) => out.push({ i, st: stopOf(i), chip: !!(G.ui.chips && G.ui.chips[i] && G.ui.chips[i].style.display !== 'none') })); } catch (e) { /* none */ } return out; }, stopLines: n => stopLines(n || 10), stopChips: () => stopChips(),
     plinth: () => { const m = G.objs.stumpPlinth; return m && m.userData.plinth && Object.assign({ tris: m.geometry.index ? m.geometry.index.count / 3 : m.geometry.attributes.position.count / 3 }, m.userData.plinth); }, stumpAt: () => G.spots && G.spots.stump && { x: G.spots.stump.x, z: G.spots.stump.z },
     refresh: () => { G.sig = null; renderUi(); },
+    level: () => LEVEL ? levelInfo() : null,
     startEvening: () => startEvening(), crateAdd: t => crateAdd(t, null), giveKit: k => { const kk = Object.assign({}, G.s.kits || {}); kk[k] = (kk[k] || 0) + 1; setS({ kits: kk }); }, setRobots: a => { setS({ robots: a }); },
     hintRing: () => { const r = G.objs.ring; return { on: !!(r && r.visible), x: r && r.position.x, z: r && r.position.z }; }, glow: () => { const r = G.objs.ring, on = !!(r && r.visible); return { gold: goldId(), mk: PHYS() && PHYS().state().marker, hint: (G.ui.hint && G.ui.hint.textContent) || '', ring: on, ringLocked: on ? hintLocked({ x: r.position.x, z: r.position.z }) : false }; },
     explore: () => { const i = exploreInfo(), c = G.ui.compass, m = G.objs.dest; return { on: exploreOn(), dest: destNow(), info: i, marker: !!(m && m.visible), compass: !!(c && c.style.display !== 'none'), compassText: c ? c.textContent : '', compassDeg: c ? c.querySelector('#gd-compass-a').style.transform : '', hint: exploreHint(G.s), places: placesKnown().map(p => p.id), gold: goldId() }; }, chart: () => chartCard(), setDest: v => { G.destSet = v; G.sig = null; renderUi(); }
