@@ -40,7 +40,7 @@ for (const tier of ['low', 'high', 'ultra']) {
   walk(P, env(), tier);
   ok(c.thrift <= T.thrift && c.grass <= T.grass && c.shells <= T.shells && c.posts <= T.posts && c.crates <= T.crates && c.drums <= T.drums && c.coils <= T.coils && c.bags <= T.bags && c.lanterns <= T.lanterns && c.bench <= 1, tier + ': counts within the tier (' + JSON.stringify(c) + ')');
   ok(P.tris <= C.BUDGET[tier].tris, tier + ': at most ' + P.tris + ' triangles by the worst-case count, budget ' + C.BUDGET[tier].tris);
-  ok(c.thrift >= T.thrift * .8 && c.grass >= T.grass * .8 && c.posts >= Math.min(3, T.posts) && c.bench === 1 && c.crates >= 2, tier + ': the camp is actually dressed (thrift ' + c.thrift + ', grass ' + c.grass + ', posts ' + c.posts + ', a bench, crates ' + c.crates + ')');
+  ok(c.thrift >= T.thrift * .6 && c.grass >= T.grass * .6 && c.posts >= Math.min(3, T.posts) && c.bench === 1 && c.crates >= 2, tier + ': the camp is actually dressed (thrift ' + c.thrift + ', grass ' + c.grass + ', posts ' + c.posts + ', a bench, crates ' + c.crates + ')');
   /* solid things do not overlap each other */
   const S = P.solid; let clash = 0; for (let i = 0; i < S.length; i++) for (let j = i + 1; j < S.length; j++) if (Math.hypot(S[i].x - S[j].x, S[i].z - S[j].z) < S[i].r + S[j].r - 1e-9) clash++;
   ok(clash === 0, tier + ': no two solid props overlap (' + S.length + ' of them)');
@@ -57,6 +57,15 @@ for (const tier of ['low', 'high', 'ultra']) {
   ok(C.planHash(A) !== C.planHash(B), 'a different seed gives a different plan');
   const P = C.plan(77, 'high', env2()); walk(P, env2(), 'made-up island');
   ok(P.counts.posts >= 3 && P.counts.bench === 1 && P.tris <= C.BUDGET.high.tris, 'made-up island: dressed and within budget (' + P.tris + ' triangles, ' + P.counts.posts + ' posts)'); }
+/* the budget can never be passed, wherever the game puts the yard and the jetty: long ways, short ways, every tier, many seeds */
+{ let worst = 0, over = 0, runs = 0, trimmedRuns = 0, same = true;
+  for (const tier of ['low', 'high', 'ultra']) for (const far of [12, 33, 60, 95, 140]) for (const seed of [1, 77, 9001, 424242]) {
+    const mk = () => ({ H: (x, z) => 2.4 - (x * x) / 40000 - (z * z) / 900, yard: { x: -6, z: 0, yaw: 0, apron: { x: -3, z: 0 } }, jetty: { x: far, z: 4, dx: 1, dz: 0 }, keep: [{ x: -6, z: 0, r: 3.5, what: 'yard' }, { x: 8, z: 1, r: 3, what: 'building' }] });
+    const P = C.plan(seed, tier, mk()), Q = C.plan(seed, tier, mk()), cap = C.BUDGET[tier].tris * (1 - C.HEADROOM); runs++; if (P.trimmed || P.pathStep > (C.TIERS[tier].pathStep || 1)) trimmedRuns++;
+    worst = Math.max(worst, P.tris / C.BUDGET[tier].tris); if (P.tris > cap || C.triEstimate(P) !== P.tris) over++; if (C.planHash(P) !== C.planHash(Q) || P.tris !== Q.tris) same = false; }
+  ok(over === 0, 'budget: in ' + runs + ' layouts (ways of 15 to 143 m, three tiers, four seeds) the worst-case count never passes the budget less ' + (C.HEADROOM * 100) + ' percent headroom (highest ' + (worst * 100).toFixed(1) + ' percent of budget)');
+  ok(trimmedRuns > 0 && same, 'budget: ' + trimmedRuns + ' of those layouts needed trimming, and the trim is the same every time');
+  for (const tier of ['low', 'high']) { const P = C.plan(fx.seed, tier, env()); ok(P.tris <= P.cap && P.cap === Math.floor(C.BUDGET[tier].tris * (1 - C.HEADROOM)), tier + ': the real camp sits under the cap (' + P.tris + ' of ' + P.cap + ', ' + P.trimmed + ' small things trimmed)'); } }
 /* the lamps: one after another at dusk, out one after another at dawn */
 { const N = 12, lit = e => { let c = 0; for (let i = 0; i < N; i++) if (C.lampOn(i, N, e)) c++; return c; };
   ok(lit(30) === 0 && lit(9) === 0, 'lamps: none lit by day (sun 30 and 9 degrees up)');

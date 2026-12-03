@@ -26,11 +26,12 @@
   };
   /* triangles for one of each: the most a piece can have (a stacked crate, a four-float bag). The page check holds the built meshes to the estimate made from these. */
   const TRI = { thrift: 44, grass: 7, shells: 8, stone: 15, post: 200, crate: 260, drum: 200, coil: 340, bag: 600, lantern: 160, bench: 2250, pathPer: 8, lamp: 8, sprite: 2, gull: 40, caster: 800 };
+  const HEADROOM = .04;   /* the planner keeps the worst-case count this far under the tier's budget */
   const BUDGET = { low: { tris: 8000, calls: 12 }, high: { tris: 25000, calls: 40 }, ultra: { tris: 25000, calls: 40 } };
   function triEstimate(P) {
     const c = P.counts;
     return c.thrift * TRI.thrift + c.grass * TRI.grass + c.shells * TRI.shells + c.stones * TRI.stone + c.posts * TRI.post + c.crates * TRI.crate + c.drums * TRI.drum + c.coils * TRI.coil + c.bags * TRI.bag +
-      c.lanterns * TRI.lantern + c.bench * TRI.bench + Math.ceil(c.path / (TIERS[P.tier].pathStep || 1)) * TRI.pathPer + c.lamps * (TRI.lamp + 2 * TRI.sprite) + TRI.gull + 6 * TRI.sprite + TIERS[P.tier].sheen + (TIERS[P.tier].shadow ? 2 * TRI.caster : 0);   /* the shadow boxes are drawn twice: once into the shadow map, once (writing nothing) in the main pass */
+      c.lanterns * TRI.lantern + c.bench * TRI.bench + Math.ceil(c.path / (P.pathStep || TIERS[P.tier].pathStep || 1)) * TRI.pathPer + c.lamps * (TRI.lamp + 2 * TRI.sprite) + TRI.gull + 6 * TRI.sprite + TIERS[P.tier].sheen + (TIERS[P.tier].shadow ? 2 * TRI.caster : 0);   /* the shadow boxes are drawn twice: once into the shadow map, once (writing nothing) in the main pass */
   }
   function segDist(px, pz, ax, az, bx, bz) { const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz; let k = L2 > 0 ? ((px - ax) * dx + (pz - az) * dz) / L2 : 0; k = clamp(k, 0, 1); return hypot(px - (ax + dx * k), pz - (az + dz * k)); }
   /* a keep-out is a circle {x,z,r,what} or a capsule {ax,az,bx,bz,r,what} */
@@ -118,9 +119,17 @@
     { let tries = 0; const pd = P.pathDry; while (P.shells.length < T.shells && tries < T.shells * 40 && pd.length) { tries++; let x, z; { const p = pd[Math.floor(R() * pd.length)], sd = R() < .5 ? 1 : -1, off = HALF + .02 + R() * .3; x = p.x + p.nx * sd * off; z = p.z + p.nz * sd * off; }
       if (!dryAt(x, z, .1) || hits(x, z, .1, keep, EDGE) || !freeOf(x, z, .1)) continue; P.shells.push({ x, z, r: .1, yaw: R() * TAU, s: .7 + R() * .6, v: R() }); } }
 
-    const lamps = P.posts.length + P.lanterns.length + (P.bench ? 1 : 0);
-    P.counts = { thrift: P.thrift.length, grass: P.grass.length, shells: P.shells.length, stones: P.stones.length, posts: P.posts.length, crates: P.crates.length, drums: P.drums.length, coils: P.coils.length, bags: P.bags.length, lanterns: P.lanterns.length, bench: P.bench ? 1 : 0, path: Math.max(0, P.path.length - 1), lamps };
-    P.tris = triEstimate(P);
+    /* count, then trim to the budget. The way's length (so its ribbon and its stones) depends on where the game put the yard and the jetty, so the worst-case count is checked here and
+       the small things are taken off the END of their lists, a few at a time and always in the same order, until the count is under the tier's budget less the headroom. Same input, same trim. */
+    const count = () => { const lamps = P.posts.length + P.lanterns.length + (P.bench ? 1 : 0);
+      P.counts = { thrift: P.thrift.length, grass: P.grass.length, shells: P.shells.length, stones: P.stones.length, posts: P.posts.length, crates: P.crates.length, drums: P.drums.length, coils: P.coils.length, bags: P.bags.length, lanterns: P.lanterns.length, bench: P.bench ? 1 : 0, path: Math.max(0, P.path.length - 1), lamps };
+      P.tris = triEstimate(P); return P.tris; };
+    const cap = Math.floor(BUDGET[P.tier].tris * (1 - HEADROOM)); P.cap = cap; P.trimmed = 0;
+    const order = [[P.grass, 6], [P.stones, 4], [P.thrift, 2], [P.shells, 2]];
+    let guard = 0; while (count() > cap && guard++ < 5000) { let cut = false; for (const [list, k] of order) { if (list.length) { list.length = Math.max(0, list.length - k); cut = true; P.trimmed += k; if (count() <= cap) break; } } if (!cut) break; }
+    /* if the small things are all gone and it is still over (a very long way), the ribbon itself is thinned: the same shape drawn from every second, third ... point */
+    P.pathStep = TIERS[P.tier].pathStep || 1; while (count() > cap && P.pathStep < 64) P.pathStep++;
+    count();
     return P;
   }
   /* every placed thing as {kind,x,z,r}: what the test walks */
@@ -130,7 +139,7 @@
   /* does the URL ask for the dressing? (the page's loader uses the same rule) */
   function wanted(search) { const q = String(search || ''); return /[?&]game=gift(&|$)/.test(q) && /[?&](level|dress)=1(&|$)/.test(q) && !/[?&]dress=0(&|$)/.test(q); }
 
-  const CORE = { DRY_Y, SOLID_Y, EDGE, TIERS, TRI, BUDGET, plan, footprints, planHash, hits, segDist, lampOn, lampMark, triEstimate, wanted, hash, rng };
+  const CORE = { DRY_Y, SOLID_Y, EDGE, HEADROOM, TIERS, TRI, BUDGET, plan, footprints, planHash, hits, segDist, lampOn, lampMark, triEstimate, wanted, hash, rng };
   if (typeof module !== 'undefined' && module.exports) module.exports = CORE;
   root.LI_DRESS = root.LI_DRESS || {}; root.LI_DRESS.core = CORE;
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
@@ -221,7 +230,7 @@
   function buildStatic(THREE, P, H, lamps) {
     const B = builder(THREE), R = rng(P.seed * 7 + 3), parts = {}; let n0 = 0; const mark = k => { parts[k] = B.n() - n0; n0 = B.n(); };
     /* the gravel way: a ribbon on the ground, only where the ground is dry */
-    { const st = TIERS[P.tier].pathStep || 1, pts = P.path.filter((q, k) => k % st === 0 || k === P.path.length - 1), HALF = .85; for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i], b = pts[i + 1]; if (!a.dry || !b.dry) continue; const ja = (hash(i, 3) - .5) * .12, jb = (hash(i + 1, 3) - .5) * .12;
+    { const st = P.pathStep || TIERS[P.tier].pathStep || 1, pts = P.path.filter((q, k) => k % st === 0 || k === P.path.length - 1), HALF = .85; for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i], b = pts[i + 1]; if (!a.dry || !b.dry) continue; const ja = (hash(i, 3) - .5) * .12, jb = (hash(i + 1, 3) - .5) * .12;
       const pt = (p, k, j) => { const x = p.x + p.nx * k * (HALF + j), z = p.z + p.nz * k * (HALF + j); return [x, H(x, z) + .035 + .02 * (1 - Math.abs(k)), z]; }, ks = [-1, -.45, .05, .5, 1];
       for (let q = 0; q < 4; q++) { const sh = .93 + .12 * hash(i * 4 + q, 19), mid = q === 1 || q === 2, c = (mid ? COL.gravel : COL.gravelD).map(v2 => v2 * sh); B.quad(pt(a, ks[q + 1], q === 3 ? ja : 0), pt(b, ks[q + 1], q === 3 ? jb : 0), pt(b, ks[q], q === 0 ? jb : 0), pt(a, ks[q], q === 0 ? ja : 0), c); } } }
     mark('path'); const paintOf = i => COL[PAINTS[i % PAINTS.length]];
