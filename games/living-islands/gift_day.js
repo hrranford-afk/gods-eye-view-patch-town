@@ -1179,8 +1179,8 @@ function notebook() {
   if (s.boards === 'offered') job(false, 'Dry boards at the landing', 'Left by the tender after the storm. Take them or hand them back.', btn('Decide', boardsCard));
   if (s.boards && s.boards !== 'offered') job(true, 'Dry boards', boardsText(s)[s.boards === 'taken' ? 'taken' : 'declined'], null);
   if (s.letter1) { const k = keyOf(s); c.appendChild(h('div', 'gd-item', '<div><b>' + k.name + '</b><small>' + k.use + '</small></div>')); }
-  { const L = stopLines(10); if (L.length) { c.appendChild(h('p', '', '<b>Recent stops</b> <small>(the last ' + L.length + ')</small>')); L.forEach(q => c.appendChild(h('div', 'gd-stopline', '<small>' + q.text + '</small>'))); } }
   try { if (STY()) STY().notebook(c); } catch (e) { G.err.push('story notebook ' + e.message); }   /* &story=1 only: the Papers */
+  { const L = stopLines(10); if (L.length) { c.appendChild(h('p', '', '<b>Recent stops</b> <small>(the last ' + L.length + ')</small>')); L.forEach(q => c.appendChild(h('div', 'gd-stopline', '<small>' + q.text + '</small>'))); } }
   c.appendChild(xbtn()); c.appendChild(row(btn('Close', closeCard, 'pri')));
 }
 function showJetty() { closeCard(); const rp = C.li().repair; try { const v = rp.view; if (typeof v === 'function') v(); } catch (e) { /* the camera stays */ } const j = G.spots.S.jetty; if (j) focus(j.ox, j.oz, 22, undefined, .8); toast('The loose planks lie near the old jetty. A "Fit one plank" button is under the notes if your hands need help.', 6500); G.helpPlank = true; renderUi(); }

@@ -167,12 +167,12 @@ function openPaper(p) {   /* the page's own paper card (gd-paper), the same one 
   const A = P.A, c = A.card('story', paperHtml(p, p.letter), 'gd-paper');
   c.appendChild(A.row(A.btn('Keep it', A.closeCard, 'pri'))); return c;
 }
-function drainQueue() {   /* one thing at a time: a letter waits for a free card, a note waits for the last toast to finish */
+function drainQueue() {   /* one thing at a time: a letter takes the card the moment it is free (it does not wait behind notes), a note waits for the last toast to finish */
   const A = P.A; if (!P.queue.length) return;
-  const f = P.queue[0], p = { id: f.id, title: f.title, lines: f.lines, letter: f.letter };
-  if (f.letter) { if (A.cardOpen()) return; P.queue.shift(); P.shown++; openPaper(p); return; }
-  if (P.t < P.noteUntil) return;
-  P.queue.shift(); P.shown++; P.noteUntil = P.t + 9.5; A.toast(f.lines.join(' '), 9000);
+  const li = P.queue.findIndex(q => q.letter);
+  if (li >= 0 && !A.cardOpen()) { const f = P.queue.splice(li, 1)[0]; P.shown++; openPaper({ id: f.id, title: f.title, lines: f.lines, letter: true }); return; }
+  const ni = P.queue.findIndex(q => !q.letter);
+  if (ni >= 0 && P.t >= P.noteUntil) { const f = P.queue.splice(ni, 1)[0]; P.shown++; P.noteUntil = P.t + 9.5; A.toast(f.lines.join(' '), 9000); }
 }
 function poll() {
   P.polls++; const A = P.A;
@@ -197,7 +197,7 @@ function notebook(c) {   /* Notebook rows: the Papers, newest first, each a Read
   const A = P.A, list = papers(P.story, P.deck); if (!list.length) return;
   const head = document.createElement('p'); head.innerHTML = '<b>Papers</b> <small>(' + list.length + ')</small>'; c.appendChild(head);
   list.slice(0, 8).forEach(p => {
-    const d = document.createElement('div'); d.className = 'gd-item'; d.innerHTML = '<div><b>' + esc(p.title) + '</b><small>Day ' + p.day + '. ' + esc(p.lines[0].slice(0, 70)) + (p.lines[0].length > 70 ? '...' : '') + '</small></div>';
+    const d = document.createElement('div'); d.className = 'gd-item'; d.innerHTML = '<div><b>' + esc(p.title) + '</b><small>' + (p.day === 0 ? 'Before the first day' : 'Day ' + p.day) + '. ' + esc(p.lines[0].slice(0, 70)) + (p.lines[0].length > 70 ? '...' : '') + '</small></div>';
     d.appendChild(A.btn('Read', () => openPaper(p))); c.appendChild(d);
   });
 }
