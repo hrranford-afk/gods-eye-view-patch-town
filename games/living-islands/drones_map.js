@@ -245,8 +245,10 @@ function mapView(c, u, X) {
   const spec = P.f.cfg(); info.appendChild(X.el('p', 'dm-fine', 'A drone flies ' + spec.speed + ' m a second. It reaches ' + spec.link + ' m from the pad.'));
   /* the routes the drones found */
   const rs = P.routes;
-  info.appendChild(X.el('p', 'mn-line dm-h', rs.length ? 'Routes the drones found' : 'No route found yet.'));
-  if (!rs.length) info.appendChild(X.el('p', 'dm-fine', 'A route needs drone data all along it. Send drones to survey the ground between the yard and a place.'));
+  const ownedNow = []; P.ledger.segments().forEach(sg => sg.cells.forEach(c => ownedNow.push(c.cell)));
+  const hint = D.routeHint({ found: rs.length, jobs: P.ledger.paths().length, free: P.places.filter(p => ownedNow.indexOf(p.cell) < 0).length, sides: ownedNow.indexOf(P.from) >= 0 ? D.startsOf({ w: P.at.n, h: P.at.n }, P.from, ownedNow).length : -1, reach: P.at.n * P.at.n - P.f.coverage().far, seen: P.f.coverage().routes });
+  info.appendChild(X.el('p', 'mn-line dm-h', hint.head));
+  if (hint.fine) info.appendChild(X.el('p', 'dm-fine', hint.fine));
   rs.forEach((r, i) => {
     const row = X.el('div', 'dm-route'); row.dataset.route = r.id;
     const buildable = r.steps <= 12;

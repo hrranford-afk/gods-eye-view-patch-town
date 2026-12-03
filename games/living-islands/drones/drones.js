@@ -85,6 +85,29 @@
   }
   const unknownFor = (K, purpose) => (cell) => NEED[purpose].some((p) => !(K[cell] && K[cell][p]));   // does this cell still lack something this purpose needs?
 
+  // the squares a route may start on: the start itself, or - when it is on a path already - its free neighbours (a cell is never on two paths)
+  function startsOf(grid, from, taken) {
+    const w = grid.w;
+    if (!isInt(from) || from < 0 || from >= w * grid.h) return [];
+    if (taken.indexOf(from) < 0) return [from];
+    const x = from % w, nb = [];
+    if (from - w >= 0) nb.push(from - w);
+    if (x > 0) nb.push(from - 1);
+    if (x < w - 1) nb.push(from + 1);
+    if (from + w < w * grid.h) nb.push(from + w);
+    return nb.filter((k) => taken.indexOf(k) < 0);
+  }
+  // the cheapest plan from any of the starts (then fewer cells, then the lower start), or null
+  function bestPlan(Rt, grid, starts, to, avoid) {
+    let best = null;
+    starts.forEach((s) => {
+      if (s === to) return;
+      const r = Rt.planRoute(grid, s, to, { avoid }); if (!r.ok) return;
+      if (!best || r.cost < best.cost || (r.cost === best.cost && r.cells.length < best.cells.length)) best = { from: s, cells: r.cells, cost: r.cost };
+    });
+    return best;
+  }
+
   // ---------------------------------------------------------------- the one rule set used by create and restore
   function validate(S) {
     if (!S || typeof S !== 'object' || S.version !== 1) fail('bad snapshot');
@@ -405,37 +428,42 @@
         return mass;
       },
       // the routes the drones' own data allows: cheapest legal route over cells a drone surveyed for routes. opts.places = [{id, name, cell}], from = a cell, avoid = cells to keep off.
+      // If `from` is on a path already (the yard cell after the first job) a route starts on the cheapest free square beside it: a cell is never on two paths.
       routes(from, places, avoid) {
         const Rt = typeof module !== 'undefined' && module.exports ? require('../paths/route.js') : root.Paths.route;
         const n = S.at.n, cells = S.truth.map((t, k) => { const r = S.known[k] && S.known[k].routes; return r ? { slope: r.slope, wetness: r.wetness, protectedHabitat: r.protectedHabitat, surface: r.surface } : { slope: 0, wetness: 0, protectedHabitat: false, surface: 'grass' }; });
         const hide = []; for (let k = 0; k < cells.length; k++) if (!(S.known[k] && S.known[k].routes)) hide.push(k);
-        const avoidAll = hide.concat((avoid || []).filter((k) => hide.indexOf(k) < 0)), out = [];
+        const taken = (avoid || []).filter((k) => hide.indexOf(k) < 0), avoidAll = hide.concat(taken), out = [];
         if (!isInt(from) || from < 0 || from >= n * n) return out;
+        const grid = { w: n, h: n, cells }, starts = startsOf(grid, from, taken);
         (places || []).forEach((p) => {
           if (!isInt(p.cell) || p.cell < 0 || p.cell >= n * n || p.cell === from) return;
-          const r = Rt.planRoute({ w: n, h: n, cells }, from, p.cell, { avoid: avoidAll });
-          if (r.ok) out.push({ id: p.id, name: p.name, from, to: p.cell, cells: r.cells, cost: r.cost, steps: r.cells.length });
+          const best = bestPlan(Rt, grid, starts, p.cell, avoidAll);
+          if (best) out.push({ id: p.id, name: p.name, from: best.from, to: p.cell, cells: best.cells, cost: best.cost, steps: best.cells.length });
         });
         return out;
       },
-      // Build a drone-found route as a job in the paths ledger (../paths/paths.js). The ledger plans its own cheapest legal route, so first
-      // make sure that every cell of THAT route has been surveyed by a drone; if a shorter way is still in the fog, say so and touch nothing.
+      // Build a drone-found route as a job in the paths ledger (../paths/paths.js). It plans on SURVEYED ground only (the ground routes() uses) and tells the ledger
+      // to keep off the fog, so the job is the route the list showed and every cell of it was surveyed by a drone. If the way needs fog, say so and touch nothing.
       // grid = the real ground as a paths grid { w, h, cells }; ledger = a paths ledger. Only a drone's measurements give the survey witness.
       makeJob(ledger, grid, from, to) {
         const Rt = typeof module !== 'undefined' && module.exports ? require('../paths/route.js') : root.Paths.route;
         const owned = []; ledger.segments().forEach((sg) => sg.cells.forEach((c) => owned.push(c.cell)));
-        if (owned.indexOf(from) >= 0 || owned.indexOf(to) >= 0) return { ok: false, why: 'That route is on a path already.' };
-        const plan = Rt.planRoute(grid, from, to, { avoid: owned });
-        if (!plan.ok) return { ok: false, why: 'No safe way between them.' };
+        if (owned.indexOf(to) >= 0) return { ok: false, why: 'That route is on a path already.' };
+        const starts = startsOf(grid, from, owned);
+        if (!starts.length) return { ok: false, why: owned.indexOf(from) >= 0 ? 'Every side of the yard has a path already. No room for another.' : 'That start is off the map.' };
+        const fog = []; for (let k = 0; k < S.truth.length; k++) if (!(S.known[k] && S.known[k].routes) && owned.indexOf(k) < 0) fog.push(k);
+        const plan = bestPlan(Rt, grid, starts, to, owned.concat(fog));
+        if (!plan) return { ok: false, why: bestPlan(Rt, grid, starts, to, owned) ? 'The way is still in the fog. Survey more first.' : 'No safe way between them.' };
         if (plan.cells.length > 12) return { ok: false, why: 'Too far. A path is up to 12 steps.' };
         const w = api.routeWitness(plan.cells);
-        if (!w.ok) return { ok: false, why: 'A shorter way is still in the fog. Survey more first.' };
+        if (!w.ok) return { ok: false, why: 'The way is still in the fog. Survey more first.' };
         const name = 'path' + (ledger.paths().length + 1);
         try {
-          ledger.survey({ path: name, from, to, cause: 'A drone surveyed this route: ' + w.by.join(' and ') + ', trips ' + w.sorties.join(', '), witness: w.witness });
-          const r = ledger.legalRoute({ path: name, cause: 'Cheapest legal route over cells the drones surveyed' });
-          return { ok: true, path: name, cells: r.cells, segments: r.segments, cost: r.cost, by: w.by };
-        } catch (e) { return { ok: false, why: 'The ledger said no: ' + e.message }; }
+          ledger.survey({ path: name, from: plan.from, to, cause: 'A drone surveyed this route: ' + w.by.join(' and ') + ', trips ' + w.sorties.join(', '), witness: w.witness });
+          const r = ledger.legalRoute({ path: name, cause: 'Cheapest legal route over cells the drones surveyed', avoid: fog });
+          return { ok: true, path: name, from: plan.from, cells: r.cells, segments: r.segments, cost: r.cost, by: w.by };
+        } catch (e) { return { ok: false, why: 'The path book said no. Nothing was changed.' }; }
       },
       log() { return cp(S.log); },
       snapshot() { return cp(S); },
@@ -460,7 +488,18 @@
     return null;
   }
 
-  const api = { CFG, PURPOSES, NEED, PHASES, GOAL_RULES, createFleet, restoreFleet, nextGoal, footprint, lattice, centre, cellOf, weatherWhy, legCost, climbCost, landCost, hoverCost, returnCost, measure, envOf };
+  // the words under the route list of the map. x = { found (routes listed), jobs (route jobs made), free (places with no path yet), sides (free squares beside the yard, or -1 if the yard is free), reach (squares a drone can see, in all), seen (squares surveyed) }
+  // Only says what is true: it never says "send drones" when every square in reach is surveyed, and never "no route" as if nothing was built when the paths are all used.
+  function routeHint(x) {
+    x = x || {};
+    if (x.found > 0) return { head: 'Routes the drones found', fine: '' };
+    if (x.jobs > 0 && x.sides === 0) return { head: 'No more routes.', fine: 'Every side of the yard has a path already. No room for another.' };
+    if (x.jobs > 0 && x.free === 0) return { head: 'Every place has a path.', fine: 'There is no place left to build a route to.' };
+    if (x.reach > 0 && x.seen >= x.reach) return { head: 'No route found.', fine: 'All the ground in reach is surveyed. Steep or wet ground is in the way.' };
+    return { head: 'No route found yet.', fine: 'A route needs drone data all along it. Send drones to survey the ground between the yard and a place.' };
+  }
+
+  const api = { CFG, PURPOSES, NEED, PHASES, GOAL_RULES, createFleet, restoreFleet, nextGoal, routeHint, startsOf, footprint, lattice, centre, cellOf, weatherWhy, legCost, climbCost, landCost, hoverCost, returnCost, measure, envOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.LI_DRONES = Object.assign(root.LI_DRONES || {}, api);
 })(typeof window !== 'undefined' ? window : globalThis);
