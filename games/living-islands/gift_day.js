@@ -882,6 +882,7 @@ function loadStump(p, y) {   /* the kit's lighthouse stump (live level) from its
 const PHYS = () => root.LI_PHYS && root.LI_PHYS.page && G.physOn ? root.LI_PHYS.page : null;   /* the physical layer (physical.js), when it is on the page */
 const SHP = () => root.LI_STORM && root.LI_STORM.page && G.stormOn ? root.LI_STORM.page : null;   /* the storm and haul layer (storm.js), when it is on the page */
 const STY = () => root.LI_STORY_GLUE && root.LI_STORY_GLUE.page && G.storyOn ? root.LI_STORY_GLUE.page : null;   /* the story glue (story_glue.js), only with &story=1 */
+const SPT = () => root.LI_SPOTTER && root.LI_SPOTTER.page && G.spotOn ? root.LI_SPOTTER.page : null;   /* the lookout robot (spotter.js), only with &spotter=1 */
 const BDP = () => root.LI_BOAT_DRIVE && root.LI_BOAT_DRIVE.page;   /* the boat layer, when boat_drive.js is on the page */
 const _v = () => new THREE.Vector3();
 function screenOf(x, y, z) {
@@ -1591,6 +1592,7 @@ function tick(dt) {
   if (G.root.parent !== C.scene) C.scene.add(G.root);
   waitTick(dt); ambientTick(dt); clockTick(dt); weatherTick(); try { if (SHP()) SHP().tick(dt * (G.fast || 1)); } catch (e) { if (G.err.length < 20) G.err.push('storm ' + e.message); } holdRobots(); chargePost(); try { if (STY()) STY().tick(dt); } catch (e) { if (G.err.length < 20) G.err.push('story ' + e.message); } try { storageBays(); } catch (e) { if (G.err.length < 20) G.err.push('bays ' + e.message); } try { boardsTick(); } catch (e) { if (G.err.length < 20) G.err.push('boards ' + e.message); } handTick(dt);  plankWatch(); try { if (PHYS()) PHYS().tick(dt * (G.fast || 1)); } catch (e) { if (G.err.length < 20) G.err.push('phys ' + e.message); } deliveriesTick(); deliveryTick(dt); nightTick(dt); focusTick(dt);
   try { const bd = BDP(); if (bd && bd.tick) { bd.tick(dt); if (!G.boatRev && s.ordered) { G.boatRev = true; if (bd.reveal) bd.reveal(); } } } catch (e) { if (G.err.length < 20) G.err.push('boat ' + e.message); }
+  try { if (SPT()) SPT().tick(dt); } catch (e) { if (G.err.length < 20) G.err.push('spotter ' + e.message); }
   try { exploreTick(dt); } catch (e) { if (G.err.length < 20) G.err.push('explore ' + e.message); }
   try { G.stT = (G.stT || 0) + dt; if (G.stT > .12) { G.stT = 0; stopChips(); } } catch (e) { if (G.err.length < 20) G.err.push('stops ' + e.message); }
   const O = G.objs, tide = C.tide();
@@ -1717,6 +1719,11 @@ function attachPhys() {
     isAR, groundY, dlv: () => G.dlv && G.dlv.phase, H: (x, z) => C.H(x, z), slope: slopeAt, free: (x, z, r) => free(G.spots.S, x, z, r), renderUi, weatherState, isNight });
   G.physOn = !!ok; if (ok && K.page && K.page.begin) K.page.begin();
 }
+function attachSpotter() {   /* the lookout robot (spotter.js, &spotter=1 only): a flag-gated second robot type that watches the sea; it is not in the camp routine, the stock or the save */
+  const K = root.LI_SPOTTER; if (!K || !K.attach || G.spotOn || Q0.get('spotter') !== '1') return;
+  const ok = K.attach({ THREE: () => THREE, scene: () => C.scene, li: () => C.li(), S: () => G.s, seed: () => C.seed, H: (x, z) => C.H(x, z), tide: () => C.tide(), free: (x, z, r) => free(G.spots.S, x, z, r), weather: weatherState, toast, shore: () => G.spots && G.spots.shore, fire: () => C.W.camp && C.W.camp.fire });
+  G.spotOn = !!ok;
+}
 function attachStorm() {
   const K = root.LI_STORM; if (!K || !K.attach || G.stormOn) return; if (Q0.get('storm') === '0') return;
   const ok = K.attach({ C: stormCtx, THREE: () => THREE, S: () => G.s, patch: o => setS(o), save: () => save(), afterChange, toast, card, closeCard, btn, row, xbtn, mark, focus, screenOf, root: () => G.ui.root, spots: () => G.spots, camp: () => C.W.camp.fire, tide: () => C.tide(), seed: () => C.seed,
@@ -1740,7 +1747,7 @@ function start() {
   else if (loaded) G.s = loaded;
   G.s.seed = seed >>> 0; G.s.stage = stageOf(G.s);
   if (!qs && !qd && !loaded && Q0.get('physical') !== '0' && root.LI_PHYS && root.LI_PHYS.attach) G.s.opening = true;   /* the physical opening: arrive by boat, the dock half built */
-  G.ready = true; attachBoat(); attachStorm(); attachPhys(); attachStory(); applyWorldToState();
+  G.ready = true; attachBoat(); attachStorm(); attachPhys(); attachSpotter(); attachStory(); applyWorldToState();
   const sp = G.spots, dd = C.W.camp.dir, th = Math.atan2(-dd[0], -dd[1]) + .55, portPhi = innerHeight > innerWidth * 1.1 ? .22 : 0;   /* portrait: a higher pitch keeps the table's rim off the horizon */ if (!qs && !loaded && Q0.get('glide') === '0') Object.assign(C.cam, { tx: sp.crate.x, tz: sp.crate.z, dist: 30, phi: .5 + portPhi, theta: th });
   else if (!qs && !loaded) { /* BOLD-1 dawn glide: the view starts out over the water and settles on the crate (switch off: &glide=0) */ Object.assign(C.cam, { tx: sp.shore.x + (sp.shore.x - sp.crate.x) * 1.2, tz: sp.shore.z + (sp.shore.z - sp.crate.z) * 1.2, dist: 85, phi: .95, theta: th }); focus(sp.crate.x, sp.crate.z, 30, th, .5 + portPhi); G.focusT.slow = true; } else focus(sp.crate.x, sp.crate.z, 36, th, .55 + portPhi);
   if (G.s.stage === 'night' && !G.s.bottle) startNight();

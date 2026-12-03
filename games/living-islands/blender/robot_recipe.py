@@ -117,12 +117,12 @@ def legacy_recipe():
                 quirks=['patch', 'mirror', 'trinket', 'panel'], modules=[], parts=[])
 
 
-def robot_recipe_for(seed, radical=False):
+def robot_recipe_for(seed, radical=False, plan=None):
     """the recipe of a seed: plain values only. Deterministic: the same seed gives the same recipe on every machine (python's random.Random seeded from the seed).
     radical=False (the default) is the committed tortoise-plan family, unchanged. radical=True gives the new body plans (see ROBOT_RADICAL.md): a 'plan' field says which, and the legacy seed is not special."""
     seed = int(seed)
     if radical:
-        return radical_recipe_for(seed)
+        return radical_recipe_for(seed, plan)
     if seed == LEGACY_SEED:
         return legacy_recipe()
     return _make_recipe(seed, random.Random('robot-recipe-%d-%d' % (VERSION, seed)))
@@ -210,10 +210,23 @@ PLAN_AGE = {'walker': (12, 34), 'pontoon': (10, 30), 'spotter': (5, 18), 'roller
 PLAN_NQ = {'walker': [1, 2, 2, 3], 'pontoon': [0, 1, 2, 2], 'spotter': [0, 1, 1, 2], 'roller': [0, 1, 1, 2], 'snail': [1, 1, 2, 3], 'crab': [0, 1, 2, 2, 3]}
 
 
-def plan_for_seed(seed):
-    """the mix rule: seeds go in blocks of 16 (a shuffled bag of 4 ear scouts and 2 of each new plan, shuffled by the block number), so any 16 seeds in a row hold 4 scouts and 2 of every other plan, and the scout is about a quarter of the set"""
+DROPPED_PLANS = ('pontoon',)      # OWNER DECISION (Nov 2026): the water robot is dropped. Its code (plan_pontoon in robot_radical.py, its dims, palette and clips) stays intact and can still be built by naming the plan, but no seed picks it.
+SUBSTITUTES = ('walker', 'spotter', 'roller', 'snail', 'crab')      # what a seed that the old bag gave to a dropped plan gets instead
+
+
+def _bag_plan(seed):
+    """the plan of the old shuffled bag (pontoon included): the mix rule before the pontoon was dropped"""
     block, k = divmod(int(seed) - 1, sum(PLAN_WEIGHTS.values())); bag = [p for p, n in PLAN_WEIGHTS.items() for _ in range(n)]
     random.Random('robot-radical-bag-%d-%d' % (VERSION, block)).shuffle(bag); return bag[k]
+
+
+def plan_for_seed(seed):
+    """the mix rule: seeds go in blocks of 16 (a shuffled bag of 4 ear scouts and 2 of each new plan, shuffled by the block number). A seed whose slot holds a dropped plan (the pontoon) gets one of SUBSTITUTES,
+    drawn from its own seed. The bag itself is not reshuffled, so every other seed keeps exactly the plan it always had (the committed world robots and the hero seeds stay what they are): any 16 seeds in a row hold 4 scouts, no pontoon, and the rest spread over the other five plans."""
+    plan = _bag_plan(seed)
+    if plan in DROPPED_PLANS:
+        plan = SUBSTITUTES[random.Random('robot-radical-nopontoon-%d-%d' % (VERSION, int(seed))).randrange(len(SUBSTITUTES))]
+    return plan
 
 
 def _plan_dims(plan, rng):
@@ -233,10 +246,11 @@ def _plan_dims(plan, rng):
     return dict(body_w=u(0.62, 0.74), legs_per_side=rng.choice([2, 3, 3]), claw_scale=u(0.92, 1.12), claw_pose=rng.choice(['one_up', 'both_down', 'wide']), trays=rng.choice([0, 1, 1]))      # crab
 
 
-def radical_recipe_for(seed):
-    """a recipe of the radical set: the ear scout (the committed generic builder, favourite look forced) or one of six new plans. Plain values, deterministic."""
+def radical_recipe_for(seed, plan=None):
+    """a recipe of the radical set: the ear scout (the committed generic builder, favourite look forced) or one of the new plans. Plain values, deterministic. plan=None takes the mix rule (plan_for_seed, which never gives a dropped plan);
+    naming a plan (even a dropped one such as 'pontoon') builds that plan's recipe from the same seed exactly as the old mix rule did."""
     seed = int(seed); rng = random.Random('robot-radical-%d-%d' % (VERSION, seed))
-    plan = plan_for_seed(seed)
+    plan = plan or plan_for_seed(seed)
     if plan == 'scout':
         rec = _make_recipe(seed, random.Random('robot-radical-scout-%d-%d' % (VERSION, seed)), role_override='scout', force=dict(drive='wheels', wheels_n=3, pal_w=PLAN_PALETTE['scout'], p_part=1.0))
         rec['plan'] = 'scout'; rec['radical'] = True; rec['name'] = PLAN_NAMES['scout']; rec['concept'] = 'ear scout (the favourite look)'
