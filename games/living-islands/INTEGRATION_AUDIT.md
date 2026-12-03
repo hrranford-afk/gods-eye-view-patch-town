@@ -360,3 +360,146 @@ The handover also asks: "draw carrier journeys and habitat observations on the r
 Count for this section: about 45 buildings and objects drawn. Real model in the default game: about 12. Placeholder block: 4 (cottage, hide, kiosk, cistern tank). Nothing at all: about 25.
 
 The 4 `buildpack` cards (viewing platform, turbine shed, crane quay, reed hide) show in the `&menu=1` NEXT tab. The menu says they cannot be built yet (`MENU.md:81`).
+
+---
+
+## 5. BUILT BUT HIDDEN LOOKS
+
+iPad fact to keep in mind: the owner's iPad held 60 frames a second in the sea prototype with 96 waves, 400,000 spray points and a 2 million triangle sea (`research/SEA_BENCH_IPAD_26NOV.md`). What broke it was drawing at 2x and 3x screen size. So pixels are the iPad limit, not wave count. That test was the sea alone, not the whole game.
+
+| Look | State today | To turn it on by default | Risk |
+|---|---|---|---|
+| Wave sea, 3 tiers | DEFAULT ON. iPad 8 waves + 600 spray. Desktop 16 + 4,000. Radeon 24 + 12,000 (`sea_waves.js:24`) | nothing | none |
+| MAX sea tier (48 waves, 100,000 spray, big mesh) | In the table, but the game refuses it (`islands_look.html:1466`: `a!=='max'`) | remove the block for `device=radeon`; add "Max" to the graphics menu. S | never on iPad by default. Radeon only until measured |
+| MAX sea extras (rainbow in spray, lightning, real floating salvage models) | `sea_proto/` only | port `sea_proto/salvage.js` flotsam into the game sea. L | new draw calls. Must obey "every piece accounted for": floating things need ids |
+| `?sea=2` dark sea look | Already ON in the Gift (the wave sea, clock and world all imply it, `islands_look.html:123`). OFF only on the plain six-islands page | nothing for the Gift | none. The plain page still shows the old sea. That may be where "the look is off" comes from |
+| Sky moods (rainbow, sun shower, rays, frost, sea smoke, clear night, northern lights, post-storm clearing) | `&moods=1`. Needs sky clock and weather, both already on in the Gift | add `moods:'1'` to the Gift's own switch list (`gift_day.js:447`). S | small: one 224-triangle sky sphere, 150 smoke cards (`MOODS_BUILD.md`). Changes weather picks, so storm timing tests must be re-run |
+| Northern lights | inside moods. 16 in 100 clear dark nights (`moods.js:37`) | as above. To be sure the player sees it once: force it on the first clear night after the storm. S | it is rare by design. A taste call |
+| Sky clock | DEFAULT ON in the Gift | nothing | none |
+| Macro sea (tide, swell and storms arrive from a big outer ocean) | `&macro=1` | check it against the wave sea and the storm timeline first. M | two systems both want to set the weather and the swell. NOT VERIFIED that they agree |
+| Seabed (depth drives colour, foam, drift) | `&seabed=1` | check on world 9001. M | NOT VERIFIED with the Gift. May change where things wash up |
+| Flow pass (tidal currents, drifting flotsam) | `&flow=1` | check with wave sea. M | flotsam here is not tracked: breaks "every piece accounted for" unless only for show |
+| Polish (cinematic look, lower camera, pilings, deck extension, 6 lanterns, stock bays, mooring posts, bigger lit robots, storm waves x1.5) | `&polish=1` | load by default; keep "Low shows none of it" rule. S | budget is +4,000 triangles, +10 draw calls, no new lights (`polish_props.js:7`). Low risk. Robots drawn x1.25: check they still fit the bays |
+| Graphics menu (Auto, Low, High, Ultra) | `&gfx=1` | load by default. S | Auto changes quality while playing. Must be seen on the iPad once |
+| Ultra tier | `&q=ultra` or `&device=desktop|radeon`. Steps down by itself on a built-in GPU | reach it from the graphics menu | none on iPad (it steps down) |
+| Max-detail models (dinghy, wreck, collector, 8 kit pieces) | no page loads `_max.glb` | load only at Ultra, only for near objects, after the first frame. M | each file is about 2 to 4 MB (collector 3.8 MB). 11 files. Never on iPad or phone data |
+| Hero models | used only at Ultra (`herolod`) | already wired | none |
+| Real seal models | no page loads `assets/seals/` | swap the Gift's blob seals (`gift_day.js:855`). S | small |
+| Animals layer (gannets, puffins, kelp, fish) | `&life=1` | NOT VERIFIED that it runs with `game=gift` | animals move in the shader, so cost is low, but untested with the camp |
+| Lighthouse beam and fog ring | `&light=1` | needs the audit the master plan asks for. M | pulls in macro sea too |
+| Sound | DEFAULT ON. Synthesised, "not tuned by ear" (`audio.js:3`) | owner listens on `soundcheck/soundcheck.html` and rates. S | taste only |
+| Title screen | `frontdoor/` prototype | 12 hook points in `FRONTDOOR.md`. M | words still wanted |
+| Opening film | `opening_proto.html` | owner now wants real gameplay shots (ledger C1). Decide first | may be thrown away |
+
+Cheapest big win: moods + polish + graphics menu on together. Three S jobs. All three already promise "no flag = nothing changes", so each needs only its own line in the Gift's switch list.
+
+---
+
+## 6. WHAT WE MISSED
+
+### 6a. Asked for. NO code and NO row in the master plan
+
+| # | What the owner (or his handover) asked | Where he said it | State |
+|---|---|---|---|
+| 1 | A tool that fells a tree. The timber future needs it. The atlas has none | handover text; `atlas/README.md` | nothing. Not in the plan |
+| 2 | "One island that records how the player chose to live." Same save and camera, before and after | handover text | nothing |
+| 3 | Draw carrier journeys and habitat sightings on the real map as the save records them | handover text | nothing. Worn tracks only |
+| 4 | Keep connected shelter for wildlife. A quiet corridor from hill to cove | five futures, three routes | no rule, nothing drawn |
+| 5 | Water carried from the hut tank to growing beds | three routes; sheet 04; sheet 06 | no tank robot, no beds |
+| 6 | The six-systems robot: interchangeable parts, "not everything fits everything" | `atlas/chatgpt_modular_six_systems.jpg` | workshop ledger covers tools only. No plan row for six systems |
+| 7 | The four fittings from the weekly paper: timber sling, winding drum, glass cradle, tow skid | ORDER_2, ORDER_3 | no code names them (grep of all scripts: no hit) |
+| 8 | "Cannot lift this yet: needs a timber sling." A message when the means are missing | ORDER_3 | not in the game. Only `mounts.js fits()` in the unloaded workshop |
+| 9 | Charging canopy, crate yard deck, drum shed, big quay, water wheel shed | dock edits, village concepts | no model, no card |
+| 10 | Wading birds, heron, oystercatchers at the hide | dock edit 3, village concept 2 | none |
+| 11 | Real objects floating in the sea, not dots | ledger I-109 | `sea_proto/` only. Plan has no row |
+| 12 | Leftovers wash away again later | ledger I-078 | not started. No row |
+| 13 | Lean-to as a build step with visible parts piles | ledger I-189 | not started. No row |
+| 14 | Guided-to-Free dial; year-end report card; neglect has quiet consequences | ledger I-331, I-347, I-332 | not started. No row |
+| 15 | Let him change all the weather from one panel | ledger I-100 | flags only. No panel |
+| 16 | Claude plays the level through and writes the playtest script | ledger I-014 | not started |
+
+### 6b. In the plan, but still no code (easy to forget)
+
+| # | What | Plan says | Truth |
+|---|---|---|---|
+| 1 | Water robot with Archimedes screws | "STAYS (owner's correction, 3 Dec)" | code still skips it (`camp_start.js:367`), still paddles (`robots.js:27`), still `DROPPED_PLANS` (`robot_recipe.py:213`). Ledger row I-041 still says dropped |
+| 2 | Supply panel: what adds and takes stock each hour | "asked M26, not started" | not started. Asked twice |
+| 3 | Sell to the parcel boat | "standalone, no screen" | no screen |
+| 4 | Refining (tin lid to sheet, planks to sawn timber) and the luck rule | "cards built, not wired" | paper only |
+| 5 | Storm types and storms that break things | "see ledger" | paper only |
+| 6 | Blowhole and the 4 or 5 island outcomes | "paper only" | paper only. The handover's five futures do not show a blowhole |
+| 7 | Mining | "not started" | not started |
+| 8 | Robot upgrade ladder | "added from ledger" | two kits only (battery, solar) |
+| 9 | Eyes depend on the robot | "order rails still to be updated" | ORDER_1 to 3 still say "ONE lamp or lens eye" |
+| 10 | Story clock: 842 game days against about 4 game days in 10 hours of play | "open problem" | open |
+| 11 | Six-island level map | not in the plan table. Own plan in `level1/BUILD_PLAN.md` | python only. About 35 days |
+
+### 6c. Papers that disagree (fix the paper)
+
+- Ledger I-041 and `robot_recipe.py:213` say the water robot is dropped. Master plan and the owner say it stays with screws.
+- `atlas/ATLAS_AUDIT.md` gap 2 says "delete pontoon kind". Do NOT do that now.
+- ORDER_1 to 3 say one eye. Owner says eyes depend on the robot.
+- Atlas says slope 15 degrees. Code says 15 percent.
+- Three-routes picture puts the timber plot on the home island. `level1/` puts the woods on another island, by boat.
+
+---
+
+## 7. BRING-TOGETHER PLAN
+
+Aim: a fun first playable level. Lots of buildings. Things moving around.
+Rule kept: one thing at a time, each behind its switch until the owner has seen it on the iPad.
+Three jobs are already running: g-grip, g-fix-crew, g-fix-cmd. Those branches are not on the remote yet, so their state is NOT VERIFIED here.
+
+| # | Step | What the player SEES when it is done | Joins | Size | Must be true first |
+|---|---|---|---|---|---|
+| 1 | **Review fixes land** (g-fix-crew, g-fix-cmd) | Nothing new. The crew and the commands stop misbehaving | `crew.js`, `menu.js`, `drones_map.js` | S | in progress |
+| 2 | **One "level one" link** that turns the finished switches on together (not the default yet) | Open one link: lanterns on the dock, three robots clearing the shore, a lookout on stilts, a Build button with a next goal | crew + menu + spotter + polish + gfx + moods | S | step 1 |
+| 3 | **Robots really pick things up** (g-grip) | Fingers close on a plank. It rides in the hand. It is set down. No sliding, no popping | `custody_arm.js`, `custody_bridge.js`, crew haulers | M | in progress |
+| 4 | **Every washed-up piece is a real object** | After the storm, each piece on the beach is carried off one by one. The 4 heaps grow by exactly that many | storm heaps + `wrack/` + crew pieces + custody log | M | steps 1 and 3 |
+| 5 | **The first job from the handover** | Tap a grey plank. Pick jetty or yard. A robot fetches it. At the jetty a gap fills. At the yard it stays on the heap. Reload: still there | menu next-goal + custody + jetty repair | M | steps 3 and 4 |
+| 6 | **Real buildings instead of blocks** | Hide, drum-and-roof rain store, market stall and cottage look like the pictures. Plus a charging canopy over the robot bays | `gift_day.js` BUILDS, handover pictures, Blender kit scripts | L | pictures exist already. Owner picks the style (question 3) |
+| 7 | **More robots, more kinds** | Five or six robots at once: tortoises, a crab sorting, a walker hauling, the lookout watching. Eyes differ by robot | `assets/collector/world_robots/`, `camp_start.js`, `spotter.js`, `polish_robots.js` | S | step 1. iPad speed check |
+| 8 | **Water robot with screws** | A float robot with two turning screws comes in from the shallows with a crate and hands it to a land robot on the beach | `blender/robot_radical.py`, `robots.js`, `camp_start.js:367`, sheet 06 pattern 4 | M | step 3 (the handoff needs a real grip). Un-drop it in `robot_recipe.py:213` |
+| 9 | **Drones and the map** | Two small drones lift off a pad and uncover the island on a map. Fog clears where they fly | `drones/`, `drones_map.js`, menu | S | step 1 |
+| 10 | **Beautiful skies on** | A rainbow as the storm clears. Sun rays at dusk. Northern lights on the first clear night | `moods.js`, `polish_storm.js` | S | step 2. Re-run storm timing tests |
+| 11 | **Sea turned up** | On the Radeon: the 48-wave sea with heavy spray. On every device: real planks, crates and bottles afloat before they wash up | `sea_waves.js` max tier, `sea_proto/salvage.js`, graphics menu | L | step 4 (floating things need ids) |
+| 12 | **One tool swap you can watch** | A robot parks at a rack, drops its gripper, takes a timber sling. Before the swap the game says "cannot lift this yet" | `workshop/` (mounts, rack, swap), camp robots | L | step 3 |
+| 13 | **Sell to the parcel boat** | The boat calls. A robot loads sorted crates. A price shows. Worked goods fetch more | `market/`, `parcel/`, `physical.js` tender | M | step 4 |
+| 14 | **The first path** | A robot clears, spreads and packs a short path from yard to jetty. Robots visibly move faster on it | `paths/`, menu path marks, drones survey, `soil/` | L | steps 9 and 12 |
+| 15 | **The first garden** | Three beds by the hut. A robot carries water from the rain tank. Seedlings come up over days | `grow/`, `soil/`, cistern build, watering head | L | steps 6 and 12 |
+
+After these 15: title screen (`frontdoor/`), story letters on by default, the lighthouse as a parts checklist, real seals and shore birds, then the six-island map.
+
+Not in the 15 on purpose: the timber route. Nothing can fell a tree, and where the woods are is an open question (questions 1 and 2).
+
+Shortest road to "lots of buildings, things moving": steps 1, 2, 7, 9, 10. All S. All join finished work. No new art.
+
+---
+
+## 8. OPEN QUESTIONS FOR THE OWNER
+
+Taste, money and deleting only. Everything else we decide and show you.
+
+1. **Where is the timber?** On the home island (your three-routes picture) or on a second island you row to first (the level map we built)?
+2. **Felling trees.** Do you want a robot saw head, or does timber only come from the sea in level one?
+3. **Robot look.** Keep our low tracked tortoise, or move toward the atlas dome robot on wheels? This sets the style for every new model.
+4. **First storm size.** About 8 heaps (handover, default now) or 53 pieces from three wrecks (built, behind a switch)?
+5. **Northern lights.** Rare, about 1 clear night in 6 (now)? Or promise them once, on the first clear night after the storm?
+6. **Old pictures of the water robot with paddle wheels.** Delete them, or keep them as history?
+7. **Max models are about 3 MB each.** OK to download them on a desktop on Ultra only, never on iPad?
+8. **Opening.** Keep the film prototype, or drop it for real gameplay shots as you said on 2 Dec?
+
+---
+
+## NOT VERIFIED (honest list)
+
+- No page was opened in a browser. "Seen" means the code draws it.
+- Branches g-grip, g-fix-crew, g-fix-cmd are not on the remote. Nearest there: g-grip-b, g-gripfix, g-crew.
+- Whether `&life=1` animals run together with `game=gift`.
+- Whether macro sea, seabed and flow agree with the wave sea and the storm.
+- Which three robot kinds the camp shows on world 9001, and whether the lighthouse stump is placed by default.
+- Whether island 9001 has a stream for a water wheel.
+- iPad speed of the whole game with crew, polish, moods and drones on together. Only the sea alone was measured.
+- The 368 ledger rows were filtered by their "Build status" column, not re-read one by one. The ledger itself says it goes stale fast.
+- Research notes: titles read, and the sea, storm, level and bench notes opened. Not all 60.
+- The loader conditions printed by `audit_flags.js` part 1 are a flat list per line. A line with two `if`s shows both sets together. Read the line itself when in doubt.
