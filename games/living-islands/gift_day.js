@@ -609,13 +609,13 @@ const dayNo = () => Math.floor(G.s.gh / 24) + 1;
 /* ---------------- save and load ---------------- */
 function save(force) {
   if (!SAVE_OK() && !force) return false;
-  try { if (PHYS()) G.s.phys = PHYS().snapshot(); if (STY()) { const sn = STY().snapshot(); if (sn) G.s.story = sn; } localStorage.setItem(SAVE_KEY, serialize(G.s)); G.savedAt = Date.now(); return true; } catch (e) { return false; }
+  try { if (PHYS()) G.s.phys = PHYS().snapshot(); if (STY()) { const sn = STY().snapshot(); if (sn) G.s.story = sn; } localStorage.setItem(SAVE_KEY, serialize(G.s)); G.savedAt = Date.now(); try { if (CRW()) CRW().save(); } catch (e) { /* CREW HOOK: the crew's job is saved with the game */ } return true; } catch (e) { return false; }
 }
 function load() {
   if (!SAVE_OK()) return null;
   try { const t = localStorage.getItem(SAVE_KEY); return t ? deserialize(t) : null; } catch (e) { return null; }
 }
-function wipeSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* nothing to do */ } }
+function wipeSave() { try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(SAVE_KEY + '.crew'); /* CREW HOOK: a new start has no old clearing job */ } catch (e) { /* nothing to do */ } }
 
 /* ---------------- sites on the island ---------------- */
 function siteInfo() {
@@ -1732,7 +1732,7 @@ function attachSpotter() {   /* the lookout robot (spotter.js, &spotter=1 only):
 function attachCrew() {
   const K = root.LI_CREW; if (!K || !K.attach || G.crewOn || Q0.get('crew') !== '1') return;
   const ok = K.attach({ THREE: () => THREE, C: () => C, li: () => C.li(), groot: () => G.root, H: (x, z) => C.H(x, z), tide: () => C.tide(), seed: () => C.seed, free: (x, z, r) => free(G.spots.S, x, z, r), groundY, S: () => G.s, stock: () => G.s.stock, addStock: addStockUnits,
-    toast, card, closeCard, btn, row, xbtn, root: () => G.ui.root, focus, weather: weatherState, isNight, ready: () => !!G.ready && !G.cardOpen, openBuild: () => buildCard() });   /* buildCard opens the menu itself when &menu=1 */
+    toast, card, closeCard, btn, row, xbtn, root: () => G.ui.root, focus, weather: weatherState, isNight, ready: () => !!G.ready && !G.cardOpen, openBuild: () => buildCard(), saveOk: SAVE_OK, save: () => save(), stockCap: () => STOCK_CAP });   /* buildCard opens the menu itself when &menu=1 */
   G.crewOn = !!ok;
 }
 function attachStorm() {

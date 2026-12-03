@@ -249,10 +249,60 @@ function fullRun(sc, opt) {
   check(mk(k => { k.pieces[1].place = 'hand:r0'; }), 'audit must catch a piece in a hand that does not hold it');
   check(mk(k => { k.robots[1].x = k.robots[0].x + .3; k.robots[1].z = k.robots[0].z; }), 'audit must catch two robots through each other');
   check(mk(k => { k.pieces[2].place = 'intake:0'; }), 'audit must catch a piece on an intake slot that does not hold it');
-  check(mk(k => { k.pieces.push({ id: 'ghost', kind: 'rope', x: 0, z: 0, place: 'shore', res: null }); }) === null || true, 'ok');
+  check(mk(k => { k.pieces.push({ id: 'ghost', kind: 'rope', x: 0, z: 0, place: 'shore', res: null }); }), 'audit must catch a piece that appears (a ghost piece that was never placed)');
+  check(mk(k => { k.pieces.pop(); }), 'audit must catch a piece that vanishes (popped off the list)');
+  check(mk(k => { k.pieces[3].id = 'j99'; }), 'audit must catch a piece swapped for one that was never placed');
+  check(mk(k => { k.pieces.pop(); k.made--; }), 'audit must catch a piece removed together with the count');
+  check(mk(k => { k.pieces[4].place = 'nowhere'; }), 'audit must catch a piece at a place that does not exist');
   check(mk(k => { k.pieces.pop(); k.pieces.push(k.pieces[0]); }), 'audit must catch a piece counted twice');
   { const k = M.create(scene()); for (let t = 0; t < 600; t += .1) { M.step(k, .1); if (k.pieces.some(p => p.place.indexOf('team:') === 0)) break; } check(k.pieces.some(p => p.place.indexOf('team:') === 0), 'a team lifts a piece');
     const tp = k.pieces.find(p => p.place.indexOf('team:') === 0); tp.place = 'shore'; check(throws(() => M.audit(k)), 'audit must catch a piece that the ledger carries but the model has on the shore'); }
   pass('audit: catches stock without a piece, a piece on a heap the stock does not know, a ghost hand, two robots through each other, a wrong intake slot, a doubled piece');
+}
+// ---------------- FINDING 1: save and load (state survives a reload; nothing is doubled) ----------------
+{
+  const opt = { walkable: undefined, team: TEAM, external: false };
+  const total = j => { const c = M.counts(j); return c.shore + c.hand + c.team + c.intake + c.heap; };
+  // save at many moments of a run (shore, hand, intake pad, team carry, heap), load from the TEXT, and carry on: the loaded job must end exactly like the one that never stopped
+  const ref = M.create(scene()); let seenPlaces = {};
+  const marks = [3, 40, 77.7, 120, 200, 333.3, 500, 800]; let mi = 0, loaded = 0;
+  for (let t = 0; t < 3000 && !ref.done; t += .1) {
+    M.step(ref, .1);
+    if (mi < marks.length && ref.t >= marks[mi]) {
+      mi++; const text = JSON.stringify(M.snapshot(ref)), k = M.restore(JSON.parse(text), opt);
+      check(M.audit(k) === true && total(k) === 24 && k.pieces.length === 24, 'a loaded job holds the same 24 pieces');
+      check(J(k.pieces.map(p => [p.id, p.place, p.x, p.z])) === J(ref.pieces.map(p => [p.id, p.place, p.x, p.z])), 'a loaded job has every piece at the place it was saved at (t ' + ref.t.toFixed(0) + ')');
+      check(J(k.stock) === J(ref.stock) && J(M.counts(k)) === J(M.counts(ref)), 'a loaded job has the same stock and the same counts');
+      k.pieces.forEach(p => { seenPlaces[p.place.split(':')[0]] = 1; });
+      const twin = M.restore(JSON.parse(text), opt);   // run the loaded copy to the end next to a second copy: same end
+      for (let u = 0; u < 3000 && !k.done; u += .1) { M.step(k, .1); M.audit(k); }
+      for (let u = 0; u < 3000 && !twin.done; u += .1) M.step(twin, .1);
+      check(k.done && total(k) === 24 && M.KINDS.every(q => k.stock[q] === 6), 'a job loaded at t ' + ref.t.toFixed(0) + ' finishes with 24 pieces on the heaps, six of each kind: ' + J(k.stock));
+      check(k.t === twin.t && J(k.pieces) === J(twin.pieces), 'two loads of one save run the same way');
+      loaded++;
+    }
+  }
+  check(ref.done && loaded >= 6, 'the reference run finished and was saved ' + loaded + ' times');
+  check(seenPlaces.shore && seenPlaces.hand && seenPlaces.intake && seenPlaces.team && seenPlaces.heap, 'the saves covered every kind of place: ' + Object.keys(seenPlaces).join());
+  { const k = M.restore(JSON.parse(JSON.stringify(M.snapshot(ref))), opt); check(k.done && total(k) === 24 && M.KINDS.every(q => k.stock[q] === 6) && M.line(k) === 'Cleared 24 of 24', 'a finished job loads as finished: nothing is back on the shore'); M.step(k, .1); M.audit(k); check(M.counts(k).heap === 24, 'and stays finished'); }
+  pass('save and load: ' + loaded + ' saves in mid-job (shore, hand, pad, team carry, heap) and one after the end; every load has the same 24 pieces at the same places and finishes with 24 on the heaps');
+  // damaged saves are refused
+  const mid = M.create(scene()); for (let t = 0; t < 120; t += .1) M.step(mid, .1);
+  const good = () => JSON.parse(JSON.stringify(M.snapshot(mid)));
+  check(M.restore(good(), opt), 'the undamaged save loads');
+  const refuse = (name, f) => { const sn = good(); const r = f(sn); const m = throws(() => M.restore(r === undefined ? sn : r, opt)); check(m && /damaged/.test(m), 'a damaged save must be refused (' + name + '), got ' + m); };
+  refuse('not an object', () => 'hello'); refuse('null', () => null); refuse('wrong version', s => { s.version = 7; });
+  refuse('a piece removed', s => { s.pieces.pop(); }); refuse('a piece removed with the count', s => { s.pieces.pop(); s.made--; });
+  refuse('a piece added', s => { s.pieces.push(Object.assign({}, s.pieces[0], { id: 'extra', place: 'shore', res: null })); s.ids.push('extra'); s.ids.sort(); s.made++; s.pieces[s.pieces.length - 1].place = 'heap:planks:9'; });
+  refuse('a piece twice', s => { s.pieces[1] = JSON.parse(JSON.stringify(s.pieces[0])); });
+  refuse('a piece moved to a heap', s => { const p = s.pieces.find(q => q.place === 'shore' && !q.res); p.place = 'heap:' + p.kind + ':' + s.heaps[p.kind].n; });
+  refuse('stock raised', s => { s.stock.rope += 5; }); refuse('heap count raised', s => { s.heaps.glass.n += 1; });
+  refuse('a bad place', s => { s.pieces[5].place = 'pocket'; }); refuse('a bad kind', s => { s.pieces[5].kind = 'gold'; });
+  refuse('a robot with a bad state', s => { s.robots[0].state = 'flying'; }); refuse('a robot at NaN', s => { s.robots[0].x = null; });
+  refuse('a robot holding a piece that does not exist', s => { s.robots[0].piece = 'j77'; });
+  refuse('the pieces missing', s => { delete s.pieces; }); refuse('the team ledger damaged', s => { s.ledgerSnap.loads = 'x'; });
+  refuse('the team ledger dropped', s => { s.ledgerSnap = { version: 1, carriers: [], sites: [], loads: [], jobs: [], reservations: [], completions: [], log: [] }; s.teams = [{ id: 'team9' }]; });
+  { const tj = M.create(scene()); for (let t = 0; t < 900; t += .1) { M.step(tj, .1); if (tj.pieces.some(p => p.place.indexOf('team:') === 0)) break; } const sn = JSON.parse(JSON.stringify(M.snapshot(tj))); sn.ledgerSnap.loads.forEach(l => { if (/^team:/.test(l.place)) l.place = 'shore_' + l.id; }); const m = throws(() => M.restore(sn, opt)); check(m && /damaged/.test(m), 'a save whose team ledger disagrees with the pieces must be refused, got ' + m); }
+  pass('damaged saves are refused: 19 kinds of damage (a piece removed, added, doubled, moved, stock raised, bad robot, bad ledger), nothing is restored from them');
 }
 console.log('ALL PASS');

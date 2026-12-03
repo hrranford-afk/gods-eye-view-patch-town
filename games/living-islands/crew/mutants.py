@@ -58,6 +58,16 @@ M = [
  ('audit_stock_check_removed', "if (J.stock[k] !== c.byHeap[k]) fail('stock of '", "if (false) fail('stock of '"),
  ('audit_separation_removed', "const d = dist(a, b); if (d < C.SEP * .8) fail(", "const d = dist(a, b); if (false) fail("),
  ('audit_ledger_agreement_removed', "if (l.place !== want) fail('team ledger has '", "if (false) fail('team ledger has '"),
+ # ---- FINDING 1: save and load; the audit's own count of the pieces placed ----
+ ('audit_id_check_removed', "if (now[i] !== J.ids[i]) fail('piece '", "if (false) fail('piece '"),
+ ('audit_made_vs_ids_removed', "if (!Array.isArray(J.ids) || J.made !== J.ids.length) fail(", "if (false) fail("),
+ ('snapshot_drops_a_piece', "o.log = o.log.slice(-200); o.version = 1;", "o.log = o.log.slice(-200); o.version = 1; if (o.pieces.length > 3) { o.pieces.pop(); o.ids.pop(); o.made--; }"),
+ ('snapshot_puts_pieces_back_on_shore', "o.log = o.log.slice(-200); o.version = 1;", "o.log = o.log.slice(-200); o.version = 1; if (!o.done) o.pieces.forEach(p => { if (/^heap/.test(p.place)) { p.place = 'shore'; } }), KINDS.forEach(k => { o.stock[k] = 0; o.heaps[k].n = 0; });"),
+ ('snapshot_forgets_stock', "o.log = o.log.slice(-200); o.version = 1;", "o.log = o.log.slice(-200); o.version = 1; KINDS.forEach(k => { o.stock[k] = 0; });"),
+ ('restore_skips_the_audit', "try { audit(J); } catch (e) { bad(e.message.replace(/^crew: /, '')); }", "try { audit(J); } catch (e) { /* let it in */ }"),
+ ('restore_ledger_made_new', "J.ledger = J.lib.restoreTeamLedger(snap.ledgerSnap);", "J.ledger = J.lib.createTeamLedger();"),
+ ('restore_accepts_any_version', "if (!isO(snap) || snap.version !== 1) bad('not a crew save');", "if (!isO(snap)) bad('not a crew save');"),
+ ('restore_robot_unchecked', "STATES.indexOf(r.state) < 0 ||", "false ||"),
  ('time_not_deterministic', "J.t += dt;\n  for (const r of J.robots) if (r.state !== 'team') update(J, r, dt);", "J.t += dt + Math.random() * 1e-6;\n  for (const r of J.robots) if (r.state !== 'team') update(J, r, dt);"),
 ]
 

@@ -32,13 +32,18 @@ const gy = (x, z) => A.groundY(x, z);
 function hashI(k, salt) { let h = Math.imul(k | 0, 374761393) + Math.imul(salt | 0, 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; }
 
 /* ---------------------------------------------------------------- the place: junk field, intake pad, heaps ---------------------------------------------------------------- */
+/* where a robot may put its feet: dry enough, and clear of trees, rocks and camp pieces by half a metre. ONE test for the plan, the walking and the beam's corridor. */
+function mkWalk(r) {
+  const Y = r.yard(), LCmp = root.LI_CAMP, inYard = (x, z) => { try { return LCmp.rectDist(Y, x, z) < 1.5; } catch (e) { return false; } };   /* the yard rectangle is an exclusion for the page's pieces, but it is where the robots live: they walk through it */
+  const walk = (x, z) => A.H(x, z) > A.tide() + .3 && (A.free(x, z, .5) || inYard(x, z));
+  walk.inYard = inYard; return walk;
+}
 function plan() {
   const r = rt(), sim = simR(), PH = PHYS(); if (!r || !sim || !PH || !r.ready()) { S.why = 'camp or physical not ready'; return null; }
   const L = PH.page.layout(); if (!L || !L.stores) { S.why = 'no physical layout'; return null; }
   const C = A.C(), tan = C.W.camp.rt, hy = Math.atan2(tan[0], tan[1]) + 1.57, YP = sim.YP, ap = YP.apron, tide = A.tide(), seed = (A.seed() >>> 0) || 1;
   const dry = (x, z) => A.H(x, z) > 1.1 && A.H(x, z) < 4.6;
-  const Y = r.yard(), LCmp = root.LI_CAMP, inYard = (x, z) => { try { return LCmp.rectDist(Y, x, z) < 1.5; } catch (e) { return false; } };   /* the yard rectangle is an exclusion for the page's pieces, but it is where the robots live: they walk through it */
-  const walk = (x, z) => A.H(x, z) > A.tide() + .3 && (A.free(x, z, .5) || inYard(x, z));
+  const walk = mkWalk(r), inYard = walk.inYard;
   const soft = (x, z) => A.H(x, z) > A.tide() + .3 && (A.free(x, z, .2) || inYard(x, z));   /* a point a robot may pass: dry enough, not inside a tree, a rock or a camp piece */
   const clearLine = (ax, az, bx, bz, w) => { const n = Math.max(2, Math.ceil(hyp(bx - ax, bz - az) / 1.2)); for (let i = 0; i <= n; i++) { const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n; if (!soft(x, z)) return false; if (w) { const dx = (bz - az), dz = -(bx - ax), d = hyp(dx, dz) || 1; for (const k of [w, -w]) if (!soft(x + dx / d * k, z + dz / d * k)) return false; } } return true; };
   const heaps = {};
@@ -81,8 +86,43 @@ function chooseRoles(sim) {
   if (n >= 2) { let si = out.findIndex(q => q.role === 'sorter'); if (si < 0) si = n - 1; out[si].crew = 'sorter'; }
   return out;
 }
+/* ---- save and load (the job survives a reload: the pieces with their ids and places, the heaps, what was already added to the game's stock) ----
+   Written together with the game's own save (gift_day.js save() calls save() here; a credit to the stock calls the game's save), so the two never tell different stories. Its own key. */
+const SKEY = 'li.gift.day1.crew';
+function save() {
+  if (!S.started || !J || !A.saveOk || !A.saveOk()) return false;
+  try { const pl = S.plan; localStorage.setItem(SKEY, JSON.stringify({ v: 1, seed: A.seed() >>> 0, model: MD.snapshot(J), plan: { junk: pl.junk, heaps: pl.heaps, intake: pl.intake, apron: pl.apron, hy: pl.hy }, map: S.map, rel: S.rel, credited: S.credited, base: S.base })); S.savedAt = S.t; return true; } catch (e) { return false; }
+}
+function readSaved() {
+  if (!A.saveOk || !A.saveOk()) return null; let t = null; try { t = localStorage.getItem(SKEY); } catch (e) { return null; } if (!t) return null;
+  try { const o = JSON.parse(t); if (!o || o.v !== 1 || !o.model || !o.plan || !Array.isArray(o.map)) throw new Error('not a crew save'); if (o.seed !== (A.seed() >>> 0)) { localStorage.removeItem(SKEY); return null; }   /* another island: not this game's job */
+    return o; } catch (e) { return { bad: e.message }; }
+}
+function restoreFrom(sv) {
+  const sim = simR(), r = rt(), walk = mkWalk(r), num = v => typeof v === 'number' && isFinite(v), pl = sv.plan;
+  if (!KINDS.every(k => pl.heaps && pl.heaps[k] && num(pl.heaps[k].x) && num(pl.heaps[k].z)) || !Array.isArray(pl.intake) || !Array.isArray(pl.junk) || !pl.apron || !num(pl.hy)) throw new Error('the saved yard is damaged');
+  const j = MD.restore(sv.model, { walkable: walk, team: TEAM || null, external: true });   /* throws on damaged data: every field checked, the pieces must be the ones placed, the full audit must pass */
+  for (const m of sv.map) if (!m || !sim.robots[m.i] || m.id !== 'r' + m.i || !MD.robotOf(j, m.id)) throw new Error('the saved crew names a robot that is not here');
+  for (const k of KINDS) if (!Number.isInteger(sv.credited && sv.credited[k]) || sv.credited[k] < 0 || sv.credited[k] > j.stock[k]) throw new Error('the saved stock count is damaged');
+  J = j; S.plan = { junk: pl.junk, heaps: pl.heaps, intake: pl.intake, apron: pl.apron, hy: pl.hy, walk, bays: sim.YP.bays };
+  S.map = sv.map.map(m => ({ i: m.i, id: m.id, crew: m.crew })); S.rel = Object.assign({}, sv.rel || {}); S.credited = Object.assign({}, sv.credited); S.base = Object.assign({}, sv.base || {}); S.started = true; S.t = 0; S.restored = true;
+  root.__crewDrawn = {}; KINDS.forEach(k => { root.__crewDrawn[k] = J.heaps[k].n; });
+  /* the robots stand where they stood when the job was saved (a robot that was charging at its bay is left with the camp routine) */
+  for (const m of S.map) { const sr = sim.robots[m.i], mr = MD.robotOf(J, m.id); if (S.rel[m.id] || (mr.state === 'recharge' && mr.parked)) { S.rel[m.id] = true; continue; } lend(sr); sr.x = mr.x; sr.z = mr.z; sr.yaw = mr.yaw; }
+  buildViews(); buildHud(); if (J.done) S.cardShown = true;   /* the clear card was already shown before the reload */
+  return true;
+}
 function start() {
-  if (S.started) return true; const sim = simR(), r = rt(); if (!sim || !r) return false;
+  if (S.started) return true; if (S.broken) return false; const sim = simR(), r = rt(); if (!sim || !r) return false;
+  if (S.saved === undefined) S.saved = readSaved();
+  if (S.saved) {
+    /* a saved job is carried on, never laid out again (laying it out again would put pieces back on the shore that are already in the stock) */
+    if (!r.ready()) return false;
+    let okR = false; if (!S.saved.bad) try { okR = restoreFrom(S.saved); } catch (e) { S.saved.bad = e.message; }
+    if (!okR) { S.broken = true; S.why = 'the saved clearing job could not be read (' + S.saved.bad + '): the crew does not start again, so no piece is counted twice'; SOFT(() => A.toast('The saved clearing job could not be read. The crew will not lay the pieces out again, so nothing is counted twice.', 9000), 'toast'); return false; }
+    SOFT(() => A.toast(J.done ? 'The shore is clear: the crew finished before.' : 'The robots carry on clearing the shore where they stopped.', 6000), 'toast');
+    return true;
+  }
   const pl = S.plan || (S.plan = plan()); if (!pl) return false;
   const roles = chooseRoles(sim); if (!roles.length) return false;
   /* the robots must be free: in their bays (not lent out to the dock, not out on the shore with a load) */
@@ -121,7 +161,9 @@ function driveRobots(dt) {
 }
 function sheltered() { try { const w = A.weather(); return !!(w === 'storm' || w === 'rain' || w === 'showers' || A.isNight()); } catch (e) { return false; } }
 function creditStock() {
-  for (const k of KINDS) { const d = J.stock[k] - S.credited[k]; if (d > 0) { root.__crewDrawn[k] = J.heaps[k].n; A.addStock(k, d); S.credited[k] += d; } }
+  let any = false;
+  for (const k of KINDS) { const d = J.stock[k] - S.credited[k]; if (d > 0) { root.__crewDrawn[k] = J.heaps[k].n; A.addStock(k, d); S.credited[k] += d; any = true; } }
+  if (any || S.t - (S.savedAt || 0) > 5) { S.savedAt = S.t; if (!(A.save && A.save())) save(); }   /* the game's save and the crew's save are written in the same breath (the game's save() calls ours) */
   for (const k of KINDS) root.__crewDrawn[k] = J.heaps[k].n;
 }
 /* ---------------------------------------------------------------- the picture ---------------------------------------------------------------- */
@@ -216,7 +258,7 @@ function advance(sec) {
 const progress = () => J ? Object.assign({ t: J.t }, MD.progress(J), { stock: Object.assign({}, J.stock), base: S.base, credited: Object.assign({}, S.credited) }) : null;
 function attach(a) { if (A) return api; A = a; T = a.THREE(); S.on = true; return api; }
 const api = {
-  tick, start, advance, progress, attach,
+  tick, start, advance, progress, attach, save, SKEY, broken: () => !!S.broken, restored: () => !!S.restored,
   has, model: () => J, plan: () => S.plan && { heaps: S.plan.heaps, intake: S.plan.intake, junk: S.plan.junk.map(p => Object.assign({}, p)), apron: S.plan.apron }, map: () => S.map.slice(),
   probe: (x, z) => { const Y = rt().yard(); return { H: +A.H(x, z).toFixed(2), free: A.free(x, z, .5), free9: A.free(x, z, .9), tide: A.tide(), rect: root.LI_CAMP.rectDist(Y, x, z) }; },
   started: () => S.started, why: () => S.why || null, errs: () => S.errs.slice(), hud: () => S.hud && S.hud.dataset.line, text: () => S.hud && S.hud.textContent, view: () => S.view && { beams: S.view.beams.count, planks: S.view.im.planks.count, rope: S.view.im.rope.count, glass: S.view.im.glass.count, metal: S.view.im.metal.count },

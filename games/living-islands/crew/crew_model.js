@@ -25,6 +25,8 @@ const hyp = Math.hypot, sq = v => v * v;
 const num = v => typeof v === 'number' && isFinite(v);
 const dist = (a, b) => hyp(a.x - b.x, a.z - b.z);
 const fail = m => { throw new Error('crew: ' + m); };
+const PLACE_RE = /^(shore|hand:[A-Za-z0-9_]+|team:[A-Za-z0-9_]+|intake:\d+|heap:(planks|rope|glass|metal):\d+)$/;
+const STATES = ['idle', 'park', 'to_pick', 'pick', 'to_drop', 'drop', 'recharge', 'team'];
 
 /* ---------------------------------------------------------------- create ----------------------------------------------------------------
    o = { apron:{x,z}, junk:[{id,kind,x,z,yaw,long,via}], heaps:{planks:{x,z,yaw,stand:{x,z},via}, ...}, intake:[{x,z,stand:{x,z},via}],
@@ -53,6 +55,8 @@ function create(o) {
       L.addLoad({ loadId: p.id, kind: 'beam', mass: 4, length: C.LONG, width: .4, place: 'shore_' + p.id, anchors: { front: { offset: C.HALF, share: .5 }, rear: { offset: -C.HALF, share: .5 } }, cause: p.id + ' washed up' });
     }
   }
+  /* the conserved count: the pieces made at placement, by id. Nothing after this line may add to it or take from it (audit() compares J.pieces with it at every call). */
+  J.ids = J.pieces.map(p => p.id).sort(); J.made = J.ids.length;
   say(J, 'start', null, null, 'the job starts: ' + J.pieces.length + ' pieces on the shore');
   return J;
 }
@@ -371,8 +375,13 @@ function counts(J) {
 /* throws a plain message at the first thing that is wrong. The tests call it after every step. */
 function audit(J) {
   const c = counts(J);
-  if (c.shore + c.hand + c.team + c.intake + c.heap !== c.total || c.total !== J.pieces.length) fail('pieces are not all accounted for');
+  /* the independent count: J.made and J.ids were fixed when the pieces were placed. A piece that appears, vanishes or is counted twice breaks one of these lines. */
+  if (!Array.isArray(J.ids) || J.made !== J.ids.length) fail('the count of pieces made at placement is damaged');
+  if (J.pieces.length !== J.made) fail('there are ' + J.pieces.length + ' pieces but ' + J.made + ' were placed');
   const ids = new Set(J.pieces.map(p => p.id)); if (ids.size !== J.pieces.length) fail('two pieces share an id');
+  const now = J.pieces.map(p => p.id).sort(); for (let i = 0; i < J.made; i++) if (now[i] !== J.ids[i]) fail('piece ' + now[i] + ' was not placed at the start (expected ' + J.ids[i] + ')');
+  for (const p of J.pieces) if (!PLACE_RE.test(p.place) || KINDS.indexOf(p.kind) < 0) fail(p.id + ' is at a place that does not exist: ' + p.place);
+  if (c.shore + c.hand + c.team + c.intake + c.heap !== J.made) fail('pieces are not all accounted for');
   for (const k of KINDS) {
     if (J.stock[k] !== c.byHeap[k]) fail('stock of ' + k + ' is ' + J.stock[k] + ' but ' + c.byHeap[k] + ' pieces are on its heap');
     if (J.heaps[k].n !== c.byHeap[k]) fail('heap ' + k + ' counts ' + J.heaps[k].n + ' but holds ' + c.byHeap[k]);
@@ -394,10 +403,47 @@ function audit(J) {
   for (let i = 0; i < J.robots.length; i++) for (let j = i + 1; j < J.robots.length; j++) { const a = J.robots[i], b = J.robots[j]; const d = dist(a, b); if (d < C.SEP * .8) fail(a.id + ' and ' + b.id + ' are ' + d.toFixed(2) + ' m apart (walking through each other)'); }
   return true;
 }
+/* ---------------------------------------------------------------- save and load ----------------------------------------------------------------
+   snapshot(J) is plain data (JSON): every piece with its id and place, the heaps, the pad, the robots, the team jobs and the team ledger's own snapshot.
+   restore(snap, o) builds the job again from it (o gives back what is not data: walkable, team, external). It REFUSES damaged data: every field is checked, the pieces must be
+   exactly the ones placed at the start, and the full audit() must pass, or it throws and nothing is restored. */
+function snapshot(J) {
+  const o = JSON.parse(JSON.stringify(J, (k, v) => (k === 'walkable' || k === 'lib' || k === 'ledger' || typeof v === 'function') ? undefined : v));
+  o.log = o.log.slice(-200); o.version = 1; o.ledgerSnap = J.ledger ? J.ledger.snapshot() : null;
+  return o;
+}
+function restore(snap, o) {
+  o = o || {};
+  const bad = m => fail('the saved job is damaged: ' + m), int = v => Number.isInteger(v) && v >= 0, isO = v => !!v && typeof v === 'object' && !Array.isArray(v);
+  if (!isO(snap) || snap.version !== 1) bad('not a crew save');
+  let J; try { J = JSON.parse(JSON.stringify(snap)); } catch (e) { bad('not plain data'); }
+  delete J.version; delete J.ledgerSnap;
+  for (const k of ['pieces', 'intake', 'robots', 'teams', 'log', 'ids']) if (!Array.isArray(J[k])) bad(k + ' is missing');
+  if (!num(J.t) || J.t < 0 || !isO(J.apron) || !num(J.apron.x) || !num(J.apron.z) || !isO(J.heaps) || !isO(J.stock) || !int(J.made) || !int(J.nteam) || !int(J.refused)) bad('the header is wrong');
+  if (J.ids.some(i => typeof i !== 'string') || J.made !== J.ids.length || J.pieces.length !== J.made) bad('the piece count is wrong');
+  for (const p of J.pieces) if (!isO(p) || typeof p.id !== 'string' || KINDS.indexOf(p.kind) < 0 || !num(p.x) || !num(p.z) || !num(p.yaw) || typeof p.place !== 'string' || !PLACE_RE.test(p.place) || !Array.isArray(p.via) || !num(p.lift) || typeof p.long !== 'boolean' || !(p.res === null || typeof p.res === 'string')) bad('piece ' + (p && p.id));
+  for (const k of KINDS) { const h = J.heaps[k]; if (!isO(h) || !num(h.x) || !num(h.z) || !isO(h.stand) || !num(h.stand.x) || !num(h.stand.z) || !int(h.n) || !int(h.pend) || !Array.isArray(h.via) || !int(J.stock[k])) bad('heap ' + k); }
+  J.intake.forEach((s, i) => { if (!isO(s) || s.i !== i || !num(s.x) || !num(s.z) || !isO(s.stand) || !num(s.stand.x) || !num(s.stand.z) || !Array.isArray(s.via) || !(s.piece === null || typeof s.piece === 'string') || !(s.res === null || typeof s.res === 'string')) bad('intake slot ' + i); });
+  const rid = {};
+  for (const r of J.robots) {
+    if (!isO(r) || typeof r.id !== 'string' || rid[r.id] || ['hauler', 'sorter'].indexOf(r.role) < 0 || !num(r.x) || !num(r.z) || !num(r.yaw) || !num(r.v) || !(r.v > 0) || !num(r.charge) || r.charge < 0 || r.charge > 1 || STATES.indexOf(r.state) < 0 || !Array.isArray(r.path) || r.path.some(q => !Array.isArray(q) || !num(q[0]) || !num(q[1])) || !num(r.timer) || !isO(r.at) || !(r.piece === null || typeof r.piece === 'string') || !(r.team === null || typeof r.team === 'string')) bad('robot ' + (r && r.id));
+    rid[r.id] = 1;
+    if (r.piece !== null && !J.pieces.some(p => p.id === r.piece)) bad(r.id + ' holds a piece that does not exist');
+    if ((r.state === 'to_pick' || r.state === 'pick' || r.state === 'to_drop' || r.state === 'drop') && (r.piece === null || !isO(r.slot))) bad(r.id + ' is on a trip with no piece or no slot');
+    if (r.slot !== null && r.slot !== undefined) { if (!isO(r.slot) || (r.slot.intake !== undefined && !J.intake[r.slot.intake]) || (r.slot.heap !== undefined && KINDS.indexOf(r.slot.heap) < 0)) bad(r.id + ' has a slot that does not exist'); }
+    if (r.state === 'team' && !J.teams.some(T => T && T.id === r.team && !T.done)) bad(r.id + ' is in a team that does not exist');
+  }
+  for (const T of J.teams) { if (!isO(T) || typeof T.id !== 'string' || !rid[T.front] || !rid[T.rear] || !J.pieces.some(p => p.id === T.piece) || !isO(T.d) || !isO(T.n) || !isO(T.c0) || !isO(T.spot) || !num(T.len) || !num(T.s) || !num(T.sent) || typeof T.phase !== 'string' || typeof T.dest !== 'string') bad('team job ' + (T && T.id)); }
+  J.walkable = o.walkable || (() => true); J.lib = o.team || null; J.external = !!o.external; J.ledger = null;
+  if (snap.ledgerSnap) { if (!J.lib) bad('it has a team ledger but the team rules are not loaded'); try { J.ledger = J.lib.restoreTeamLedger(snap.ledgerSnap); } catch (e) { bad('the team ledger: ' + e.message); } }
+  else if (J.teams.length) bad('team jobs without a team ledger');
+  try { audit(J); } catch (e) { bad(e.message.replace(/^crew: /, '')); }
+  return J;
+}
 function progress(J) { const c = counts(J); return { cleared: c.heap, total: c.total, shore: c.shore, carried: c.hand + c.team, intake: c.intake, byHeap: c.byHeap, done: J.done }; }
 function line(J) { const p = progress(J); return 'Cleared ' + p.cleared + ' of ' + p.total; }
 
-const API = { KINDS, C, create, step, run, audit, counts, progress, line, rejoin, robotOf, pieceOf, pathTo, corridor, routeClear };
+const API = { KINDS, C, create, step, run, audit, counts, progress, line, rejoin, robotOf, pieceOf, pathTo, corridor, routeClear, snapshot, restore };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 root.LI_CREW_MODEL = API;
 })(typeof window !== 'undefined' ? window : globalThis);
