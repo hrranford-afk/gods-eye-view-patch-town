@@ -35,7 +35,7 @@ const rt = () => { try { return A.li().campstart.rt(); } catch (e) { return null
 const gy = (x, z) => A.groundY(x, z);
 
 /* ---------------- tuning ---------------- */
-const K = { HOVER: .18, DESCEND: .22, LIFT_RATE: .32, LOWER_RATE: .2, WRIST_V: .7, YAW_RATE: 2.0, YAW_HELD: 1.2, TOOL_YAW_RATE: 1.6, JOINT_RATE: 2.2, ROPE_W: 1.3, SHUFFLE_V: .4, PADL: .075, PALLET: .07, SWIVEL: .17, LIFT_UP: .16, LIFT_MAX: .7, RETRY_T: 8, BEAM_LIFT: .9 };
+const K = { HOVER: .18, DESCEND: .22, LIFT_RATE: .32, LOWER_RATE: .2, WRIST_V: .7, YAW_RATE: 2.0, YAW_HELD: 1.2, TOOL_YAW_RATE: 1.6, JOINT_RATE: 2.2, ROPE_W: 1.3, SHUFFLE_V: .4, PADL: .075, PALLET: .07, SWIVEL: .17, READY_UP: .18, LIFT_UP: .16, LIFT_MAX: .7, RETRY_T: 8, BEAM_LIFT: .9 };
 const DROP = { grapple: .15, pinch: .17, suction: .21, magnet: .12 };   /* m: wrist point to the tool's contact plane (the piece's top face; for the gripper the middle of the rope bundle) */
 const HALF = { planks: .04, rope: .07, glass: .01, metal: .22 };      /* m: half height of a piece lying at rest */
 const RIG = { LIM: [[-1.1, 1.1], [-.2, 3.4], [-3.2, .4], [-1.2, 2.7]], Q0: [.37, 3.0, -2.8, 1.1] };   /* the family arm's joint limits and elbow-up start, as measured on the live rig for custody_arm.js */
@@ -43,8 +43,9 @@ const RIG = { LIM: [[-1.1, 1.1], [-.2, 3.4], [-3.2, .4], [-1.2, 2.7]], Q0: [.37,
    reach = shoulder to grip point (horizontal) the arm can do; mount = boom shoulder; L1, L2 = boom links; carry = where the piece rides (lat, bottom height, fwd); carryYaw = plank axis to robot forward (0 = across) */
 const CFG = {
   family: { arm: 'rig', turn: .352, stand: .58, reach: [.3, .68], payload: 25, stow: [0, 0, 0], carry: { lat: .2, bottom: .08, fwd: .544 }, carryYaw: 0 },
-  roller: { arm: 'boom', turn: PI / 2, stand: 1.05, reach: [.2, .85], payload: 25, mount: [.5, .62, 0], L1: .5, L2: .5, stow: [.5, .9, -.3], carry: { lat: 1.0, bottom: .35, fwd: 0 }, carryYaw: PI / 2 },
-  crab: { arm: 'boom', turn: 0, stand: 1.15, reach: [.3, 1.0], payload: 25, mount: [0, .6, .35], L1: .55, L2: .55, stow: [0, .85, .1], carry: { lat: 0, bottom: .4, fwd: 1.1 }, carryYaw: 0 }
+  /* the code-built boom stands on a small turntable on the robot's BACK (not its head). Folded, its two links lie flat along the back, one on the other, pointing to the rear (stow: the wrist just over the turntable) */
+  roller: { arm: 'boom', turn: PI / 2, stand: 1.05, reach: [.2, 1.22], payload: 25, mount: [0, .62, -.05], L1: .63, L2: .63, stow: [0, .70, -.05], fold: -1, carry: { lat: 1.0, bottom: .35, fwd: 0 }, carryYaw: PI / 2 },
+  crab: { arm: 'boom', turn: PI / 2, stand: 1.0, reach: [.3, 1.22], payload: 25, mount: [0, .6, -.05], L1: .63, L2: .63, stow: [0, .68, -.05], fold: -1, carry: { lat: 1.0, bottom: .4, fwd: 0 }, carryYaw: PI / 2 }
 };
 const cfgOf = kind => CFG[kind] || CFG.crab;
 const PIECE_COL = { planks: [0xa88a5c, 0x9a7448, 0xb59868], rope: [0xb19a6b, 0xa68f60, 0xc2ad7c], glass: [0x58b8a4, 0x6fb9a8, 0x4aa38f], metal: [0x8d9291, 0x7b8180, 0x9a6a4a] };
@@ -203,7 +204,10 @@ function kin(B, dt) {
     B.down.set(0, -1, 0); B.folded = stowed; B.ikErr = W.distanceTo(B.w);
     /* elbow: in the vertical plane through shoulder and wrist, above the line between them */
     const u = _v3.copy(W).sub(S0), D = Math.max(.05, u.length()), a = clamp((L1 * L1 - L2 * L2 + D * D) / (2 * D), -L1, L1), hgt = Math.sqrt(Math.max(0, L1 * L1 - a * a)); u.multiplyScalar(1 / D);
-    const side = B.side.crossVectors(u, UP); if (side.lengthSq() < 1e-6) side.set(1, 0, 0); side.normalize(); const nrm = _v4.crossVectors(side, u).normalize(); if (nrm.y < 0) nrm.negate();
+    /* the elbow stands up over the line from shoulder to wrist while the boom works; as the wrist comes home to the stow point the elbow swings down to the rear until both links lie flat along the back */
+    const st = c.stow, fd = hyp(B.wl[0] - st[0] * k, B.wl[1] - st[1] * k, B.wl[2] - st[2] * k) / (.6 * k), ft = clamp(1 - fd, 0, 1), f = ft * ft * (3 - 2 * ft); B.foldF = f;
+    const nrm = _v4.set(0, 1, 0).addScaledVector(u, -u.y).multiplyScalar(1 - f), fl = _v1.set(B.fs * c.fold, 0, B.fc * c.fold); fl.addScaledVector(u, -fl.dot(u)); nrm.addScaledVector(fl, f); if (nrm.lengthSq() < 1e-8) nrm.copy(fl.lengthSq() > 1e-8 ? fl : UP); nrm.normalize();
+    const side = B.side.crossVectors(u, nrm).normalize();
     const E = B.E.copy(S0).addScaledVector(u, a).addScaledVector(nrm, hgt), ud = B.boom.userData;
     ud.base.position.copy(S0); ud.base.quaternion.setFromAxisAngle(YAX, B.fy);
     ud.l1.position.copy(S0); ud.l1.quaternion.setFromUnitVectors(ZAX, _v1.copy(E).sub(S0).normalize()); ud.l1.scale.set(1, 1, S0.distanceTo(E));
@@ -272,9 +276,9 @@ function destOf(B, mr, P) {
 function newBot(m) {
   const sim = rt().sim(), sr = sim.robots[m.i], cfg = cfgOf(sr.kind);
   const B = { rid: m.id, i: m.i, kind: sr.kind, cfg, node: null, n: null, k: 1, kL: 0, fy: 0, fc: 1, fs: 0, q: [0, 0, 0, 0], qg: RIG.Q0.slice(), w: new T.Vector3(), wl: [0, 0, 0], hasW: false, unf: false, tools: {}, mounted: null, shown: undefined, toolYaw: 0, relYaw: 0, open: 0, vac: 0, magOn: false,
-    st: 'idle', phase: null, phaseT: 0, cause: 'idle', refusal: null, refusals: 0, gid: null, P: null, rel: new T.Matrix4(), gripL: new T.Vector3(), seatDist: 0, goal: new T.Vector3(), hasGoal: false, pad: new T.Vector3(), down: new T.Vector3(0, -1, 0), contact: new T.Vector3(), folded: true, ppad: new T.Vector3(), pdy: -1, ptw: 0, grips: 0, ikErr: 0, ikMax: 0, resolves: 0, retries: 0, adj: 0, cx: 0, cz: 0, stT: 0, clearNow: 0,
+    st: 'idle', phase: null, phaseT: 0, cause: 'idle', refusal: null, refusals: 0, gid: null, P: null, rel: new T.Matrix4(), gripL: new T.Vector3(), seatDist: 0, goal: new T.Vector3(), hasGoal: false, pad: new T.Vector3(), down: new T.Vector3(0, -1, 0), contact: new T.Vector3(), folded: true, ppad: new T.Vector3(), pdy: -1, ptw: 0, grips: 0, ikErr: 0, ikMax: 0, resolves: 0, retries: 0, adj: 0, foldF: 1, cx: 0, cz: 0, stT: 0, clearNow: 0,
     gp: new T.Vector3(), gpYaw: 0, dest: { key: '', x: 0, z: 0, sup: 0, yaw: NaN }, fix: { x: 0, z: 0, yaw: 0 }, setAt: new T.Vector3(), S0: new T.Vector3(), E: new T.Vector3(), side: new T.Vector3(), hov: 0, lift: 0, arc: 0, up: 0, y0: 0, ys: 0, ropeSign: 1, ropeTh: 0, ropeH: 0, rdx: 0, rdz: 1, capDirty: true, moved: false, seatHand: null, liftClear: null, maxYawStep: 0,
-    wit: { reach: { standDist: 0, yawErr: 0 }, seat: { handDist: 0, alignErr: 0, jaws: [{ along: 0, gap: 0 }, { along: 0, gap: 0 }], padGap: 0, cups: [0, 1, 2, 3].map(() => ({ u: 0, v: 0, gap: 0, vac: 0 })), on: false, faceGap: 0 }, lift: { slip: 0, rise: 0 }, carry: { slip: 0, clear: 0 }, lower: { slip: 0, dest: '', horiz: 0 }, release: { bottomGap: 0, slip: 0 }, done: { open: true, handClear: 0, moved: 0 } } };
+    wit: { unfold: { still: false, yawErr: 0 }, reach: { standDist: 0, yawErr: 0, unfolded: 0 }, seat: { handDist: 0, alignErr: 0, jaws: [{ along: 0, gap: 0 }, { along: 0, gap: 0 }], padGap: 0, cups: [0, 1, 2, 3].map(() => ({ u: 0, v: 0, gap: 0, vac: 0 })), on: false, faceGap: 0 }, lift: { slip: 0, rise: 0 }, carry: { slip: 0, clear: 0 }, lower: { slip: 0, dest: '', horiz: 0 }, release: { bottomGap: 0, slip: 0 }, done: { open: true, handClear: 0, moved: 0 } } };
   for (const k of ['grapple', 'pinch', 'suction', 'magnet']) { B.tools[k] = buildTool(k); V.grp.add(B.tools[k]); }
   return B;
 }
@@ -319,7 +323,17 @@ function stepBot(B, dt) {
     if (mr.state !== 'pick') { B.hasGoal = false; return kin(B, dt); }
     holdModel(mr); frame(B); gripPoint(B, P); const se = shuffle(B, mr, B.gp.x, B.gp.z, dt), yawErr = yawTo(B, mr, B.gp.x, B.gp.z);
     kin(B, dt);
-    if (se === 0 && Math.abs(yawErr) <= GM.C.YAW_TOL - .02) { const S0 = shoulder(B, _v1), w = B.wit.reach; w.standDist = hyp(B.gp.x - S0.x, B.gp.z - S0.z); w.yawErr = yawErr; if (B.phase === 'reach' || ask(B, 'reach', w)) { B.st = 'hover'; B.stT = V.t; if (isNaN(B.gpYaw)) B.gpYaw = B.toolYaw; B.hov = K.HOVER; } }
+    if (se === 0 && Math.abs(yawErr) <= GM.C.YAW_TOL - .02) { const S0 = shoulder(B, _v1), w = B.wit.reach; w.standDist = hyp(B.gp.x - S0.x, B.gp.z - S0.z); w.yawErr = yawErr; if (B.phase === 'approach') { const wu = B.wit.unfold; wu.still = !B.moved; wu.yawErr = yawErr;   /* stood still this step: the shuffle did not move it */ if (ask(B, 'unfold', wu)) { B.st = 'unfold'; B.stT = V.t; } }
+      else if (B.phase === 'unfold') { B.st = 'unfold'; B.stT = V.t; }
+      else { B.st = 'hover'; B.stT = V.t; if (isNaN(B.gpYaw)) B.gpYaw = B.toolYaw; B.hov = K.HOVER; } }
+    return;
+  }
+  /* UNFOLD: the robot stands; the arm comes off its back (the family arm out of its fold) to a point over the piece, higher than the hover. Only an unfolded arm is granted 'reach'. */
+  if (B.st === 'unfold') {
+    holdModel(mr); frame(B); B.goal.set(B.gp.x, B.gp.y + DROP[tool] + K.HOVER + K.READY_UP, B.gp.z); B.hasGoal = true; kin(B, dt);
+    const unf = B.cfg.arm === 'rig' ? (B.unf ? 1 : 0) : 1 - B.foldF;
+    if (unf >= GM.C.UNFOLDED && B.pad.distanceTo(B.goal) < .03) { const S0 = shoulder(B, _v1), w = B.wit.reach; w.standDist = hyp(B.gp.x - S0.x, B.gp.z - S0.z); w.yawErr = yawTo(B, mr, B.gp.x, B.gp.z); w.unfolded = unf; if (ask(B, 'reach', w)) { B.st = 'hover'; B.stT = V.t; if (isNaN(B.gpYaw)) B.gpYaw = B.toolYaw; B.hov = K.HOVER + K.READY_UP; } }
+    else if (V.t - B.stT > 2 * K.RETRY_T) { B.retries++; B.adj = (B.retries % 2 ? -1 : 1) * .08 * (1 + (B.retries >> 1) % 3); B.st = 'approach'; B.hasGoal = false; }
     return;
   }
   if (B.st === 'hover' || B.st === 'descend' || B.st === 'close') {
@@ -404,6 +418,7 @@ function stepBot(B, dt) {
 /* ---------------- the close-up camera and the caption ---------------- */
 function camHook(dt) {
   const c = V.cam, B = V.bots[c.follow]; if (!c.on || !B || !B.node) return; const cam = A.C().camera, node = B.node, k = B.k || 2;
+  if (c.shot) { shotCam(c, B, cam); return; }
   dt = clamp(V.t - (c.lastT === undefined ? V.t : c.lastT), 0, .5) || (dt || .016) * (c.lastT === V.t ? 0 : 1); c.lastT = V.t;   /* the camera eases in the crew's own time, so a recorded clip and a live page move alike */
   const near = B.st !== 'idle' && B.st !== 'approach' && B.st !== 'carry' && B.st !== 'fold' && B.st !== 'refused'; c.zf = c.zf === undefined ? 1 : toward(c.zf, near ? .62 : 1, dt * .5);   /* closer while the tool works */
   const asp = cam.aspect || 1.5, tf = Math.tan((cam.fov || 30) * PI / 360), ht = .75 * k, dist = Math.max(ht / .34 / (2 * tf), 1.6 * k / (2 * tf * asp)) * c.zoom * c.zf;
@@ -416,6 +431,23 @@ function camHook(dt) {
   const el = .24, px = c.look.x + Math.sin(c.ang) * Math.cos(el) * dist, pz = c.look.z + Math.cos(c.ang) * Math.cos(el) * dist, py = Math.max(c.look.y + Math.sin(el) * dist, gy(px, pz) + .7, A.tide() + .6);
   cam.position.set(px, py, pz); cam.up.set(0, 1, 0); cam.lookAt(c.look); cam.updateMatrixWorld(true); V.frames++;
 }
+/* THE TOOL SHOT (&gripcam=2, used by the clip maker): the camera stands SHOT_D from the tool head, side-on to the arm, a little above, and looks at the tool head.
+   Of eight places on that ring it takes the first from which a ray to the tool head meets nothing (looked for when a grip starts, when the set-down starts, and whenever the view is blocked). */
+const SHOT = [PI / 2, -PI / 2, PI / 4, -PI / 4, 3 * PI / 4, -3 * PI / 4, 0, PI], SHOT_EL = .32; let SHOT_D = 2.3;   /* set each frame from the lens: the page's camera is a long lens with a far near-plane, so the same framing (about 1.5 m of scene top to bottom) is taken from further off */
+let _ray = null; const _hits = [];
+function shotPos(B, a, out) { const n = B.node, base = Math.atan2(B.pad.x - n.position.x, B.pad.z - n.position.z) + a, ty = B.pad.y - .12; out.set(B.pad.x + Math.sin(base) * Math.cos(SHOT_EL) * SHOT_D, ty + Math.sin(SHOT_EL) * SHOT_D, B.pad.z + Math.cos(base) * Math.cos(SHOT_EL) * SHOT_D); out.y = Math.max(out.y, gy(out.x, out.z) + .45, A.tide() + .5); return out; }
+function shotClear(B, a) { if (!_ray) _ray = new T.Raycaster(); _ray.camera = A.C().camera; const from = shotPos(B, a, _v2), to = _v3.set(B.pad.x, B.pad.y - .12, B.pad.z), d = from.distanceTo(to); _ray.set(from, _v4.copy(to).sub(from).normalize()); _ray.near = .05; _ray.far = d - .3; _hits.length = 0; _ray.intersectObject(A.C().scene, true, _hits);
+  for (let i = 0; i < _hits.length; i++) { let o = _hits[i].object, mine = false, vis = true; while (o) { if (o === V.grp) mine = true; if (!o.visible) vis = false; o = o.parent; } if (vis && !mine && _hits[i].object.isMesh) return false; } return true; }
+function shotCam(c, B, cam) {
+  { const tf = Math.tan((cam.fov || 30) * PI / 360); SHOT_D = Math.max(.75 / tf, (cam.near || .1) * 1.6); if (root.__sdOn) root.__sd = [cam.fov, cam.near, SHOT_D]; }
+  const key = B.st === 'over' || B.st === 'lowering' || B.st === 'open' ? 2 : B.st === 'carry' ? 1 : 0;
+  if (c.sKey !== key || c.sA === undefined || V.t - (c.sChk || 0) > 1) { const fresh = c.sKey !== key || c.sA === undefined; c.sKey = key; c.sChk = V.t; if (fresh || !shotClear(B, c.sA)) { let pick = c.sA === undefined ? SHOT[0] : c.sA; for (let i = 0; i < SHOT.length; i++) if (shotClear(B, SHOT[i])) { pick = SHOT[i]; break; } c.sA = pick; } }
+  const dts = clamp(V.t - (c.sT === undefined ? V.t : c.sT), 0, .5); c.sT = V.t; c.sAng = c.sAng === undefined ? c.sA : c.sAng + wrap(c.sA - c.sAng) * Math.min(1, dts * 2.5);
+  shotPos(B, c.sAng, cam.position); cam.up.set(0, 1, 0); cam.lookAt(_v3.set(B.pad.x, B.pad.y - .12, B.pad.z)); cam.updateMatrixWorld(true); V.frames++;
+}
+/* for a clip only: the other robots, their tools and what they hold are not drawn, so nothing walks through the shot */
+function soloApply() { const on = V.solo; for (let i = 0; i < V.botList.length; i++) { const B = V.botList[i], hide = !!on && B.rid !== on; if (!B.node || (!hide && !B.hid)) continue; B.node.visible = !hide; if (B.boom) B.boom.visible = !hide; if (hide) { for (const k in B.tools) B.tools[k].visible = false; B.shown = '_'; } else B.shown = '_'; B.hid = hide; }
+  for (let i = 0; i < V.pieceList.length; i++) { const P = V.pieceList[i]; P.mesh.visible = !(on && P.held && P.held !== on); } }
 const CAM_SIDES = [0, .7, -.7, 1.4, -1.4, 2.2, -2.2, PI];
 function camBlocked(node, ang, dist) { let n = 0; const sx = Math.sin(ang), sz = Math.cos(ang); for (let d = 3; d < dist + 1; d += 1) { if (!A.free(node.position.x + sx * d, node.position.z + sz * d, .35)) n++; }
   for (let i = 0; i < V.botList.length; i++) { const o = V.botList[i].node; if (!o || o === node) continue; const rx = o.position.x - node.position.x, rz = o.position.z - node.position.z, al = rx * sx + rz * sz; if (al > .5 && al < dist + 1 && Math.abs(rx * sz - rz * sx) < 1.6) n += 2; }   /* another robot standing in the line of sight */
@@ -437,7 +469,7 @@ function buildUi() {
 }
 function screenOf(p) { const cam = A.C().camera, v = p.clone().project(cam); if (v.z > 1 || v.z < -1) return null; return { x: (v.x * .5 + .5) * innerWidth, y: (-v.y * .5 + .5) * innerHeight }; }
 function pickRobot(x, y) { let best = null, bd = 1e9; for (const rid in V.bots) { const B = V.bots[rid]; if (!B.node) continue; const k = B.k || 2, s = screenOf(new T.Vector3(B.node.position.x, B.node.position.y + .3 * k, B.node.position.z)), s2 = screenOf(new T.Vector3(B.node.position.x, B.node.position.y + .8 * k, B.node.position.z)); if (!s || !s2) continue; const rad = Math.max(36, Math.abs(s2.y - s.y) * 1.6), d = hyp(s.x - x, s.y - y); if (d < rad && d < bd) { bd = d; best = rid; } } return best; }
-const PHASE_SAY = { approach: 'APPROACH', reach: 'REACH', seat: 'GRIP CLOSED', lift: 'LIFT', carry: 'CARRY', lower: 'LOWER', release: 'RELEASE', done: 'DONE' };
+const PHASE_SAY = { approach: 'APPROACH', unfold: 'UNFOLD', reach: 'REACH', seat: 'GRIP CLOSED', lift: 'LIFT', carry: 'CARRY', lower: 'LOWER', release: 'RELEASE', done: 'DONE' };
 function captionOf(rid) {
   const B = V.bots[rid]; if (!B) return ''; const mr = MD.robotOf(J, rid), who = B.kind + ' ' + rid + (B.mounted ? ', ' + B.mounted : '');
   if (mr && mr.team) { const p = mr.piece; return who + ' - TEAM CARRY: ' + (V.beamWhy[p] ? V.beamWhy[p].slice(14).replace(/^[a-z0-9]+ /, 'the beam ') : 'two robots carry the long beam'); }
@@ -474,6 +506,7 @@ function tick(dt) {
   for (let i = 0; i < V.botList.length; i++) { try { stepBot(V.botList[i], dt); } catch (e) { ERR('step ' + V.botList[i].rid, e); } }
   drawBeams();
   if ((V.n = (V.n || 0) + 1) % 30 === 0) { try { GM.audit(L); } catch (e) { ERR('audit', e); } }
+  if (V.solo || V.soloWas) { soloApply(); V.soloWas = V.solo; }
   uiTick(dt);
 }
 /* the robot's heading: turned at YAW_RATE toward what the model wants, never in one step */
@@ -499,6 +532,7 @@ const api = {
   cam: () => { const c = V.cam, B = V.bots[c.follow]; if (!c.on || !B || !B.node) return { on: c.on, follow: c.follow, btn: V.ui.btn ? V.ui.btn.style.display !== 'none' : false }; const k = B.k, a = screenOf(new T.Vector3(B.node.position.x, B.node.position.y, B.node.position.z)), b = screenOf(new T.Vector3(B.node.position.x, B.node.position.y + .68 * k, B.node.position.z)), h = screenOf(B.pad), P = B.P, pp = P ? screenOf(P.mesh.position) : null; return { on: true, follow: c.follow, frames: V.frames, w: innerWidth, h: innerHeight, feet: a, top: b, hand: h, piece: pp, caption: V.ui.cap ? V.ui.cap.textContent : '', btn: V.ui.btn ? V.ui.btn.style.display !== 'none' : false }; },
   /* test hook: can the family arm put its wrist at (dist metres out along its working side, h metres over its origin) with the tool axis down? returns the error in metres and the tool axis */
   rigProbe: (rid, dist, h, ang) => { const B = V.bots[rid]; if (!B || !B.n) return null; frame(B); const a = ang === undefined ? B.cfg.turn : ang, P = new T.Vector3(B.node.position.x + Math.sin(B.fy + a) * dist, B.node.position.y + h, B.node.position.z + Math.cos(B.fy + a) * dist), q = RIG.Q0.slice(); rigSolve(B.n, q, P, 80); rigApply(B.n, q); const pad = new T.Vector3(0, 0, K.PADL).applyMatrix4(B.n.tip.matrixWorld), dn = new T.Vector3(0, 0, 1).transformDirection(B.n.tip.matrixWorld); rigApply(B.n, B.q); return { err: +pad.distanceTo(P).toFixed(3), down: +dn.y.toFixed(3), q: q.map(v => +v.toFixed(2)) }; },
+  shot: on => { V.cam.shot = !!on; V.cam.sA = undefined; V.cam.sAng = undefined; }, solo: rid => { V.solo = rid || null; },
   caption: () => { V.uiT = 0; uiTick(0); return V.ui.cap ? V.ui.cap.textContent : ''; }, pickRobot,
   tris: () => { const o = { pieces: 0, tools: 0, booms: 0 }; for (const id in V.pieces) o.pieces += trisOf(V.pieces[id].mesh); for (const b of V.beamList) o.pieces += trisOf(b.mesh); for (const rid in V.bots) { const B = V.bots[rid]; for (const k in B.tools) o.tools += trisOf(B.tools[k]); if (B.boom) o.booms += trisOf(B.boom); } return o; },
   toolTris: () => { const o = {}; const B = V.botList[0]; for (const k in B.tools) o[k] = trisOf(B.tools[k]); return o; }, K, CFG

@@ -56,6 +56,11 @@ M = [
  ('begin_without_time', "need(num(o.t), 'begin needs the time');", ""),
  ('begin_logs_nothing', "say(L, 'phase', r.id, p.id, 'approach', r.id + ' goes for '", "void (r.id + ' goes for '"),
  # ---- reach ----
+ ('unfold_moving_ok', "need(w.still === true, 'the robot is still moving: the arm stays folded');", ""),
+ ('unfold_heading_ignored', "need(typeof w.yawErr === 'number' && Math.abs(w.yawErr) <= C.YAW_TOL, 'the robot has not turned its arm side to the piece');\n    return r.id", "return r.id"),
+ ('reach_folded_ok', "need(num(w.unfolded) && w.unfolded >= C.UNFOLDED, 'the arm is not unfolded yet');", ""),
+ ('unfolded_threshold_low', "UNFOLDED: .95,", "UNFOLDED: .5,"),
+ ('unfold_phase_dropped', "const PHASES = ['approach', 'unfold', 'reach',", "const PHASES = ['approach', 'reach',"),
  ('reach_max_ignored', "need(w.standDist <= r.reachMax,", "need(true,"),
  ('reach_min_ignored', "need(w.standDist >= r.reachMin,", "need(true,"),
  ('reach_unmeasured_ok', "need(num(w.standDist), 'no measured distance from the arm to the grip point');", ""),

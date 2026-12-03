@@ -14,7 +14,7 @@ function refused(L, fn, word, msg) {
 }
 /* good witnesses, by tool */
 const W = {
-  reach: () => ({ standDist: 1.1, yawErr: .02 }),
+  reach: () => ({ standDist: 1.1, yawErr: .02 , unfolded: 1 }),
   seat: { grapple: () => ({ handDist: .004, alignErr: .01, jaws: [{ along: -.18, gap: .001 }, { along: .18, gap: .001 }] }),
     pinch: () => ({ handDist: .005, alignErr: .02, padGap: .13 }),
     suction: () => ({ handDist: .003, alignErr: .01, cups: [[-.1, -.07], [-.1, .07], [.1, -.07], [.1, .07]].map(q => ({ u: q[0], v: q[1], gap: .001, vac: .8 })) }),
@@ -23,7 +23,8 @@ const W = {
   carry: () => ({ slip: .001, clear: .15 }),
   lower: dest => ({ slip: .001, dest, horiz: .01 }),
   release: () => ({ bottomGap: .002, slip: .001 }),
-  done: () => ({ open: true, handClear: .08, moved: 0 })
+  done: () => ({ open: true, handClear: .08, moved: 0 }),
+  unfold: () => ({ still: true, yawErr: .01 })
 };
 function world() {
   const L = G.create();
@@ -35,13 +36,13 @@ function world() {
 function walk(L, rid, pid, upto, dest, t0) {
   let t = t0 || 0; const tool = G.TOOL_FOR[L.pieces[pid].kind]; if (L.robots[rid].tool !== tool) G.mount(L, rid, tool, t);
   const id = G.begin(L, { robot: rid, piece: pid, t }); if (upto === 'approach') return { id, t };
-  const steps = [['reach', W.reach()], ['seat', W.seat[tool]()], ['lift', W.lift()], ['carry', W.carry()], ['lower', W.lower(dest || 'rest:intake:0')], ['release', W.release()], ['done', W.done()]];
+  const steps = [['unfold', W.unfold()], ['reach', W.reach()], ['seat', W.seat[tool]()], ['lift', W.lift()], ['carry', W.carry()], ['lower', W.lower(dest || 'rest:intake:0')], ['release', W.release()], ['done', W.done()]];
   for (const [ph, w] of steps) { t += 2; G.advance(L, id, ph, w, t); G.audit(L); if (ph === upto) break; }
   return { id, t };
 }
 
 /* ---------------- 1. the rules table ---------------- */
-ok(G.PHASES.join(',') === 'approach,reach,seat,lift,carry,lower,release,done', 'the phases are approach, reach, seat, lift, carry, lower, release, done in that order');
+ok(G.PHASES.join(',') === 'approach,unfold,reach,seat,lift,carry,lower,release,done', 'the phases are approach, unfold, reach, seat, lift, carry, lower, release, done in that order');
 ok(G.TOOL_FOR.planks === 'grapple' && G.TOOL_FOR.rope === 'pinch' && G.TOOL_FOR.glass === 'suction' && G.TOOL_FOR.metal === 'magnet', 'timber takes the grapple, rope the padded gripper, glass the suction cups, metal the magnet');
 { const pl = G.plan(Object.assign({ id: 'p', com: 0 }, S.planks, { kind: 'planks' }));
   ok(pl.tool === 'grapple' && pl.points.length === 2 && Math.abs(pl.points[0].along + T.grapple.span / 2) < 1e-9 && Math.abs(pl.points[1].along - T.grapple.span / 2) < 1e-9, 'a plank: two jaw points at -0.18 m and +0.18 m from the centre of mass');
@@ -100,8 +101,17 @@ for (const [pid, kind, dest] of [['p1', 'planks', 'rest:intake:0'], ['c1', 'rope
   refused(L, () => G.begin(L, { robot: 'r1', piece: 'p1', t: 1 }), 'already taken', 'a piece another robot is going for is refused (no double take)');
   refused(L, () => G.begin(L, { robot: 'r0', piece: 'c1', t: 1 }), 'already has a grip', 'a robot with a grip in hand cannot begin another');
   refused(L, () => G.mount(L, 'r0', 'pinch', 1), 'cannot change', 'a robot cannot change its tool head with a grip in hand');
-  refused(L, () => G.advance(L, a.id, 'seat', W.seat.grapple(), 5), 'the step after approach is reach', 'a skipped phase is refused (approach straight to seat)');
+  refused(L, () => G.advance(L, a.id, 'seat', W.seat.grapple(), 5), 'the step after approach is unfold', 'a skipped phase is refused (approach straight to seat)');
   refused(L, () => G.advance(L, a.id, 'lift', W.lift(), 5), 'the step after approach', 'a skipped phase is refused (approach straight to lift)');
+  refused(L, () => G.advance(L, a.id, 'reach', W.reach(), 1), 'the step after approach is unfold', 'the arm cannot reach before it has unfolded (approach straight to reach)');
+  refused(L, () => G.advance(L, a.id, 'unfold', { still: false, yawErr: 0 }, 1), 'still moving', 'unfold: a robot that is still moving keeps its arm folded');
+  refused(L, () => G.advance(L, a.id, 'unfold', { yawErr: 0 }, 1), 'still moving', 'unfold: a missing standing-still measurement is refused');
+  refused(L, () => G.advance(L, a.id, 'unfold', { still: true, yawErr: .2 }, 1), 'turned', 'unfold: a robot that has not turned to the piece is refused');
+  refused(L, () => G.advance(L, a.id, 'unfold', { still: true }, 1), 'turned', 'unfold: a missing heading is refused');
+  ok(L.grips[a.id].phase === 'approach', 'refused unfolds change nothing');
+  G.advance(L, a.id, 'unfold', { still: true, yawErr: -.12 }, 1); ok(L.grips[a.id].phase === 'unfold' && /unfolds/.test(L.log[L.log.length - 1].cause), 'unfold: standing still at the edge of the heading window is accepted and logged');
+  refused(L, () => G.advance(L, a.id, 'reach', { standDist: 1.1, yawErr: 0, unfolded: .9 }, 2), 'not unfolded', 'reach: a half unfolded arm is refused');
+  refused(L, () => G.advance(L, a.id, 'reach', { standDist: 1.1, yawErr: 0 }, 2), 'not unfolded', 'reach: a missing unfold measurement is refused');
   refused(L, () => G.advance(L, 'g99', 'reach', W.reach(), 5), 'no grip', 'an unknown grip is refused');
   refused(L, () => G.advance(L, a.id, 'reach', W.reach(), -5), 'backwards', 'time running backwards is refused');
   refused(L, () => G.advance(L, a.id, 'reach', W.reach()), 'backwards', 'a step with no time is refused');
@@ -113,7 +123,7 @@ for (const [pid, kind, dest] of [['p1', 'planks', 'rest:intake:0'], ['c1', 'rope
   refused(L, () => G.advance(L, a.id, 'reach', { yawErr: 0 }, 2), 'no measured distance', 'reach: a missing distance is refused');
   refused(L, () => G.advance(L, a.id, 'reach', { standDist: NaN, yawErr: 0 }, 2), 'no measured distance', 'reach: a NaN distance is refused');
   refused(L, () => G.advance(L, a.id, 'reach', { standDist: 1.1 }, 2), 'turned', 'reach: a missing heading is refused');
-  G.advance(L, a.id, 'reach', { standDist: 1.6, yawErr: -.1 }, 2); ok(L.grips[a.id].phase === 'reach', 'reach: the edge of the window (1.60 m, 0.10 rad) is accepted');
+  G.advance(L, a.id, 'reach', { standDist: 1.6, yawErr: -.1, unfolded: .95 }, 2); ok(L.grips[a.id].phase === 'reach', 'reach: the edge of the window (1.60 m, 0.10 rad) is accepted');
   /* seat: the grapple */
   const sg = W.seat.grapple, tw = (f) => { const w = sg(); f(w); return w; };
   refused(L, () => G.advance(L, a.id, 'seat', sg(), 2.5), 'time to close', 'seat: a tool that closed in half a second is refused (no instant grip)');
@@ -195,12 +205,12 @@ for (const [pid, kind, dest] of [['p1', 'planks', 'rest:intake:0'], ['c1', 'rope
   G.advance(L, a.id, 'seat', { handDist: .004, on: true, faceGap: 0 }, 5); ok(L.pieces.hv.place === 'tool:r0', 'magnet: the same heavy drum with no gap is held'); }
 
 /* the arm measured again (display scale changed): only with an empty hand, and the new window is the one that counts */
-{ const L = world(); G.setReach(L, 'r0', .6, 2.0, 0); const a = walk(L, 'r0', 'p1', 'approach');
+{ const L = world(); G.setReach(L, 'r0', .6, 2.0, 0); const a = walk(L, 'r0', 'p1', 'unfold');
   refused(L, () => G.setReach(L, 'r0', .5, 1.6, 1), 'holding', 'the reach cannot be measured again with a grip in hand');
   refused(L, () => G.setReach(L, 'r1', 1.6, .5, 1), 'reach window', 'an upside-down reach window is refused when measured again');
   refused(L, () => G.setReach(L, 'nobody', .5, 1.6, 1), 'no robot', 'measuring an unknown robot is refused');
   refused(L, () => G.advance(L, a.id, 'reach', { standDist: .55, yawErr: 0 }, 2), 'too close', 'after measuring again the new near limit counts (0.55 m is now too close)');
-  G.advance(L, a.id, 'reach', { standDist: 1.9, yawErr: 0 }, 2); ok(L.grips[a.id].phase === 'reach' && /measured again/.test(L.log.filter(e => e.type === 'robot').pop().cause), 'after measuring again the new far limit counts (1.90 m is reached) and the log says so'); }
+  G.advance(L, a.id, 'reach', { standDist: 1.9, yawErr: 0, unfolded: 1 }, 2); ok(L.grips[a.id].phase === 'reach' && /measured again/.test(L.log.filter(e => e.type === 'robot').pop().cause), 'after measuring again the new far limit counts (1.90 m is reached) and the log says so'); }
 
 /* ---------------- 4. a witness is never written to; the ledger keeps its own copy ---------------- */
 { const L = world(); const a = walk(L, 'r0', 'p1', 'reach'); const w = W.seat.grapple(); Object.freeze(w); Object.freeze(w.jaws); w.jaws.forEach(Object.freeze);
@@ -211,10 +221,10 @@ for (const [pid, kind, dest] of [['p1', 'planks', 'rest:intake:0'], ['c1', 'rope
     let t = 0; for (const [rid, pid, dest] of [['r0', 'p1', 'rest:intake:0'], ['r1', 'g1', 'rest:intake:1'], ['r0', 'm1', 'rest:heap:metal:0'], ['r1', 'c1', 'rest:heap:rope:0']]) {
       const tool = G.TOOL_FOR[L.pieces[pid].kind]; if (L.robots[rid].tool !== tool) { G.mount(L, rid, tool, t); hop(); }
       const id = G.begin(L, { robot: rid, piece: pid, t }); hop();
-      for (const [ph, w] of [['reach', W.reach()], ['seat', W.seat[tool]()], ['lift', W.lift()], ['carry', W.carry()], ['lower', W.lower(dest)], ['release', W.release()], ['done', W.done()]]) { t += 2; G.advance(L, id, ph, w, t); hop(); G.audit(L); } }
+      for (const [ph, w] of [['unfold', W.unfold()], ['reach', W.reach()], ['seat', W.seat[tool]()], ['lift', W.lift()], ['carry', W.carry()], ['lower', W.lower(dest)], ['release', W.release()], ['done', W.done()]]) { t += 2; G.advance(L, id, ph, w, t); hop(); G.audit(L); } }
     return G.snapshot(L); };
   const a = run(false), b = run(true); ok(a === b, 'four grips with a save and restore after every single step end byte for byte the same as without');
-  const L = G.restore(a); ok(L.n === L.log.length && L.n === 2 + 4 + 4 + 4 * 8, 'the restored log has every line: 2 robots, 4 pieces, 4 tool mounts, 4 grips of 8 lines (' + L.n + ')'); }
+  const L = G.restore(a); ok(L.n === L.log.length && L.n === 2 + 4 + 4 + 4 * 9, 'the restored log has every line: 2 robots, 4 pieces, 4 tool mounts, 4 grips of 9 lines (' + L.n + ')'); }
 { let threw = 0; for (const s of ['{}', 'null', '{"v":2}', '[]']) { try { G.restore(s); } catch (e) { threw++; } } ok(threw === 4, 'restore refuses things that are not a grip ledger'); }
 
 /* ---------------- 6. the audit catches a ledger that was tampered with ---------------- */

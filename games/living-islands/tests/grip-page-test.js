@@ -7,7 +7,7 @@
        hand     a held piece stays on the tool (slip), no piece moves further in a step than a hand can carry it, no piece moves while nothing holds it, no fallback pinned piece
        carry    a plank being carried does not pass through the robot's middle
        beam     the two-robot beam rises, travels and comes down without a step larger than its rates allow, and ends lying still on its stack
-       ledger   every grip in the log runs approach, reach, seat, lift, carry, lower, release, done in order; the ledger audit passes; ledger and crew agree; every tool head made at least one grip; every robot kind gripped
+       ledger   every grip in the log runs approach, unfold, reach, seat, lift, carry, lower, release, done in order; the ledger audit passes; ledger and crew agree; every tool head made at least one grip; every robot kind gripped
    3 the same with &polish=1 (the robots are drawn 1.25 times larger): same checks, capped in model time (cap=, default 420 s)
    4 the camera and the page: &gripcam=1 follows a robot (feet, hand and caption on screen), the caption names the phase, Island view returns the camera, a tap picks a robot;
      a tier change (setQuality low, then high) keeps the grip group in the live scene and the job goes on; a stretch on the page's own frames (no test stepping) gives no jump and no error */
@@ -71,7 +71,7 @@ const installSampler = () => {
         const pr = M.prev && M.prev[rid];
         const mrp = __crew.model().robots.find(q => q.id === rid); if (pr && !(mrp && mrp.parked)) { const r = Math.abs(wrap(b.yaw - pr.yaw)) / dt; if (r > M.yawRate) { M.yawRate = r; M.yawWho = rid + ' at ' + M.t.toFixed(1) + ' s in ' + b.st; } }
         (M.states[rid] = M.states[rid] || {})[b.st] = 1;
-        if (b.st === 'hover' && M.prevSt[rid] === 'approach' && b.piece) { const e = Math.abs(wrap(Math.atan2(b.piece[0] - b.node[0], b.piece[2] - b.node[2]) - (b.yaw + CFG[b.kind].turn))); M.faceErr = Math.max(M.faceErr, e); M.faceN++; }
+        if (b.st === 'unfold' && M.prevSt[rid] === 'approach' && b.piece) { const e = Math.abs(wrap(Math.atan2(b.piece[0] - b.node[0], b.piece[2] - b.node[2]) - (b.yaw + CFG[b.kind].turn))); M.faceErr = Math.max(M.faceErr, e); M.faceN++; }
         if (b.held) { if (b.slip > M.slip) { M.slip = b.slip; M.slipWho = rid + ' ' + b.pid + ' in ' + b.st; } if (b.st === 'raise' && M.prevSt[rid] === 'close') { M.seatN++; M.handAtSeat = Math.max(M.handAtSeat, Math.abs(hyp(b.contact[0] - b.piece[0], b.contact[2] - b.piece[2]) - (b.tool === 'pinch' ? .2 : 0)));   /* the padded gripper takes a coil at its rim, 0.2 m from its middle */ } }
         if (b.st === 'fold' && M.prevSt[rid] !== 'fold') { M.tools[b.tool] = (M.tools[b.tool] || 0) + 1; M.kinds[b.kind] = (M.kinds[b.kind] || 0) + 1; }
         if (b.held && b.st === 'carry' && ps[b.pid] && ps[b.pid].kind === 'planks') { const q = ps[b.pid], ux = Math.cos(q.yaw), uz = -Math.sin(q.yaw), rx = b.node[0] - q.pos[0], rz = b.node[2] - q.pos[2], s = Math.max(-.7, Math.min(.7, rx * ux + rz * uz)), d = hyp(rx - s * ux, rz - s * uz); M.plankN++; if (d < M.plankMin) { M.plankMin = d; M.plankWho = rid + ' (' + b.kind + ') ' + b.pid; } }
@@ -85,7 +85,7 @@ const installSampler = () => {
     return { done: __crew.done(), t: M.t };
   };
 };
-const SUM = () => { const M = window.__gm, G = __grip, L = G.ledger(), PH = ['approach', 'reach', 'seat', 'lift', 'carry', 'lower', 'release', 'done'], byG = {}; let bad = 0, full = 0, gap = 0;
+const SUM = () => { const M = window.__gm, G = __grip, L = G.ledger(), PH = ['approach', 'unfold', 'reach', 'seat', 'lift', 'carry', 'lower', 'release', 'done'], byG = {}; let bad = 0, full = 0, gap = 0;
   for (let i = 0; i < L.log.length; i++) { const e = L.log[i]; if (e.n !== i + 1) gap++; if (e.type !== 'phase') continue; const k = e.robot + '|' + e.piece + '|' + (e.grip || ''); (byG[k] = byG[k] || []).push(e.phase); }
   const seqs = {}; for (const k in byG) { const s = byG[k].join(','); seqs[s] = (seqs[s] || 0) + 1; }
   let audit = 'ok'; try { window.LI_GRIP_MODEL.audit(L); } catch (e) { audit = e.message; }
@@ -121,7 +121,7 @@ async function job(label, extra, cap, whole) {
   if (whole) ok(tools.length === 4 && kinds.length >= 3, label + ': every tool head and robot kind made grips: ' + JSON.stringify(M.tools) + ', ' + JSON.stringify(M.kinds));
   else ok(tools.length >= 2 && kinds.length >= 2, label + ': tool heads and robot kinds that made grips: ' + JSON.stringify(M.tools) + ', ' + JSON.stringify(M.kinds));
   const stAll = {}; for (const r2 in M.states) for (const k in M.states[r2]) stAll[k] = 1;
-  ok(['approach', 'hover', 'descend', 'close', 'raise', 'carry', 'over', 'lowering', 'open', 'fold'].every(k => stAll[k]), label + ': the drawn steps all happen: ' + Object.keys(stAll).join(', '));
+  ok(['approach', 'unfold', 'hover', 'descend', 'close', 'raise', 'carry', 'over', 'lowering', 'open', 'fold'].every(k => stAll[k]), label + ': the drawn steps all happen: ' + Object.keys(stAll).join(', '));
   ok(u.audit === 'ok' && u.gap === 0 && u.phases.n > 0 && u.phases.badL.length === 0, label + ': LEDGER audit ' + u.audit + ', ' + u.logN + ' log lines with no gap, ' + u.phases.okN + ' of ' + u.phases.n + ' grips run the phases in order' + (u.phases.badL[0] ? ' BAD ' + u.phases.badL[0] : '') + ' ' + JSON.stringify(u.types));
   ok(u.cons.length === 0 && M.cons.length === 0, label + ': LEDGER and crew agree where every piece is, at every check' + (M.cons[0] ? ' ' + M.cons[0] : '') + (u.cons[0] ? ' ' + u.cons[0] : ''));
   if (whole) {

@@ -41,10 +41,34 @@ if (BEAM) {
     await record(PRE + 'beam_two_robots', () => { const T0 = __crew.model().teams.find(t => !t.done); return !T0 || T0.phase === 'release' || T0.phase === 'return'; }, 900); }
   else console.log('no beam team came up');
 } else {
+  /* THE TOOL SHOT: the camera stays about 2.3 m from the tool head, side-on to the arm; the other robots are not drawn (clip only). One take per grip:
+     tool comes over the piece, closes, lifts, a few seconds of carry, CUT (the walk is left out), then over the place, down, release. Three stills: seat, lift, release.
+     Frames are written as they are taken; if the browser dies the clip is built from what is there. */
   for (let g = 0; g < GRIPS; g++) {
     const st = await p.evaluate(a => { const rid = a.rid; let n = 0; while (n < 9000) { const b = __grip.state()[rid], mr = __crew.model().robots.find(r => r.id === rid); if (b.st === 'approach' && mr.state === 'pick' && (!a.kind || __grip.pieces()[b.pid].kind === a.kind)) return { kind: b.kind, tool: b.tool, pid: b.pid, pk: __grip.pieces()[b.pid].kind }; if (__crew.done()) return null; __crew.advance(.2); n++; } return null; }, { rid, kind: KIND });
     if (!st) { console.log('no more grips for ' + rid); break; }
-    await record(PRE + st.kind + '_' + st.tool + '_' + st.pk + '_' + st.pid, rid => { const b = __grip.state()[rid]; return b.st === 'fold' || b.st === 'idle'; }, 700);
+    const name = PRE + st.kind + '_' + st.tool + '_' + st.pk + '_' + st.pid, dir = path.join(OUT, '_frames_' + name); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
+    let n = 0; const seen = [], fpath = k => path.join(dir, 'f' + String(k).padStart(4, '0') + '.jpg');
+    const step = async rec => { const s2 = await p.evaluate(a => { __crew.advance(a.dt); return __grip.state()[a.rid].st; }, { dt: 1 / FPS, rid }); if (rec) { await p.evaluate(() => new Promise(res => { const f0 = window.__liFrames, t0 = performance.now(); const w = () => (window.__liFrames >= f0 + 1 || performance.now() - t0 > 8000) ? res() : setTimeout(w, 15); w(); })); await p.screenshot({ path: fpath(n), type: 'jpeg', quality: 88 }); seen.push(s2); n++; } return s2; };
+    try {
+      let s2 = 'approach', guard = 0;
+      while (s2 === 'approach' && guard++ < 3000) s2 = await step(false);
+      await p.evaluate(r => { __grip.follow(r); __grip.solo(r); __grip.shot(true); }, rid);
+      let tail = -1; guard = 0;
+      while (guard++ < 400) { s2 = await step(true); if (s2 === 'carry' && tail < 0) tail = n + Math.round(FPS * 2.5); if (tail >= 0 && n >= tail) break; if (s2 === 'approach') tail = -1; }
+      guard = 0; while (s2 !== 'over' && s2 !== 'lowering' && guard++ < 6000) s2 = await step(false);      /* the cut: the walk to the place is not recorded */
+      await p.evaluate(() => __grip.shot(true)); tail = -1; guard = 0;
+      while (guard++ < 400) { s2 = await step(true); if ((s2 === 'fold' || s2 === 'idle') && tail < 0) tail = n + Math.round(FPS * 2.5); if (tail >= 0 && n >= tail) break; }
+    } catch (e) { console.log('recorder stopped early: ' + String(e.message).split('\n')[0]); }
+    if (n > 10) {
+      const mp4 = path.join(OUT, name + '.mp4');
+      execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', path.join(dir, 'f%04d.jpg'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '23', '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2', '-metadata', 'comment=The real page, stepped ' + (1 / FPS).toFixed(3) + ' s per frame, software GL. Not a device. Other robots hidden; one cut during the carry.', mp4]);
+      const last = k => seen.lastIndexOf(k), first = k => seen.indexOf(k), stills = { seat: last('close'), lift: first('raise') >= 0 ? Math.min(seen.length - 1, first('raise') + Math.round(FPS * 1.2)) : -1, release: first('open') >= 0 ? Math.min(seen.length - 1, first('open') + 3) : -1 };
+      for (const k in stills) if (stills[k] >= 0) fs.copyFileSync(fpath(stills[k]), path.join(OUT, name + '_' + k + '.jpg'));
+      made.push({ name, frames: n, seconds: +(n / FPS).toFixed(1), kb: Math.round(fs.statSync(mp4).size / 1024), stills }); console.log('clip', JSON.stringify(made[made.length - 1]));
+    }
+    fs.rmSync(dir, { recursive: true, force: true });
+    await p.evaluate(() => { __grip.solo(null); __grip.shot(false); }).catch(() => { });
   }
 }
 const fin = await p.evaluate(() => ({ jumps: __grip.jumps(), loose: __grip.loose(), fallbacks: __grip.fallbacks(), errs: __grip.errs(), crew: __crew.errs(), jl: __grip.jumpLog() }));

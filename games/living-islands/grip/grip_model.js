@@ -5,9 +5,10 @@
    The log is gapless (n = 1, 2, 3 ...). snapshot() / restore() round-trip the whole ledger. audit() throws at the first thing that is wrong.
 
    Phases of one grip (a state each; advance(to) carries the witness that proves the step INTO that state):
-     approach -> reach -> seat -> lift -> carry -> lower -> release -> done
+     approach -> unfold -> reach -> seat -> lift -> carry -> lower -> release -> done
      approach  the robot walks up and turns its arm side to the piece
-     reach     the grip point is inside the arm's reach; the open tool comes down onto it
+     unfold    the robot stands still, arm side to the piece: the arm unfolds from where it lies folded
+     reach     the arm is unfolded and the grip point is inside the arm's reach; the open tool comes down onto it
      seat      the tool has closed on the piece with measured contact: from here the piece is in the tool's custody
      lift      the piece has left its support with the hand (measured rise, no slip)
      carry     the piece is clear of the ground by LIFT_CLEAR; the robot may walk
@@ -23,12 +24,13 @@
 (function (root) {
 'use strict';
 const KINDS = ['planks', 'rope', 'glass', 'metal'];
-const PHASES = ['approach', 'reach', 'seat', 'lift', 'carry', 'lower', 'release', 'done'];
+const PHASES = ['approach', 'unfold', 'reach', 'seat', 'lift', 'carry', 'lower', 'release', 'done'];
 const TOOL_FOR = { planks: 'grapple', rope: 'pinch', glass: 'suction', metal: 'magnet' };
 const C = {
   SOLO_MAX_LEN: 2.0,      /* m: a longer piece is a two-robot beam carry (the crew's team ledger) */
   HAND_TOL: .02,          /* m: tool contact point to the piece's grip point when the tool closes */
   ALIGN_TOL: .12,         /* rad: tool axis to the piece axis (grapple, suction, pinch) */
+  UNFOLDED: .95,          /* fraction: the arm counts as unfolded from here (measured on the drawn arm) */
   YAW_TOL: .12,           /* rad: the robot's arm side faces the piece before the arm reaches */
   CONTACT: .004,          /* m: a jaw / cup / disc touches when its measured gap is within this */
   SLIP_TOL: .01,          /* m: the grip point may not move in the tool once seated */
@@ -149,11 +151,17 @@ function begin(L, o) {
 }
 /* the witness checks for the step INTO each phase. Each returns the cause line; throws a refusal. Reads only. */
 const CHECK = {
+  unfold(L, g, r, p, w) {
+    need(w.still === true, 'the robot is still moving: the arm stays folded');
+    need(typeof w.yawErr === 'number' && Math.abs(w.yawErr) <= C.YAW_TOL, 'the robot has not turned its arm side to the piece');
+    return r.id + ' stands still with its arm side to ' + p.id + ': the arm unfolds';
+  },
   reach(L, g, r, p, w) {
     need(num(w.standDist), 'no measured distance from the arm to the grip point');
     need(w.standDist <= r.reachMax, 'the grip point is out of reach (' + f2(w.standDist) + ' m, the arm reaches ' + f2(r.reachMax) + ' m)');
     need(w.standDist >= r.reachMin, 'the grip point is too close under the robot (' + f2(w.standDist) + ' m, the arm needs ' + f2(r.reachMin) + ' m)');
     need(num(w.yawErr) && Math.abs(w.yawErr) <= C.YAW_TOL, 'the robot has not turned its arm side to the piece');
+    need(num(w.unfolded) && w.unfolded >= C.UNFOLDED, 'the arm is not unfolded yet');
     return 'the grip point is ' + f2(w.standDist) + ' m from the shoulder, inside the reach of ' + f2(r.reachMin) + ' to ' + f2(r.reachMax) + ' m';
   },
   seat(L, g, r, p, w, t) {
