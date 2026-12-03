@@ -128,7 +128,10 @@ function dismountToWorld() {
 const setWorld = (x, y, z, yaw, rx, rz) => { const V = X.V(); if (S.mesh.parent !== V.group || !S.mesh.matrixAutoUpdate) dismountToWorld(); S.mesh.position.set(x, y, z); S.mesh.rotation.set(rx || 0, yaw || 0, rz || 0, 'YXZ'); S.mesh.scale.set(1, 1, 1); S.mesh.visible = true; };
 
 /* ---- the arm's reach, measured on the collector rig (probe on the real model: pad point at the end of arm_unfold, in the robot's own frame, metres), TUNING ---- */
-const PAD = { lat: .405, fwd: 1.087, up: .273, head: .407, restLat: -.039, restFwd: .178, restUp: .526 };
+const PAD0 = { lat: .405, fwd: 1.087, up: .273, head: .407, restLat: -.039, restFwd: .178, restUp: .526 };
+/* the pad offsets above were probed at the robot's own drawn size. If the page draws the node larger (&polish=1, polish_robots.js: x1.25), the real finger meshes sit that much further out and up from the origin, so the lengths scale with the node (the heading does not). k is read from the node itself: its scale over the scale it had before polish (userData.polishBase), 1 when nothing rescaled it. The grip is still measured from the finger meshes; this only moves where the bench, the bracket and the stance are predicted. */
+const dispK = () => { try { const nd = X.rt().node(armBot()); const b = nd && nd.userData && nd.userData.polishBase; return b ? nd.scale.x / b : 1; } catch (e) { return 1; } };
+const PAD = {}; Object.keys(PAD0).forEach(k => Object.defineProperty(PAD, k, { enumerable: true, get: () => k === 'head' ? PAD0.head : PAD0[k] * dispK() }));
 const ARMS = { family: 1, scout: 1 };   /* only these two robot kinds have an arm (camp_start.js ARMS) */
 const TAB_C = PLANK.len / 2 + PLANK.tab.len / 2;   /* the tab's centre from the plank's centre, along the plank */
 const wrapA = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
@@ -167,7 +170,7 @@ function dockSpot(Lnd) {
   return { x: l.x + dx * t, z: l.z + dz * t, yaw: Math.atan2(dx, dz) + Math.PI / 2, berth: l.berth, land: l };
 }
 function drawPlank() {
-  if (!S.sh || !S.mesh) return; const pl = where(); if (!pl) { S.mesh.visible = false; return; }
+  if (!S.sh || !S.mesh) return; { const tb = S.mesh.getObjectByName('grip_tab'), k = dispK(); if (tb && Math.abs(tb.scale.z - k) > 1e-6) tb.scale.z = k; } const pl = where(); if (!pl) { S.mesh.visible = false; return; }
   if (S.glide) return;   /* the glide moves it */
   if (pl === 'water') return;   /* floatPose (called from the float loop) puts it on the water */
   if (pl === 'tender') {
@@ -285,7 +288,9 @@ function devDraw() {
    A family collector (the easy start's carrier 0 has an arm; the roller beside it has none) walks to a stance, unfolds its arm, and the page MEASURES: where the pad between the two fingers is in the world (arm_tip and
    the finger meshes of the real rig, scale and ground tilt included) against the plank's grip strap; the robot is nudged by that error until they agree; the fingers close until the measured gap equals the strap's thickness.
    Only then the ledger is asked (engage, transfer). The plank is then parented to the arm_tip node and moves with it. Nothing here is a clip, a timer or a flag set by a finished animation. */
-const TAB_T = PLANK.tab.th;
+const tabScale = () => { const t = S.mesh && S.mesh.getObjectByName('grip_tab'); return t ? t.scale.z : 1; };
+/* the strap's thickness, read from the mesh as drawn. With the robots drawn x1.25 (&polish=1) the fingers close no further than 1.25 times their normal minimum gap (17.6 mm against the 16 mm strap), so the strap is drawn 1.25 times as thick (dispK) and the grip is measured against that: the witness still compares the measured finger gap with the strap and refuses a gap that is not equal to it */
+const tabT = () => PLANK.tab.th * tabScale();
 function extOf(f) {   /* the extents of a finger mesh in its parent's (arm_tip's) space */
   const g = f.geometry; if (!g.boundingBox) g.computeBoundingBox(); const bb = g.boundingBox; f.updateMatrix(); const e = [1e9, -1e9, 1e9, -1e9, 1e9, -1e9];
   for (const x of [bb.min.x, bb.max.x]) for (const y of [bb.min.y, bb.max.y]) for (const z of [bb.min.z, bb.max.z]) { const v = new T.Vector3(x, y, z).applyMatrix4(f.matrix); e[0] = Math.min(e[0], v.x); e[1] = Math.max(e[1], v.x); e[2] = Math.min(e[2], v.y); e[3] = Math.max(e[3], v.y); e[4] = Math.min(e[4], v.z); e[5] = Math.max(e[5], v.z); }
@@ -398,7 +403,7 @@ function jobTick(dt) {
     nudge(o, clampN(dxz[0] * .6, -.12, .12), clampN(dxz[1] * .6, -.12, .12), clampN(dh * .6, -.08, .08)); j.last = null; j.still = 0; if (j.t > 40) j.stuck = 'the pad did not reach the strap in 40 s of measuring: ' + (err * 100).toFixed(1) + ' cm'; return;
   }
   if (j.phase === 'engage') {
-    const rg = rigOf(node), pg = plankGeom(); if (!rg) return; const gap = rg.gap, tgt = TAB_T;
+    const rg = rigOf(node), pg = plankGeom(); if (!rg) return; const gap = rg.gap, tgt = tabT();
     if (gap > tgt + .0005) sr.grip = Math.min(1, (sr.grip || 0) + .5 * dt); else j.settle = (j.settle || 0) + dt;   /* close until the measured gap equals the strap's thickness */
     if (sr.grip >= 1 && gap > tgt + .0005) { j.stuck = 'the fingers cannot close on the strap: gap ' + (gap * 1000).toFixed(1) + ' mm'; return; }
     if (j.settle > .35) {
@@ -446,8 +451,8 @@ function destStep(j, o, node, sr, dt) {
 }
 function openStep(j, o, node, sr, dt) {
   const rg = rigOf(node), pg = plankGeom(), L = S.sh.ledger, k = j.sk; sr.grip = Math.max(0, (sr.grip || 0) - .8 * dt);
-  if (rg.gap < TAB_T + .004 && sr.grip > 0) return;   /* wait until the measured gap is wide open */
-  const bb = S.bracket.children.map(c => new T.Box3().setFromObject(c).max.y), m = { bottomErr: pg.bottom - Math.max(...bb), tilt: tiltOf(node), gap: rg.gap, tabT: TAB_T };
+  if (rg.gap < tabT() + .004 && sr.grip > 0) return;   /* wait until the measured gap is wide open */
+  const bb = S.bracket.children.map(c => new T.Box3().setFromObject(c).max.y), m = { bottomErr: pg.bottom - Math.max(...bb), tilt: tiltOf(node), gap: rg.gap, tabT: tabT() };
   dismountToWorld(); const q = S.mesh.getWorldPosition(new T.Vector3()), eu = new T.Euler().setFromQuaternion(S.mesh.getWorldQuaternion(new T.Quaternion()), 'YXZ');
   try { L.advance({ jobId: j.id, phase: 'release', completionId: 'release-' + j.id, witness: W.release(m), cause: 'fingers open (gap ' + (rg.gap * 1000).toFixed(0) + ' mm), the plank stays on the bracket' }); }
   catch (e2) { mountOn(rg.tip); S.refusal = 'release refused: ' + e2.message; j.stuck = S.refusal; sr.grip = 0; return; }
@@ -486,7 +491,7 @@ function putbackStep(j, o, node, sr, dt) {
   const e = o.e, leg = e.legs[Math.min(e.i, e.legs.length - 1)]; if (!(e.working && leg && leg.act === 'cputback')) return; const L = S.sh.ledger, rk = j.rk, pg = plankGeom(), center = new T.Vector3(rk.x, plankRestY(), rk.z), settled = stillCheck(pg.c, dt);
   const ex = center.x - pg.c.x, ez = center.z - pg.c.z, uT = uOf(rk.yaw), dh = wrapA(Math.atan2(uT[0], uT[1]) - Math.atan2(pg.ux.x, pg.ux.z)), horiz = hypot(ex, ez); if (!settled) return;
   if (horiz > .02 || Math.abs(dh) > .05) { j.ctl = (j.ctl || 0) + dt; if (j.ctl > .3) { j.ctl = 0; nudge(o, clampN(ex * .6, -.12, .12), clampN(ez * .6, -.12, .12), clampN(dh * .6, -.08, .08)); j.last = null; j.still = 0; } return; }
-  const rg = rigOf(node); sr.grip = Math.max(0, (sr.grip || 0) - .8 * dt); if (rg.gap < TAB_T + .004 && sr.grip > 0) return;
+  const rg = rigOf(node); sr.grip = Math.max(0, (sr.grip || 0) - .8 * dt); if (rg.gap < tabT() + .004 && sr.grip > 0) return;
   const bb = new T.Box3().setFromObject(S.rackMesh.children[0]).max.y;
   dismountToWorld();
   try { L.abortJob({ jobId: j.id, witness: { stableSupport: true, place: 'yard_bay' }, cause: 'called away: the plank was carried back and set down on the yard bench (underside ' + ((pg.bottom - bb) * 1000).toFixed(1) + ' mm from the sleepers)' }); }
