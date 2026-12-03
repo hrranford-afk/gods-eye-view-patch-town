@@ -101,6 +101,7 @@ const STOCK_CAP = () => { try { return (root.LI_GIFT.core.STOCK_CAP) || 60; } ca
 const where = () => S.sh && S.sh.ledger.where(ID);
 const bdPage = () => { try { return root.LI_BOAT_DRIVE.page; } catch (e) { return null; } };
 const gy = (x, z) => X.gy(x, z);
+const LOW = () => root.LI_CUSTODY.low || null;   /* custody_arm.js (&custody=1&arm=low only) sets root.LI_CUSTODY.low; null on every other page, so every hook marked LOW is a no-op */
 const PLANK = { len: 1.2, th: .08, wid: .18, tab: { len: .12, hgt: .16, th: .016 } };
 
 /* ---- the one plank: a real mesh, the marked plank with a pale painted end and an iron grip strap on the other end ---- */
@@ -130,7 +131,7 @@ const setWorld = (x, y, z, yaw, rx, rz) => { const V = X.V(); if (S.mesh.parent 
 /* ---- the arm's reach, measured on the collector rig (probe on the real model: pad point at the end of arm_unfold, in the robot's own frame, metres), TUNING ---- */
 const PAD = { lat: .405, fwd: 1.087, up: .273, head: .407, restLat: -.039, restFwd: .178, restUp: .526 };
 const ARMS = { family: 1, scout: 1 };   /* only these two robot kinds have an arm (camp_start.js ARMS) */
-const TAB_C = PLANK.len / 2 + PLANK.tab.len / 2;   /* the tab's centre from the plank's centre, along the plank */
+let TAB_C = PLANK.len / 2 + PLANK.tab.len / 2;   /* the tab's centre from the plank's centre, along the plank */
 const wrapA = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 const fwdOf = y => [Math.sin(y), Math.cos(y)], latOf = y => [Math.cos(y), -Math.sin(y)], uOf = psi => [Math.cos(psi), -Math.sin(psi)];
 /* the robot origin and yaw that put the pad on (tx, tz) with the plank heading psi + 90 degrees (its +x axis points away from the robot) */
@@ -157,7 +158,7 @@ function layRack() {
   g.children.forEach((c, i) => { const h = Math.max(.05, top - g0); c.scale.y = h; c.position.set((i ? .32 : -.32), h / 2, 0); });
 }
 const rackStance = () => { const rk = rackSpot(), tb = tabOf(rk.x, rk.z, rk.yaw); return stanceFor(tb.x, tb.z, rk.yaw); };
-const plankRestY = () => { const y = padY(rackStance()); return y === null ? gy(rackSpot().x, rackSpot().z) + .3 : y; };   /* the plank's centre lies at the height of the pad when the robot stands level at the bench, so the arm can reach it */
+const plankRestY = () => { if (LOW()) return LOW().restY(rackSpot()); const y = padY(rackStance()); return y === null ? gy(rackSpot().x, rackSpot().z) + .3 : y; };   /* the plank's centre lies at the height of the pad when the robot stands level at the bench, so the arm can reach it */
 
 /* ---- what the ledger says, drawn: every frame the one mesh is put where the ledger says the plank is ---- */
 function dockSpot(Lnd) {
@@ -169,12 +170,13 @@ function dockSpot(Lnd) {
 function drawPlank() {
   if (!S.sh || !S.mesh) return; const pl = where(); if (!pl) { S.mesh.visible = false; return; }
   if (S.glide) return;   /* the glide moves it */
+  if (LOW() && LOW().holds()) return;   /* low pose: the tender's hoist is carrying it */
   if (pl === 'water') return;   /* floatPose (called from the float loop) puts it on the water */
   if (pl === 'tender') {
     const bd = bdPage(), md = bd && bd.mounted && bd.mounted(); if (!md) { S.mesh.visible = false; return; }
     if (S.mesh.parent !== md) md.add(S.mesh); S.mesh.visible = md.visible !== false; S.mesh.position.set(0, .29, 0); S.mesh.rotation.set(0, 0, 0, 'YXZ'); return;
   }
-  if (pl === 'dock') { const d = S.sh.pose && S.sh.pose.dock; if (d && !S.carry) setWorld(d.x, gy(d.x, d.z) + PLANK.th / 2 + .02, d.z, d.yaw); return; }
+  if (pl === 'dock') { const d = S.sh.pose && S.sh.pose.dock; if (d && !S.carry) setWorld(d.x, d.raft && LOW() ? LOW().raftTop() + PLANK.th / 2 : gy(d.x, d.z) + PLANK.th / 2 + .02, d.z, d.yaw); return; }
   if (pl === 'yard_bay') { if (S.carry) return; const r = rackSpot(); setWorld(r.x, plankRestY(), r.z, r.yaw); return; }
   if (S.ph2 && S.ph2.draw) S.ph2.draw(pl);
 }
@@ -192,12 +194,15 @@ function tryLoad(f, bs, used, cap) {
 function onUnload(r, Lnd, stockBefore) {
   if (!S.sh || where() !== 'tender' || !(r.stock.planks > (stockBefore.planks || 0))) return r;
   const keep = () => { const st = Object.assign({}, r.stock); st.planks -= 1; const ld = Object.assign({}, r.boat.load, { planks: (r.boat.load.planks || 0) + 1 }); return Object.assign({}, r, { stock: st, boat: Object.assign({}, r.boat, { load: ld }), moved: r.moved - 1 }); };
+  const lo = LOW(); if (lo && lo.unloadStart) { const q = lo.unloadStart(r, Lnd, keep); if (q) return q; }   /* low pose: the tender's hoist lifts it to the landing raft first; this call comes back (null) when the plank rests on the raft */
   const ds = dockSpot(Lnd), bs = bdPage().state(); if (!ds) { S.refusal = 'no landing under the boat'; return keep(); }
-  const m = { berthDist: hypot(bs.b.x - ds.berth.x, bs.b.z - ds.berth.z), landR: ds.land.r, speed: bs.u, supportY: X.A().H(ds.x, ds.z), tide: X.C().tide() };
-  try { S.sh.ledger.transfer({ id: ID, to: 'dock', witness: W.dock(m), cause: 'the tender is at the ' + Lnd.id + ' landing; the plank is lifted onto the dock' }); }
+  const m = { berthDist: hypot(bs.b.x - ds.berth.x, bs.b.z - ds.berth.z), landR: ds.land.r, speed: bs.u, supportY: lo && lo.unloadStart && Lnd.id === 'beach' ? lo.raftTop() : X.A().H(ds.x, ds.z), tide: X.C().tide() };
+  try { S.sh.ledger.transfer({ id: ID, to: 'dock', witness: W.dock(m), cause: lo && lo.unloadStart && Lnd.id === 'beach' ? lo.unloadCause(Lnd) : 'the tender is at the ' + Lnd.id + ' landing; the plank is lifted onto the dock' }); }
   catch (e) { S.refusal = 'not unloaded: ' + e.message; return keep(); }
   S.refusal = ''; const w = new T.Vector3(); S.mesh.getWorldPosition(w); const q = new T.Quaternion(); S.mesh.getWorldQuaternion(q); const e = new T.Euler().setFromQuaternion(q, 'YXZ');
-  S.sh.pose = Object.assign(S.sh.pose || {}, { dock: { x: ds.x, z: ds.z, yaw: ds.yaw } });
+  const onRaft = lo && lo.unloadStart && Lnd.id === 'beach' && lo.dockPose();
+  S.sh.pose = Object.assign(S.sh.pose || {}, { dock: onRaft || { x: ds.x, z: ds.z, yaw: ds.yaw } });
+  if (onRaft) { const st0 = Object.assign({}, r.stock); st0.planks -= 1; return Object.assign({}, r, { stock: st0, moved: r.moved - 1 }); }   /* low pose: it is already on the raft, there is nothing to glide */
   X.V().group.attach(S.mesh); S.glide = { t: 0, dur: 1.1, from: { x: w.x, y: w.y, z: w.z, yaw: e.y }, to: { x: ds.x, y: gy(ds.x, ds.z) + PLANK.th / 2 + .02, z: ds.z, yaw: ds.yaw } };
   const st = Object.assign({}, r.stock); st.planks -= 1; return Object.assign({}, r, { stock: st, moved: r.moved - 1 });   /* the plank is on the dock, not in the stock: it is counted when it reaches the bay */
 }
@@ -266,7 +271,7 @@ const heldInBay = k => S.sh && k === 'planks' && where() === 'yard_bay' ? 1 : 0;
 /* ---- save and restore ---- */
 function save() { return S.sh ? pack(S.sh) : null; }
 function restore(cust) {
-  S.carry = null; S.glide = null; S.refusal = ''; S.job = null; S.sock = null; try { const sim = X.simR(); if (sim) sim.robots.forEach(r => { delete r.armHold; delete r.grip; delete r.level; }); if (S.mesh && (S.mesh.parent !== X.V().group || !S.mesh.matrixAutoUpdate)) dismountToWorld(); } catch (e) { /* none yet */ }
+  S.carry = null; S.glide = null; S.refusal = ''; S.job = null; S.sock = null; if (LOW() && LOW().reset) LOW().reset(); try { const sim = X.simR(); if (sim) sim.robots.forEach(r => { delete r.armHold; delete r.grip; delete r.level; delete r.armPose; }); if (S.mesh && (S.mesh.parent !== X.V().group || !S.mesh.matrixAutoUpdate)) dismountToWorld(); } catch (e) { /* none yet */ }
   if (cust) { try { S.sh = unpack(cust); S.restoreNote = S.sh.note.slice(); } catch (e) { S.errs.push('custody save refused: ' + e.message); S.sh = newShadow(); S.restoreNote = ['the custody save was refused, a fresh ledger started']; } }
   else S.sh = newShadow();
   S.restored = true; if (S.mesh) S.mesh.visible = false;
@@ -285,13 +290,13 @@ function devDraw() {
    A family collector (the easy start's carrier 0 has an arm; the roller beside it has none) walks to a stance, unfolds its arm, and the page MEASURES: where the pad between the two fingers is in the world (arm_tip and
    the finger meshes of the real rig, scale and ground tilt included) against the plank's grip strap; the robot is nudged by that error until they agree; the fingers close until the measured gap equals the strap's thickness.
    Only then the ledger is asked (engage, transfer). The plank is then parented to the arm_tip node and moves with it. Nothing here is a clip, a timer or a flag set by a finished animation. */
-const TAB_T = PLANK.tab.th;
+let TAB_T = PLANK.tab.th;
 function extOf(f) {   /* the extents of a finger mesh in its parent's (arm_tip's) space */
   const g = f.geometry; if (!g.boundingBox) g.computeBoundingBox(); const bb = g.boundingBox; f.updateMatrix(); const e = [1e9, -1e9, 1e9, -1e9, 1e9, -1e9];
   for (const x of [bb.min.x, bb.max.x]) for (const y of [bb.min.y, bb.max.y]) for (const z of [bb.min.z, bb.max.z]) { const v = new T.Vector3(x, y, z).applyMatrix4(f.matrix); e[0] = Math.min(e[0], v.x); e[1] = Math.max(e[1], v.x); e[2] = Math.min(e[2], v.y); e[3] = Math.max(e[3], v.y); e[4] = Math.min(e[4], v.z); e[5] = Math.max(e[5], v.z); }
   return { minX: e[0], maxX: e[1], minY: e[2], maxY: e[3], minZ: e[4], maxZ: e[5] };
 }
-function rigOf(node) {   /* live measurement of the gripper in the world: pad point, gap between the finger faces, the arm_tip's axes */
+function rigOf(node) {   if (LOW()) return LOW().rig(node);   /* live measurement of the gripper in the world: pad point, gap between the finger faces, the arm_tip's axes */
   if (!node) return null; node.updateMatrixWorld(true); const tip = node.getObjectByName('arm_tip'), fl = node.getObjectByName('finger_l'), fr = node.getObjectByName('finger_r'); if (!tip || !fl || !fr) return null;
   const a = extOf(fl), b = extOf(fr), hi = a.minX > b.minX ? a : b, lo = a.minX > b.minX ? b : a, sc = new T.Vector3(); tip.getWorldScale(sc);
   const padL = new T.Vector3((hi.minX + lo.maxX) / 2, (hi.minY + hi.maxY + lo.minY + lo.maxY) / 4, (hi.minZ + hi.maxZ + lo.minZ + lo.maxZ) / 4), pad = tip.localToWorld(padL.clone());
@@ -332,7 +337,7 @@ function socketPose() {
     const u = [-ro[0], -ro[1]], psi = Math.atan2(-u[1], u[0]), cx = p.x + ro[0] * .95, cz = p.z + ro[1] * .95, tb = tabOf(cx, cz, psi), s = stanceFor(tb.x, tb.z, psi); if (!stanceOk(s, L, p)) continue; if (sc > bs) { bs = sc; best = { i, ro, psi, cx, cz, stance: s, p, yaw }; } }
   if (!best) return null; S.sock = best; return best;
 }
-const sockY = k => { const y = padY(k.stance); return y === null ? gy(k.stance.x, k.stance.z) + .3 : y; };
+const sockY = k => { if (LOW()) return LOW().sockY(k); const y = padY(k.stance); return y === null ? gy(k.stance.x, k.stance.z) + .3 : y; };
 function layBracket() {
   const b = X.ph().b, s = X.A().S(), show = !!((b && b.id === BUILD && b.stage >= 3) || s.build === BUILD) && !!S.sh.ledger.item(ID); if (!S.bracket) return; S.bracket.visible = false; if (!show) return;
   const k = socketPose(); if (!k) return; S.bracket.visible = true; const top = sockY(k) - PLANK.th / 2;
@@ -349,7 +354,7 @@ const J = { cur: null };   /* the one job (S.job) */
 function jobLog(msg) { if (S.job) { S.job.notes.push(msg); if (S.job.notes.length > 12) S.job.notes.shift(); } }
 function nudge(o, dx, dz, dyaw) { const e = o.e, L = e.legs[Math.min(e.i, e.legs.length - 1)]; if (!L) return; L.x += dx; L.z += dz; e.x += dx; e.z += dz; if (L.yaw !== undefined) { L.yaw += dyaw; e.yaw = L.yaw; } }
 const endAct = o => { o.e.t = 1e9; };   /* the act wait ends because the page measured what it was waiting for (never because time passed) */
-function clearFlags(i) { const r = simRobot(i); if (r) { delete r.armHold; delete r.grip; delete r.level; } }
+function clearFlags(i) { const r = simRobot(i); if (r) { delete r.armHold; delete r.grip; delete r.level; delete r.armPose; } }
 function candidateRobot() { const sim = X.simR(); if (!sim) return -1; const ab = armBot(); for (const i of X.freeRobots(true)) { const r = sim.robots[i]; if (r && i === ab && ARMS[r.kind] && r.charge > .5 && nodeOf(i)) return i; } return -1; }
 function wantJob() { const b = X.ph().b; if (!b || b.id !== BUILD || X.isDone(b)) return false; return X.wantUnit(b, X.planFor(b.id)) === 'planks' && where() === 'yard_bay' && !hasJob(); }
 /* an old save without the plank: the first stock plank given its id, once, when the cistern wants it (the approved migration of the contract, section 1) */
@@ -433,6 +438,7 @@ function destStep(j, o, node, sr, dt) {
   const L = S.sh.ledger, k = j.sk, pg = plankGeom(); const center = new T.Vector3(k.cx, sockY(k), k.cz), settled = stillCheck(pg.c, dt);
   const ex = center.x - pg.c.x, ez = center.z - pg.c.z, ey = center.y - pg.c.y, uT = [Math.cos(k.psi), -Math.sin(k.psi)], dh = wrapA(Math.atan2(uT[0], uT[1]) - Math.atan2(pg.ux.x, pg.ux.z)), horiz = hypot(ex, ez);
   j.m = { horiz, dy: ey, yawErr: dh, settled }; if (!settled) return;
+  if (LOW() && horiz <= .02 && Math.abs(dh) <= .05 && !LOW().lowered()) return;   /* low pose: over the socket, the arm lowers the plank onto the bracket before the ledger is asked */
   if (horiz <= .02 && Math.abs(dh) <= .05) {
     const top = sockY(k) - PLANK.th / 2, bb = S.bracket.children.map(c => new T.Box3().setFromObject(c).max.y), supportErr = pg.bottom - Math.max(...bb), minClear = stavesMinClear(k);
     try { L.advance({ jobId: j.id, phase: 'align_dest', witness: W.align_dest({ socketFree: !L.items().some(q => q.place === SOCK_PLACE), clearance: minClear, yawErr: dh, minClear, supportErr }), cause: 'plank over the socket: ' + (horiz * 100).toFixed(1) + ' cm, yaw ' + dh.toFixed(3) + ', clear of the staves by ' + (minClear * 100).toFixed(0) + ' cm' }); }
@@ -486,6 +492,7 @@ function putbackStep(j, o, node, sr, dt) {
   const e = o.e, leg = e.legs[Math.min(e.i, e.legs.length - 1)]; if (!(e.working && leg && leg.act === 'cputback')) return; const L = S.sh.ledger, rk = j.rk, pg = plankGeom(), center = new T.Vector3(rk.x, plankRestY(), rk.z), settled = stillCheck(pg.c, dt);
   const ex = center.x - pg.c.x, ez = center.z - pg.c.z, uT = uOf(rk.yaw), dh = wrapA(Math.atan2(uT[0], uT[1]) - Math.atan2(pg.ux.x, pg.ux.z)), horiz = hypot(ex, ez); if (!settled) return;
   if (horiz > .02 || Math.abs(dh) > .05) { j.ctl = (j.ctl || 0) + dt; if (j.ctl > .3) { j.ctl = 0; nudge(o, clampN(ex * .6, -.12, .12), clampN(ez * .6, -.12, .12), clampN(dh * .6, -.08, .08)); j.last = null; j.still = 0; } return; }
+  if (LOW() && !LOW().lowered()) return;   /* low pose: the arm sets it down first */
   const rg = rigOf(node); sr.grip = Math.max(0, (sr.grip || 0) - .8 * dt); if (rg.gap < TAB_T + .004 && sr.grip > 0) return;
   const bb = new T.Box3().setFromObject(S.rackMesh.children[0]).max.y;
   dismountToWorld();
@@ -544,10 +551,11 @@ function waterPill() {
 }
 
 function attach(x) {
-  X = x; A = X.A(); T = X.T(); S.sh = S.sh || newShadow(); S.mesh = buildPlank(); S.rackMesh = buildRack(); S.bracket = buildBracket(); S.waterMesh = buildWaterMeshes(); const V = X.V(); V.group.add(S.mesh); V.group.add(S.rackMesh); V.group.add(S.bracket); V.group.add(S.waterMesh); S.ph2 = { tick: dt => { layBracket(); jobTick(dt); waterTick(dt); layWater(); }, draw: pl => { const q = S.sh.pose && S.sh.pose.site; if ((pl.indexOf('site:') === 0 || pl.indexOf('installed:') === 0) && q && (S.mesh.parent !== X.V().group || !S.mesh.visible)) setWorld(q.x, q.y, q.z, q.yaw); } }; S.ready = true; return true;
+  X = x; A = X.A(); T = X.T(); S.sh = S.sh || newShadow(); S.mesh = buildPlank(); S.rackMesh = buildRack(); S.bracket = buildBracket(); S.waterMesh = buildWaterMeshes(); const V = X.V(); V.group.add(S.mesh); V.group.add(S.rackMesh); V.group.add(S.bracket); V.group.add(S.waterMesh); S.ph2 = { tick: dt => { layBracket(); jobTick(dt); if (LOW()) LOW().tick(dt); waterTick(dt); layWater(); }, draw: pl => { const q = S.sh.pose && S.sh.pose.site; if ((pl.indexOf('site:') === 0 || pl.indexOf('installed:') === 0) && q && (S.mesh.parent !== X.V().group || !S.mesh.visible)) setWorld(q.x, q.y, q.z, q.yaw); } }; S.ready = true; return true;
 }
 const page = { on: true, attach, tick, owns, floatPose, tryLoad, onUnload, aboardUnits, targets, activate, holdStart, info, marker, reserved, heldInBay, save, restore, takesOver: (b, k) => b.id === BUILD && k === 'planks', gate, devDraw };
 root.LI_CUSTODY.page = page;
+root.LI_CUSTODY.int = { S, PLANK, PAD, TOL, W, CORE, num, hypot, clampN, wrapA, gy: (x, z) => gy(x, z), X: () => X, T: () => T, plankGeom, simRobot, nodeOf, rackSpot, socketPose, setTab: (c, t) => { TAB_C = c; TAB_T = t; }, bdPage, dockSpot, mountOn, dismountToWorld, setWorld, extOf, where, uOf }; /* custody_arm.js reads the bridge through this (flag-gated: it only exists on a custody page) */
 /* the testing handle: the page test and the pictures read the ledger with it (read only) */
 root.__custody = { camera: () => X.C().camera, ground: (x, z) => gy(x, z), fillWater: L => { const ml = Math.round(L * 1000); S.sh.water = { ml, capMl: WATER.CAP_ML, rainedMl: ml, overflowMl: 0, drawnMl: 0, catching: S.sh.water.catching }; return S.sh.water; }, drawWater: (use, L) => { S.sh.water = waterDraw(S.sh.water, use, L); return S.sh.water; }, waterMeshes: () => { const g = S.waterMesh; return g && { visible: g.visible, parts: g.children.map(c => ({ n: c.name, v: c.visible, s: c.scale.toArray(), p: c.position.toArray() })) }; }, routeDbg: i => { const r = simRobot(i), rk = rackSpot(), tb = tabOf(rk.x, rk.z, rk.yaw), pick = stanceFor(tb.x, tb.z, rk.yaw), ex = X.A().spots().S.ex, out = []; const d = hypot(pick.x - r.x, pick.z - r.z), n = Math.max(2, Math.ceil(d / .75)); for (let k = 2; k <= n; k++) { const t = k / n, x = r.x + (pick.x - r.x) * t, z = r.z + (pick.z - r.z) * t; for (const o of ex) if (hypot(o.x - x, o.z - z) < o.r + .45) out.push({ x: +x.toFixed(1), z: +z.toFixed(1), o }); } return { r: [r.x, r.z], pick, n, out: out.slice(0, 8) }; }, stanceDbg: () => { const sp = X.A().spots(), p = sp.build[BUILD], site = X.siteOf(BUILD), L = X.layout(), yaw = site.yaw, cy = Math.cos(yaw), sy = Math.sin(yaw), out = []; for (let i = 0; i < 8; i++) { const a = (i + .5) * Math.PI / 4, ro = [Math.cos(a) * cy + Math.sin(a) * sy, -Math.cos(a) * sy + Math.sin(a) * cy], u = [-ro[0], -ro[1]], psi = Math.atan2(-u[1], u[0]), cx = p.x + ro[0] * .95, cz = p.z + ro[1] * .95, tb = tabOf(cx, cz, psi), s2 = stanceFor(tb.x, tb.z, psi); out.push({ i, s: s2, free: freeAt(s2.x, s2.z, .9, p), slope: X.A().slope(s2.x, s2.z), H: X.A().H(s2.x, s2.z), stores: L.stores.every(o => hypot(o.x - s2.x, o.z - s2.z) > 1.4) }); } return out; }, dbg: () => { const b = X.ph().b; return { want: wantJob(), cand: candidateRobot(), free: X.freeRobots(true), robots: X.simR().robots.map(r => [r.kind, r.state, +r.charge.toFixed(2), !!r.load]), wu: b && X.wantUnit(b, X.planFor(b.id)), noJobUntil: S.noJobUntil, t: S.t, hasJob: hasJob(), ready: S.ready }; }, job: () => S.job && { id: S.job.id, phase: S.job.phase, stuck: S.job.stuck, m: S.job.m, notes: S.job.notes.slice(), i: S.job.i }, sock: () => socketPose(), rig: i => { const n = nodeOf(i), r = rigOf(n); return r && { pad: r.pad.toArray(), gap: r.gap, fwd: r.fwd.toArray(), side: r.side.toArray() }; }, plankGeom: () => { const g = plankGeom(); return { tab: g.tabW.toArray(), c: g.c.toArray(), bottom: g.bottom }; }, ledger: () => S.sh && S.sh.ledger, state: () => S.sh && { place: where(), pose: S.sh.pose, probs: S.probs.slice(), refusal: S.refusal, errs: S.errs.slice(), carry: !!S.carry, glide: !!S.glide, note: S.restoreNote || [], water: Object.assign({}, S.sh.water), counters: counters() },
   log: () => S.sh ? S.sh.ledger.log() : [], audit: auditNow, mesh: () => S.mesh, rackSpot, pack: () => save(), core: CORE, startCarryUp, plankPos: () => { const v = new T.Vector3(); S.mesh.getWorldPosition(v); return { x: v.x, y: v.y, z: v.z, visible: S.mesh.visible, parent: S.mesh.parent && S.mesh.parent.name }; }, dockSpot: id => dockSpot({ id }) };

@@ -674,6 +674,7 @@ function create(o) {
     else if (s.state === ST.DROP) { if (arms) { if (since < 1.4) set('arm_unfold', 3.6, false); else set('arm_stow', since - 1.4, false); clip = 'arm_unfold'; } else { set('lid_open', 1.4, false); clip = 'lid_open'; } }
     else if (s.state === ST.SORT) { if (r.kind === 'crab') { set('claw_sort', since, true); clip = 'claw_sort'; } else { set('head_tilt', since % 2.4, false); clip = 'head_tilt'; } }
     if (arms && s.grip !== undefined) { const fl = r.nodes.finger_l, fr = r.nodes.finger_r; if (fl && fr) { const th = clamp(s.grip, 0, 1) * .52, h = Math.sin(th / 2), c = Math.cos(th / 2); fl.quaternion.multiply(new THREE.Quaternion(0, 0, h, c)); fr.quaternion.multiply(new THREE.Quaternion(0, 0, -h, c)); } }   /* custody: the fingers close by s.grip (0 open, 1 the full 30 degrees); set from a measurement, never from a clip */
+    if (s.armPose) s.armPose(r, s, dt);   /* custody (&custody=1&arm=low): custody_arm.js poses the arm joints from measurements (the low grab pose); the property exists only while its job runs */
     r.clip = clip;
     r.lampCode = lampFor(s, T);
     if (r.lampMat && r.lampMat.emissive) {

@@ -59,6 +59,7 @@ body.noui #top,body.noui #bar,body.noui #info,body.noui #gpuInfo,body.noui #benc
 <script>if(/[?&]game=gift/.test(location.search)&&!/[?&]physical=0/.test(location.search))document.write('<script src="physical.js"><\/script>');</script>
 <script>if(/[?&]game=gift/.test(location.search))document.write('<script src="boat_drive.js"><\/script>');</script>
 <script>if(/[?&]game=gift/.test(location.search)&&/[?&]custody=1/.test(location.search)&&!/[?&]physical=0/.test(location.search))document.write('<script src="custody/custody.js"><\/script><script src="custody_bridge.js"><\/script>');</script>   <!-- G1 (CUSTODY_WIRING.md): one plank with an identity, only with &custody=1; the default page and the Gift without the flag load neither file -->
+<script>if(/[?&]game=gift/.test(location.search)&&/[?&]custody=1/.test(location.search)&&/[?&]arm=low/.test(location.search)&&!/[?&]physical=0/.test(location.search))document.write('<script src="custody_arm.js"><\/script>');</script>   <!-- G1 follow-up (CUSTODY_ARM.md): the low grab pose and the physical unload, only with &custody=1&arm=low -->
 
 <script>if(/[?&]game=gift/.test(location.search)&&!/[?&]waves=0/.test(location.search)||/[?&]waves=1/.test(location.search))document.write('<script src="sea_waves.js"><\/script>');</script>
 <script>if(/[?&]game=gift/.test(location.search)&&!/[?&]storm=0/.test(location.search))document.write('<script src="storm.js"><\/script>');</script>
