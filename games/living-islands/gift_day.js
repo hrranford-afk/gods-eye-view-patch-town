@@ -583,6 +583,36 @@ const LEVEL_URGENT = /\b(no |not |cannot|can't|too dark|full|storm|rain|wind|fog
 function toastShow(t, ms) { G.toast = t; const e = G.ui.toast; e.textContent = t; e.classList.add('on'); clearTimeout(G.toastT); G.toastT = setTimeout(() => e.classList.remove('on'), ms || 4200); }
 function toast(t, ms) { G.toast = t; const e = G.ui.toast; if (LEVEL && !LV.flush) { let on = null; try { on = levelNow(); } catch (x) { on = null; } if (on) { if (LEVEL_URGENT.test(t)) return toastShow(t, ms); LV.q = { t, ms }; e.classList.remove('on'); return; } }   /* level 1: while a goal is current, nothing else is told */
    e.textContent = t; e.classList.add('on'); clearTimeout(G.toastT); G.toastT = setTimeout(() => e.classList.remove('on'), ms || 4200); }
+/* ---- WHERE IT WENT (stock_line.js): every change of the stock of planks, rope, glass or metal is told in one short line, built from the real event that changed it.
+   On level one, or with &ledgerline=1. With both off nothing below runs and stock_line.js is not fetched. Each write site calls stockNote({ kind, delta, cause, who, where }) next to the write (physical.js, crew.js, boat_drive.js, storm.js and custody_bridge.js through root.LI_GIFT.stockNote).
+   The frame check at the end is the safety net, not the source of any line: a stock that differs from what the events add up to is told as "unaccounted" with a console warning. ---- */
+const LEDGERLINE = LEVEL || /[?&]ledgerline=1(&|$)/.test(location.search);
+const LED = { on: LEDGERLINE, exp: null, events: [], lines: [], warns: 0, el: null };
+const LED_SHOW = 4000, LED_MERGE = 2000, LED_MAX = 3;   /* a line fades after about 4 s, a repeat inside 2 s joins the line, at most 3 stacked */
+function ledRender() {   /* the stock lines, in their own small plain line under the stock panel: at most 3 at a time, each fades about 4 s after its last change; any more wait their turn and are never dropped */
+  if (!G.ui || !G.ui.root) return; let e = LED.el; if (!e) { e = LED.el = h('div', 'gd-pill'); e.id = 'gd-ledgerline'; e.style.cssText = 'position:absolute;left:12px;bottom:128px;max-width:60%;font-size:13px;pointer-events:none;display:none;line-height:1.35;transition:opacity .6s'; G.ui.root.appendChild(e); }
+  const now = performance.now(); LED.lines.forEach(l => { if (l.vis && now - l.t >= LED_SHOW) { l.vis = false; l.done = true; } });
+  let room = LED_MAX - LED.lines.filter(l => l.vis).length; LED.lines.forEach(l => { if (!l.vis && !l.done && room > 0) { l.vis = true; l.t = now; l.shown = true; room--; } });
+  const live = LED.lines.filter(l => l.vis), txt = live.map(l => l.text).join('\n'); if (e.dataset.t !== txt) { e.dataset.t = txt; e.innerHTML = ''; live.forEach(l => { const d = h('div'); d.textContent = l.text; e.appendChild(d); }); }
+  e.style.display = live.length ? 'block' : 'none';
+}
+function ledEvent(ev) {   /* one event: the same cause, robot and place inside 2 s share ONE line listing every kind ("+3 planks, +2 rope: from the spares crate") */
+  const SL = root.LI_STOCKLINE, now = performance.now(), k = SL.groupKey(ev); let l = LED.lines.slice().reverse().find(x => x.key === k && now - x.t0 <= LED_MERGE && !x.done);
+  if (l) { l.deltas[ev.kind] = (l.deltas[ev.kind] || 0) + ev.delta; l.n++; } else { l = { key: k, t0: now, deltas: { [ev.kind]: ev.delta }, n: 1, ev: Object.assign({}, ev), vis: false, done: false, shown: false }; LED.lines.push(l); }
+  const r = SL.groupLine({ deltas: l.deltas, cause: l.ev.cause, who: l.ev.who, where: l.ev.where }, { warn: l.n === 1 ? undefined : null }); if (!r.known && l.n === 1) LED.warns++;
+  l.text = r.text; l.known = r.known; if (l.vis) l.t = now; ledRender();
+}
+function stockNote(ev) {   /* the one door every stock write goes past: records the event and shows its line */
+  const SL = root.LI_STOCKLINE; if (!LED.on || !SL || !LED.exp || !ev || !(ev.kind in LED.exp) || !ev.delta) return false;
+  LED.exp[ev.kind] += ev.delta; const e = { kind: ev.kind, delta: ev.delta, cause: ev.cause, who: ev.who, where: ev.where }; LED.events.push(e); ledEvent(e); return true;
+}
+function ledTick() {
+  const SL = root.LI_STOCKLINE; if (!LED.on || !SL || !G.ready || !G.s) return;
+  if (!LED.exp) { LED.exp = {}; SL.KINDS.forEach(k => { LED.exp[k] = G.s.stock[k] || 0; }); return; }
+  SL.KINDS.forEach(k => { const d = (G.s.stock[k] || 0) - LED.exp[k]; if (d) { LED.exp[k] += d; const e = { kind: k, delta: d, cause: 'unaccounted' }; LED.events.push(e); ledEvent(e); } });   /* the safety net: a stock that differs from what the events add up to */
+  ledRender();
+}
+if (LED.on) { root.LI_GIFT = root.LI_GIFT || {}; root.LI_GIFT.stockNote = stockNote; }
 function closeCard() { G.ui.layer.innerHTML = ''; G.cardOpen = null; }
 function card(id, html, cls) {
   closeCard(); const c = h('div', 'gd-card gd-pill ' + (['cat', 'build', 'ledger', 'notes', 'shelter', 'confirm', 'barrel', 'hut'].includes(id) ? 'gd-side ' : '') + (cls || ''), html); c.id = 'gd-card-' + id; G.ui.layer.appendChild(c); G.cardOpen = id; return c;
@@ -1050,8 +1080,8 @@ function handTick(dt) {
   if (!H || !H.down) return; const inf = handInfo(H.id); if (!inf || !handOk(inf.x, inf.z, true) || (G.s.stock[inf.stock] || 0) >= STOCK_CAP) { handStop(); return; }
   const r = handStep(H.p, dt, true, LEVEL ? LEVEL_UNIT_S : 0); H.p = r.p; const b = document.getElementById('gd-hand-b'); if (b) b.style.width = Math.round(100 * (H.p / (LEVEL ? LEVEL_UNIT_S : HAND_UNIT_S))) + '%';
   for (let u = 0; u < r.units; u++) {
-    if (inf.kind === 'heap') { const t = SHP().handUnit(inf.i); if (!t) { handStop(); return; } addStockUnits(t.stock, 1); toast('+1 ' + stockById(t.stock).short.toLowerCase() + ' by hand.', 1800); }
-    else { addStockUnits(inf.stock, 1); H.got++; if (LEVEL && inf.i === LV.plankI && inf.stock === 'planks') levelGot(); toast('+1 ' + stockById(inf.stock).short.toLowerCase() + ' by hand.', 1800); if (H.got >= LITTER_UNITS) { try { const sim = C.li().campstart.rt().sim(); sim.litter[inf.i].taken = true; sim.litter[inf.i].back = 150; } catch (e) { /* none */ } H.got = 0; handStop(); G.hand = null; break; } }
+    if (inf.kind === 'heap') { const t = SHP().handUnit(inf.i); if (!t) { handStop(); return; } addStockUnits(t.stock, 1, { cause: 'hand_heap' }); toast('+1 ' + stockById(t.stock).short.toLowerCase() + ' by hand.', 1800); }
+    else { addStockUnits(inf.stock, 1, { cause: 'hand_pile' }); H.got++; if (LEVEL && inf.i === LV.plankI && inf.stock === 'planks') levelGot(); toast('+1 ' + stockById(inf.stock).short.toLowerCase() + ' by hand.', 1800); if (H.got >= LITTER_UNITS) { try { const sim = C.li().campstart.rt().sim(); sim.litter[inf.i].taken = true; sim.litter[inf.i].back = 150; } catch (e) { /* none */ } H.got = 0; handStop(); G.hand = null; break; } }
     G.hands = (G.hands || 0) + 1;
   }
   if (G.hand) { G.sig = null; }
@@ -1065,7 +1095,7 @@ function litRing() {   /* a soft ring on the shore marks the lit radius while th
 function ambientVisible() { if (G.cardOpen || (G.hand && G.hand.down) || G.fit || G.dlv || (G.wait && G.wait.mode)) return true; try { return C.li().campstart.rt().robots().some((b, i) => G.s.robots[i] && (b.moving || b.state === 'work' || b.state === 'drop' || b.state === 'sort' || b.state === 'carry' || b.state === 'out' || b.state === 'task')); } catch (e) { return false; } }
 function ambientTick(dt) {
   if (!G.ready || !G.s.letter1 || stageOf(G.s) === 'arrive') return; const r = ambientStep(G.amb, dt, ambientVisible()); G.amb = r.a; const O = G.objs;
-  if (r.fire) { G.ambN = (G.ambN || 0) + 1; G.ambLast = r.fire; if (r.fire === 'horn') foghorn(); else toast(AMBIENT.text[r.fire], 5200); if (r.fire === 'pool') { addStockUnits('glass', 1); } if (r.fire === 'boat') ambBoatStart(); }
+  if (r.fire) { G.ambN = (G.ambN || 0) + 1; G.ambLast = r.fire; if (r.fire === 'horn') foghorn(); else toast(AMBIENT.text[r.fire], 5200); if (r.fire === 'pool') { addStockUnits('glass', 1, { cause: 'find_pool' }); } if (r.fire === 'boat') ambBoatStart(); }
   if (O.ambBoat && O.ambBoat.visible) ambBoatMove(dt);
 }
 function ambBoatStart() {
@@ -1257,7 +1287,7 @@ function boardsCard() {
 }
 function boardsChoose(choice) {
   const r = boardsStep(G.s, choice, G.s.gh); if (!r.ok) { toast(r.say, 3000); return; } closeCard(); setS(r.patch);
-  if (r.planks) addStockUnits('planks', r.planks); ledgerLine(choice === 'take' ? 'Dry boards from the tender (a gift, no charge)' : 'Dry boards handed back', 0, 0);
+  if (r.planks) addStockUnits('planks', r.planks, { cause: 'boards' }); ledgerLine(choice === 'take' ? 'Dry boards from the tender (a gift, no charge)' : 'Dry boards handed back', 0, 0);
   toast(r.say, 9000); afterChange();
 }
 function boardsTick() {
@@ -1360,7 +1390,7 @@ function deliveryCrate(n) {
   const cr = G.crates[n - 1]; if (!cr) return; if (PHYS() && PHYS().crateTap(n)) return; focus(cr.pos.x, cr.pos.z, 15); const s = G.s;
   if (n === 1) {
     const c = card('c1', '<h2>Crate number 1</h2><p>' + (cr.opened ? 'Empty now, but for the card.' : 'Inside: three spare track links in oiled paper, a sack of tins and one plank for a first tank, and a card with the same small mark as the letter. The card is a catalogue.') + '</p>'); c.appendChild(xbtn());
-    const bs = []; if (!cr.opened) bs.push(btn('Take the track links', () => { cr.opened = true; closeCard(); { const st = Object.assign({}, G.s.stock); for (const k in STARTER) st[k] = Math.min(STOCK_CAP, (st[k] || 0) + STARTER[k]); setS({ crate1: true, parts: s.parts + 3, partFrom: s.partFrom || 'crate', stock: st }); } if (PHYS()) PHYS().openLid(cr.mesh); else { cr.mesh.userData.lid.position.set(.2, .98, -.32); cr.mesh.userData.lid.rotation.x = -.9; } toast('Three track links, a sack of tins and a plank. The catalogue is open.', 5000); afterChange(); setTimeout(catalogueCard, 500); }, 'pri')); bs.push(btn('Catalogue', catalogueCard)); bs.push(btn('Close', closeCard)); c.appendChild(row(...bs));
+    const bs = []; if (!cr.opened) bs.push(btn('Take the track links', () => { cr.opened = true; closeCard(); { const st = Object.assign({}, G.s.stock); for (const k in STARTER) { const b0 = st[k] || 0; st[k] = Math.min(STOCK_CAP, b0 + STARTER[k]); if (st[k] !== b0) stockNote({ kind: k, delta: st[k] - b0, cause: 'crate' }); } setS({ crate1: true, parts: s.parts + 3, partFrom: s.partFrom || 'crate', stock: st }); } if (PHYS()) PHYS().openLid(cr.mesh); else { cr.mesh.userData.lid.position.set(.2, .98, -.32); cr.mesh.userData.lid.rotation.x = -.9; } toast('Three track links, a sack of tins and a plank. The catalogue is open.', 5000); afterChange(); setTimeout(catalogueCard, 500); }, 'pri')); bs.push(btn('Catalogue', catalogueCard)); bs.push(btn('Close', closeCard)); c.appendChild(row(...bs));
   } else if (cr.letter2) { readLetter2(); }
   else if (cr.l9) { if (SHP()) SHP().readL9(); }
   else {
@@ -1460,7 +1490,7 @@ function sparesCard() {
   c.appendChild(row(...(o ? [] : [btn('Open it', openSparesNow, 'pri')]), btn('Close', closeCard)));
 }
 function openSparesNow() {
-  const r = openSpares(G.s); if (!r.ok) return toast(r.why, 3600); G.s = r.state; closeCard(); sparesEnsure(); try { if (PHYS()) PHYS().openLid(G.spares.mesh); } catch (e) { /* the lid is already open */ }
+  const r = openSpares(G.s); if (!r.ok) return toast(r.why, 3600); for (const k in EASY.stock) { const d = (r.state.stock[k] || 0) - (G.s.stock[k] || 0); if (d) stockNote({ kind: k, delta: d, cause: 'spares' }); } G.s = r.state; closeCard(); sparesEnsure(); try { if (PHYS()) PHYS().openLid(G.spares.mesh); } catch (e) { /* the lid is already open */ }
   toast('Spares: ' + sparesText().replace('Inside: ', '') + ' It is all yours.', 6500); afterChange(); try { save(); } catch (e) { /* none */ }
 }
 const faultIdx = s => (s.fault || []).findIndex(Boolean);
@@ -1480,7 +1510,7 @@ function holdRobots() {
       G.kind = G.kind || []; if (r.kindLoad) G.kind[i] = r.kindLoad;
       const d0 = G.deliv[i] === undefined ? r.delivered : G.deliv[i];
       if (r.delivered > d0) { const kd = G.kind[i], k = kd === 'wood' ? 'planks' : kd === 'metal' ? 'metal' : (job === 'rope' ? 'rope' : 'glass');
-        for (let q = d0; q < r.delivered; q++) { const tk = SHP() ? SHP().tripStock(i) : null; if (tk) { if (tk.units > 0) addStockUnits(tk.stock, tk.units); } else G.s = addHaul(G.s, k, 1); }   /* a trip from the storm haul adds what its heap held, by the heap's own kind */
+        for (let q = d0; q < r.delivered; q++) { const tk = SHP() ? SHP().tripStock(i) : null; if (tk) { if (tk.units > 0) addStockUnits(tk.stock, tk.units, { cause: 'robot_trip', who: 'robot r' + i }); } else { const b0 = G.s.stock[k] || 0; G.s = addHaul(G.s, k, 1); if ((G.s.stock[k] || 0) !== b0) stockNote({ kind: k, delta: (G.s.stock[k] || 0) - b0, cause: 'robot_trip', who: 'robot r' + i }); } }   /* a trip from the storm haul adds what its heap held, by the heap's own kind */
         G.hauls = (G.hauls || 0) + (r.delivered - d0); }
       G.deliv[i] = r.delivered;
     });
@@ -1551,7 +1581,7 @@ function buildCard() {
 }
 function confirmBuild(id) {
   const b = BUILDS.find(x => x.id === id), c = card('confirm', '<h2>' + b.name + '</h2><p>' + b.earns + '</p><p>Cost: ' + pound(b.credit) + ' delivery credit, ' + pound(b.cash) + ' cash and ' + needText(b.needs) + ' from the yard stock.</p><p><small>You can only choose one this year.</small></p>');
-  c.appendChild(row(btn('Build it', () => { if (PHYS()) { closeCard(); PHYS().commitBuild(id); return; } const r = doBuild(G.s, id); if (!r.ok) return toast(r.why); closeCard(); G.s = r.state; showBuilt(id); toast(b.name + ': materials arrive ' + b.hours + '. Your year: ' + b.year, 7500); afterChange(); pulse('ledger'); }, 'pri'), btn('Back', buildCard)));
+  c.appendChild(row(btn('Build it', () => { if (PHYS()) { closeCard(); PHYS().commitBuild(id); return; } const r = doBuild(G.s, id); if (!r.ok) return toast(r.why); closeCard(); { const nd = needsOf(G.s, id); for (const k in nd) if (nd[k]) stockNote({ kind: k, delta: -nd[k], cause: 'build', where: 'the ' + b.name.replace(' (finish the repair)', '').toLowerCase() }); } G.s = r.state; showBuilt(id); toast(b.name + ': materials arrive ' + b.hours + '. Your year: ' + b.year, 7500); afterChange(); pulse('ledger'); }, 'pri'), btn('Back', buildCard)));
 }
 function showBuilt(id) {
   if (id === 'jetty') { try { const rp = C.li().repair; if (rp) { let n = 0; for (let k = 0; k < 12; k++) { const m = rp.fitAll(); n += m; if (!m) break; } rp.step(30); } } catch (e) { G.err.push('jetty ' + e.message); } const j = G.spots.S.jetty; if (j) focus(j.ox, j.oz, 26); return; }
@@ -1707,6 +1737,7 @@ function tick(dt) {
   ring.visible = ring.material.opacity > .02;
   G.hudT = (G.hudT || 0) + dt; if (G.hudT > 1) { G.hudT = 0; renderUi(); }
   if (LEVEL) { try { levelTick(dt); } catch (e) { if (G.err.length < 20) G.err.push('level ' + e.message); } }
+  try { ledTick(); } catch (e) { if (G.err.length < 20) G.err.push('ledger ' + e.message); }
   hudTick(dt);
 }
 /* HUD helpers: the one-time plank hint near the jetty, and no wooden rim above the horizon in portrait (cheap: the page's own rim switch) */
@@ -1803,7 +1834,7 @@ function attachBoat() {
     screenOf, focus, focusing: () => !!G.focusT, cardOpen: () => !!G.cardOpen, targets: () => targets(), stockLine, STOCKS: () => STOCKS });
 }
 /* ---------------- the storm and haul layer (storm.js) gets a handle on this page ---------------- */
-function addStockUnits(id, n) { if (!stockById(id) || !(n > 0)) return; const st = Object.assign({}, G.s.stock); st[id] = Math.min(STOCK_CAP, (st[id] || 0) + Math.round(n)); G.s = Object.assign({}, G.s, { stock: st }); renderUi(); }
+function addStockUnits(id, n, ev) { if (!stockById(id) || !(n > 0)) return; const st = Object.assign({}, G.s.stock), b0 = st[id] || 0; st[id] = Math.min(STOCK_CAP, b0 + Math.round(n)); if (st[id] !== b0) stockNote(Object.assign({}, ev, { kind: id, delta: st[id] - b0 })); G.s = Object.assign({}, G.s, { stock: st }); renderUi(); }
 function crateAdd(tag, msg) { const n = G.crates.length + 1; addDeliveryCrate(n, true); G.crates[n - 1][tag] = true; if (msg) { toast(msg, 7000); focus(G.crates[n - 1].pos.x, G.crates[n - 1].pos.z, 22); } }
 function stormCtx() {
   const l = C.li(), U = () => l.ultra;
@@ -1876,7 +1907,7 @@ function init(ctx) {
     handHold: (id, sec) => { const st0 = Object.assign({}, G.s.stock); if (!handStart(id, 0, 0)) return { ok: false, got: 0 }; for (let t = 0; t < sec && G.hand && G.hand.down; t += .25) handTick(.25); handStop(); const st1 = G.s.stock; return { ok: true, got: STOCKS.reduce((n, k) => n + (st1[k.id] || 0) - (st0[k.id] || 0), 0) }; }, litterNow: () => litterNow(), stockSet: st => { G.s = Object.assign({}, G.s, { stock: Object.assign(emptyStock(), st) }); G.sig = null; }, bays: () => { const B = G.objs.bays; return B && B.list ? B.list.map(b => ({ id: b.id, x: b.x, z: b.z, step: B.step[b.id], shown: b.stack.filter(m => m.visible).length })) : []; }, bayInfo: id => bayInfo(id), baysTris: () => { const B = G.objs.bays; let t = 0; if (B && B.grp) B.grp.traverse(m => { if (m.isMesh && m.visible) t += m.geometry.index ? m.geometry.index.count / 3 : m.geometry.attributes.position.count / 3; }); return t; }, wrack: () => { try { const s = C.li().campstart.rt().sim(); return { k: s.wrackK || 1, w: s.wrack || null }; } catch (e) { return null; } }, phaseNow, litCircle, handOk: (x, z) => handOk(x, z, false), ringShown: () => !!(G.ring && G.ring.visible), setPhase: p => { G.phaseOverride = p; },
     deliverNow: id => { orderItem(id); const o = G.s.orders[G.s.orders.length - 1]; if (o) o.delivered = true; G.arrivals = (G.arrivals || []).concat([id]); }, openCrate: n => deliveryCrate(n), robotCardOpen: i => robotCard(i), startFit: (i, k) => startFit(i, k), fitState: () => G.fit && { i: G.fit.i, kit: G.fit.kit, ready: fitReady() }, cardText: () => (document.querySelector('.gd-card') || {}).textContent || '', clickBtn: txt => { const b = [...document.querySelectorAll('.gd-card button')].find(q => q.textContent.indexOf(txt) >= 0 && !q.disabled); if (b) { b.click(); return true; } return false; },
     waitReq: v => waitReq(v), waitState: () => ({ mode: G.wait && G.wait.mode, speed: G.waitSpeed || 1, mode0: G.clockMode }), actNow: () => { G.actAt = performance.now(); G.idle = 0; }, idleSet: v => { G.idle = v; }, hintNow: () => (G.ui.hint && G.ui.hint.textContent) || '',
-    speedUp: k => { G.fast = k; }, inspect: id => { const t = targets().find(q => q.id === id); return t ? inspectInfo(id) : null; }, inspectAt: (cx, cy, touch) => { INS.coarse = !!touch; const t = nearestTarget(cx, cy); if (!t) { hideInspect(); return null; } showInspect(t, !!touch); return { id: t.id, info: inspectInfo(t.id), cls: inspectCls(t.id, inspectInfo(t.id) || {}), card: INS.el && INS.el.style.display !== 'none' ? INS.el.textContent : '' }; }, goldId: () => goldId(), targetsNow: () => targets(), insTable: () => INSPECT.map(q => String(q.re)), setHour: g => { G.s.gh = g; clockSet(g); }, uiRoot: () => G.ui.root, phys: () => PHYS(), addStock: (id, n) => addStockUnits(id, n),   /* test handle: stock without waiting for the shore */ userWeather: () => USER_WEATHER, objs: () => G.objs, nightT: () => G.nightT
+    speedUp: k => { G.fast = k; }, inspect: id => { const t = targets().find(q => q.id === id); return t ? inspectInfo(id) : null; }, inspectAt: (cx, cy, touch) => { INS.coarse = !!touch; const t = nearestTarget(cx, cy); if (!t) { hideInspect(); return null; } showInspect(t, !!touch); return { id: t.id, info: inspectInfo(t.id), cls: inspectCls(t.id, inspectInfo(t.id) || {}), card: INS.el && INS.el.style.display !== 'none' ? INS.el.textContent : '' }; }, goldId: () => goldId(), targetsNow: () => targets(), insTable: () => INSPECT.map(q => String(q.re)), setHour: g => { G.s.gh = g; clockSet(g); }, uiRoot: () => G.ui.root, phys: () => PHYS(), addStock: (id, n) => addStockUnits(id, n), ledger: () => ({ on: LED.on, exp: LED.exp && Object.assign({}, LED.exp), events: LED.events.slice(), lines: LED.lines.map(l => ({ text: l.text, deltas: Object.assign({}, l.deltas), known: l.known, n: l.n, shown: l.shown })), pending: LED.lines.filter(l => !l.shown).length, visible: LED.el && LED.el.style.display !== 'none' ? LED.el.textContent : '', warns: LED.warns }),   /* test handle: stock without waiting for the shore */ userWeather: () => USER_WEATHER, objs: () => G.objs, nightT: () => G.nightT
     ,stops: () => { const out = []; try { const sim = C.li().campstart.rt().sim(); (sim.robots || []).forEach((r, i) => out.push({ i, st: stopOf(i), chip: !!(G.ui.chips && G.ui.chips[i] && G.ui.chips[i].style.display !== 'none') })); } catch (e) { /* none */ } return out; }, stopLines: n => stopLines(n || 10), stopChips: () => stopChips(),
     plinth: () => { const m = G.objs.stumpPlinth; return m && m.userData.plinth && Object.assign({ tris: m.geometry.index ? m.geometry.index.count / 3 : m.geometry.attributes.position.count / 3 }, m.userData.plinth); }, stumpAt: () => G.spots && G.spots.stump && { x: G.spots.stump.x, z: G.spots.stump.z },
     refresh: () => { G.sig = null; renderUi(); },

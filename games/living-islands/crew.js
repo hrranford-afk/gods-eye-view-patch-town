@@ -187,7 +187,9 @@ function driveRobots(dt) {
 /* the reason to shelter in one plain word ('' = no shelter) */
 function sheltered() { try { const w = A.weather(); return w === 'storm' ? 'storm' : (w === 'rain' || w === 'showers') ? 'rain' : A.isNight() ? 'night' : ''; } catch (e) { return ''; } }
 /* THE STOCK. The model's reconcile() is the one place a crew piece is added to the game's stock (once, by id) and the one place a spent unit leaves a heap. */
-const GAME = { stock: k => (A.stock()[k] || 0), add: k => { const b = A.stock()[k] || 0; A.addStock(k, 1); return (A.stock()[k] || 0) === b + 1; }, get cap() { return A.stockCap ? A.stockCap() : 60; } };
+const GAME = { stock: k => (A.stock()[k] || 0), add: k => { const b = A.stock()[k] || 0; A.addStock(k, 1, { cause: 'robot_heap', who: heapRobot(k) }); return (A.stock()[k] || 0) === b + 1; }, get cap() { return A.stockCap ? A.stockCap() : 60; } };
+/* WHERE IT WENT: the robot that set the piece the model is about to count (its own log row 'set', for the first piece of this heap not yet counted: the order reconcile() uses) */
+function heapRobot(k) { try { const e = J.heaps[k].stack.find(x => x !== 0 && !MD.pieceOf(J, x).credited); for (let n = J.log.length - 1; n >= 0; n--) if (J.log[n].type === 'set' && J.log[n].piece === e) return 'robot ' + J.log[n].robot; } catch (x) { /* unknown robot: the line says 'a robot' */ } return null; }
 function creditStock() {
   const ch = MD.reconcile(J, GAME);
   if (ch || S.t - (S.savedAt || 0) > 5) { S.savedAt = S.t; if (!(A.save && A.save())) save(); }   /* the game's save and the crew's save are written in the same breath (the game's save() calls ours) */

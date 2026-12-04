@@ -54,6 +54,7 @@ body.noui #top,body.noui #bar,body.noui #info,body.noui #gpuInfo,body.noui #benc
 <div id="gpuInfo"></div>
 <div id="boot">Raising the islands...</div>
 <script src="where_from.js"></script>
+<script>if(/[?&]game=gift/.test(location.search)&&/[?&](level|ledgerline)=1(&|$)/.test(location.search))document.write('<script src="stock_line.js"><\/script>');</script>   <!-- where it went: one plain line for every stock change; nothing is fetched without level=1 or ledgerline=1 -->
 <script src="gift_day.js"></script>
 <script>if(/[?&]gfx=1/.test(location.search))document.write('<script src="graphics_auto.js"><\/script><script src="graphics_menu.js"><\/script>');if(/[?&](polish|gfx)=1/.test(location.search))document.write('<script src="polish.js"><\/script>');if(/[?&]polish=1/.test(location.search))document.write('<script src="polish_props.js"><\/script><script src="polish_robots.js"><\/script><script src="polish_storm.js"><\/script>');</script>   <!-- the Graphics setting and the look polish: only with &gfx=1 or &polish=1 (GRAPHICS_POLISH.md); absent = nothing loads -->
 <script>if(/[?&]game=gift/.test(location.search)&&!/[?&]physical=0/.test(location.search))document.write('<script src="physical.js"><\/script>');</script>

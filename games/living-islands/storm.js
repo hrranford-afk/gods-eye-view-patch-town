@@ -773,7 +773,7 @@ function pickTick(dt) {
   const p = S.pick; if (!p) return; p.t += dt; if (S.hud) S.hud.pb.style.width = Math.min(100, p.t / p.dur * 100) + '%'; if (p.t < p.dur) return;
   S.pick = null; if (S.hud) S.hud.pick.style.display = 'none';
   const e = heapsLeft().find(q => q.h.id === p.id); if (!e) return; const A = S.A, have = (A.S().stock || {})[e.h.stock] || 0, u = pickUnits(e.rem, HAND_TAKE, have, A.STOCK_CAP);
-  if (u <= 0) return; A.addStock(e.h.stock, u); S.st.taken[e.h.id] = (S.st.taken[e.h.id] || 0) + u; commit(); applyVisibility();
+  if (u <= 0) return; A.addStock(e.h.stock, u, { cause: 'storm_haul' }); S.st.taken[e.h.id] = (S.st.taken[e.h.id] || 0) + u; commit(); applyVisibility();
   const left = e.rem - u; A.toast('+' + u + ' ' + stockName(e.h.stock) + (left > 0 ? '. ' + left + ' more in this heap.' : '. The heap is cleared.'), 3800);
 }
 const stockName = id => ({ planks: 'planks and timber', rope: 'rope and net', glass: 'bottles', metal: 'tins and metal' }[id] || id);
@@ -782,7 +782,7 @@ function hulkCard() {
   const A = S.A, st = S.st, hp = S.hulkPlan; if (!hp) return; A.focus(hp.x, hp.z, 16);
   const c = A.card('hulk', '<h2>The old hulk</h2><p>Half of an old boat, lying on its side in the sand. The ribs still stand. The planking is grey and, here and there, still sound.</p><p>It is a long job: ' + st.hulk + ' of ' + HULK_UNITS + ' bundles left in it. A few boards a visit is all the shore will let you do.</p><p><small>The model is a placeholder (' + HULK_PLACEHOLDER + '). It does not wash away.</small></p>'); c.appendChild(A.xbtn());
   const have = (A.S().stock || {}).planks || 0, can = st.hulk > 0 && have < A.STOCK_CAP;
-  c.appendChild(A.row(A.btn('Strip some boards (+3 planks)', () => { const u = pickUnits(st.hulk, 3, (A.S().stock || {}).planks || 0, A.STOCK_CAP); if (u <= 0) return; st.hulk -= u; A.addStock('planks', u); commit(); A.closeCard(); A.toast('+' + u + ' planks from the hulk. ' + st.hulk + ' bundles left.', 4500); }, 'pri', !can), A.btn('Close', A.closeCard)));
+  c.appendChild(A.row(A.btn('Strip some boards (+3 planks)', () => { const u = pickUnits(st.hulk, 3, (A.S().stock || {}).planks || 0, A.STOCK_CAP); if (u <= 0) return; st.hulk -= u; A.addStock('planks', u, { cause: 'hulk' }); commit(); A.closeCard(); A.toast('+' + u + ' planks from the hulk. ' + st.hulk + ' bundles left.', 4500); }, 'pri', !can), A.btn('Close', A.closeCard)));
 }
 
 /* ---- the robots: the haul takes over their shore work while it lasts ---- */
