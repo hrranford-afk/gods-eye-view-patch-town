@@ -93,8 +93,12 @@ function chooseRoles(sim) {
   return out;
 }
 /* a robot the player gave a hauling job is the player's: the crew does not take it */
-const playerJob = i => { try { return !!((A.S().jobs || [])[i]); } catch (e) { return false; } };
+/* &level=1: the opening seeds two carriers with a job (gift_day.js EASY.jobs) before the player has touched anything. That seed is the game's, not the player's choice, so the crew may take those two robots at once; a job the player sets (anything but the seed) is still the player's. */
+const LV1 = Q0.get('level') === '1', LV1_SEED = ['planks', 'metal', null];
+const playerJob = i => { try { const j = (A.S().jobs || [])[i]; return !!j && !(LV1 && A.S().easy && j === LV1_SEED[i]); } catch (e) { return false; } };
 const freeNow = (sim, i) => { const s = sim.robots[i]; return !!s && s.state === 'bay' && !s.load && !playerJob(i); };
+/* &level=1 (&crew=1): a new player must SEE the crew at work within ten seconds, with no tap. At the start of the job a robot that is out on the camp's round with nothing in its hands counts as free too (it is lent from where it stands, as a robot in its bay is); without this the job started with the one robot that sat in its bay charging, the sorter, and no hauler for a minute or more. Only the start, only level 1. */
+const freeAtStart = (sim, i) => freeNow(sim, i) || (LV1 && !!sim.robots[i] && (sim.robots[i].state === 'out' || sim.robots[i].state === 'work' || sim.robots[i].state === 'home') && !sim.robots[i].load && !playerJob(i));
 const botOf = (sim, q) => { const s = sim.robots[q.i], bay = sim.YP.bays[s.bay]; return { id: 'r' + q.i, role: q.crew, x: s.x, z: s.z, yaw: s.yaw, v: s.v, charge: s.charge, bay: { x: bay.x, z: bay.z, fx: bay.fx, fz: bay.fz, yaw: bay.yaw } }; };
 const COUNT = ['No', 'One', 'Two', 'Three', 'Four'];
 /* ---- save and load (the job survives a reload: the pieces with their ids and places, the heaps, what was already added to the game's stock) ----
@@ -138,7 +142,7 @@ function start() {
   }
   const roles = chooseRoles(sim); if (!roles.length) return false;
   /* START WITH THE ROBOTS THAT ARE FREE NOW (in their bays, no load, no job from the player). The others join when they are free (joinLate). A flat battery is no reason to wait: it charges in its bay first. */
-  const free = roles.filter(q => freeNow(sim, q.i)); if (!free.length) { S.why = 'no robot is free yet'; return false; }
+  const free = roles.filter(q => freeAtStart(sim, q.i)); if (!free.length) { S.why = 'no robot is free yet'; return false; }
   const pl = S.plan || (S.plan = plan(roles.length)); if (!pl) return false;
   J = MD.create({ apron: pl.apron, junk: pl.junk, heaps: pl.heaps, intake: pl.intake, robots: free.map(q => botOf(sim, q)), walkable: pl.walk, team: TEAM || null, external: true });
   S.roles = roles; S.map = free.map(q => ({ i: q.i, id: 'r' + q.i, crew: q.crew }));
