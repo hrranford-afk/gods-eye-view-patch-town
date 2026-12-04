@@ -115,7 +115,8 @@ const kept = await lvl(p), tlk = kept.log.map(x => { const m = /^([\d.]+) (\w+)/
 await p.click('#gd-hint');
 await p.waitForFunction(() => __gift.level().inView, null, { timeout: 120000, polling: 300 }).catch(async () => console.log('DIAG ' + JSON.stringify(await lvl(p))));
 a = await lvl(p); const tl2 = a.log.map(x => { const m = /^([\d.]+) (\w+)/.exec(x); return { t: +m[1], k: m[2] }; }), th = (tl2.filter(x => x.k === 'hint').pop() || { t: 1e9 }).t, after = tl2.filter(x => x.k === 'glide' && x.t > tu);
-ok(kept.own === true && !kept.inView && tlk.filter(x => x.k === 'glide' && x.t > tu).length === 0 && a.inView && a.own === false && after.length >= 1 && after[0].t >= th, 'the drag gave the player the camera for good (6 s later: own=' + kept.own + ', goal in view ' + kept.inView + ', no glide); a tap on the goal hint brought it back to the plank (in view ' + a.inView + ')');
+const dragC = { ownKept: kept.own === true, goalStillOut: !kept.inView, noGlideWhileOwned: tlk.filter(x => x.k === 'glide' && x.t > tu).length === 0, backInView: a.inView, ownGivenBack: a.own === false, glideAfterHintTap: after.length >= 1 && after[0].t >= th };   /* each part by name: none of them reads the wall clock (the 6 s wait only gives a wrong re-centre time to happen) */
+ok(Object.values(dragC).every(Boolean), 'the drag gave the player the camera for good and a tap on the goal hint brought it back to the plank: ' + JSON.stringify(dragC));
 const hand = await p.evaluate(id => __gift.handHold('litter' + id, 20), plank0.i);
 ok(hand.ok && hand.got >= 1, 'picked the plank up by hand (the existing hold): +' + hand.got);
 const plank1 = await p.evaluate(() => __gift.level());
