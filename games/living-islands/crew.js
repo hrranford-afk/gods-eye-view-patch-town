@@ -115,6 +115,7 @@ function restoreFrom(sv) {
   if (!KINDS.every(k => pl.heaps && pl.heaps[k] && num(pl.heaps[k].x) && num(pl.heaps[k].z)) || !Array.isArray(pl.intake) || !Array.isArray(pl.junk) || !pl.apron || !num(pl.hy)) throw new Error('the saved yard is damaged');
   const j = MD.restore(sv.model, { walkable: walk, team: TEAM || null, external: true });   /* throws on damaged data: every field checked, the pieces must be the ones placed, the full audit must pass */
   for (const m of sv.map) if (!m || !sim.robots[m.i] || m.id !== 'r' + m.i || !MD.robotOf(j, m.id)) throw new Error('the saved crew names a robot that is not here');
+  j.toolSets = false;   /* the grip layer is not started on a restored job: the model sets pieces back itself */
   J = j; S.plan = { junk: pl.junk, heaps: pl.heaps, intake: pl.intake, apron: pl.apron, hy: pl.hy, walk, bays: sim.YP.bays };
   S.map = sv.map.map(m => ({ i: m.i, id: m.id, crew: m.crew })); S.rel = Object.assign({}, sv.rel || {}); S.roles = chooseRoles(sim); S.started = true; S.t = 0; S.restored = true;
   root.__crewHeap = heapList;
@@ -144,7 +145,7 @@ function start() {
   MD.reconcile(J, GAME);   /* the heaps start with the game's own stock in them, so the cap is known before the first piece is claimed */
   S.started = true; S.t = 0;
   root.__crewHeap = heapList;
-  buildViews(); buildHud(); if (GV()) SOFT(() => GV().begin({ A, T, J, S, MD }), 'grip');
+  buildViews(); buildHud(); if (GV()) { J.toolSets = true; SOFT(() => GV().begin({ A, T, J, S, MD }), 'grip'); }   /* with the grip layer a set-back is done by the tool: the model waits for it */
   const busy = roles.length - free.length, beams = pl.junk.filter(p => p.long).length;
   SOFT(() => A.toast((busy ? COUNT[free.length] + (free.length === 1 ? ' robot is' : ' robots are') + ' free and ' + (free.length === 1 ? 'starts' : 'start') + ' clearing the shore. ' + (busy === 1 ? 'The other one joins' : 'The others join') + ' when ' + (busy === 1 ? 'its' : 'their') + ' own job is done.'
     : 'The robots are clearing the shore: haulers carry, the sorter stacks' + (beams ? ', two robots lift the long timber together.' : '.')) + (roles.length < 2 ? ' One robot cannot lift a long timber, so none is laid out.' : ''), 8000), 'toast');

@@ -40,6 +40,7 @@ const C = {
   PLACE_TOL: .04,         /* m: horizontal error over the destination before lowering */
   REST_TOL: .01,          /* m: underside to support when it rests */
   HAND_CLEAR: .05,        /* m: the open tool has left the piece */
+  GIVE_UP_TRIES: 3,       /* refused closes on one piece before the robot may give it up */
   COM_MARGIN: .03,        /* m: the centre of mass lies this far inside the jaw span / cup rectangle */
   G: 9.81
 };
@@ -149,6 +150,7 @@ function begin(L, o) {
   need(!p.res, p.id + ' is already taken by ' + p.res);
   need(/^rest:/.test(p.place), p.id + ' is not lying anywhere a robot can take it from (' + p.place + ')');
   const pl = plan(p, r, o.tool);
+  need(!(p.barred || []).some(b => b.robot === r.id && b.tool === pl.tool), r.id + ' gave ' + p.id + ' up with the ' + pl.tool + ': it is for another tool or robot');
   if (!o.tool) need(r.tool === pl.tool, r.id + ' carries the ' + (r.tool || 'bare coupler') + ', ' + p.kind + ' needs the ' + pl.tool);
   const id = 'g' + (L.gseq + 1);
   L.gseq++; L.grips[id] = { id, robot: r.id, piece: p.id, tool: pl.tool, phase: 'approach', since: o.t, from: p.place, dest: null, plan: pl, w: {} };
@@ -260,9 +262,27 @@ function advance(L, gid, to, w, t) {
   say(L, 'phase', r.id, p.id, to, cause, t, { grip: gid });
   return cause;
 }
+/* GIVE UP: a robot that could not close on a piece after GIVE_UP_TRIES tries lets it be. Only before the piece is in the tool (a held piece must be set down through lower and release).
+   The tool must be measured open and clear of the piece, and the piece must lie exactly where it lay. The piece stays at its resting place, is free again, and is barred for this robot with this tool. */
+function giveUp(L, gid, w, t) {
+  const g = L.grips[gid]; need(!!g, 'no grip ' + gid); w = w || {};
+  const r = L.robots[g.robot], p = L.pieces[g.piece];
+  need(num(t) && g.since - 1e-9 <= t, 'time must not run backwards');
+  need(['approach', 'unfold', 'reach'].includes(g.phase), 'a grip in phase ' + g.phase + ' cannot be given up: the piece is in the tool or the grip is over');
+  need(Number.isInteger(w.tries) && w.tries >= C.GIVE_UP_TRIES, 'not tried often enough to give up (' + (Number.isInteger(w.tries) ? w.tries : 'no count') + ' of ' + C.GIVE_UP_TRIES + ')');
+  need(w.open === true, 'the tool is still shut on the piece');
+  need(num(w.handClear) && C.HAND_CLEAR <= w.handClear, 'the tool has not backed off the piece');
+  need(num(w.moved) && C.SLIP_TOL >= w.moved, 'the piece was moved by the tries (' + (num(w.moved) ? mm(w.moved) : 'not measured') + ')');
+  need(typeof w.why === 'string' && w.why.length > 0, 'giving up needs the reason of the last refusal');
+  need(/^rest:/.test(p.place), p.id + ' is not lying at rest');
+  const cause = r.id + ' gives ' + p.id + ' up after ' + w.tries + ' tries with the ' + g.tool + ' (' + w.why + '): it stays at ' + p.place.slice(5) + ' for another tool or robot';
+  g.w.gaveup = JSON.parse(JSON.stringify(w)); g.phase = 'gaveup'; g.since = t; r.grip = null; p.res = null; (p.barred = p.barred || []).push({ robot: r.id, tool: g.tool, grip: gid });
+  say(L, 'phase', r.id, p.id, 'gaveup', cause, t, { grip: gid });
+  return cause;
+}
 const NEXT = ph => PHASES[PHASES.indexOf(ph) + 1] || null;
 const gripOf = (L, rid) => { const r = L.robots[rid]; return r && r.grip ? L.grips[r.grip] : null; };
-function counts(L) { const c = { total: 0, rest: 0, tool: 0, byKind: {} }; KINDS.forEach(k => { c.byKind[k] = 0; }); for (const p of Object.values(L.pieces)) { c.total++; c.byKind[p.kind]++; if (/^tool:/.test(p.place)) c.tool++; else c.rest++; } return c; }
+function counts(L) { const c = { total: 0, rest: 0, tool: 0, byKind: {}, gaveUp: Object.values(L.grips).filter(g => g.phase === 'gaveup').length, barred: Object.values(L.pieces).filter(p => p.barred && p.barred.length).map(p => p.id) }; KINDS.forEach(k => { c.byKind[k] = 0; }); for (const p of Object.values(L.pieces)) { c.total++; c.byKind[p.kind]++; if (/^tool:/.test(p.place)) c.tool++; else c.rest++; } return c; }
 
 function snapshot(L) { return JSON.stringify(L); }
 const bad = m => { throw new Error('grip audit: ' + m); };
@@ -274,21 +294,22 @@ function audit(L) {
     if (typeof p.place !== 'string' || !/^(rest|tool):/.test(p.place)) bad(p.id + ' is nowhere');
     if (/^tool:/.test(p.place)) { const rid = p.place.slice(5), r = L.robots[rid]; if (!r) bad(p.id + ' is in the tool of an unknown robot'); if (held[rid]) bad(rid + ' holds two pieces'); held[rid] = p.id; const g = r.grip && L.grips[r.grip]; if (!g || g.piece !== p.id || !['seat', 'lift', 'carry', 'lower'].includes(g.phase)) bad(p.id + ' is in the tool of ' + rid + ' with no grip that holds it'); }
     else if (p.place !== 'rest:shore') { if (places[p.place]) bad('two pieces lie at ' + p.place); places[p.place] = p.id; }
+    for (const b of p.barred || []) { const g = L.grips[b.grip]; if (!g || g.phase !== 'gaveup' || g.robot !== b.robot || g.tool !== b.tool || g.piece !== p.id) bad(p.id + ' is barred with no given-up grip behind it'); }
     if (p.res) { const r = L.robots[p.res]; if (!r || !r.grip || L.grips[r.grip].piece !== p.id) bad(p.id + ' is reserved by nobody'); }
   }
   for (const r of Object.values(L.robots)) {
     if (!r.grip) continue;
-    const g = L.grips[r.grip]; if (!g || g.robot !== r.id || g.phase === 'done') bad(r.id + ' points at a grip that is not its own open grip');
+    const g = L.grips[r.grip]; if (!g || g.robot !== r.id || g.phase === 'done' || g.phase === 'gaveup') bad(r.id + ' points at a grip that is not its own open grip');
     if (TOOLS[g.tool].need ? (r.claws || 0) < TOOLS[g.tool].need : g.tool !== r.tool) bad(r.id + ' grips with a tool it does not carry');
     const p = L.pieces[g.piece]; if (!p || p.res !== r.id) bad(r.id + ' grips a piece that is not reserved for it');
     const inTool = ['seat', 'lift', 'carry', 'lower'].includes(g.phase); if (inTool !== (p.place === 'tool:' + r.id)) bad(g.piece + ' is at ' + p.place + ' in phase ' + g.phase);
   }
-  for (const g of Object.values(L.grips)) { if (!PHASES.includes(g.phase)) bad('grip ' + g.id + ' has no phase'); if (g.phase !== 'done' && L.robots[g.robot].grip !== g.id) bad('grip ' + g.id + ' is open but its robot does not hold it'); }
+  for (const g of Object.values(L.grips)) { if (!PHASES.includes(g.phase) && g.phase !== 'gaveup') bad('grip ' + g.id + ' has no phase'); if (g.phase === 'gaveup' && !(L.pieces[g.piece].barred || []).some(b => b.grip === g.id)) bad('grip ' + g.id + ' was given up but its piece is not barred for it'); if (g.phase !== 'done' && g.phase !== 'gaveup' && L.robots[g.robot].grip !== g.id) bad('grip ' + g.id + ' is open but its robot does not hold it'); }
   if (Object.keys(L.grips).length !== L.gseq) bad('a grip record is missing');
   return true;
 }
 function restore(s) { const L = JSON.parse(s); if (!L || L.v !== 1 || !Array.isArray(L.log)) throw new Error('grip: not a grip ledger'); audit(L); return L; }
-const API = { KINDS, PHASES, TOOL_FOR, TOOLS, SHAPES, C, create, addRobot, addPiece, plan, mount, setReach, begin, advance, NEXT, gripOf, counts, holdForce, snapshot, restore, audit };
+const API = { KINDS, PHASES, TOOL_FOR, TOOLS, SHAPES, C, create, addRobot, addPiece, plan, mount, setReach, begin, advance, giveUp, NEXT, gripOf, counts, holdForce, snapshot, restore, audit };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 root.LI_GRIP_MODEL = API;
 })(typeof window !== 'undefined' ? window : globalThis);

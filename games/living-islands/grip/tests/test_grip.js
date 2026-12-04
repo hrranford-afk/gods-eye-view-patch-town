@@ -286,5 +286,34 @@ for (const [pid, kind, dest] of [['p1', 'planks', 'rest:intake:0'], ['c1', 'rope
   refused(L, () => G.advance(L, ic, 'seat', { handDist: .005, alignErr: 0, padGap: .05 }, 34), 'crushing', 'claw: a crushing pincer is refused');
   G.advance(L, ic, 'seat', { handDist: .005, alignErr: 0, padGap: .13 }, 34); ok(L.pieces.c1.place === 'tool:one', 'claw: one claw squeezes the coil and holds it');
   const snap = G.snapshot(L), L3 = G.restore(snap); G.audit(L3); ok(L3.robots.cr.claws === 2 && L3.grips[ic].tool === 'claw', 'claws survive snapshot and restore'); }
+/* ---- GIVE UP: a robot that cannot close on a piece lets it lie; it is barred for that robot and tool, free for another ---- */
+{ const L = G.create(); G.addRobot(L, { id: 'a', payload: 25, reachMin: .3, reachMax: 1.4 }); G.addRobot(L, { id: 'b', payload: 25, reachMin: .3, reachMax: 1.4 });
+  G.addPiece(L, piece('g1', 'glass', { surface: 'clean' })); G.addPiece(L, piece('g2', 'glass', { surface: 'clean' }));
+  G.mount(L, 'a', 'suction', 0); G.mount(L, 'b', 'suction', 0);
+  const ga = G.begin(L, { robot: 'a', piece: 'g1', t: 1 }), good = () => ({ tries: 3, open: true, handClear: .08, moved: 0, why: 'a cup is not on the glass' }), but = o => Object.assign(good(), o);
+  refused(L, () => G.giveUp(L, ga, but({ tries: 2 }), 5), 'not tried often enough', 'give up: two tries are not enough');
+  refused(L, () => G.giveUp(L, ga, but({ tries: undefined }), 5), 'not tried often enough', 'give up: the tries must be counted');
+  refused(L, () => G.giveUp(L, ga, but({ open: false }), 5), 'still shut', 'give up: a closed tool may not leave');
+  refused(L, () => G.giveUp(L, ga, but({ handClear: .01 }), 5), 'backed off', 'give up: the tool must be clear of the piece');
+  refused(L, () => G.giveUp(L, ga, but({ moved: .05 }), 5), 'moved', 'give up: a piece the tries moved is not just left');
+  refused(L, () => G.giveUp(L, ga, but({ why: '' }), 5), 'reason', 'give up: the last refusal must be named');
+  refused(L, () => G.giveUp(L, ga, good(), 0), 'backwards', 'give up: time must not run backwards');
+  const before = G.counts(L);
+  const cause = G.giveUp(L, ga, good(), 5), after = G.counts(L);
+  ok(/gives g1 up after 3 tries with the suction \(a cup is not on the glass\)/.test(cause), 'give up: the cause names robot, piece, tries, tool and the refusal');
+  ok(L.pieces.g1.place === 'rest:shore' && L.pieces.g1.res === null && L.robots.a.grip === null && L.grips[ga].phase === 'gaveup', 'give up: the piece lies where it lay, free; the robot is free');
+  ok(after.total === before.total && after.rest === before.rest && after.tool === 0 && after.gaveUp === 1 && after.barred.join() === 'g1', 'give up: the counts balance and the barred piece is named');
+  ok(L.log[L.log.length - 1].phase === 'gaveup' && L.log[L.log.length - 1].piece === 'g1', 'give up: it is in the log');
+  ok(G.audit(L) === true, 'give up: the audit passes');
+  refused(L, () => G.begin(L, { robot: 'a', piece: 'g1', t: 6 }), 'gave g1 up', 'give up: the same robot with the same tool is not sent again');
+  refused(L, () => G.giveUp(L, ga, good(), 7), 'cannot be given up', 'give up: not twice');
+  const gb = G.begin(L, { robot: 'b', piece: 'g1', t: 8 }); ok(L.pieces.g1.res === 'b', 'give up: another robot may take the piece');
+  G.advance(L, gb, 'unfold', { still: true, yawErr: 0 }, 9); G.advance(L, gb, 'reach', W.reach(), 10); G.advance(L, gb, 'seat', W.seat.suction(), 12);
+  refused(L, () => G.giveUp(L, gb, good(), 13), 'cannot be given up', 'give up: a piece in the tool cannot be given up, it must be set down');
+  const g2 = G.begin(L, { robot: 'a', piece: 'g2', t: 14 }); ok(!!g2, 'give up: the robot that gave up takes other pieces');
+  const L2 = G.restore(G.snapshot(L)); ok(L2.pieces.g1.barred.length === 1 && G.counts(L2).gaveUp === 1, 'give up: survives snapshot and restore');
+  const bad1 = JSON.parse(G.snapshot(L)); bad1.pieces.g1.barred[0].tool = 'magnet'; let e1 = null; try { G.audit(bad1); } catch (e) { e1 = e; } ok(e1 && /barred with no given-up grip/.test(e1.message), 'give up: the audit catches a bar with no grip behind it');
+  const bad2 = JSON.parse(G.snapshot(L)); bad2.pieces.g1.barred = []; let e2 = null; try { G.audit(bad2); } catch (e) { e2 = e; } ok(e2 && /not barred/.test(e2.message), 'give up: the audit catches a given-up grip whose piece is not barred');
+  const bad3 = JSON.parse(G.snapshot(L)); bad3.robots.a.grip = ga; let e3 = null; try { G.audit(bad3); } catch (e) { e3 = e; } ok(!!e3, 'give up: the audit catches a robot that still points at a given-up grip'); }
 console.log(fails ? 'FAILED ' + fails + ' of ' + n : 'ALL PASS (' + n + ' checks)');
 process.exit(fails ? 1 : 0);
