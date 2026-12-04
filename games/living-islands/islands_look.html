@@ -713,7 +713,7 @@ function bkExtra(spec){const out=[];let dn=null;const J=W.jetty;
   return out;}
 bkLoad();
 let RP_ADDBOAT=null;
-const XB={specs:[],objs:[],alarm:null,cam:null,noBlur:false};   /* extra boats a layer drives itself (the gift's tender, boat_drive.js): re-added whenever the boats are rebuilt; the spec object IS the boat (b.x, b.z, b.yaw, b.dy, b.dpt, b.drl, b.rowing, b.oar are set from outside); absent = nothing */
+const XB={specs:[],objs:[],alarm:null,cam:null,noBlur:false,soft:1,band:.13,expo:1};   /* extra boats a layer drives itself (the gift's tender, boat_drive.js): re-added whenever the boats are rebuilt; the spec object IS the boat (b.x, b.z, b.yaw, b.dy, b.dpt, b.drl, b.rowing, b.oar are set from outside); absent = nothing */
 /* ============ the camp start (&start=camp, see CAMP_START.md) ============
    Day one of the shelter ladder: no cottages, no village jetty, no moored harbour boats. The settler camp stays (tents, fire, flame, settlers). camp_start.js plans, by seed and on the page's own
    height function, the robot yard, the kit pieces and the shore work sites; here the page clears what stands in the way, levels a small pad under each piece and then builds the pieces, the yard and the robots.
@@ -2322,7 +2322,7 @@ function frame(now){if(stopLoop)return;requestAnimationFrame(frame);
   const sc=sun.shadow.camera;sc.left=-s;sc.right=s;sc.top=s;sc.bottom=-s;sc.updateProjectionMatrix();if(ULT.on&&ULO.fit)ultraShadowFit(tgt);
   /* tilt shift focus */
   const pv=tgt.clone().project(camera);postMat.uniforms.uFocus.value=clamp(pv.y*.5+.5,.2,.8)+.02;
-  const hpx=renderer.domElement.height;postMat.uniforms.uBlur.value=XB.noBlur?0:hpx*.0085*(quality==='high'?1:.8);postMat.uniforms.uBand.value=.13;if(window.LI_POLISH)LI_POLISH.pre();   /* &polish=1 / &gfx=1 only (polish.js): the look polish nudges the post uniforms for this frame; absent = nothing */
+  const hpx=renderer.domElement.height;postMat.uniforms.uBlur.value=XB.noBlur?0:hpx*.0085*(quality==='high'?1:.8)*XB.soft;postMat.uniforms.uBand.value=XB.band;if(window.LI_POLISH)LI_POLISH.pre();   /* &polish=1 / &gfx=1 only (polish.js): the look polish nudges the post uniforms for this frame; absent = nothing */
   if(ULT.on||UB.active||UB.vis){renderer.info.reset();ultraTimed(renderScene);if(ULT.on)ultraShadowCheck();}   /* the ultra tier and the bench panel: the same render, timed */
   else if(NOPOST){renderer.render(scene,camera);}else{renderer.setRenderTarget(rt);renderer.render(scene,camera);renderer.setRenderTarget(null);renderer.render(postScene,postCam);}
   window.__liFrames=(window.__liFrames||0)+1;}
@@ -2541,7 +2541,7 @@ function ckFrame(dt){
     const sp=c.sun.dir,sA=CK.sunDeg*Math.PI/360,E2=4;o.sun.position.set(mp.x+sp[0]*R,mp.y+sp[1]*R,mp.z+sp[2]*R);o.sun.scale.setScalar(R*Math.tan(sA*E2));o.sun.lookAt(mp);
     const su2=o.sun.material.uniforms;su2.uE.value=E2;su2.uC.value.set(L.sunColor[0]*.8,L.sunColor[1]*.62,L.sunColor[2]*.45);su2.uVis.value=L.sunDisc*(1-.9*(WXR&&WXR.state?Math.min(1,WXR.state.deckOp||0):0))*(1-.5*cloudVeil);o.sun.visible=su2.uVis.value>.003;
     /* exposure: lift dark scenes (the eye adapts, smoothed in ckUpdate) */
-    if(postMat){postMat.uniforms.uExp.value=(LAND?.88:1.0)*CK.expo;postMat.uniforms.uTilt.value=(LAND?0:1)*SkyClock.smoothstep(.18,.6,cur.phi)*(cur.ty>1?0:1);}   /* the tilt-shift blur would smear the stars: it fades out as the camera comes down to look at the sky */
+    if(postMat){postMat.uniforms.uExp.value=(LAND?.88:1.0)*CK.expo*XB.expo;postMat.uniforms.uTilt.value=(LAND?0:1)*SkyClock.smoothstep(.18,.6,cur.phi)*(cur.ty>1?0:1);}   /* the tilt-shift blur would smear the stars: it fades out as the camera comes down to look at the sky */
     if(NOPOST)renderer.toneMappingExposure=.95*CK.expo;}
   /* 4. window glows and the campfire */
   const wg=L.windowGlow,lst=c.lst,tt=lst<12?lst+24:lst,sl=SkyClock.smoothstep(22,25,tt)*(1-SkyClock.smoothstep(29,30.6,tt));
@@ -3099,7 +3099,7 @@ function init(){
         const pts=[],refs=[];for(let f=.3;f<=.701;f+=.05)for(let x=-.28;x<=.281;x+=.07)pts.push(proj(x*Bk,0,f*Lk));   /* plan points inside the hull at the design waterline, seen from above */
         for(const f of[.2,.4,.6,.8])for(const sd of[-1,1])refs.push(proj(sd*(Bk/2+1.5),0,f*Lk));return{pts,refs};},
       oarTip:i=>{const o=boatObjs.filter(q=>q.kit)[i];if(!o)return null;const L=o.kit.lods[o.kit.lod];o.mesh.updateMatrixWorld(true);const r=[];for(const n of['oar_l','oar_r']){const nd=L.nodes[n];if(!nd)continue;const bb=new THREE.Box3().setFromObject(nd),c=bb.getCenter(new THREE.Vector3());o.mesh.worldToLocal(c);r.push([n,c.x,c.y,c.z]);}return r;}}:null,
-    xboat:{add:spec=>{spec.drive=true;XB.specs.push(spec);if(!RP_ADDBOAT)return null;const n0=boatObjs.length;RP_ADDBOAT(spec);const o=boatObjs[n0];XB.objs.push(o);return o;},obj:i=>XB.objs[i||0]||null,ready:()=>!!RP_ADDBOAT&&(!BKON||BK.ready||BK.failed),kit:()=>BKON&&BK.ready,alarm:a=>{XB.alarm=a;},camHook:fn=>{XB.cam=fn||null;},noBlur:v=>{XB.noBlur=!!v;},rim:v=>{if(rim)rim.visible=!!v;const k=v?1:3;if(waterMesh)waterMesh.scale.set(k,1,k);if(bedMesh)bedMesh.scale.set(k,1,k);},camera:()=>camera,clear:()=>{XB.specs=[];XB.objs=[];if(scene)buildBoats();}},
+    xboat:{add:spec=>{spec.drive=true;XB.specs.push(spec);if(!RP_ADDBOAT)return null;const n0=boatObjs.length;RP_ADDBOAT(spec);const o=boatObjs[n0];XB.objs.push(o);return o;},obj:i=>XB.objs[i||0]||null,ready:()=>!!RP_ADDBOAT&&(!BKON||BK.ready||BK.failed),kit:()=>BKON&&BK.ready,alarm:a=>{XB.alarm=a;},camHook:fn=>{XB.cam=fn||null;},noBlur:v=>{XB.noBlur=!!v;},look:o=>{if(o){if(o.soft!==undefined)XB.soft=+o.soft;if(o.band!==undefined)XB.band=+o.band;if(o.expo!==undefined)XB.expo=+o.expo;}return{soft:XB.soft,band:XB.band,expo:XB.expo};},   /* level one only (gift_day.js): a milder tilt-shift and a lift in the dark so the working robots read; never called = soft 1, band .13, expo 1 = unchanged */rim:v=>{if(rim)rim.visible=!!v;const k=v?1:3;if(waterMesh)waterMesh.scale.set(k,1,k);if(bedMesh)bedMesh.scale.set(k,1,k);},camera:()=>camera,clear:()=>{XB.specs=[];XB.objs=[];if(scene)buildBoats();}},
     boats:()=>boatObjs.map(o=>({kind:o.b.kind,sail:!!o.b.sail,x:o.mesh.position.x,y:o.mesh.position.y,z:o.mesh.position.z,yaw:o.b.yaw,L:o.b.L,Wd:o.b.Wd,tris:o.tris,mask:!!o.mask})),
     world:WV?{seed:WID,label:WV.man.label,province:WV.man.province,dataSha:WV.man.data_sha,report:()=>JSON.parse(JSON.stringify(WV.report)),landFraction:WV.landFraction,landing:()=>WV.man.landing,tableR:TABLE_R,ts:TS,sd:(x,z)=>WV.sd(x,z),jetty:()=>W.jetty,camp:()=>W.camp&&W.camp.fire,items:()=>({trees:W.conifers.concat(W.broad).map(t=>[t.x,t.z,t.y]),shrubs:W.shrubs.map(t=>[t.x,t.z,t.y]),houses:W.houses.map(h=>[h.x,h.z,h.y]),moored:W.boats.filter(b=>!b.sail).map(b=>[b.x,b.z]),tents:W.tents.map(t=>[t.x,t.z,t.y]),rocks:W.rocks.map(r=>[r.x,r.z,r.y,r.sy])})}:null,
     get life(){return LIFE_RT?LIFE_RT.api:null;},
