@@ -116,6 +116,8 @@ function createYield(opts) {
         if (g < .02 && g < g0 - 1e-9) { const loser = beats(j, i) ? i : j, other = loser === i ? j : i; any = true;
           if (f[loser] > 0 || nudge[loser].dx || nudge[loser].dz) { f[loser] = 0; nudge[loser] = { dx: 0, dz: 0 }; } else { f[other] = 0; nudge[other] = { dx: 0, dz: 0 }; } } }
       if (!any) break; }
+    /* a robot never goes faster than its own speed: the shift (side-step, back-off) and the step together are at most v*dt */
+    for (let i = 0; i < n; i++) { const b = vOf(i) * dt, nl = hypot(nudge[i].dx, nudge[i].dz); if (nl > b && nl > 0) { nudge[i].dx *= b / nl; nudge[i].dz *= b / nl; } const left = Math.max(0, b - Math.min(nl, b)); if (mover[i] && f[i] * b > left) f[i] = b > 0 ? left / b : 0; }
     for (let i = 0; i < n; i++) { const s = st(i), g = robots[i].goal; if (g && fin(g.x) && fin(g.z)) { s.gk = g.x + ',' + g.z; if (mover[i] && s.wait > 2.5 && hypot(g.x - robots[i].x, g.z - robots[i].z) < 4) s.settled = true; } /* a goal that others already stand on: near enough counts as arrived */
       if (mover[i] && f[i] < .05) { s.wait += dt; s.calm = 0; } else { s.calm += dt; if (s.calm > 2) s.wait = 0; else s.wait = Math.max(0, s.wait - dt * .5); }
       if (s.wait > WAITMAX) { s.wait = 0; s.grant = ++grants; s.gt = time; replan[i] = true; } }

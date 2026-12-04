@@ -119,4 +119,10 @@ function errandRun(W, parked, legs, start, secs, frames) { G.world = () => W; G.
   G.world = wet; const a = { x: 0, z: 0.5 }, b = { x: 20, z: 0.5 }, pl = G.planR(a, b, wet());
   ok(!!pl && samples(pl, a).every(q => hypot(q.x - hut.x, q.z - hut.z) >= hut.r), 'planR: no dry way, so the way round the footprints alone, never through the hut');
   }
+/* a robot never goes faster than its own speed: shift + step <= v*dt, in every step, for slow robots too (0.675 and 0.825 m/s) */
+{ for (const v of [.675, .825, .9]) { const R = []; for (let i = 0; i < 8; i++) { const a = i % 2 ? 1 : -1; R.push({ x: a * (2.2 + Math.floor(i / 2) * 1.0), z: (i % 3 - 1) * .25, gx: -a * 7, gz: (i % 3 - 1) * .25 }); }
+    const Y = T.createYield({ free: () => true }), dt = .1; let worst = 0, shifts = 0;
+    for (let k = 0; k < 500; k++) { const list = R.map((r, i) => ({ id: i, x: r.x, z: r.z, r: .42, ord: i, next: hypot(r.gx - r.x, r.gz - r.z) > .1 ? { x: r.gx, z: r.gz } : null, v })), f = Y.step(list, dt); if (!f) break;
+      R.forEach((r, i) => { const nd = f.nudge[i], nl = hypot(nd.dx, nd.dz), mv = list[i].next ? v * dt * f[i] : 0; if (nl > 0) shifts++; worst = Math.max(worst, (nl + mv) / (v * dt)); r.x += nd.dx; r.z += nd.dz; if (list[i].next) { const d = hypot(r.gx - r.x, r.gz - r.z); r.x += (r.gx - r.x) / d * Math.min(d, mv); r.z += (r.gz - r.z) / d * Math.min(d, mv); } }); }
+    ok(shifts > 0 && worst <= 1 + 1e-9, 'robot speed ' + v + ': shift + step never above v*dt in 500 steps of an 8-robot head-on crowd (' + shifts + ' shifts, worst ' + worst.toFixed(3) + ' x)'); } }
 console.log(pass + ' of ' + (pass + fail) + ' passed'); process.exit(fail ? 1 : 0);
