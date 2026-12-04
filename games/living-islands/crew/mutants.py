@@ -21,12 +21,11 @@ M = [
  ('reserve_slot_from_count', "function reserveHeapSlot(J, k, rid) { const slot = freeHeapSlot(J, k);", "function reserveHeapSlot(J, k, rid) { const slot = J.heaps[k].n + J.heaps[k].pend;"),
  ('reserve_blind_to_robots', "for (const r of J.robots) if (r.slot && r.slot.heap === k && r.slot.n !== undefined) t.add(r.slot.n);", ""),
  ('reserve_blind_to_pieces', "for (const p of J.pieces) if (p.place.indexOf(pre) === 0) t.add(+p.place.split(':')[2]);", ""),
- ('team_slot_from_count', "slot = freeHeapSlot(J, 'planks'), dest", "slot = h.n + h.pend, dest"),
  ('edge_slot_not_marked_bad', "if (hb.bad.indexOf(r.slot.n) < 0) hb.bad.push(r.slot.n);", ""),
  ('bad_slot_still_offered', "while (t.has(slot) || bad.indexOf(slot) >= 0) slot++; if (slot >= C.HEAP_MAX)", "while (t.has(slot)) slot++; if (slot >= C.HEAP_MAX)"),
  ('edge_back_when_not_dropping', "if (!r || r.state !== 'drop' || !r.piece || !J.toolSets", "if (!r || !r.piece || !J.toolSets"),
  ('tool_battery_reserve_dropped', "C.LOW + (J.toolSets ? C.TOOL_RESERVE : 0)", "C.LOW"),
- ('free_slot_not_lowest', "let slot = 0; while (t.has(slot)) slot++; return slot; }", "let slot = t.size; while (t.has(slot)) slot++; return slot; }"),
+ ('free_slot_not_lowest', "let slot = 0; while (t.has(slot) || bad.indexOf(slot) >= 0) slot++;", "let slot = t.size; while (t.has(slot) || bad.indexOf(slot) >= 0) slot++;"),
  ('team_slot_not_reserved', "for (const T of J.teams) if (!T.done && k === 'planks' && T.slot !== undefined) t.add(T.slot);", ""),
  ('piece_set_on_wrong_heap', "else placeOnHeap(J, r, p, r.slot.heap, r.slot.n);", "else placeOnHeap(J, r, p, 'planks', r.slot.n);"),
  # ---- reservations: no two robots take one piece ----
@@ -60,7 +59,7 @@ M = [
  ('team_wrong_anchor_side', "T.spot = { front: spot(rf, C.HALF), rear: spot(rr, -C.HALF) };", "T.spot = { front: spot(rf, C.HALF), rear: spot(rr, C.HALF * .2) };"),
  ('team_carry_not_stepped', "if (ledgerDo(J, T, () => J.ledger.step({", "if (((a, b, c) => true)(J, T, () => J.ledger.step({"),
  # ---- battery ----
- ('low_battery_ignored', "if (r.charge < C.LOW && (r.bay || J.external)) { goHome(J, r); return; }", "if (false) { goHome(J, r); return; }"),
+ ('low_battery_ignored', "if (r.charge < C.LOW + (J.toolSets ? C.TOOL_RESERVE : 0) && (r.bay || J.external)) { goHome(J, r); return; }", "if (false) { goHome(J, r); return; }"),
  ('recharge_never_ends', "if (r.charge >= C.FULL) { r.state = 'idle';", "if (r.charge >= 9) { r.state = 'idle';"),
  # ---- the end, the line, the audit ----
  ('done_too_early', "if (!J.done && J.pieces.every(p => p.place.indexOf('heap:') === 0 ||", "if (!J.done && J.pieces.some(p => p.place.indexOf('heap:') === 0 ||"),
