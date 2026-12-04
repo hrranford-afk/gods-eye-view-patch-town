@@ -25,6 +25,7 @@ const toward = (v, g, m) => Math.abs(g - v) <= m ? g : v + Math.sign(g - v) * m;
 const LOW = Q0.get('q') === 'low' || Q0.get('cartlod') === 'low';
 const FAULT = Q0.get('cartfault') || '', CAM = Q0.get('cartcam') || 'follow', RATE = clamp(Number(Q0.get('cartrate') || 1), .25, 8);
 let T = null, L = null;
+try { const st = document.createElement('style'); st.textContent = '#gd-hint,#bd,#bd-main,#gd-left{display:none !important}'; document.documentElement.appendChild(st); } catch (e) { /* no page */ }
 const V = { ready: false, errs: [], t: 0, frames: 0, refusals: [], halted: null, done: false, step: 0, cap: '', log: [], maxStep: 0, unheld: 0, reachMiss: 0 };
 const ERR = (tag, e) => { if (V.errs.length < 30) V.errs.push(tag + ' ' + (e && e.message || e)); };
 /* the site: the cart's axle at the start, its heading, and how far it is towed. findSite() looks for open, dry, gentle ground near the planks heap; this is only the fallback. */
@@ -416,7 +417,7 @@ function buildScript() {
     jaws(cap, 0); handTo(cap, () => up(R.hand, .25)); };
   const hitchUp = () => {
     go('The roller drives round to the front of the cart', LS * 2.3, 5.4, null); go('The roller drives round to the front of the cart', 0, 5.4, 0);
-    add('It backs up slowly: the clevis slides over the hitch eye', st => { const e = cartPt(0, K.DRAW_H, C.HITCH), cm = couplerPt(), gap = hyp(cm.x - e.x, cm.z - e.z), cp = st.g ? cm : { x: R.x + Math.sin(R.yaw) * K.COUPLER[2] * R.k, z: R.z + Math.cos(R.yaw) * K.COUPLER[2] * R.k };
+    add('It backs up slowly: the clevis slides over the hitch eye', st => { const e = cartPt(0, K.DRAW_H, C.HITCH), cp = { x: R.x + Math.sin(R.yaw) * K.COUPLER[2] * R.k, z: R.z + Math.cos(R.yaw) * K.COUPLER[2] * R.k }, gap = hyp(cp.x - e.x, cp.z - e.z);   /* the coupler's place from the roller's own driven position: the drawn body follows it */
       if (!st.g || (st.g.done && gap > .006 && (st.n = (st.n || 0) + 1) < 40)) st.g = R.goal = { x: R.x + (e.x - cp.x), z: R.z + (e.z - cp.z), rev: st.g ? undefined : true, vmax: .22, acc: .3 };
       if (!st.g.done || st.t - (st.t0 || 0) < .3) { if (!st.g.done) st.t0 = st.t; return false; } if (gap > .006 && st.n < 40) return false;
       if (!ask(() => MD.latch(L, 'roller', true, { gap }, V.t))) return false; S.cart.pose.hitched = true; return true; });
@@ -477,7 +478,7 @@ function runScript(dt) {
 }
 
 /* ---------------- words, camera ---------------- */
-function ui() { const e = document.createElement('div'); e.id = 'cart-cap'; e.style.cssText = 'position:fixed;left:50%;top:66px;transform:translateX(-50%);z-index:9;max-width:min(680px,calc(100vw - 40px));padding:9px 16px;border-radius:12px;background:rgba(244,238,222,.94);color:#2b2620;font:700 16px/1.3 Georgia,serif;text-align:center;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.25)'; { const st = document.createElement('style'); st.textContent = '#gd-hint,#bd,#bd-main,#gd-left{display:none !important}'; document.head.appendChild(st); }   /* the level's goal line, the boat button and the stock panel have nothing to do with the demo */ document.body.appendChild(e); S.capEl = e; }
+function ui() { const e = document.createElement('div'); e.id = 'cart-cap'; e.style.cssText = 'position:fixed;left:50%;top:66px;transform:translateX(-50%);z-index:9;max-width:min(680px,calc(100vw - 40px));padding:9px 16px;border-radius:12px;background:rgba(244,238,222,.94);color:#2b2620;font:700 16px/1.3 Georgia,serif;text-align:center;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.25)';    /* the level's goal line, the boat button and the stock panel have nothing to do with the demo */ document.body.appendChild(e); S.capEl = e; }
 function setCap(t) { if (!t || t === V.cap) return; V.cap = t; if (S.capEl) S.capEl.textContent = t; }
 function camera(dt, cam) {
   if (!cam || CAM === 'free') return;
@@ -486,15 +487,16 @@ function camera(dt, cam) {
   /* one steady view: the roller, the whole timber and the whole cart inside the middle of the screen. The eye stands on the side the roller never works from, a little ahead, so nothing comes between it and the load. */
   const R = S.R, tb = S.tb, side = CAM === 'side', cy = Math.cos(SITE.yaw), sy = Math.sin(SITE.yaw), ang = side ? 0 : .55, base = Math.atan2(-cy * SITE.LS * Math.cos(ang) + sy * Math.sin(ang), sy * SITE.LS * Math.cos(ang) + cy * Math.sin(ang));
   const rx = Math.cos(base), rz = -Math.sin(base), fx0 = Math.sin(base), fz0 = Math.cos(base), tc = tb.onCart ? tb.mesh.getWorldPosition(new T.Vector3()) : tb.C, td = tb.onCart ? new T.Vector3(0, 0, 1).transformDirection(tb.mesh.matrixWorld) : tb.d;
-  const pts = [[R.x, R.z], [R.x + Math.sin(R.yaw) * 1.2, R.z + Math.cos(R.yaw) * 1.2], [R.x - Math.sin(R.yaw) * 1.9, R.z - Math.cos(R.yaw) * 1.9], [R.wrist.x, R.wrist.z], [tc.x + td.x * 1.5, tc.z + td.z * 1.5], [tc.x - td.x * 1.5, tc.z - td.z * 1.5]];
+  const pts = [[R.x, R.z], [R.x + Math.sin(R.yaw) * .9, R.z + Math.cos(R.yaw) * .9], [R.x - Math.sin(R.yaw) * 1.6, R.z - Math.cos(R.yaw) * 1.6], [R.wrist.x, R.wrist.z], [tc.x + td.x * 1.5, tc.z + td.z * 1.5], [tc.x - td.x * 1.5, tc.z - td.z * 1.5]];
   { const a = cartXZ(0, -.8), b = cartXZ(0, 2.05); pts.push([a.x, a.z], [b.x, b.z]); }
   let r0 = 1e9, r1 = -1e9, f0 = 1e9, f1 = -1e9; for (const q of pts) { const pr = q[0] * rx + q[1] * rz, pf = q[0] * fx0 + q[1] * fz0; r0 = Math.min(r0, pr); r1 = Math.max(r1, pr); f0 = Math.min(f0, pf); f1 = Math.max(f1, pf); }
   const asp = root.innerWidth / Math.max(1, root.innerHeight), mr = (r0 + r1) / 2, mf = (f0 + f1) / 2, fx = mr * rx + mf * fx0, fz = mr * rz + mf * fz0;
-  const wantD = clamp(Math.max((r1 - r0 + .6) / (.7 * .536 * asp), ((f1 - f0) * (side ? .2 : .5) + 2.2) / (.62 * .536)), 9, 17);
-  const c = S.cam || (S.cam = { x: fx, z: fz, d: wantD }), k = Math.min(1, dt * .7); c.x += (fx - c.x) * k; c.z += (fz - c.z) * k; c.d += (wantD - c.d) * Math.min(1, dt * .5);
+  const wantD = clamp(Math.max((r1 - r0 + .3) / (.74 * .536 * asp), ((f1 - f0) * (side ? .2 : .5) + 2.2) / (.62 * .536)), 9, 17);
+  const first = !S.cam, c = S.cam || (S.cam = { x: fx, z: fz, d: wantD }), k = Math.min(1, dt * .7); c.x += (fx - c.x) * k; c.z += (fz - c.z) * k; c.d += (wantD - c.d) * Math.min(1, dt * .5);
   /* the page's camera stands at an absolute height and looks at a point at sea level (or at cam.ty when it has one): work back from the eye we want (c.d from the work, el above it) to the page's numbers */
   const gy = H(c.x, c.z) + .45, el = side ? .13 : .46, hrel = c.d * Math.sin(el), hd = c.d * Math.cos(el), yT = 'ty' in cam ? (cam.ty = gy) : 0, f = (gy - yT) / hrel, hor = hd * (1 + f), py = gy + hrel;
   cam.theta = base; cam.tx = c.x - Math.sin(base) * hd * f; cam.tz = c.z - Math.cos(base) * hd * f; cam.dist = hyp(hor, py); cam.phi = Math.atan2(py, hor);
+  if (first) { try { root.__li.setView({ theta: cam.theta, tx: cam.tx, tz: cam.tz, dist: cam.dist, phi: cam.phi }); } catch (e) { /* the page glides there instead */ } }
 }
 
 /* ---------------- the frame ---------------- */
@@ -509,8 +511,8 @@ function frame(dt, scene, camera3, cam) {
     if (dt > 0) { V.t += dt; runScript(dt); driveRoller(dt); }
     if (S.cart.pose.hitched) towFollow(); placeCart(dt); poseBoom(dt); poseTimber(); carried(); drawTimber();
     /* the audit: the ledger must be sound and each end of the timber must be held by something */
-    if (dt > 0 && V.frames % 6 === 0) { const a = MD.audit(L); if (a.length && V.log.length < 20) V.log.push({ t: V.t, audit: a }); for (const e of MD.ENDS) if (!MD.supportOf(L, L.timbers.t1, e)) V.unheld++; } }
-    camera(dt, cam);
+    if (dt > 0 && V.frames % 6 === 0) { const a = MD.audit(L); if (a.length && V.log.length < 20) V.log.push({ t: V.t, audit: a }); for (const e of MD.ENDS) if (!MD.supportOf(L, L.timbers.t1, e)) V.unheld++; }
+    camera(dt, cam); }
   } catch (e) { ERR('frame', e); }
 }
 root.LI_CART.frame = frame;
