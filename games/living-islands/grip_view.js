@@ -303,7 +303,9 @@ function measureRobot(B) {
 /* the model is told the heading; the robot is turned to it at YAW_RATE (yaw() below); the error is measured on the drawn robot */
 const yawTo = (B, mr, x, z) => { const want = Math.atan2(x - mr.x, z - mr.z) - B.cfg.turn; mr.yaw = want; return wrap(B.node.rotation.y - want); };
 /* shuffle: the robot moves along the line to the point until it stands at the distance its arm needs; returns the remaining error */
-function shuffle(B, mr, x, z, dt) { const dx = mr.x - x, dz = mr.z - z, d = hyp(dx, dz) || 1, err = B.cfg.stand * B.k + B.adj - d; if (Math.abs(err) <= .02) return 0; const s = clamp(err, -K.SHUFFLE_V * dt, K.SHUFFLE_V * dt); mr.x += dx / d * s; mr.z += dz / d * s; B.moved = true; return err - s; }
+/* the ONE guard: every body move the grip layer asks for goes through here; with &traffic=1 a step that would put the body inside the shared footprint list is shortened (halved up to 4 times) or refused, unless it already stands inside one (then it may walk out) */
+function moveBy(mr, dx, dz) { const TG = root.LI_TRAFFIC && root.LI_TRAFFIC.glue && root.LI_TRAFFIC.glue.on() ? root.LI_TRAFFIC.glue : null; let f = 1; if (TG && TG.clear(mr.x, mr.z, TG.radius)) { while (f > .07 && !TG.clear(mr.x + dx * f, mr.z + dz * f, TG.radius)) f /= 2; if (f <= .07) return; } mr.x += dx * f; mr.z += dz * f; }
+function shuffle(B, mr, x, z, dt) { const dx = mr.x - x, dz = mr.z - z, d = hyp(dx, dz) || 1, err = B.cfg.stand * B.k + B.adj - d; if (Math.abs(err) <= .02) return 0; const s = clamp(err, -K.SHUFFLE_V * dt, K.SHUFFLE_V * dt); moveBy(mr, dx / d * s, dz / d * s); B.moved = true; return err - s; }
 const slewTool = (B, want, dt) => { B.toolYaw += clamp(wrapPi(want - B.toolYaw), -K.TOOL_YAW_RATE * dt, K.TOOL_YAW_RATE * dt); return Math.abs(wrapPi(want - B.toolYaw)); };
 function carryGoal(B, P) { const c = B.cfg.carry, hang = (DROP[B.mounted] || .12) + (P.kind === 'rope' ? .47 : 2 * HALF[P.kind]); toW(B, c.lat, c.bottom, c.fwd, B.goal); B.goal.y += hang; }
 const holdModel = mr => { if (mr.state === 'pick' || mr.state === 'drop') mr.timer = Math.max(mr.timer, .6); };
@@ -338,7 +340,7 @@ function clawPose(B) {
   if (P && P.held === B.rid) { const dy = B.fy - W.fy0; _q3.setFromAxisAngle(YAX, dy); P.mesh.position.copy(W.off).applyQuaternion(_q3).add(B.pad); P.mesh.quaternion.copy(_q3).multiply(W.pq0); P.mesh.updateMatrixWorld(true); }
 }
 /* the body is walked (at SHUFFLE_V) to model position rx, rz; true when it moved this step */
-function walkTo(B, mr, rx, rz, dt) { const dx = rx - mr.x, dz = rz - mr.z, d = hyp(dx, dz); if (d < 1e-4) return false; const s = Math.min(d, K.SHUFFLE_V * dt); mr.x += dx / d * s; mr.z += dz / d * s; B.moved = true; return true; }
+function walkTo(B, mr, rx, rz, dt) { const dx = rx - mr.x, dz = rz - mr.z, d = hyp(dx, dz); if (d < 1e-4) return false; const s = Math.min(d, K.SHUFFLE_V * dt); moveBy(mr, dx / d * s, dz / d * s); B.moved = true; return true; }
 function stepClaw(B, dt, mr) {
   const W = B.cw, P = B.P, T0 = GM.TOOLS[W.tool], two = W.tool === 'claws', cl = B.cl, node = B.node, kp = W.kp || B.k, n = two ? 2 : 1;
   B.hasGoal = false; B.cov = toward(B.cov, 0, K.SHELL_RATE * dt);                         /* the boom stays folded under the closed shell */

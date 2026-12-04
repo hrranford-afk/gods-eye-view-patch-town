@@ -363,7 +363,7 @@ function applyRobot(i, e, stall) { const s = simR(), r = s.robots[i]; if (!r || 
 const atHold = o => o.e.working && o.e.legs[Math.min(o.e.i, o.e.legs.length - 1)].act === 'hold';
 function loadsTick() {
   const V = P.V, s = simR(); if (!V || !s) return; let n = 0;
-  Object.keys(P.err).forEach(i => { const o = P.err[i]; if (o.carry && n < 6) { const r = s.robots[i]; setI(V.loads, n, r.x, gy(r.x, r.z) + .78, r.z, 1, 1, 1, r.yaw, 0, 0, PIECE_COL[o.carry][0]); n++; } });
+  Object.keys(P.err).forEach(i => { const o = P.err[i]; if (o.carry && n < 6) { const r = s.robots[i], f = o.lifted ? Math.min(1, Math.max(0, (P.t - o.lifted.t) / 1)) : 1, fx = o.lifted ? o.lifted.x : r.x, fz = o.lifted ? o.lifted.z : r.z, x = fx + (r.x - fx) * f, z = fz + (r.z - fz) * f; setI(V.loads, n, x, gy(x, z) + .78 + .6 * Math.sin(Math.PI * f), z, 1, 1, 1, r.yaw, 0, 0, PIECE_COL[o.carry][0]); n++; }   /* a lifted piece is carried from the store to the robot's back in 1 s (the robot stands 1.5 m from the stack), not shown there at once */ });
   V.loads.count = n; V.loads.instanceMatrix.needsUpdate = true; if (V.loads.instanceColor) V.loads.instanceColor.needsUpdate = true;
 }
 const LN = ev => { try { const g = root.LI_GIFT; if (g && g.stockNote) g.stockNote(ev); } catch (e) { /* the line is a courtesy, the stock is not hers */ } };   /* WHERE IT WENT: the event for every stock write below (gift_day.js stockNote; nothing when the page has no ledger line) */
@@ -379,7 +379,7 @@ function errandsTick(dt) {
 }
 function errandEvent(i, o, ev) {
   const b = ph().b;
-  if (ev === 'lift' && o.kind) { const st = Object.assign({}, stockOf()); if ((st[o.kind] || 0) - (CU() ? CU().reserved(o.kind) : 0) < 1 || !b) { abortErrand(i); return; } const tk = takeUnit(b, planFor(b.id)); if (!tk.ok || tk.kind !== o.kind) { abortErrand(i); return; } st[o.kind]--; A.patch({ stock: st }); LN({ kind: o.kind, delta: -1, cause: 'robot_lift', who: 'robot r' + i, where: 'the ' + String(BUILD_NAME[b.id] || b.id).toLowerCase() }); ph().b = tk.b; o.carry = o.kind; const sp = storeOf(o.kind); puff(sp.x, gy(sp.x, sp.z) + .3, sp.z, 2, 'dust'); A.renderUi(); }
+  if (ev === 'lift' && o.kind) { const st = Object.assign({}, stockOf()); if ((st[o.kind] || 0) - (CU() ? CU().reserved(o.kind) : 0) < 1 || !b) { abortErrand(i); return; } const tk = takeUnit(b, planFor(b.id)); if (!tk.ok || tk.kind !== o.kind) { abortErrand(i); return; } st[o.kind]--; A.patch({ stock: st }); LN({ kind: o.kind, delta: -1, cause: 'robot_lift', who: 'robot r' + i, where: 'the ' + String(BUILD_NAME[b.id] || b.id).toLowerCase() }); ph().b = tk.b; o.carry = o.kind; const sp = storeOf(o.kind); o.lifted = { t: P.t, x: sp.x, z: sp.z }; puff(sp.x, gy(sp.x, sp.z) + .3, sp.z, 2, 'dust'); A.renderUi(); }
   else if (ev === 'place' && o.carry) { const pu = placeUnit(b, planFor(b.id)); if (!pu.ok) { abortErrand(i); return; } ph().b = pu.b; o.carry = null; o.kind = null; const sp = siteOf(b.id); puff(sp.mark.x, gy(sp.mark.x, sp.mark.z) + .5, sp.mark.z, 4, 'dust'); puff(sp.mark.x, gy(sp.mark.x, sp.mark.z) + 1, sp.mark.z, 3, 'tick'); if (b.id === 'jetty') fitPlanks(Math.ceil(P.dockOpen0 / 5)); P.structSig = null; P.cheer = P.t + 1.6; A.renderUi(); }
   else if (ev === 'lift' && o.crate) { const c = crateOf(o.crate); if (c) { c.phys.carrier = 'r' + i; c.phys.st = 'beach'; } }
   else if (ev === 'drop' && o.crate) { crateDown(o.crate); }
