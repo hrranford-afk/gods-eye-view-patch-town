@@ -94,6 +94,14 @@ With `&grip=1` the crab takes timber and rope with its own claws. Glass and meta
 
 Not built: the boom steadying the far end of a long plank while the claws hold it.
 
+## When a grip does not work
+
+- **Give up.** Every failed try is logged with what was measured (piece, kind, tool, the ledger's refusal, the tool's miss and tilt). After three failed tries on a piece that lies on the shore the tool opens and goes back up off it. The ledger's `giveUp` then checks: the grip is not yet holding the piece, three tries were counted, the tool is open and at least 5 cm clear, the piece has not moved, and a reason is named. The piece stays exactly where it lay. It is free again and barred for that robot with that tool; the crew model does not send that robot for it again, and another robot may take it. `counts()` names the barred pieces. A piece already in the tool cannot be given up: it must be set down through lower and release.
+- **Set back.** When the crew model finds no way on for a robot that is carrying, the robot waits (crew state `back`) while the tool lowers and releases the piece where it stands. Only when the ledger has the release does the crew model write the piece to the shore, at the place it really lies. Ledger and crew therefore never disagree in between. Without the grip layer (also on a job restored from a save) the crew model sets the piece back at once, as before.
+- **The stall that led to this:** on one run the family arm could not seat the suction cups on glass pane j19 ("a cup is not on the glass") and retried without end, 100 times. The contact point was measured exactly on the pane, so it was not reach. I believe the head was hanging tilted on a down-slope reach, but the tilt was not logged then and the stall did not come back in later runs (0 failed tries in the last full job). So the cause is not proven. The give-up is tested on the page by part 5, where a test hook makes one robot's close time out; the tries, back-off and checks after that are the real ones.
+
+Limits: a piece on the intake pad is not given up (the sorter keeps trying). If every robot is barred from a piece it stays on the shore and the job does not finish; the page test then wants it named. `setDown`, `backDone` and `letLie` in the crew model have no tests of their own in `crew/tests`; they are covered only by the page tests.
+
 ## What the review asked for
 
 | Finding | What was done |
@@ -110,11 +118,13 @@ Not built: the boom steadying the far end of a long plank while the claws hold i
 
 | Test | Command | Result |
 |---|---|---|
-| Ledger | `node grip/tests/test_grip.js` | 190 checks pass |
-| Mutants | `python3 grip/mutants.py` | 146 of 146 caught |
-| Page | `NODE_PATH=$(npm root -g) node tests/grip-page-test.js` | 60 checks. See below. |
+| Ledger | `node grip/tests/test_grip.js` | 211 checks pass |
+| Mutants | `python3 grip/mutants.py` | 164 of 164 caught |
+| Page | `NODE_PATH=$(npm root -g) node tests/grip-page-test.js` | 70 of 70, five parts, on the code merged with `citylab/cloud-islands` |
 
-After the crab's claws and the shorter boom were added, parts 2 and 3 of the page test were run once on the final code: 41 of 41 pass (whole job at plain scale 16 of 16 cleared; with `&polish=1` the grips were pinch 3, magnet 3, one-claw rope 3, suction 3, grapple 2, two-claw timber 1; no jump, nothing loose, no fallback). Parts 1 and 4 (flag off; camera, button, tier change) were **not** re-run after the claws went in.
+**Latest run (after the merge with `citylab/cloud-islands`, 24 pieces on the shore):** grip page test 70 of 70. Whole job at plain scale: 24 of 24 cleared, no failed try, nothing given up, 9 pieces set back down by the tool when the crew model had no way on. The crew page test (57 of 57) and the dress page test (16 of 16) were run on the same code.
+
+Earlier: after the crab's claws and the shorter boom were added, parts 2 and 3 of the page test were run once on the final code: 41 of 41 pass (whole job at plain scale 16 of 16 cleared; with `&polish=1` the grips were pinch 3, magnet 3, one-claw rope 3, suction 3, grapple 2, two-claw timber 1; no jump, nothing loose, no fallback). Parts 1 and 4 (flag off; camera, button, tier change) were **not** re-run after the claws went in.
 
 Older runs: after the unfold phase and the under-shell boom were added the full page test gave 59 of 60. The one failure: a held piece jumped 0.89 m when the quality tier changed while the roller was lowering it. That is fixed (the boom keeps its wrist point across the rebuild) and part 4 was re-run: 14 of 14. Parts 2 and 3 were not re-run after that last fix. The older numbers below are from before the unfold change.
 
