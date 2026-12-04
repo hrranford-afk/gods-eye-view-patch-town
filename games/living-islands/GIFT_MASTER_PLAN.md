@@ -138,3 +138,9 @@ The loop:
 6. When more stock arrives they carry on without being told again.
 
 Not yet built. Needs a walk-the-loop card before any builder starts.
+
+Added 4 December, later: placing. Builds tied to the land (jetty, cistern)
+snap to ground that suits them and face themselves. Free builds (hide,
+stores, road) can be moved and turned by the player. Every build is fed by
+a supply chain of stations (tide line, sorting, heap, workshop, site), and
+at every station the piece is held by something.
