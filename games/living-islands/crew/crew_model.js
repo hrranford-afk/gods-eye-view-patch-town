@@ -19,7 +19,7 @@ const C = {
   PICK_T: 1.4, SORT_T: 1.0, PLACE_T: 1.4, GRAB_T: 1.6, LIFT_T: 1.4, LOWER_T: 1.6, OPEN_T: .6,   /* seconds of a visible act (TUNING) */
   STAND: 1.15,        /* m: a robot stands this far from the thing it picks up or sets down, facing it */
   ARRIVE: .05, SEP: 1.5, HARD: 1.3, WAIT_SIDE: 1.2, SIDE_V: .6,
-  LOW: .30, FULL: .85, JOIN: .5, CHARGE_RATE: .02, DRAIN_MOVE: .0046, DRAIN_WORK: .003,
+  LOW: .30, TOOL_RESERVE: .2, FULL: .85, JOIN: .5, CHARGE_RATE: .02, DRAIN_MOVE: .0046, DRAIN_WORK: .003,
   LONG: 3.0, HALF: 1.2, SIDE: 1.25, CARRY_STEP: .5, TEAM_V: .9, CORRIDOR_PAD: .0, ROUTE_AHEAD: 2.2,
   INTAKE: 6, HEAP_MAX: 40, PARK_AFTER: 4,
   CELL: .5, LOS: .05, ROUTE_PAD: 12, ROUTE_CELLS: 160000, GRID_KEEP: 5,   /* the route finder: grid cell (m), sampling of a straight line (m), search box round the two ends (m), most cells in one search */
@@ -258,7 +258,7 @@ function goHome(J, r) {
   r.why = 'battery ' + Math.round(r.charge * 100) + ' percent: going to charge'; say(J, 'recharge', r.id, null, r.id + ' goes to charge at ' + Math.round(r.charge * 100) + ' percent');
 }
 function decide(J, r) {
-  if (r.charge < C.LOW && (r.bay || J.external)) { goHome(J, r); return; }
+  if (r.charge < C.LOW + (J.toolSets ? C.TOOL_RESERVE : 0) && (r.bay || J.external)) { goHome(J, r); return; }   /* with the page's tools a piece takes minutes (unfold, reach, grip, lift, lower, release): a robot starts one only with the battery for all of it, or it dies on the way home */
   if (J.paused || r.leave) { sendHome(J, r, r.leave ? 'leave' : 'shelter'); return; }   /* SHELTER (rain, night) or called away: no new piece */
   r.free = J.pieces.every(p => p.place.indexOf('heap:') === 0 || p.place === 'used' || (p.place === 'shore' && !p.res && (!!p.unreach || !fetchRoom(J, p.kind) || !!(p.bar && p.bar[r.id]))));   /* nothing in this job it could do now */
   if (r.role === 'hauler') {

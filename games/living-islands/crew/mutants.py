@@ -25,6 +25,7 @@ M = [
  ('edge_slot_not_marked_bad', "if (hb.bad.indexOf(r.slot.n) < 0) hb.bad.push(r.slot.n);", ""),
  ('bad_slot_still_offered', "while (t.has(slot) || bad.indexOf(slot) >= 0) slot++; if (slot >= C.HEAP_MAX)", "while (t.has(slot)) slot++; if (slot >= C.HEAP_MAX)"),
  ('edge_back_when_not_dropping', "if (!r || r.state !== 'drop' || !r.piece || !J.toolSets", "if (!r || !r.piece || !J.toolSets"),
+ ('tool_battery_reserve_dropped', "C.LOW + (J.toolSets ? C.TOOL_RESERVE : 0)", "C.LOW"),
  ('free_slot_not_lowest', "let slot = 0; while (t.has(slot)) slot++; return slot; }", "let slot = t.size; while (t.has(slot)) slot++; return slot; }"),
  ('team_slot_not_reserved', "for (const T of J.teams) if (!T.done && k === 'planks' && T.slot !== undefined) t.add(T.slot);", ""),
  ('piece_set_on_wrong_heap', "else placeOnHeap(J, r, p, r.slot.heap, r.slot.n);", "else placeOnHeap(J, r, p, 'planks', r.slot.n);"),

@@ -341,6 +341,12 @@ function fullRun(sc, opt) {
   check(j.log.some(e => e.type === 'recharge' && e.robot === 'r1'), 'the robot at 20 percent goes to charge before it takes a piece');
   check(j.log.some(e => e.type === 'ready' && e.robot === 'r1'), 'and comes back when it is charged');
   const first = j.log.find(e => e.robot === 'r1' && (e.type === 'claim' || e.type === 'recharge')); check(first.type === 'recharge', 'a robot under the low mark does not start a trip');
+  // with the page's tools (toolSets) a piece takes minutes: a robot at 45 percent charges first; without them it takes the piece (g-grip-slot: a robot with 8 percent left died on its way home with a piece)
+  for (const tools of [false, true]) {
+    const j2 = M.create(scene({ noLong: true, charge: [.45, .45, .45] })); j2.toolSets = tools; for (let t = 0; t < 5; t += .1) M.step(j2, .1);
+    const f2 = j2.log.find(e => e.robot === 'r0' && (e.type === 'claim' || e.type === 'recharge'));
+    check(f2 && f2.type === (tools ? 'recharge' : 'claim'), 'a robot at 45 percent ' + (tools ? 'charges first when the page draws real tools' : 'takes a piece when it has no tools') + ': ' + (f2 && f2.type));
+  }
   pass('battery: a robot at 20 percent goes to its bay, charges, and comes back; none goes below 0 or above 1');
 }
 
