@@ -1,5 +1,5 @@
 /* THE GRIP (&game=gift&crew=1&grip=1), page test: headless chromium on software GL (swiftshader), not a device. See grip/GRIP.md.
-   Run: NODE_PATH=$(npm root -g) node games/living-islands/tests/grip-page-test.js [only=1,2,3,4] [cap=<model seconds for part 3>]      (do NOT run from a directory whose path contains "story")
+   Run: NODE_PATH=$(npm root -g) node games/living-islands/tests/grip-page-test.js [only=1,2,3,4,5] [cap=<model seconds for part 3>]      (do NOT run from a directory whose path contains "story")
    1 flag OFF is unchanged: &crew=1 without &grip=1 requests no grip file and has no grip global; &grip=1 without &crew=1 the same; the default look page keeps hash 8d962c0c and 88,790 triangles
    2 flag ON, the whole job, robots at the page's plain scale: every step is the crew's own step (__crew.advance); measured on the drawn scene every step:
        scale    the grip layer's scale of each robot equals the robot node's world matrix scale, measured here independently
@@ -179,6 +179,36 @@ if (want(4)) {
   ok(lv.frames > 5 && lv.t > 1 && lv.errs.length === 0 && lv.cerr.length === 0 && L2.errs.length === 0, 'live frames: ' + lv.frames + ' page frames in 25 s (software GL), ' + lv.t.toFixed(1) + ' model seconds, robots ' + lv.st.join(', ') + ', zero errors' + (L2.errs[0] ? ' ' + L2.errs[0] : ''));
   ok(lv.jumps === 0 && lv.loose === 0 && lv.fb === 0, 'live frames: no jump (' + lv.jumps + '), nothing loose (' + lv.loose + '), no fallback (' + lv.fb + ')' + (lv.jl[0] ? ' ' + lv.jl[0] : ''));
   await L2.p.close();
+}
+
+/* ================= 5. give up: a robot whose tool cannot close lets the piece lie; another takes it ================= */
+if (want(5)) {
+  const { p, errs } = await open(BASE + '&crew=1&grip=1');
+  const g = await S(p, () => { __crew.start(); __crew.tick = () => __grip.rebind(); const G = __grip, M = __crew.model();
+    /* the first robot that closes its tool on a piece lying on the shore is made to time out (stall); everything after is the layer's own doing */
+    let who = null, pid = null, n = 0; while (n++ < 6000 && !who) { __crew.advance(.1); const st = G.state(); for (const rid in st) { const b = st[rid], cp = b.pid && M.pieces.find(q => q.id === b.pid); if (b.st === 'close' && cp && cp.place === 'shore') { who = rid; pid = b.pid; } } }
+    if (!who) return { who };
+    const pos0 = G.pieces()[pid].pos, sts = {}; G.stall(who); n = 0; let maxMove = 0, cons = [];
+    while (n++ < 3000 && !G.gaveUp().length) { __crew.advance(.1); sts[G.state()[who].st] = 1; const q = G.pieces()[pid].pos; maxMove = Math.max(maxMove, Math.hypot(q[0] - pos0[0], q[1] - pos0[1], q[2] - pos0[2])); if (n % 10 === 0) { const c = G.consistent(); if (c.length && cons.length < 3) cons.push(c[0]); } }
+    const L = G.ledger(), lp = L.pieces[pid], cp = M.pieces.find(q => q.id === pid), at = { place: lp.place, res: lp.res, barred: lp.barred, crewPlace: cp.place, crewRes: cp.res, bar: cp.bar, robotGrip: L.robots[who].grip, last: L.log.filter(e => e.piece === pid).slice(-1)[0], counts: window.LI_GRIP_MODEL.counts(L), tries: G.retryLog().filter(q => q.pid === pid) };
+    /* the job goes on: another robot must take the piece */
+    n = 0; while (n++ < 30000 && !__crew.done()) { __crew.advance(.1); if (n % 20 === 0) { const c = G.consistent(); if (c.length && cons.length < 3) cons.push(c[0]); } }
+    let audit = 'ok'; try { window.LI_GRIP_MODEL.audit(L); } catch (e) { audit = e.message; }
+    const taker = L.log.filter(e => e.piece === pid && e.phase === 'done').map(e => e.robot);
+    return { who, pid, sts, maxMove, cons, at, done: __crew.done(), line: __crew.line(), audit, taker, gave: G.gaveUp(), endPlace: L.pieces[pid].place, jumps: G.jumps(), loose: G.loose(), fb: G.fallbacks(), errs: G.errs(), cerr: __crew.errs(), uncleared: Object.keys(G.pieces()).filter(id => G.pieces()[id].place === 'rest:shore') }; });
+  if (!g.who) ok(false, 'give up: no robot came to close on a shore piece');
+  else {
+    for (const q of g.at.tries) console.log('     give up: failed try ' + JSON.stringify(q));
+    ok(g.gave.length === 1 && g.gave[0].rid === g.who && g.gave[0].pid === g.pid && g.gave[0].tries === 3, 'give up: ' + g.who + ' gives ' + g.pid + ' up after 3 counted tries ' + JSON.stringify(g.gave[0]));
+    ok(g.sts.giveup === 1 && g.maxMove < 1e-6, 'give up: the tool opens and backs off (state giveup seen); the piece did not move (' + g.maxMove.toExponential(1) + ' m)');
+    ok(g.at.place === 'rest:shore' && g.at.res === null && g.at.robotGrip === null && g.at.barred.length === 1 && g.at.barred[0].robot === g.who && g.at.last.phase === 'gaveup', 'give up: the ledger has the piece at rest on the shore, free, barred for ' + g.who + ' with the ' + g.at.barred[0].tool + ': "' + g.at.last.cause + '"');
+    ok(g.at.crewPlace === 'shore' && g.at.bar && g.at.bar[g.who] === 1 && g.at.crewRes !== g.who, 'give up: the crew model has it on the shore and does not send ' + g.who + ' again');
+    ok(g.at.counts.tool + g.at.counts.rest === g.at.counts.total && g.at.counts.gaveUp === 1 && g.at.counts.barred.join() === g.pid, 'give up: the counts balance (' + g.at.counts.total + ' pieces, ' + g.at.counts.rest + ' at rest, ' + g.at.counts.tool + ' in a tool) and the barred piece is named');
+    ok(g.done ? g.taker.length >= 1 && g.taker.indexOf(g.who) < 0 && g.endPlace.indexOf('rest:') === 0 && g.endPlace !== 'rest:shore' : g.uncleared.indexOf(g.pid) >= 0, g.done ? 'give up: other robots only (' + g.taker.join() + ') took ' + g.pid + ' and the whole job finished (' + g.line + ')' : 'give up: the job did not finish; not cleared: ' + g.uncleared.join(' ') + ' (' + g.line + ')');
+    ok(g.done, 'give up: the whole job finishes after the give-up (' + g.line + ')');
+    ok(g.audit === 'ok' && g.cons.length === 0 && g.jumps === 0 && g.loose === 0 && g.fb === 0 && g.errs.length === 0 && g.cerr.length === 0 && errs.length === 0, 'give up: audit ' + g.audit + ', ledger and crew agree throughout, no jump, nothing loose, no fallback, no error ' + JSON.stringify([g.cons, g.errs, g.cerr, errs].flat().slice(0, 3)));
+  }
+  await p.close();
 }
 await browser.close();
 console.log(fails ? `FAILED (${fails} of ${n})` : `ALL PASS (${n} checks)`);

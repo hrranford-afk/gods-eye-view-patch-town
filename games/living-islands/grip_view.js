@@ -371,7 +371,7 @@ function stepClaw(B, dt, mr) {
   }
   if (B.st === 'hover' || B.st === 'close') {
     holdModel(mr); mr.yaw = W.yaw0; dip(K.DESCEND);
-    if (V.t - B.stT > 3 * K.RETRY_T) { B.st = failedTry(B, mr) ? 'giveup' : 'approach'; B.stT = V.t; return kin(B, dt); }
+    if (V.t - B.stT > 3 * K.RETRY_T || (V.stall === B.rid && B.st === 'close')) { B.st = failedTry(B, mr) ? 'giveup' : 'approach'; B.stT = V.t; return kin(B, dt); }
     const ex = W.Gc.x - B.pad.x, ez = W.Gc.z - B.pad.z, e = hyp(ex, ez); if (e > .005) walkTo(B, mr, mr.x + ex, mr.z + ez, dt * .5);   /* also while the claws close: a swinging claw draws back a little, the body follows */
     if (B.st === 'hover') {                                                             /* the body creeps by the measured miss until the open claws stand square about the piece */
       kin(B, dt); if (e <= .006 && hyp(node.position.x - mr.x, node.position.z - mr.z) < .01) { B.st = 'close'; B.closeT = V.t; } return;
@@ -436,7 +436,7 @@ function tryGiveUp(B, mr, handClear) {
   const P = B.P, w = { tries: B.tries, open: true, handClear, moved: P.mesh.position.distanceTo(B.p0), why: B.lastWhy || 'the tool did not get onto the piece' };
   try { B.cause = GM.giveUp(L, B.gid, w, V.t); } catch (e) { if (!e.refused) throw e; B.refusal = e.message.slice(14); B.capDirty = true; return false; }
   MD.letLie(J, B.rid, w.why); V.gaveUp.push({ t: +V.t.toFixed(1), rid: B.rid, pid: P.id, kind: P.kind, tool: L.grips[B.gid].tool, tries: B.tries, why: w.why });
-  B.phase = 'gaveup'; B.capDirty = true; B.st = 'fold'; B.P = null; B.gid = null; B.hasGoal = false; B.refusal = null; mr.timer = 0; return true;
+  if (V.stall === B.rid) V.stall = null; B.phase = 'gaveup'; B.capDirty = true; B.st = 'fold'; B.P = null; B.gid = null; B.hasGoal = false; B.refusal = null; mr.timer = 0; return true;
 }
 /* one more failed try: logged with what was measured; true when the robot should now give the piece up (it lies on the shore and the crew model can let it lie) */
 function failedTry(B, mr) {
@@ -497,7 +497,7 @@ function stepBot(B, dt) {
     /* a tool that hangs a few degrees off plumb touches down beside the point under its wrist: once the wrist is still, the wrist is moved by the measured miss */
     if (B.st === 'descend' && B.pad.distanceTo(B.goal) < .004) { B.cx = clamp(B.cx + .5 * (B.gp.x - B.contact.x), -.08, .08); B.cz = clamp(B.cz + .5 * (B.gp.z - B.contact.z), -.08, .08); }
     /* the arm does not get there (the ground slopes, a joint is at its end): the tool goes back up, the robot stands a little nearer or further and tries again */
-    if (V.t - B.stT > (B.st === 'close' ? 2.5 : 1) * K.RETRY_T) { B.open = openOf(tool); B.vac = 0; B.magOn = false; if (failedTry(B, mr)) { B.st = 'giveup'; B.stT = V.t; B.capDirty = true; return; } B.adj = (B.retries % 2 ? -1 : 1) * .08 * (1 + (B.retries >> 1) % 3); B.cx = B.cz = 0; B.st = 'approach'; B.hasGoal = false; B.capDirty = true; return; }
+    if (V.t - B.stT > (B.st === 'close' ? 2.5 : 1) * K.RETRY_T || (V.stall === B.rid && B.st === 'close')) {   /* V.stall: a test makes this robot's close time out at once (nothing else is changed: the tries, the back-off and the ledger's checks are the real ones) */ B.open = openOf(tool); B.vac = 0; B.magOn = false; if (failedTry(B, mr)) { B.st = 'giveup'; B.stT = V.t; B.capDirty = true; return; } B.adj = (B.retries % 2 ? -1 : 1) * .08 * (1 + (B.retries >> 1) % 3); B.cx = B.cz = 0; B.st = 'approach'; B.hasGoal = false; B.capDirty = true; return; }
     if (B.st === 'hover') { if (B.pad.distanceTo(B.goal) < .02 && al < .03) B.st = 'descend'; return; }
     /* down until the tool's contact plane is measured ON the grip point's height (not to a commanded zero): the last step is exactly the gap that is left */
     if (B.st === 'descend') { const gapV = B.contact.y - B.gp.y; if (gapV > .0015) B.hov -= Math.min(K.DESCEND * dt, gapV); else if (gapV < -.0015) B.hov += Math.min(K.DESCEND * dt, -gapV); else if (hyp(B.contact.x - B.gp.x, B.contact.z - B.gp.z) < .015 && B.pad.distanceTo(B.goal) < .004) { B.st = 'close'; B.closeT = V.t; } return; }
@@ -682,7 +682,7 @@ const inScene = () => { let o = V.grp, top = null; while (o) { top = o; o = o.pa
 const api = {
   on: true, begin, tick, yaw, rebind: () => { for (let i = 0; i < V.botList.length; i++) bind(V.botList[i]); },   /* a test or clip tool that holds the crew's own frame tick still calls this each frame instead (the camp hands out fresh robot records) */
   draws: p => !!V.started, drives: rid => { const B = V.bots[rid]; if (!B) return false; const mr = MD.robotOf(J, rid); return !(mr && mr.team); },
-  follow, island, consistent, ledger: () => L, errs: () => V.errs.slice(), jumps: () => { watch(V.wdt); return V.jumps; }, jumpLog: () => V.jumpLog.slice(), loose: () => V.loose, fallbacks: () => V.fallbacks, gaveUp: () => V.gaveUp.slice(), retryLog: () => V.retryLog.slice(), setBacks: () => V.setBacks, maxStep: () => V.maxStep, beamWhy: () => Object.assign({}, V.beamWhy), inScene,
+  follow, island, consistent, ledger: () => L, errs: () => V.errs.slice(), jumps: () => { watch(V.wdt); return V.jumps; }, jumpLog: () => V.jumpLog.slice(), loose: () => V.loose, fallbacks: () => V.fallbacks, gaveUp: () => V.gaveUp.slice(), stall: rid => { V.stall = rid; }, retryLog: () => V.retryLog.slice(), setBacks: () => V.setBacks, maxStep: () => V.maxStep, beamWhy: () => Object.assign({}, V.beamWhy), inScene,
   state: () => { const o = {}; for (const rid in V.bots) { const B = V.bots[rid], P = B.P; o[rid] = { kind: B.kind, arm: B.cfg.arm, st: B.st, phase: B.phase, cause: B.cause, refusal: B.refusal, refusals: B.refusals, tool: B.cw.on ? B.cw.tool : B.mounted, claws: B.cw.on ? { X: B.cw.X.slice(), Y: B.cw.Y.slice(), a: [B.cl[0].a, B.cl[1].a], b: [B.cl[0].b, B.cl[1].b], c: [v3(B.cl[0].c), v3(B.cl[1].c)] } : null, pid: P ? P.id : null, grips: B.grips, open: B.open, vac: B.vac, mag: B.magOn, k: B.k, pad: v3(B.pad), contact: v3(B.contact), ikErr: B.ikErr, ikMax: B.ikMax, resolves: B.resolves, retries: B.retries, piece: P ? v3(P.mesh.position) : null, held: !!(P && P.held === B.rid), slip: P && P.held === B.rid ? slipOf(B, P) : null, downY: B.down.y, node: B.node ? v3(B.node.position) : null, yaw: B.node ? B.node.rotation.y : null, seatHand: B.seatHand, liftClear: B.liftClear, maxYawStep: B.maxYawStep, toolAt: B.tools[B.mounted] ? v3(B.tools[B.mounted].position) : null, shoulder: B.node && (B.cfg.arm !== 'rig' || B.n) ? v3(shoulder(B, new T.Vector3())) : null }; } return o; },
   pieces: () => { const o = {}; for (const id in V.pieces) { const P = V.pieces[id]; o[id] = { kind: P.kind, pos: v3(P.mesh.position), yaw: pieceYaw(P), held: P.held, bottom: +bottomOf(P).toFixed(4), sup: +P.sup.toFixed(4), place: L.pieces[id].place }; } return o; },
   beams: () => V.beamList.map(b => ({ id: b.id, pos: v3(b.mesh.position), yaw: b.yaw, set: b.set, lift: b.p.lift, place: b.p.place, ground: gy(b.x, b.z) })),
