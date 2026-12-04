@@ -44,9 +44,9 @@ function findSite(scene) {
       const P = (lat, al) => [X + lat * LS * c + al * s, Z - lat * LS * s + al * c]; let ok = true, hmin = 1e9, hmax = -1e9;
       for (const [lat, al] of [[0, 0], [0, tow], [1, -3], [1, 3.4], [3.4, -3], [3.4, 3.4], [-1.9, 0], [-1.9, tow + 5], [0, tow + 5.4], [1.15, tow], [3.4, tow + 3.4], [3.4, tow - 3], [-1.9, tow - 3]]) { const p = P(lat, al), h = root.__li.H(p[0], p[1]); if (h < 1.1) { ok = false; break; } hmin = Math.min(hmin, h); hmax = Math.max(hmax, h); }
       if (!ok) continue; let cam = 0;
-      for (const o of obs) { const dx = o.x - X, dz = o.z - Z, al = dx * s + dz * c, lat = (dx * c - dz * s) * LS; if (al > -5.6 - o.r && al < tow + 6.9 + o.r && lat > -3.0 - o.r && lat < 4.5 + o.r) { ok = false; break; } if (al > -6 && al < tow + 12 && lat <= -3.0 - o.r && lat > -15) cam++; }
+      for (const o of obs) { const dx = o.x - X, dz = o.z - Z, al = dx * s + dz * c, lat = (dx * c - dz * s) * LS; if (al > -5.6 - o.r && al < tow + 6.9 + o.r && lat > -3.0 - o.r && lat < 4.5 + o.r) { ok = false; break; } if (al > -6 && al < tow + 15 && lat <= -3.0 - o.r && lat > -16) cam++; }
       if (!ok) continue; const h0 = root.__li.H(X, Z), along = Math.abs(root.__li.H(X + s * tow, Z + c * tow) - h0) / tow, cross = Math.abs(root.__li.H(X + c * 1.5, Z - s * 1.5) - root.__li.H(X - c * 1.5, Z + s * 1.5)) / 3;
-      const score = along * 14 + cross * 10 + (hmax - hmin) * .6 + cam * .5 + hyp(X - home.x, Z - home.z) * .03; if (!best || score < best.score) best = { x: X, z: Z, yaw, LS, tow, score, along, cross, cam, obs: obs.length }; } }
+      const score = along * 14 + cross * 10 + (hmax - hmin) * .6 + cam * 4 + hyp(X - home.x, Z - home.z) * .03; if (!best || score < best.score) best = { x: X, z: Z, yaw, LS, tow, score, along, cross, cam, obs: obs.length }; } }
   return best;
 }
 const TB = { len: 3.0, wid: .24, th: .12, mass: 43, grip: 1.25 };   /* the timber; grip: tool point, metres from its middle */
@@ -477,14 +477,24 @@ function runScript(dt) {
 }
 
 /* ---------------- words, camera ---------------- */
-function ui() { const e = document.createElement('div'); e.id = 'cart-cap'; e.style.cssText = 'position:fixed;left:50%;top:66px;transform:translateX(-50%);z-index:9;max-width:min(680px,calc(100vw - 40px));padding:9px 16px;border-radius:12px;background:rgba(244,238,222,.94);color:#2b2620;font:700 16px/1.3 Georgia,serif;text-align:center;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.25)'; document.body.appendChild(e); S.capEl = e; }
+function ui() { const e = document.createElement('div'); e.id = 'cart-cap'; e.style.cssText = 'position:fixed;left:50%;top:66px;transform:translateX(-50%);z-index:9;max-width:min(680px,calc(100vw - 40px));padding:9px 16px;border-radius:12px;background:rgba(244,238,222,.94);color:#2b2620;font:700 16px/1.3 Georgia,serif;text-align:center;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.25)'; { const st = document.createElement('style'); st.textContent = '#gd-hint,#bd,#bd-main,#gd-left{display:none !important}'; document.head.appendChild(st); }   /* the level's goal line, the boat button and the stock panel have nothing to do with the demo */ document.body.appendChild(e); S.capEl = e; }
 function setCap(t) { if (!t || t === V.cap) return; V.cap = t; if (S.capEl) S.capEl.textContent = t; }
 function camera(dt, cam) {
-  if (!cam || CAM === 'free') return; const R = S.R, K0 = S.cart.pose, tb = S.tb, tc = tb.onCart ? tb.mesh.getWorldPosition(new T.Vector3()) : tb.C, working = R.f < .5;
-  const fx = working ? (R.wrist.x * .45 + tc.x * .3 + K0.x * .25) : (K0.x * .45 + R.x * .35 + tc.x * .2), fz = working ? (R.wrist.z * .45 + tc.z * .3 + K0.z * .25) : (K0.z * .45 + R.z * .35 + tc.z * .2), sep = hyp(R.x - K0.x, R.z - K0.z);
-  const cy = Math.cos(SITE.yaw), sy = Math.sin(SITE.yaw), side = CAM === 'side', ang = side ? 0 : .55, base = Math.atan2(-cy * SITE.LS * Math.cos(ang) + sy * Math.sin(ang), sy * SITE.LS * Math.cos(ang) + cy * Math.sin(ang)), c = S.cam || (S.cam = { x: fx, z: fz, d: 12 }), k = Math.min(1, dt * 1.2);
-  c.x += (fx - c.x) * k; c.z += (fz - c.z) * k; const wantD = side ? 9 : (working ? 9.5 : 10 + sep * .8); c.d += (wantD - c.d) * Math.min(1, dt * .8);
-  cam.tx = c.x; cam.tz = c.z; cam.dist = c.d; const gy = H(c.x, c.z); cam.theta = base; cam.phi = Math.asin(clamp((gy + c.d * Math.sin(side ? .13 : .46)) / c.d, .05, .95)); if ('ty' in cam) cam.ty = gy + .5;
+  if (!cam || CAM === 'free') return;
+  /* level 1 has a goal camera that glides back to its goal whenever the goal leaves the view. The demo takes the camera the way a player does, with a (zero) wheel turn, which the level reads as "the camera is the player's". Stage 2 gives the level camera a proper follow. */
+  if (!S.camT || V.t - S.camT > 1.5) { S.camT = V.t || 1e-3; try { for (const cv of root.document.querySelectorAll('canvas')) cv.dispatchEvent(new root.WheelEvent('wheel', { deltaY: 0, bubbles: true, cancelable: true })); } catch (e) { /* no wheel events here: the demo still runs */ } }
+  /* one steady view: the roller, the whole timber and the whole cart inside the middle of the screen. The eye stands on the side the roller never works from, a little ahead, so nothing comes between it and the load. */
+  const R = S.R, tb = S.tb, side = CAM === 'side', cy = Math.cos(SITE.yaw), sy = Math.sin(SITE.yaw), ang = side ? 0 : .55, base = Math.atan2(-cy * SITE.LS * Math.cos(ang) + sy * Math.sin(ang), sy * SITE.LS * Math.cos(ang) + cy * Math.sin(ang));
+  const rx = Math.cos(base), rz = -Math.sin(base), fx0 = Math.sin(base), fz0 = Math.cos(base), tc = tb.onCart ? tb.mesh.getWorldPosition(new T.Vector3()) : tb.C, td = tb.onCart ? new T.Vector3(0, 0, 1).transformDirection(tb.mesh.matrixWorld) : tb.d;
+  const pts = [[R.x, R.z], [R.x + Math.sin(R.yaw) * 1.2, R.z + Math.cos(R.yaw) * 1.2], [R.x - Math.sin(R.yaw) * 1.9, R.z - Math.cos(R.yaw) * 1.9], [R.wrist.x, R.wrist.z], [tc.x + td.x * 1.5, tc.z + td.z * 1.5], [tc.x - td.x * 1.5, tc.z - td.z * 1.5]];
+  { const a = cartXZ(0, -.8), b = cartXZ(0, 2.05); pts.push([a.x, a.z], [b.x, b.z]); }
+  let r0 = 1e9, r1 = -1e9, f0 = 1e9, f1 = -1e9; for (const q of pts) { const pr = q[0] * rx + q[1] * rz, pf = q[0] * fx0 + q[1] * fz0; r0 = Math.min(r0, pr); r1 = Math.max(r1, pr); f0 = Math.min(f0, pf); f1 = Math.max(f1, pf); }
+  const asp = root.innerWidth / Math.max(1, root.innerHeight), mr = (r0 + r1) / 2, mf = (f0 + f1) / 2, fx = mr * rx + mf * fx0, fz = mr * rz + mf * fz0;
+  const wantD = clamp(Math.max((r1 - r0 + .6) / (.7 * .536 * asp), ((f1 - f0) * (side ? .2 : .5) + 2.2) / (.62 * .536)), 9, 17);
+  const c = S.cam || (S.cam = { x: fx, z: fz, d: wantD }), k = Math.min(1, dt * .7); c.x += (fx - c.x) * k; c.z += (fz - c.z) * k; c.d += (wantD - c.d) * Math.min(1, dt * .5);
+  /* the page's camera stands at an absolute height and looks at a point at sea level (or at cam.ty when it has one): work back from the eye we want (c.d from the work, el above it) to the page's numbers */
+  const gy = H(c.x, c.z) + .45, el = side ? .13 : .46, hrel = c.d * Math.sin(el), hd = c.d * Math.cos(el), yT = 'ty' in cam ? (cam.ty = gy) : 0, f = (gy - yT) / hrel, hor = hd * (1 + f), py = gy + hrel;
+  cam.theta = base; cam.tx = c.x - Math.sin(base) * hd * f; cam.tz = c.z - Math.cos(base) * hd * f; cam.dist = hyp(hor, py); cam.phi = Math.atan2(py, hor);
 }
 
 /* ---------------- the frame ---------------- */
