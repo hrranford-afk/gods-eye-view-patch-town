@@ -79,3 +79,78 @@ Open problem: the story clock runs in game days up to day 842, but a game hour i
 
 ## The water robot STAYS (owner's correction, 3 Dec)
 Earlier note here said it was retired. That was a misreading. The owner wants the water (pontoon) robot kept, but its drive must be ARCHIMEDES SCREWS (atlas Sheet 02, no. 6: dual screws, land, mud, marsh and shallow water, about 1.0 m/s, 350 kg) and NOT paddle wheels on the sides ("pedal boat" look). Work: change the model and its clip from paddle_spin to a screw spin, re-allow the plan in the default camp choice, keep the water rules (shallow water, not on cliffs, beached on land), re-run the robot-world tests. The pontoon floats and the screws are the drive. Atlas Sheet 06 pattern 4 (amphibious handoff) stays valid.
+
+## Owner decisions, 4 December 2026
+
+1. **Handling first.** One goal until it passes the owner's eye on the iPad: in the plain link (`?game=gift&level=1`) every piece is visibly held by something from tide line to heap to build. Order: arms and claws on by default; camera shows single-robot handling; the long timber goes on a log cart (each robot lifts one end on with its arm, strap, one tows); stacking you can see, badly at first; hand-over to the player. Parked meanwhile: more dressing, drones, market, trees.
+2. **Storms come in two sizes, in this order.**
+   - **Small storms first.** About eight heaps, about 35 pieces, no wreck. This is where the player and the robots learn to handle, cart and stack.
+   - **The big storm (the Great Wash) is midway through the game**, once the player is past the small storms and has learned the tools. Thousands of counted parts covering a good part of the island, the wreck, the whirlpool. It is the next chapter, not the opening.
+   - Mismatch to resolve in code and notes, not yet changed: `storm.js` has 24 heaps (`NHEAP`), `&storm53=1` gives 53 pieces, `GIFT_STORM.md` describes the first storm as the Great Wash.
+3. **One plank's journey.** After handling: one blue-painted plank the player can follow by eye from the tide line into the claws, onto its own heap slot, and into the jetty deck where it can still be picked out. Each piece keeps its id and a where-from note through the heap and into the build. No new tide friction; random-action scores are not play evidence.
+4. **Looking before telling.** Nothing is called good until CAIRN has looked at a real-time capture from the player's seat (`tests/player-view.mjs`, plain link). Merged is not applied: finished work is turned on in the plain link. Every link is fetched from its real address before it is sent.
+5. **Robot playtester** ordered for town hardware: `ORDER_ROBOT_PLAYTESTER.md`. Filed, not yet delivered.
+
+## Owner's playtest findings, evening of 4 December 2026 (iPad and PC)
+
+Queue, in order, after or beside the handling work. None is started unless marked.
+
+1. **Clock stuck.** The time of day sat at about 2 o'clock for the whole day. Find the cause first: if the clock does not run, the boat never comes, which may be the same fault as item 2.
+2. **No way to know when the boat comes.** It gates the next robot. Show the time it is due and the time now in the goal line, show the boat approaching, and offer "Rest until the boat".
+3. **Robot drove under the sea** (iPad, going to the Skerry). The movers have no water rule. Water deeper than a robot's wheels is a wall, in the same shared footprint list as buildings.
+4. **Crossing water is earned.** One screw barge cannot carry a robot: it would sink. Two barges lashed side by side make a raft that can. The robot drives up a ramp, is strapped down, and is carried over. Getting the second barge is a step the player progresses to.
+5. **Battery ran out on the rock.** A robot drawn with solar panels stopped dead mid-job. Rule: a robot with panels that runs low stops where it is safe, charges in the sun, and carries on; the job just takes longer. Never a dead end. Today only a robot with the bought solar kit charges (`camp_start.js` `SOLAR`), while the models show panels regardless: make what is drawn and what is true agree.
+6. **Going to the Skerry on a PC is too hard.** CAIRN to play it with mouse and keys from the player's seat before changing anything.
+7. **The road is given away finished.** Keep a short built piece from the yard to the first lantern as the sample; the rest is stakes and string; laying it (dig, gravel, roll, edge stones, lantern post) is a robot job; lanterns light only on built stretches; the player extends the network. Same test for all dressing: there from the start, or earned.
+8. **No wildlife in the game.** `animals.js` (seals, gannets, puffins, kelp, fish shoals) exists behind `&life=1` but was built for the plain world view. Try it in level one, look, and turn it on if it holds. Bigger wildlife work stays tied to play (the hide brings birds; a cleaned shore brings seals).
+9. **Trees look samey.** Later; looks only.
+10. **Robots that join together.** A land robot locked onto the barge deck is one bigger machine. Follows item 4.
+
+### Before building any job: walk the whole loop on paper
+
+The battery and the boat faults are the same kind: a job was built without asking what happens around it. Each job card now answers these before any code:
+
+1. How does the player know it has started, and what to do next?
+2. What does it need (energy, parts, tide, daylight, a boat) and where does each come from?
+3. What happens when one of those runs out half-way? There must be a visible, honest way through that only costs time.
+4. How long does the player wait, and what tells them how long?
+5. What does it look like from the player's seat, on an iPad and on a PC?
+6. Which finished things does it use that are still switched off?
+
+## Owner decision, 4 December 2026, evening: how building works
+
+Harry's words (voice, my reading): make building easier. The player has an
+idea where it goes. Some things must be in certain places. Then the player
+assigns robots on the team to the job. They do as much as they can with what
+is provided.
+
+The loop:
+
+1. The player picks what to build and taps where. Some builds only fit
+   certain ground (a jetty needs the shore, a cistern needs flat ground).
+   Ground that will not do shows plainly as not allowed.
+2. Stakes and a string outline mark the site. Nothing appears by magic.
+3. The player assigns robots from the team to the site.
+4. Those robots fetch from the heaps and fit pieces one at a time, each
+   piece held all the way.
+5. When stock runs out they stop, the build stays part made, and the site
+   shows what is still missing (for example "2 planks short").
+6. When more stock arrives they carry on without being told again.
+
+Not yet built. Needs a walk-the-loop card before any builder starts.
+
+Added 4 December, later: placing. Builds tied to the land (jetty, cistern)
+snap to ground that suits them and face themselves. Free builds (hide,
+stores, road) can be moved and turned by the player. Every build is fed by
+a supply chain of stations (tide line, sorting, heap, workshop, site), and
+at every station the piece is held by something.
+
+Owner decisions, 4 December, 19:00:
+- Physics: real physics is welcome where there is speed to spare and the
+  game stays playable. It matters most zoomed right in. A slow iPad is
+  acceptable. Counted rules stay as the base so no piece is lost.
+- Learning: robots learn later in the game, not at the start.
+- Solar: every robot has solar. Some panels start broken and need fixing.
+  Solar can be upgraded. A robot low on charge stops and charges.
+- Wider island: farming and tree planting by robots, trees grow and are
+  cut for timber. Wanted. Comes after the handling chain.
