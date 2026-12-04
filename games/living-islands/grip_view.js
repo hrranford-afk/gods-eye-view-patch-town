@@ -29,13 +29,13 @@ const wrap = a => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; ret
 const wrapPi = a => { a = wrap(a); if (a > PI / 2) a -= PI; if (a < -PI / 2) a += PI; return a; };   /* a line has no head or tail: error modulo half a turn */
 const toward = (v, g, m) => Math.abs(g - v) <= m ? g : v + Math.sign(g - v) * m;
 let A = null, T = null, J = null, CS = null, MD = null, L = null;
-const V = { t: 0, bots: {}, botList: [], pieces: {}, pieceList: [], beams: {}, beamList: [], beamWhy: {}, grp: null, errs: [], jumps: 0, setBacks: 0, gaveUp: [], retryLog: [], jumpLog: [], wdt: 0, loose: 0, fallbacks: 0, maxStep: 0, cam: { on: Q0.get('gripcam') === '1', follow: null, saved: null, ang: null, side: 0, chk: 0, off: Number(Q0.get('gripang') || 1.0), zoom: Number(Q0.get('gripzoom') || 1), look: null }, ui: {}, frames: 0, uiT: 0 };
+const V = { t: 0, bots: {}, botList: [], pieces: {}, pieceList: [], beams: {}, beamList: [], beamWhy: {}, grp: null, errs: [], jumps: 0, setBacks: 0, edged: [], gaveUp: [], retryLog: [], jumpLog: [], wdt: 0, loose: 0, fallbacks: 0, maxStep: 0, cam: { on: Q0.get('gripcam') === '1', follow: null, saved: null, ang: null, side: 0, chk: 0, off: Number(Q0.get('gripang') || 1.0), zoom: Number(Q0.get('gripzoom') || 1), look: null }, ui: {}, frames: 0, uiT: 0 };
 const ERR = (tag, e) => { if (V.errs.length < 30) V.errs.push(tag + ' ' + (e && e.message || e)); };
 const rt = () => { try { return A.li().campstart.rt(); } catch (e) { return null; } };
 const gy = (x, z) => A.groundY(x, z);
 
 /* ---------------- tuning ---------------- */
-const K = { HOVER: .18, DESCEND: .22, LIFT_RATE: .32, LOWER_RATE: .2, WRIST_V: .7, YAW_RATE: 2.0, YAW_HELD: 1.2, TOOL_YAW_RATE: 1.6, JOINT_RATE: 2.2, ROPE_W: 1.3, SHUFFLE_V: .4, PADL: .075, PALLET: .07, SWIVEL: .17, SHELL_OPEN: 1.0, SHELL_RATE: 1.4, READY_UP: .18, LIFT_UP: .16, LIFT_MAX: .7, RETRY_T: 8, BEAM_LIFT: .9, CLAW_V: .45, CLAW_CLOSE: .3, CLAW_SPREAD: .16, CLAW_BACK: .96 };
+const K = { LOWER_REFUSALS: 4, LOWER_GAP: .5, EDGE_OFF: .9, HOVER: .18, DESCEND: .22, LIFT_RATE: .32, LOWER_RATE: .2, WRIST_V: .7, YAW_RATE: 2.0, YAW_HELD: 1.2, TOOL_YAW_RATE: 1.6, JOINT_RATE: 2.2, ROPE_W: 1.3, SHUFFLE_V: .4, PADL: .075, PALLET: .07, SWIVEL: .17, SHELL_OPEN: 1.0, SHELL_RATE: 1.4, READY_UP: .18, LIFT_UP: .16, LIFT_MAX: .7, RETRY_T: 8, BEAM_LIFT: .9, CLAW_V: .45, CLAW_CLOSE: .3, CLAW_SPREAD: .16, CLAW_BACK: .96 };
 const DROP = { grapple: .15, pinch: .17, suction: .21, magnet: .12 };   /* m: wrist point to the tool's contact plane (the piece's top face; for the gripper the middle of the rope bundle) */
 const HALF = { planks: .04, rope: .07, glass: .01, metal: .22 };      /* m: half height of a piece lying at rest */
 const RIG = { LIM: [[-1.1, 1.1], [-.2, 3.4], [-3.2, .4], [-1.2, 2.7]], Q0: [.37, 3.0, -2.8, 1.1] };   /* the family arm's joint limits and elbow-up start, as measured on the live rig for custody_arm.js */
@@ -262,6 +262,16 @@ function seatWitness(B, P) {
 }
 function ask(B, to, w) { try { B.cause = GM.advance(L, B.gid, to, w, V.t); B.refusal = null; B.phase = to; B.phaseT = V.t; B.capDirty = true; return true; } catch (e) { if (!e.refused) throw e; const r = e.message.slice(14); if (r !== B.refusal) { B.refusal = r; B.refusals++; B.capDirty = true; } return false; } }
 
+/* a refused 'lower' (the place already holds a piece) is asked again at most every LOWER_GAP s; after LOWER_REFUSALS refusals the robot does not wait for ever:
+   the crew model puts it in 'back' and the tool sets the piece down on the ground at the heap's edge (ledger place rest:edge:<kind>:<id>), where it lies on the shore and is offered again after the model's RETRY */
+function tryLower(B, mr, w) {
+  if (ask(B, 'lower', w)) { B.lowerRef = 0; return true; }
+  if (!/already holds a piece/.test(B.refusal || '') || B.back) return false;
+  if (V.t - (B.lowerT === undefined ? -9 : B.lowerT) >= K.LOWER_GAP) { B.lowerT = V.t; B.lowerRef = (B.lowerRef || 0) + 1; }
+  if (B.lowerRef >= K.LOWER_REFUSALS && MD.edgeBack(J, B.rid, 'the place ' + B.dest.key.slice(5) + ' would not take it (' + B.lowerRef + ' refusals)')) { B.edge = true; B.lowerRef = 0; }
+  return false;
+}
+
 /* ---------------- where a piece is set down (into B.dest) ---------------- */
 function destOf(B, mr, P) {
   const k = P.kind, D = B.dest;
@@ -410,7 +420,7 @@ function stepClaw(B, dt, mr) {
     mr.yaw = want; const dx = pc.x - node.position.x, dz = pc.z - node.position.z, oL = dx * B.fc - dz * B.fs, oF = dx * B.fs + dz * B.fc, cw = Math.cos(want), sw = Math.sin(want);
     walkTo(B, mr, D.x - (cw * oL + sw * oF), D.z - (-sw * oL + cw * oF), dt); kin(B, dt);
     const horiz = hyp(pc.x - D.x, pc.z - D.z), yawOk = isNaN(D.yaw) || Math.abs(wrapPi(D.yaw - pieceYaw(P))) < .03;
-    if (!B.moved && horiz < .03 && yawOk) { const w = B.wit.lower; w.slip = slipOf(B, P); w.dest = D.key; w.horiz = horiz; if (ask(B, 'lower', w)) { B.st = 'lowering'; B.ys = D.sup; } }
+    if (!B.moved && horiz < .03 && yawOk) { const w = B.wit.lower; w.slip = slipOf(B, P); w.dest = D.key; w.horiz = horiz; if (tryLower(B, mr, w)) { B.st = 'lowering'; B.ys = D.sup; } }
     return;
   }
   if (B.st === 'lowering') {
@@ -447,7 +457,9 @@ function failedTry(B, mr) {
 function stepBot(B, dt) {
   if (!bind(B)) return; const mr = MD.robotOf(J, B.rid); if (!mr) return; B.moved = false;
   /* the crew model has no legal way on with the piece (its state 'back'): the tool sets the piece down where the robot stands; the model writes it to the shore when the tool says it is released */
-  if (!B.back && B.P && B.P.held === B.rid && B.st === 'carry' && mr.state === 'back') { const D = B.dest, pp = B.P.mesh.position; B.back = B.P.id; D.key = 'rest:shore'; D.x = pp.x; D.z = pp.z; D.sup = groundUnder(B.P); D.yaw = NaN; B.cw.yaw0 = mr.yaw; B.hov = B.pad.y; B.st = 'over'; V.setBacks++; }
+  if (!B.back && B.P && B.P.held === B.rid && (B.st === 'carry' || (B.edge && B.st === 'over')) && mr.state === 'back') { const D = B.dest, pp = B.P.mesh.position; B.back = B.P.id; D.key = 'rest:shore'; D.x = pp.x; D.z = pp.z;
+    if (B.edge) { const hp = J.heaps[B.P.kind], dx = hp.stand.x - hp.x, dz = hp.stand.z - hp.z, l = hyp(dx, dz) || 1, vx = dz / l, vz = -dx / l, sg = ((pp.x - hp.x) * vx + (pp.z - hp.z) * vz) >= 0 ? 1 : -1; D.key = 'rest:edge:' + B.P.kind + ':' + B.P.id; D.x = pp.x + vx * sg * K.EDGE_OFF; D.z = pp.z + vz * sg * K.EDGE_OFF; V.edged.push({ t: +V.t.toFixed(1), rid: B.rid, pid: B.P.id, kind: B.P.kind, place: D.key }); B.edge = false; }
+    D.sup = groundUnder(B.P); D.yaw = NaN; B.cw.yaw0 = mr.yaw; B.hov = B.pad.y; B.st = 'over'; V.setBacks++; }
   if (mr.parked) B.yawD = B.node.rotation.y;   /* on its charging post the camp turns it; the rate-limited heading starts again from where it stands */
   const P = B.P, tool = B.mounted, T0 = GM.TOOLS[tool] || null;
   /* a new job: the tool head for the piece, the ledger's 'approach' */
@@ -546,7 +558,7 @@ function stepBot(B, dt) {
       const there = se === 0 && Math.abs(yawErr) < .1; if (there) B.goal.set(wx, B.hov, wz); else { carryGoal(B, P); B.hov = B.pad.y; }
       kin(B, dt);
       const horiz = hyp(B.pad.x - wx, B.pad.z - wz), yawOk = isNaN(D.yaw) || Math.abs(wrapPi(D.yaw - B.toolYaw)) < .03;
-      if (there && yawOk && Math.abs(B.hov - top) < 1e-6 && horiz < .03 && B.ikErr < .01) { const w = B.wit.lower; w.slip = slipOf(B, P); w.dest = D.key; w.horiz = horiz; if (ask(B, 'lower', w)) { B.st = 'lowering'; B.ys = D.sup; B.fix.x = wx; B.fix.z = wz; B.fix.yaw = B.toolYaw; } }
+      if (there && yawOk && Math.abs(B.hov - top) < 1e-6 && horiz < .03 && B.ikErr < .01) { const w = B.wit.lower; w.slip = slipOf(B, P); w.dest = D.key; w.horiz = horiz; if (tryLower(B, mr, w)) { B.st = 'lowering'; B.ys = D.sup; B.fix.x = wx; B.fix.z = wz; B.fix.yaw = B.toolYaw; } }
       return;
     }
     B.toolYaw = B.fix.yaw; const gap = P.kind === 'rope' ? B.ropeH : bottomOf(P) - D.sup;
@@ -673,7 +685,7 @@ function consistent() {
   const bad = [];
   for (const cp of J.pieces) { if (cp.long) continue; const lp = L.pieces[cp.id]; if (!lp) { bad.push(cp.id + ' unknown'); continue; } const pl = cp.place;
     if (lp.place.indexOf('tool:') === 0) { const rid = lp.place.slice(5), mr = MD.robotOf(J, rid); if (!(mr && mr.piece === cp.id && (pl === 'hand:' + rid || mr.state === 'pick' || mr.state === 'drop'))) bad.push(cp.id + ' ledger ' + lp.place + ' crew ' + pl); }
-    else { const want = pl === 'shore' ? 'rest:shore' : 'rest:' + pl, heapOk = pl.indexOf('heap:') === 0 && lp.place.indexOf('rest:heap:' + cp.kind + ':') === 0; if (lp.place !== want && !heapOk && !(pl.indexOf('hand:') === 0 && MD.robotOf(J, pl.slice(5)).state === 'drop')) bad.push(cp.id + ' ledger ' + lp.place + ' crew ' + pl); } }
+    else { const want = pl === 'shore' ? 'rest:shore' : 'rest:' + pl, heapOk = (pl.indexOf('heap:') === 0 && lp.place.indexOf('rest:heap:' + cp.kind + ':') === 0) || (pl === 'shore' && lp.place.indexOf('rest:edge:' + cp.kind + ':') === 0); if (lp.place !== want && !heapOk && !(pl.indexOf('hand:') === 0 && MD.robotOf(J, pl.slice(5)).state === 'drop')) bad.push(cp.id + ' ledger ' + lp.place + ' crew ' + pl); } }
   const c = GM.counts(L), n = J.pieces.filter(p => !p.long).length; if (c.total !== n) bad.push('ledger has ' + c.total + ' pieces, crew has ' + n + ' short ones');
   return bad;
 }
@@ -682,7 +694,7 @@ const inScene = () => { let o = V.grp, top = null; while (o) { top = o; o = o.pa
 const api = {
   on: true, begin, tick, yaw, rebind: () => { for (let i = 0; i < V.botList.length; i++) bind(V.botList[i]); },   /* a test or clip tool that holds the crew's own frame tick still calls this each frame instead (the camp hands out fresh robot records) */
   draws: p => !!V.started, drives: rid => { const B = V.bots[rid]; if (!B) return false; const mr = MD.robotOf(J, rid); return !(mr && mr.team); },
-  follow, island, consistent, ledger: () => L, errs: () => V.errs.slice(), jumps: () => { watch(V.wdt); return V.jumps; }, jumpLog: () => V.jumpLog.slice(), loose: () => V.loose, fallbacks: () => V.fallbacks, gaveUp: () => V.gaveUp.slice(), stall: rid => { V.stall = rid; }, retryLog: () => V.retryLog.slice(), setBacks: () => V.setBacks, maxStep: () => V.maxStep, beamWhy: () => Object.assign({}, V.beamWhy), inScene,
+  follow, island, consistent, ledger: () => L, errs: () => V.errs.slice(), jumps: () => { watch(V.wdt); return V.jumps; }, jumpLog: () => V.jumpLog.slice(), loose: () => V.loose, fallbacks: () => V.fallbacks, gaveUp: () => V.gaveUp.slice(), edged: () => V.edged.slice(), dests: () => { const o = {}; for (const rid in V.bots) o[rid] = V.bots[rid].dest.key; return o; }, stall: rid => { V.stall = rid; }, retryLog: () => V.retryLog.slice(), setBacks: () => V.setBacks, maxStep: () => V.maxStep, beamWhy: () => Object.assign({}, V.beamWhy), inScene,
   state: () => { const o = {}; for (const rid in V.bots) { const B = V.bots[rid], P = B.P; o[rid] = { kind: B.kind, arm: B.cfg.arm, st: B.st, phase: B.phase, cause: B.cause, refusal: B.refusal, refusals: B.refusals, tool: B.cw.on ? B.cw.tool : B.mounted, claws: B.cw.on ? { X: B.cw.X.slice(), Y: B.cw.Y.slice(), a: [B.cl[0].a, B.cl[1].a], b: [B.cl[0].b, B.cl[1].b], c: [v3(B.cl[0].c), v3(B.cl[1].c)] } : null, pid: P ? P.id : null, grips: B.grips, open: B.open, vac: B.vac, mag: B.magOn, k: B.k, pad: v3(B.pad), contact: v3(B.contact), ikErr: B.ikErr, ikMax: B.ikMax, resolves: B.resolves, retries: B.retries, piece: P ? v3(P.mesh.position) : null, held: !!(P && P.held === B.rid), slip: P && P.held === B.rid ? slipOf(B, P) : null, downY: B.down.y, node: B.node ? v3(B.node.position) : null, yaw: B.node ? B.node.rotation.y : null, seatHand: B.seatHand, liftClear: B.liftClear, maxYawStep: B.maxYawStep, toolAt: B.tools[B.mounted] ? v3(B.tools[B.mounted].position) : null, shoulder: B.node && (B.cfg.arm !== 'rig' || B.n) ? v3(shoulder(B, new T.Vector3())) : null }; } return o; },
   pieces: () => { const o = {}; for (const id in V.pieces) { const P = V.pieces[id]; o[id] = { kind: P.kind, pos: v3(P.mesh.position), yaw: pieceYaw(P), held: P.held, bottom: +bottomOf(P).toFixed(4), sup: +P.sup.toFixed(4), place: L.pieces[id].place }; } return o; },
   beams: () => V.beamList.map(b => ({ id: b.id, pos: v3(b.mesh.position), yaw: b.yaw, set: b.set, lift: b.p.lift, place: b.p.place, ground: gy(b.x, b.z) })),

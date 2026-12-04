@@ -315,5 +315,24 @@ for (const [pid, kind, dest] of [['p1', 'planks', 'rest:intake:0'], ['c1', 'rope
   const bad1 = JSON.parse(G.snapshot(L)); bad1.pieces.g1.barred[0].tool = 'magnet'; let e1 = null; try { G.audit(bad1); } catch (e) { e1 = e; } ok(e1 && /barred with no given-up grip/.test(e1.message), 'give up: the audit catches a bar with no grip behind it');
   const bad2 = JSON.parse(G.snapshot(L)); bad2.pieces.g1.barred = []; let e2 = null; try { G.audit(bad2); } catch (e) { e2 = e; } ok(e2 && /not barred/.test(e2.message), 'give up: the audit catches a given-up grip whose piece is not barred');
   const bad3 = JSON.parse(G.snapshot(L)); bad3.robots.a.grip = ga; let e3 = null; try { G.audit(bad3); } catch (e) { e3 = e; } ok(!!e3, 'give up: the audit catches a robot that still points at a given-up grip'); }
+/* ---------------- the refused lower and the ground place at the heap's edge (g-grip-slot) ----------------
+   a place that already holds a piece refuses a lower for ever; the page then sets the piece down on its own named ground place beside the heap (rest:edge:<kind>:<id>), which is a real place of the ledger */
+{
+  const L = world(), G2 = G;
+  G.addPiece(L, piece('c2', 'rope', { place: 'rest:heap:rope:4' }));
+  const a = walk(L, 'r0', 'c1', 'carry', 'rest:heap:rope:4');
+  let n = 0; for (let i = 0; i < 5; i++) { refused(L, () => G.advance(L, a.id, 'lower', W.lower('rest:heap:rope:4'), 20 + i), 'already holds', 'edge: a lower onto an occupied heap slot is refused every time (try ' + (i + 1) + ')'); n++; }
+  ok(L.grips[a.id].phase === 'carry' && L.pieces.c1.place === 'tool:r0' && L.pieces.c1.res === 'r0', 'edge: after the refusals the piece is still in the tool, nothing moved or lost');
+  const edge = 'rest:edge:rope:c1'; G.advance(L, a.id, 'lower', W.lower(edge), 30); ok(L.grips[a.id].dest === edge, 'edge: the tool lowers the piece onto its own named ground place ' + edge);
+  G.advance(L, a.id, 'release', W.release(), 32); G.advance(L, a.id, 'done', W.done(), 34); G.audit(L);
+  ok(L.pieces.c1.place === edge && L.pieces.c1.res === null && L.robots.r0.grip === null && G.counts(L).total === 5, 'edge: the piece lies at the named place, free, nothing lost, nothing made twice');
+  const second = world(); G.addPiece(second, piece('c2', 'rope')); const x = walk(second, 'r0', 'c1', 'done', 'rest:edge:rope:c1'), y = walk(second, 'r1', 'c2', 'carry', 'rest:edge:rope:c1', 40);
+  refused(second, () => G.advance(second, y.id, 'lower', W.lower('rest:edge:rope:c1'), 60), 'already holds', 'edge: two pieces cannot be set down on one edge place');
+  ok(L.pieces.c2.place === 'rest:heap:rope:4' && G.audit(L) === true, 'edge: the occupied heap slot is untouched and the audit passes');
+  refused(L, () => G.addPiece(L, piece('c9', 'rope', { place: edge })), 'already holds', 'edge: a new piece cannot be put on an edge place that holds one');
+  G.mount(L, 'r1', 'pinch', 45); const again = G.begin(L, { robot: 'r1', piece: 'c1', t: 50 }); ok(!!again && L.pieces.c1.res === 'r1', 'edge: the piece offered again is taken from the edge place by a robot');
+  const L3 = G.restore(G.snapshot(L)); ok(L3.pieces.c1.place === edge && G.audit(L3) === true, 'edge: survives snapshot and restore');
+  const bad = JSON.parse(G.snapshot(second)); bad.pieces.c2.place = edge; bad.pieces.c2.res = null; Object.keys(bad.grips).forEach(k => { if (bad.grips[k].piece === 'c2') delete bad.grips[k]; }); bad.robots.r1.grip = null; let e = null; try { G.audit(bad); } catch (er) { e = er; } ok(!!e && /two pieces lie at/.test(e.message), 'edge: the audit catches two pieces on one edge place');
+}
 console.log(fails ? 'FAILED ' + fails + ' of ' + n : 'ALL PASS (' + n + ' checks)');
 process.exit(fails ? 1 : 0);

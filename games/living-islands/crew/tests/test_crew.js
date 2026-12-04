@@ -241,10 +241,11 @@ function fullRun(sc, opt) {
   // the way closes WHILE robots are out: a robot on its way to a piece lets it be; a robot carrying one sets it back down on the ground (logged), nothing is lost
   let shut = false; const band = (x, z) => shut && z > 12 && z < 13.5;
   const j = M.create(scene({ noLong: true, walkable: (x, z) => !band(x, z) })); let inBand = 0, backs = 0;
+  const resv = {}, twice = []; const slots = () => { const seen = {}; for (const r of j.robots) if (r.slot && r.slot.heap !== undefined && r.piece) { const key = r.slot.heap + ':' + r.slot.n; if (seen[key]) twice.push(key + ' at ' + j.t.toFixed(1)); seen[key] = r.id; resv[r.piece] = r.slot.n; } };
   for (let t = 0; t < 900; t += .1) {
     if (!shut && j.robots.some(r => r.state === 'to_drop' && r.z > 15) && j.robots.every(r => r.z < 11.5 || r.z > 14)) shut = true;
     const was = j.robots.map(r => [r.x, r.z]);
-    M.step(j, .1); M.audit(j); for (const r of j.robots) if (band(r.x, r.z)) inBand++;
+    slots(); M.step(j, .1); M.audit(j); for (const r of j.robots) if (band(r.x, r.z)) inBand++;
     j.robots.forEach((r, i) => check(hyp(r.x - was[i][0], r.z - was[i][1]) <= r.v * .1 * 1.01 + 1e-9, r.id + ' jumped ' + hyp(r.x - was[i][0], r.z - was[i][1]).toFixed(2) + ' m when the way shut'));
   }
   check(shut, 'the way was shut while a robot carried a piece');
@@ -253,8 +254,11 @@ function fullRun(sc, opt) {
   check(backs >= 1 && /back down on the shore/.test(j.log.find(e => e.type === 'back').text), 'the robot with a piece and no way on sets it back down, and the log says so');
   const c = M.counts(j); check(c.shore + c.hand + c.intake + c.heap === 24 && c.hand === 0, 'all 24 pieces are still somewhere real, none is held for ever: ' + J(c));
   check(M.KINDS.every(k => j.heaps[k].pend === 0) && j.intake.every(s => !s.res), 'no heap slot or pad slot stays reserved by a robot that gave up');
-  shut = false; for (let t = 0; t < 3000 && !j.done; t += .1) { M.step(j, .1); M.audit(j); }
+  shut = false; for (let t = 0; t < 3000 && !j.done; t += .1) { slots(); M.step(j, .1); M.audit(j); }
   check(j.done, 'when the way opens again the job finishes');
+  check(twice.length === 0, 'no two robots ever hold the same heap slot, set-backs or not: ' + twice.slice(0, 3).join('; '));
+  const sets = j.log.filter(e => e.type === 'set' && e.slot !== undefined); check(sets.length >= 20 && sets.every(e => resv[e.piece] === e.slot), 'every piece went on exactly the heap slot that was reserved for it (' + sets.length + ' set-downs, ' + sets.filter(e => resv[e.piece] !== e.slot).length + ' on another slot)');
+  check(M.KINDS.every(k => { const at = j.pieces.filter(p => p.place.indexOf('heap:' + k + ':') === 0).map(p => p.place); return new Set(at).size === at.length; }), 'no two pieces lie in one heap slot');
   pass('the way shuts mid-job: ' + backs + ' piece(s) set back down on the ground, reservations given up, 0 steps into the band, the job finishes when it opens');
 }
 {
@@ -347,8 +351,8 @@ function fullRun(sc, opt) {
   sc.junk[0].id = 'a1'; sc.junk[1].id = 'a2'; sc.junk[2].id = 'a3';
   const { j } = fullRun(sc, { free: true });
   check(j.done, 'three planks at three distances, three haulers, one heap: all are set (no deadlock at the heap)');
-  const order = j.log.filter(e => e.type === 'set').map(e => e.slot); check(J(order) === J([0, 1, 2]), 'the planks went on slots 0, 1, 2 in the order they were set down: ' + J(order));
-  pass('heap order: three haulers, one heap: the first piece to arrive takes slot 0, then 1, then 2; nobody waits on a robot that waits on them');
+  const order = j.log.filter(e => e.type === 'set').map(e => e.slot); check(J(order.slice().sort()) === J([0, 1, 2]) && j.pieces.every(p => p.place === 'heap:planks:' + order[j.log.filter(e => e.type === 'set').findIndex(e => e.piece === p.id)]), 'the planks went on slots 0, 1, 2, each on the slot it was given, each used once: ' + J(order));
+  pass('heap order: three haulers, one heap: each piece goes to the slot it reserved (0, 1, 2, each once); nobody waits on a robot that waits on them');
 }
 // ---------------- two sorters never take one piece ----------------
 {

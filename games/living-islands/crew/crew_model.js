@@ -225,7 +225,16 @@ const capOf = (J, k) => J.cap === null || J.cap === undefined || J.seen[k] === n
 function heapRoom(J, k) { const h = J.heaps[k]; return h.n + h.pend < C.HEAP_MAX && h.pend < capOf(J, k); }
 function fetchRoom(J, k) { const h = J.heaps[k]; return h.n + h.pend < C.HEAP_MAX && onTheWay(J, k) < capOf(J, k); }
 const heapFull = (J, k) => capOf(J, k) <= 0;
-function reserveHeapSlot(J, k, rid) { const h = J.heaps[k]; const slot = h.n + h.pend; h.pend++; return slot; }
+/* THE ONE SOURCE OF TRUTH for a heap slot: the lowest slot that no piece lies in and no robot or team has reserved. The slot is fixed when it is reserved and the piece goes to exactly that slot (placeOnHeap), so the grip layer aims at the slot the piece will hold.
+   A slot keeps its number while its piece lies there (a spent piece leaves a hole that the next piece fills); nothing is derived from a count, so set-backs, give-ups and reloads cannot make two things aim at one slot. */
+function heapSlotTaken(J, k) {
+  const t = new Set(), pre = 'heap:' + k + ':';
+  for (const p of J.pieces) if (p.place.indexOf(pre) === 0) t.add(+p.place.split(':')[2]);
+  for (const r of J.robots) if (r.slot && r.slot.heap === k && r.slot.n !== undefined) t.add(r.slot.n);
+  for (const T of J.teams) if (!T.done && k === 'planks' && T.slot !== undefined) t.add(T.slot);
+  return t;
+}
+function reserveHeapSlot(J, k, rid) { const h = J.heaps[k], t = heapSlotTaken(J, k); let slot = 0; while (t.has(slot)) slot++; h.pend++; return slot; }
 function claimPiece(J, r, p) { if (p.res) fail('piece ' + p.id + ' is already taken by ' + p.res); p.res = r.id; r.piece = p.id; }
 function nearest(r, list) { let best = null, bd = 1e9; for (const p of list) { const d = hyp(p.x - r.x, p.z - r.z); if (d < bd - 1e-9) { bd = d; best = p; } } return best; }
 
@@ -312,12 +321,16 @@ function setBackNow(J, r, why, x, z, yaw) {
 /* the page's tool has released the piece at x, z: now it is on the shore. The robot stays in 'back' (its tool is still opening) until backDone. */
 function setDown(J, rid, x, z, yaw) { const r = robotOf(J, rid); if (!r || r.state !== 'back' || !r.piece || !num(x) || !num(z)) return false; setBackNow(J, r, r.backWhy || 'no way on', x, z, yaw); return true; }
 function backDone(J, rid) { const r = robotOf(J, rid); if (!r || r.state !== 'back' || r.piece) return false; r.state = 'idle'; r.why = 'ready'; r.backWhy = null; return true; }
+/* the page's tool was refused again and again when it tried to lower the piece onto its heap slot: the robot sets it down on the ground at the edge of the heap where it stands (the tool does it, then setDown/backDone as for any set-back).
+   The piece is on the shore again, counted, tried again after RETRY seconds; its heap reservation is given up. Nothing is lost, nothing is made twice. */
+function edgeBack(J, rid, why) { const r = robotOf(J, rid); if (!r || r.state !== 'drop' || !r.piece || !J.toolSets || r.slot === null || r.slot === undefined || r.slot.heap === undefined) return false; r.backWhy = why; r.edged = (r.edged || 0) + 1; J.edged = (J.edged || 0) + 1; setBack(J, r, why); return r.state === 'back'; }
 /* the page's tool could not close on a piece (grip ledger: gave up): the robot lets it lie, and this robot is not sent for it again; another robot may take it */
 function letLie(J, rid, why) { const r = robotOf(J, rid); if (!r || r.state !== 'pick' || !r.piece) return false; const p = pieceOf(J, r.piece); if (p.place !== 'shore') return false; (p.bar = p.bar || {})[rid] = 1; unclaim(J, r, null); say(J, 'cannot', r.id, p.id, r.id + ' leaves ' + p.id + ' where it lies: ' + why); return true; }
 /* a robot on its way home whose way is cut waits and looks again every CUT_RETRY seconds */
 function cutWait(J, r) { if (!r.cut) return; r.moving = false; if (J.t - (r.cutAt || -1e9) >= C.CUT_RETRY) { r.cutAt = J.t; r.replan = 0; r.cut = false; } r.why = 'the way home is cut: waiting'; }
 function placeOnHeap(J, r, p, k, reserved) {
-  const h = J.heaps[k], slotN = h.n;   /* a piece goes on the next free slot of the heap: the reservation (pend) only keeps room for it */
+  const h = J.heaps[k], slotN = reserved;   /* a piece goes to the slot that was reserved for it, never to a slot picked from a count */
+  if (!Number.isInteger(slotN) || J.pieces.some(q => q.place === 'heap:' + k + ':' + slotN)) fail('the ' + k + ' heap slot ' + slotN + ' is not free for ' + p.id);
   p.place = 'heap:' + k + ':' + slotN; h.n++; h.pend--; J.stock[k]++; p.lift = 0; h.stack.push(p.id); p.credited = false;
   say(J, 'set', r.id, p.id, r.id + ' sets ' + p.id + ' on the ' + k + ' heap (slot ' + slotN + ')', { kind: k, slot: slotN });
 }
@@ -446,7 +459,6 @@ function reconcile(J, game) {
 function useUp(J, k, id) {
   const p = pieceOf(J, id), h = J.heaps[k], slotN = +p.place.split(':')[2];
   p.place = 'used'; h.n--; J.stock[k]--; J.used[k]++;
-  for (const q of J.pieces) if (q.place.indexOf('heap:' + k + ':') === 0) { const sn = +q.place.split(':')[2]; if (sn > slotN) q.place = 'heap:' + k + ':' + (sn - 1); }   /* only the label of the slot above; nothing moves */
   say(J, 'used', null, id, id + ' is taken from the ' + k + ' heap for a build');
 }
 /* what lies in which slot of a heap: x = the slots of the game's own units, at = the slot of each crew piece (by id), n = crew pieces there that the stock counts */
@@ -466,7 +478,7 @@ function startTeam(J, rf, p, rr) {
   if (wide < need) { markUnreach(J, p, wide > 0 ? 'the way to the planks heap is too narrow for two robots and a long timber' : 'the way to the planks heap is blocked'); return false; }
   const spot = (r, off) => ({ x: p.x + d.x * off + n.x * C.SIDE, z: p.z + d.z * off + n.z * C.SIDE }), spots = { front: spot(rf, C.HALF), rear: spot(rr, -C.HALF) }, ways = {};
   for (const [r, key] of [[rf, 'front'], [rr, 'rear']]) { ways[key] = J.walkable(spots[key].x, spots[key].z) ? pathTo(J, r, { x: spots[key].x, z: spots[key].z, via: p.via, stand: spots[key] }, 0) : null; if (!ways[key]) { markUnreach(J, p, 'there is no dry, open way for two robots to its ends'); return false; } }
-  const id = 'team' + (++J.nteam), slot = h.n + h.pend, dest = 'heap_planks_' + slot + '_' + id;
+  const id = 'team' + (++J.nteam), slot = (() => { const t = heapSlotTaken(J, 'planks'); let s = 0; while (t.has(s)) s++; return s; })(), dest = 'heap_planks_' + slot + '_' + id;
   try {
     J.ledger.defineSite({ siteId: dest, cause: 'planks heap slot ' + slot });
     J.ledger.createTeamJob({ jobId: id, loadId: p.id, assign: { front: rf.id, rear: rr.id }, dest, route: { length: len, turns: 0 }, cause: rf.id + ' and ' + rr.id + ' will carry ' + p.id + ' together' });
@@ -658,7 +670,7 @@ function audit(J) {
     if (J.stock[k] !== c.byHeap[k]) fail('stock of ' + k + ' is ' + J.stock[k] + ' but ' + c.byHeap[k] + ' pieces are on its heap');
     if (J.heaps[k].n !== c.byHeap[k]) fail('heap ' + k + ' counts ' + J.heaps[k].n + ' but holds ' + c.byHeap[k]);
     const slots = J.pieces.filter(p => p.place.indexOf('heap:' + k + ':') === 0).map(p => +p.place.split(':')[2]).sort((a, b) => a - b);
-    slots.forEach((s, i) => { if (s !== i) fail('heap ' + k + ' slots are not 0..n-1 in order'); });
+    slots.forEach((s, i) => { if (i && s === slots[i - 1]) fail('heap ' + k + ' has two pieces in slot ' + s); if (s >= C.HEAP_MAX) fail('heap ' + k + ' slot ' + s + ' is beyond the heap'); });
     if (J.heaps[k].pend < 0) fail('heap ' + k + ' has a negative pending count');
   }
   const taken = {};
@@ -744,7 +756,7 @@ function notes(J) {
 function progress(J) { const c = counts(J); return { cleared: c.heap + c.used, used: c.used, waiting: c.waiting, total: c.total, shore: c.shore, carried: c.hand + c.team, intake: c.intake, cannot: c.cannot, byHeap: c.byHeap, done: J.done }; }
 function line(J) { const p = progress(J); return 'Cleared ' + p.cleared + ' of ' + p.total; }
 
-const API = { KINDS, C, create, step, run, audit, counts, progress, line, rejoin, robotOf, pieceOf, pathTo, corridor, routeClear, snapshot, restore, route, clearWay, beamWay, teamStop, addRobot, setPaused, leave, teamNeed, doing, notes, reconcile, heapView, credited, heapRoom, fetchRoom, setDown, backDone, letLie, setDead };
+const API = { KINDS, C, create, step, run, audit, counts, progress, line, rejoin, robotOf, pieceOf, pathTo, corridor, routeClear, snapshot, restore, route, clearWay, beamWay, teamStop, addRobot, setPaused, leave, teamNeed, doing, notes, reconcile, heapView, credited, heapRoom, fetchRoom, setDown, backDone, edgeBack, letLie, setDead };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 root.LI_CREW_MODEL = API;
 })(typeof window !== 'undefined' ? window : globalThis);
