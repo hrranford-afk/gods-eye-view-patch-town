@@ -2,7 +2,7 @@
    Run: NODE_PATH=/opt/node22/lib/node_modules node games/living-islands/tests/first-goal-page-test.js
    With ?game=gift&level=1 (and &menu=1 so the yellow goal box exists to be checked) it plays the first goals with real clicks and holds and asserts, from page state:
    one visible instruction at each goal; the goal's target inside the viewport within 2 seconds of GAME time (software GL draws about 1 frame a second and the game clamps a frame to 0.1 s,
-   so wall time is also recorded); the player's drag is not fought and a re-centre comes once, after a pause; the stalled robot is awake after the battery step; the first goals are done with the boat
+   so wall time is also recorded); the player's drag is not fought and gives them the camera until they tap the goal hint; the stalled robot is awake after the battery step; the first goals are done with the boat
    never moved; no row goal before the shore goals; zero console errors. Then the flag OFF: the page is the old page, and gift-day-test.js still passes. */
 import { launch, ROOT } from './shoot.js';
 import { execSync } from 'node:child_process';
@@ -90,7 +90,7 @@ await p.waitForFunction(i => { const b = __li.campstart.rt().sim().robots[i]; re
 ok(true, 'the robot left its bay and went to work');
 ok((await p.evaluate(() => __gift.stage())) === 'dock', 'the battery step did not need the boat (still the dock stage)');
 
-/* goal 4: the plank on the beach. A drag by the player is not fought, and a re-centre comes once, after a pause. */
+/* goal 4: the plank on the beach. A drag by the player is not fought: the camera is theirs until they tap the goal hint. */
 l = await checkGoal(p, 'plank', 'goal 4 (the plank on the beach)');
 const plank0 = await p.evaluate(() => { const l = __gift.level(); return { i: l.plankI, planks: __gift.state().stock.planks }; });
 ok(plank0.i >= 0, 'a real wood pile on the shore (work site ' + plank0.i + ') is the first plank');
@@ -98,12 +98,16 @@ await p.mouse.move(450, 300); await p.mouse.down(); await p.mouse.move(470, 310,
 await p.evaluate(() => { const t = __gift.level().goal.target; __li.setView({ tx: t.x + 70, tz: t.z + 70, dist: 30, phi: .7, theta: .6 }); });   /* the player pans away */
 await p.waitForTimeout(1500);
 let a = await lvl(p);
-/* the page logs each glide and each touch with a time (seconds): none between the player's last touch and 3.8 s later, and the one re-centre after 4 s */
+/* the page logs each glide and each touch with a time (seconds): none between the player's last touch and 3.8 s later, and no re-centre at all until the goal hint is tapped */
 const tl = a.log.map(x => { const m = /^([\d.]+) (\w+)/.exec(x); return { t: +m[1], k: m[2] }; }), tu = tl.filter(x => x.k === 'user').pop().t;
 ok(tl.filter(x => x.k === 'glide' && x.t > tu && x.t < tu + 3.8).length === 0, 'the player has panned away: no glide in the 3.8 s after their touch (the game does not fight them)');
+/* a drag gives the player the camera for good: 6 s later it has still not come back. A tap on the goal hint brings it back. */
+await p.waitForTimeout(6000);
+const kept = await lvl(p), tlk = kept.log.map(x => { const m = /^([\d.]+) (\w+)/.exec(x); return { t: +m[1], k: m[2] }; });
+await p.click('#gd-hint');
 await p.waitForFunction(() => __gift.level().inView, null, { timeout: 120000, polling: 300 }).catch(async () => console.log('DIAG ' + JSON.stringify(await lvl(p))));
-a = await lvl(p); const tl2 = a.log.map(x => { const m = /^([\d.]+) (\w+)/.exec(x); return { t: +m[1], k: m[2] }; }), after = tl2.filter(x => x.k === 'glide' && x.t > tu);
-ok(a.inView && a.recentred && after.length >= 1 && after[0].t >= tu + 4, 'after a pause of ' + (after.length ? (after[0].t - tu).toFixed(1) : '?') + ' s the camera came back to the plank (recentred=' + a.recentred + ')');
+a = await lvl(p); const tl2 = a.log.map(x => { const m = /^([\d.]+) (\w+)/.exec(x); return { t: +m[1], k: m[2] }; }), th = (tl2.filter(x => x.k === 'hint').pop() || { t: 1e9 }).t, after = tl2.filter(x => x.k === 'glide' && x.t > tu);
+ok(kept.own === true && !kept.inView && tlk.filter(x => x.k === 'glide' && x.t > tu).length === 0 && a.inView && a.own === false && after.length >= 1 && after[0].t >= th, 'the drag gave the player the camera for good (6 s later: own=' + kept.own + ', goal in view ' + kept.inView + ', no glide); a tap on the goal hint brought it back to the plank (in view ' + a.inView + ')');
 const hand = await p.evaluate(id => __gift.handHold('litter' + id, 20), plank0.i);
 ok(hand.ok && hand.got >= 1, 'picked the plank up by hand (the existing hold): +' + hand.got);
 const plank1 = await p.evaluate(() => __gift.level());

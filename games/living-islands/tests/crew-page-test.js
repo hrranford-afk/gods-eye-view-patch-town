@@ -184,21 +184,21 @@ if (want(4)) { let P4 = null; try {
   /* NIGHT (FINDING 4) */
   await S(p, () => { __gift.setHour(23); }); await p.waitForTimeout(2500);
   const n1 = await S(p, () => { const c = __crew, M = LI_CREW_MODEL, J = c.model(); const sh = c.sheltered(); c.advance(240); const cn = M.counts(J), places = JSON.stringify(J.pieces.map(q => [q.id, q.place, q.x, q.z])), claims = J.log.filter(e => e.type === 'claim').length; c.advance(60);
-    return { sh, paused: J.paused, home: J.robots.map(r => r.state + (r.parked ? ':parked' : '')), cn, still: places === JSON.stringify(J.pieces.map(q => [q.id, q.place, q.x, q.z])) && claims === J.log.filter(e => e.type === 'claim').length, notes: M.notes(J), text: c.text(), errs: c.errs() }; });
+    return { sh, paused: J.paused, home: J.robots.map(r => r.state + (r.parked ? ':parked' : '')), cn, still: places === JSON.stringify(J.pieces.map(q => [q.id, q.place, q.x, q.z])) && claims === J.log.filter(e => e.type === 'claim').length, notes: M.notes(J), text: c.text(), say: c.say(), errs: c.errs() }; });
   ok(n1.sh === 'night' && n1.paused, 'at 23:00 the page tells the model to shelter (' + n1.sh + ')');
   ok(n1.home.every(s => /^(home|recharge):parked$/.test(s)) && n1.cn.hand === 0 && n1.cn.team === 0, 'at night every robot finishes what it holds and goes home: ' + n1.home.join(', ') + '; nothing left in a hand');
   ok(n1.still, 'at night nothing moves and no piece is taken (60 s watched)');
-  ok(n1.notes.some(t => /sheltering from the night/.test(t)) && /sheltering/.test(n1.text), 'the player is told: "' + n1.notes.join(' ') + '"');
+  ok(n1.notes.some(t => /sheltering from the night/.test(t)) && /sheltering/.test(n1.text) && /sheltering/.test(n1.say.text) && !n1.say.panel, 'the player is told in one plain line (the panel is a developer tool, hidden without &dev=1): "' + n1.say.text + '"');
   await S(p, () => { __gift.setHour(10); }); await p.waitForTimeout(2500);
   /* the CAP (FINDING 6) */
   /* (while the robots sheltered the camp had them back, and the game may have brought glass of its own: so one glass piece fits, or none) */
   const r = await S(p, () => { const c = __crew, M = LI_CREW_MODEL, J = c.model(); let k = 0, over = 0; const rest = () => J.pieces.filter(q => q.kind !== 'glass' && !/^heap/.test(q.place)).length;
     while (k++ < 1500 && !(rest() === 0 && __gift.state().stock.glass === 60 && M.counts(J).hand === 0 && M.counts(J).intake === 0)) { c.advance(1); if (__gift.state().stock.glass > 60) over++; } c.advance(60); const cn = M.counts(J), gl = J.pieces.filter(q => q.kind === 'glass');
-    return { sh: c.sheltered(), done: J.done, cn, over, rest: rest(), glass: __gift.state().stock.glass, gl: gl.map(q => q.place.split(':')[0] + (q.res ? '(claimed)' : '') + (q.credited ? '+' : '')), notes: M.notes(J), text: c.text(), robots: J.robots.map(r => r.state), errs: c.errs() }; });
+    return { sh: c.sheltered(), done: J.done, cn, over, rest: rest(), glass: __gift.state().stock.glass, gl: gl.map(q => q.place.split(':')[0] + (q.res ? '(claimed)' : '') + (q.credited ? '+' : '')), notes: M.notes(J), text: c.text(), say: c.say(), robots: J.robots.map(r => r.state), errs: c.errs() }; });
   const waitN = r.gl.filter(g => g === 'shore').length;
   ok(r.sh === '' && r.rest === 0, 'in the morning the crew works again: the six pieces that are not glass are on their heaps (' + r.cn.heap + ' of 8 on heaps; ' + r.robots.join() + ')');
   ok(r.glass === 60 && r.over === 0 && waitN >= 1 && r.gl.every(g => g === 'shore' || g === 'heap+' || g === 'heap') && !r.done && r.cn.waiting === waitN, 'the stock cap: the glass stock is 60 and never over; ' + waitN + ' glass piece(s) wait on the shore, untouched; nothing is lost: glass pieces ' + r.gl.join(' and '));
-  ok(r.notes.some(t => /glass heap is full \(60\)/.test(t)) && /glass heap is full/.test(r.text), 'the player is told: "' + r.notes.join(' ') + '"');
+  ok(r.notes.some(t => /glass heap is full \(60\)/.test(t)) && /glass heap is full/.test(r.text) && /glass pile is full/.test(r.say.text) && !r.say.panel, 'the player is told in one plain line: "' + r.say.text + '" (developer panel: "' + r.notes.join(' ') + '")');
   /* a build uses ten glass: the crew piece on top leaves by id, and the waiting piece is fetched */
   const r2 = await S(p, () => { const c = __crew, M = LI_CREW_MODEL, J = c.model(); const st = Object.assign({}, __gift.state().stock); st.glass = 50; __gift.stockSet(st); let k = 0; while (!J.done && k++ < 1500) c.advance(1); const cn = M.counts(J); return { done: J.done, cn, glass: __gift.state().stock.glass, line: c.line(), errs: c.errs() }; });
   ok(r2.done && r2.cn.heap + r2.cn.used === 8 && r2.cn.used === r.gl.filter(g => g === 'heap+').length && r2.glass === 50 + 2 - r2.cn.used && r2.line === 'Cleared 8 of 8', 'after ten glass are used there is room: a crew glass piece on top of the heap left by id (' + r2.cn.used + ' used), the ' + waitN + ' waiting were fetched and counted: glass ' + r2.glass + ', ' + r2.line);

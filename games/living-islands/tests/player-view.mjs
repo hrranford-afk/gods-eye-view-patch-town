@@ -25,8 +25,9 @@ await p.waitForFunction(() => window.__li && window.__li.ready && window.__liFra
 const t0 = Date.now(), info = [], todo = TAPS.map(a => ({ t: a[0], k: 'tap', a })).concat(DRAGS.map(a => ({ t: a[0], k: 'drag', a }))).sort((x, y) => x.t - y.t);
 const words = () => p.evaluate(() => {
   const vis = e => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); return s.display !== 'none' && s.visibility !== 'hidden' && +s.opacity > .05 && r.width > 2 && r.height > 2; };
-  const out = {}; for (const id of ['gd-hint', 'gd-toast', 'gd-strip', 'crew-hud', 'grip-cap', 'crew-say']) { const e = document.getElementById(id); if (e && vis(e) && e.textContent.trim()) out[id] = e.textContent.trim().slice(0, 200); } return { frames: window.__liFrames | 0, words: out };
-}).catch(() => ({ frames: -1, words: {} }));
+  const out = {}; for (const id of ['gd-hint', 'gd-toast', 'gd-strip', 'crew-hud', 'grip-cap', 'crew-say']) { const e = document.getElementById(id); if (e && vis(e) && e.textContent.trim()) out[id] = e.textContent.trim().slice(0, 200); } let game = null, robot = null, show = null; try { game = +window.__crew.model().t.toFixed(1); } catch (e) { /* no crew */ } try { const l = window.__gift.level(); robot = l.robotFrac === null ? null : +(l.robotFrac * 100).toFixed(1); show = l.show && (l.show.done ? 'done' : l.show.step); } catch (e) { /* no level */ }
+  return { frames: window.__liFrames | 0, game, robotPct: robot, show, words: out };   /* reading only: the crew's own clock (seconds of game time: software GL runs the page far slower than a tablet), and the working robot's height as a percent of the screen height */
+}).catch(() => ({ frames: -1, game: null, words: {} }));
 let i = 0;
 for (let t = 0; t <= SECS + 1e-6; t = Math.max(t + EVERY, (Date.now() - t0) / 1000), i++) {   /* real time: under software GL one frame grab can take longer than the step, so the next frame is taken at once and stamped with its true time */
   while (todo.length && todo[0].t <= t) {
@@ -44,7 +45,7 @@ async function sheet(file, frames, tw, crop) {
   const cell = fr => {
     const src = 'data:image/jpeg;base64,' + fs.readFileSync(path.join(FR, fr.file)).toString('base64');
     const img = crop ? '<div style="width:' + tw + 'px;height:' + th + 'px;overflow:hidden;position:relative"><img src="' + src + '" style="position:absolute;width:' + (W * tw / crop.s) + 'px;left:' + (-(crop.x - crop.s / 2) * tw / crop.s) + 'px;top:' + (-(crop.y - crop.s / 2) * tw / crop.s) + 'px"></div>' : '<img src="' + src + '" style="width:' + tw + 'px;height:' + th + 'px;display:block">';
-    return '<div style="position:relative">' + img + '<b style="position:absolute;left:4px;top:3px;background:#000b;color:#fff;font:700 15px system-ui;padding:1px 6px;border-radius:4px">' + Math.round(fr.at) + ' s</b></div>';
+    return '<div style="position:relative">' + img + '<b style="position:absolute;left:4px;top:3px;background:#000b;color:#fff;font:700 15px system-ui;padding:1px 6px;border-radius:4px">' + Math.round(fr.at) + ' s' + (fr.game !== null && fr.game !== undefined ? ' (game ' + Math.round(fr.game) + ' s)' : '') + '</b></div>';
   };
   const cols = Math.min(COLS, frames.length), rows = Math.ceil(frames.length / cols); await s.setViewportSize({ width: cols * (tw + 4) + 4, height: rows * (th + 4) + 4 });
   await s.setContent('<body style="margin:0;background:#111"><div style="display:grid;grid-template-columns:repeat(' + cols + ',' + tw + 'px);gap:4px;padding:4px">' + frames.map(cell).join('') + '</div></body>');
