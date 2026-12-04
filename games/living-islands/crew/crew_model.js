@@ -32,7 +32,7 @@ const num = v => typeof v === 'number' && isFinite(v);
 const dist = (a, b) => hyp(a.x - b.x, a.z - b.z);
 const fail = m => { throw new Error('crew: ' + m); };
 const PLACE_RE = /^(shore|used|hand:[A-Za-z0-9_]+|team:[A-Za-z0-9_]+|intake:\d+|heap:(planks|rope|glass|metal):\d+)$/;
-const STATES = ['idle', 'park', 'aside', 'home', 'to_pick', 'pick', 'to_drop', 'drop', 'recharge', 'team'];
+const STATES = ['idle', 'park', 'aside', 'home', 'to_pick', 'pick', 'to_drop', 'drop', 'recharge', 'team', 'back'];
 
 /* ---------------------------------------------------------------- create ----------------------------------------------------------------
    o = { apron:{x,z}, junk:[{id,kind,x,z,yaw,long,via}], heaps:{planks:{x,z,yaw,stand:{x,z},via}, ...}, intake:[{x,z,stand:{x,z},via}],
@@ -248,7 +248,7 @@ function goHome(J, r) {
 function decide(J, r) {
   if (r.charge < C.LOW && (r.bay || J.external)) { goHome(J, r); return; }
   if (J.paused || r.leave) { sendHome(J, r, r.leave ? 'leave' : 'shelter'); return; }   /* SHELTER (rain, night) or called away: no new piece */
-  r.free = J.pieces.every(p => p.place.indexOf('heap:') === 0 || p.place === 'used' || (p.place === 'shore' && !p.res && (!!p.unreach || !fetchRoom(J, p.kind))));   /* nothing in this job it could do now */
+  r.free = J.pieces.every(p => p.place.indexOf('heap:') === 0 || p.place === 'used' || (p.place === 'shore' && !p.res && (!!p.unreach || !fetchRoom(J, p.kind) || !!(p.bar && p.bar[r.id]))));   /* nothing in this job it could do now */
   if (r.role === 'hauler') {
     /* two haulers carry a long piece together */
     const longs = J.ledger ? J.pieces.filter(p => p.long && p.place === 'shore' && !p.res && ready(J, p)) : [];
@@ -264,7 +264,7 @@ function decide(J, r) {
         markUnreach(J, beam, 'it is too far to carry on one battery charge');
       }
     }
-    const lying = J.pieces.filter(p => p.place === 'shore' && !p.res && !p.long && ready(J, p));
+    const lying = J.pieces.filter(p => p.place === 'shore' && !p.res && !p.long && ready(J, p) && !(p.bar && p.bar[r.id]));
     const shorts = lying.filter(p => fetchRoom(J, p.kind));   /* a piece whose heap is full is not fetched: it waits on the shore, and the page says so */
     if (!shorts.length && lying.length) { r.why = 'the ' + lying[0].kind + ' heap is full: pieces wait on the shore'; return; }
     if (!shorts.length) { const nc = J.pieces.filter(p => p.place === 'shore' && p.unreach).length; r.why = longs.length ? 'waiting for a second robot for the long timber' : nc ? nc + ' pieces cannot be reached yet' : 'nothing left on the shore'; return; }
@@ -298,10 +298,20 @@ function freeSlot(J, r, picked) { const sl = r.slot; if (sl) { if (sl.heap !== u
 function unclaim(J, r, why) { const p = pieceOf(J, r.piece); freeSlot(J, r, false); p.res = null; r.piece = null; r.state = 'idle'; r.arm = 'rest'; r.path = []; r.cut = false; r.why = 'ready'; if (!atBay(r)) r.at = { via: [] }; if (why && p.place === 'shore') markUnreach(J, p, why); else if (why) r.cutAt = J.t;   /* a piece on the pad it could not walk to: it looks again in CUT_RETRY seconds, not every step */ }
 /* a robot that holds a piece and has no legal way on sets it down on the ground where it stands (a logged set-down, the piece is on the shore again) */
 function setBack(J, r, why) {
+  /* J.toolSets (the page draws a real tool, see grip_view.js): the robot stands in state 'back' with the piece still in its hand until the tool has set it down and says so (setDown, then backDone). The piece is written to the shore only then, where it really lies. */
+  if (J.toolSets) { if (r.state !== 'back') { r.state = 'back'; r.backWhy = why; r.path = []; r.moving = false; r.cut = false; r.why = 'setting ' + r.piece + ' back down'; } return; }
+  setBackNow(J, r, why, r.x, r.z, null); r.state = 'idle'; r.why = 'ready';
+}
+function setBackNow(J, r, why, x, z, yaw) {
   const p = pieceOf(J, r.piece); freeSlot(J, r, true);
-  p.place = 'shore'; p.x = r.x; p.z = r.z; p.res = null; p.lift = 0; r.piece = null; r.state = 'idle'; r.arm = 'rest'; r.path = []; r.cut = false; r.at = { via: [] }; r.why = 'ready';
+  p.place = 'shore'; p.x = x; p.z = z; if (num(yaw)) p.yaw = yaw; p.res = null; p.lift = 0; r.piece = null; r.arm = 'rest'; r.path = []; r.cut = false; r.at = { via: [] };
   say(J, 'back', r.id, p.id, r.id + ' sets ' + p.id + ' back down on the shore: ' + why); markUnreach(J, p, why);
 }
+/* the page's tool has released the piece at x, z: now it is on the shore. The robot stays in 'back' (its tool is still opening) until backDone. */
+function setDown(J, rid, x, z, yaw) { const r = robotOf(J, rid); if (!r || r.state !== 'back' || !r.piece || !num(x) || !num(z)) return false; setBackNow(J, r, r.backWhy || 'no way on', x, z, yaw); return true; }
+function backDone(J, rid) { const r = robotOf(J, rid); if (!r || r.state !== 'back' || r.piece) return false; r.state = 'idle'; r.why = 'ready'; r.backWhy = null; return true; }
+/* the page's tool could not close on a piece (grip ledger: gave up): the robot lets it lie, and this robot is not sent for it again; another robot may take it */
+function letLie(J, rid, why) { const r = robotOf(J, rid); if (!r || r.state !== 'pick' || !r.piece) return false; const p = pieceOf(J, r.piece); if (p.place !== 'shore') return false; (p.bar = p.bar || {})[rid] = 1; unclaim(J, r, null); say(J, 'cannot', r.id, p.id, r.id + ' leaves ' + p.id + ' where it lies: ' + why); return true; }
 /* a robot on its way home whose way is cut waits and looks again every CUT_RETRY seconds */
 function cutWait(J, r) { if (!r.cut) return; r.moving = false; if (J.t - (r.cutAt || -1e9) >= C.CUT_RETRY) { r.cutAt = J.t; r.replan = 0; r.cut = false; } r.why = 'the way home is cut: waiting'; }
 function placeOnHeap(J, r, p, k, reserved) {
@@ -371,6 +381,7 @@ function update(J, r, dt) {
       }
       else if (r.cut) setBack(J, r, 'the way to the sorting yard is cut');
       break; }
+    case 'back': { r.moving = false; if (!J.toolSets) { if (r.piece) setBackNow(J, r, r.backWhy || 'no way on', r.x, r.z, null); r.state = 'idle'; r.why = 'ready'; } break; }   /* no tool on the page (a reload without it): set down at once, as before */
     case 'drop': {
       r.charge = Math.max(0, r.charge - C.DRAIN_WORK * dt); r.working = true;
       const p = pieceOf(J, r.piece), toIntake = r.role === 'hauler' && r.slot.intake !== undefined;
@@ -730,7 +741,7 @@ function notes(J) {
 function progress(J) { const c = counts(J); return { cleared: c.heap + c.used, used: c.used, waiting: c.waiting, total: c.total, shore: c.shore, carried: c.hand + c.team, intake: c.intake, cannot: c.cannot, byHeap: c.byHeap, done: J.done }; }
 function line(J) { const p = progress(J); return 'Cleared ' + p.cleared + ' of ' + p.total; }
 
-const API = { KINDS, C, create, step, run, audit, counts, progress, line, rejoin, robotOf, pieceOf, pathTo, corridor, routeClear, snapshot, restore, route, clearWay, beamWay, teamStop, addRobot, setPaused, leave, teamNeed, doing, notes, reconcile, heapView, credited, heapRoom, fetchRoom };
+const API = { KINDS, C, create, step, run, audit, counts, progress, line, rejoin, robotOf, pieceOf, pathTo, corridor, routeClear, snapshot, restore, route, clearWay, beamWay, teamStop, addRobot, setPaused, leave, teamNeed, doing, notes, reconcile, heapView, credited, heapRoom, fetchRoom, setDown, backDone, letLie };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 root.LI_CREW_MODEL = API;
 })(typeof window !== 'undefined' ? window : globalThis);
