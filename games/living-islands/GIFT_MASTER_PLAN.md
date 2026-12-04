@@ -116,3 +116,25 @@ The battery and the boat faults are the same kind: a job was built without askin
 4. How long does the player wait, and what tells them how long?
 5. What does it look like from the player's seat, on an iPad and on a PC?
 6. Which finished things does it use that are still switched off?
+
+## Owner decision, 4 December 2026, evening: how building works
+
+Harry's words (voice, my reading): make building easier. The player has an
+idea where it goes. Some things must be in certain places. Then the player
+assigns robots on the team to the job. They do as much as they can with what
+is provided.
+
+The loop:
+
+1. The player picks what to build and taps where. Some builds only fit
+   certain ground (a jetty needs the shore, a cistern needs flat ground).
+   Ground that will not do shows plainly as not allowed.
+2. Stakes and a string outline mark the site. Nothing appears by magic.
+3. The player assigns robots from the team to the site.
+4. Those robots fetch from the heaps and fit pieces one at a time, each
+   piece held all the way.
+5. When stock runs out they stop, the build stays part made, and the site
+   shows what is still missing (for example "2 planks short").
+6. When more stock arrives they carry on without being told again.
+
+Not yet built. Needs a walk-the-loop card before any builder starts.
