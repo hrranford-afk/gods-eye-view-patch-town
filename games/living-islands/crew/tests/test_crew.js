@@ -410,6 +410,17 @@ function fullRun(sc, opt) {
   { const k = M.create(scene()); for (let t = 0; t < 600; t += .1) { M.step(k, .1); if (k.pieces.some(p => p.place.indexOf('team:') === 0)) break; } check(k.pieces.some(p => p.place.indexOf('team:') === 0), 'a team lifts a piece');
     const tp = k.pieces.find(p => p.place.indexOf('team:') === 0); tp.place = 'shore'; check(throws(() => M.audit(k)), 'audit must catch a piece that the ledger carries but the model has on the shore'); }
   pass('audit: catches stock without a piece, a piece on a heap the stock does not know, a ghost hand, two robots through each other, a wrong intake slot, a doubled piece');
+  { // the heap stacks and the counted mark, on a live job with pieces on heaps (found missing by the mutant run: nothing else reaches these two checks)
+    const mkMid = (f) => { const k = M.create(scene({ noLong: true })); for (let t = 0; t < 150; t += .1) M.step(k, .1); M.audit(k); f(k); return throws(() => M.audit(k)); };
+    const heapK = k => M.KINDS.find(q => k.heaps[q].stack.some(e => e !== 0));
+    check(mkMid(k => { const st = k.heaps[heapK(k)].stack; st.splice(st.findIndex(e => e !== 0), 1); }), 'audit must catch a heap stack that forgets a piece lying on its heap');
+    check(mkMid(k => { const st = k.heaps[heapK(k)].stack; const i = st.findIndex(e => e !== 0); st.push(st[i]); }), 'audit must catch a heap stack that names one piece twice');
+    check(mkMid(k => { const sh = k.pieces.find(p => p.place === 'shore'); k.heaps[sh.kind].stack.push(sh.id); }), 'audit must catch a heap stack that holds a piece that is not on that heap');
+    check(mkMid(k => { const st = k.heaps[heapK(k)].stack, i = st.findIndex(e => e !== 0); st[i] = 5; }), 'audit must catch a heap stack entry that is neither 0 nor a piece id');
+    check(mkMid(k => { k.pieces.find(p => p.place === 'shore').credited = true; }), 'audit must catch a piece counted in the stock that lies on the shore');
+    check(mkMid(k => { const p = k.pieces.find(q => q.place.indexOf('heap:') === 0); p.place = 'used'; }), 'audit must catch a piece used for a build that was never counted');
+    pass('audit: heap stacks (forgotten, doubled, foreign, bad entry) and a counted piece off its heap are caught');
+  }
 }
 // ---------------- FINDING 1: save and load (state survives a reload; nothing is doubled) ----------------
 {
@@ -452,6 +463,7 @@ function fullRun(sc, opt) {
   refuse('a bad place', s => { s.pieces[5].place = 'pocket'; }); refuse('a bad kind', s => { s.pieces[5].kind = 'gold'; });
   refuse('a robot with a bad state', s => { s.robots[0].state = 'flying'; }); refuse('a robot at NaN', s => { s.robots[0].x = null; });
   refuse('a robot holding a piece that does not exist', s => { s.robots[0].piece = 'j77'; });
+  refuse('a piece counted in the stock that lies on the shore', s => { const p = s.pieces.find(q => q.place === 'shore' && !q.res); p.credited = true; });
   refuse('the pieces missing', s => { delete s.pieces; }); refuse('the team ledger damaged', s => { s.ledgerSnap.loads = 'x'; });
   refuse('the team ledger dropped', s => { s.ledgerSnap = { version: 1, carriers: [], sites: [], loads: [], jobs: [], reservations: [], completions: [], log: [] }; s.teams = [{ id: 'team9' }]; });
   { const tj = M.create(scene()); for (let t = 0; t < 900; t += .1) { M.step(tj, .1); if (tj.pieces.some(p => p.place.indexOf('team:') === 0)) break; } const sn = JSON.parse(JSON.stringify(M.snapshot(tj))); sn.ledgerSnap.loads.forEach(l => { if (/^team:/.test(l.place)) l.place = 'shore_' + l.id; }); const m = throws(() => M.restore(sn, opt)); check(m && /damaged/.test(m), 'a save whose team ledger disagrees with the pieces must be refused, got ' + m); }
@@ -656,5 +668,66 @@ function bookOk(j, g, tag) {
   g.s.glass -= 1; M.reconcile(j, g); M.audit(j);
   check(p.credited === true && g.s.glass === 60 && p.place.indexOf('heap:glass:') === 0, 'when one glass is used there is room: the waiting piece is counted (once)');
   pass('stock cap race: a piece set down on a heap that filled meanwhile stays on the heap, visible and uncounted, and is counted when there is room');
+}
+// ---------------- the grip layer's three calls: setDown, backDone, letLie (J.toolSets: the page draws a real tool) ----------------
+{
+  // a robot with a piece in hand and no way on, with a tool: it STANDS in 'back', the piece is still in its hand; only setDown writes it to the shore, where the tool let go; only backDone frees the robot
+  let shut = false; const band = (x, z) => shut && z > 12 && z < 13.5;
+  const j = M.create(scene({ noLong: true, walkable: (x, z) => !band(x, z) })); j.toolSets = true; let r = null;
+  for (let t = 0; t < 900 && !r; t += .1) {
+    if (!shut && j.robots.some(q => q.state === 'to_drop' && q.z > 15) && j.robots.every(q => q.z < 11.5 || q.z > 14)) shut = true;
+    M.step(j, .1); M.audit(j); r = j.robots.find(q => q.state === 'back') || null;
+  }
+  check(r && r.piece, 'with a tool a robot that has no way on stands in state back with the piece still in its hand');
+  const p = M.pieceOf(j, r.piece), at0 = [r.x, r.z], nBack0 = j.log.filter(e => e.type === 'back').length;
+  check(p.place === 'hand:' + r.id && nBack0 === 0, 'in state back the piece is NOT on the shore yet (it is written there only after the tool lets go): ' + p.place);
+  check(M.backDone(j, r.id) === false && r.state === 'back', 'backDone before the piece is set down does nothing: the robot is not freed');
+  for (let t = 0; t < 20; t += .1) { M.step(j, .1); M.audit(j); }
+  check(r.state === 'back' && r.piece === p.id && p.place === 'hand:' + r.id && hyp(r.x - at0[0], r.z - at0[1]) < 1e-9, 'the robot stays in back, holding the piece, and does not move, until the page says so');
+  check(M.setDown(j, r.id, NaN, 3) === false && M.setDown(j, r.id, 3, undefined) === false && p.place === 'hand:' + r.id, 'setDown with no place is refused: the piece stays in the hand');
+  const other = j.robots.find(q => q !== r && q.state !== 'back'); check(other && M.setDown(j, other.id, 1, 1, 0) === false && M.backDone(j, other.id) === false, 'setDown and backDone on a robot that is not in back are refused');
+  const hand = j.robots.find(q => q !== r && q.piece && q.state !== 'back' && M.pieceOf(j, q.piece).place === 'hand:' + q.id); if (hand) check(M.setDown(j, hand.id, 1, 1, 0) === false && M.pieceOf(j, hand.piece).place === 'hand:' + hand.id, 'setDown on a robot that is carrying but not in back is refused');
+  const lx = r.x + 0.37, lz = r.z - 0.21;
+  check(M.setDown(j, r.id, lx, lz, 1.25) === true, 'setDown is accepted for a robot in back');
+  check(p.place === 'shore' && p.x === lx && p.z === lz && p.yaw === 1.25 && p.res === null && r.piece === null, 'the piece is written to the shore where it lies (x, z, yaw), no longer reserved, no longer in the hand');
+  check(r.state === 'back', 'setDown does not free the robot: its tool is still opening');
+  check(j.log.filter(e => e.type === 'back').length === 1 && typeof p.unreach === 'string' && p.unreach !== 'no way on' && /cut/.test(p.unreach), 'the set-down is logged once and the piece is marked with the reason the robot had (the way is cut), kept in back until the tool let go');
+  check(M.setDown(j, r.id, 9, 9, 0) === false && p.x === lx, 'a second setDown does nothing (the robot has no piece)');
+  M.audit(j);
+  check(M.backDone(j, r.id) === true && r.state === 'idle' && r.backWhy === null && r.why === 'ready', 'backDone frees the robot: idle, ready');
+  check(M.backDone(j, r.id) === false, 'backDone on a robot that is already free is refused');
+  shut = false; for (let t = 0; t < 3000 && !j.done; t += .1) { M.step(j, .1); M.audit(j); for (const q of j.robots) if (q.state === 'back') { if (q.piece) M.setDown(j, q.id, q.x, q.z, 0); else M.backDone(j, q.id); } }   // the page's tool, as it does
+  check(j.done && j.robots.every(q => q.state !== 'back') && M.counts(j).heap === 24, 'afterwards the job runs to the end, every piece cleared, no robot stuck in back');
+  // without a tool (J.toolSets false) a robot in back sets the piece down itself and goes on (a page reloaded without the grip layer)
+  const k = M.create(scene({ noLong: true })); k.toolSets = false; const rr = k.robots[0]; rr.state = 'back'; rr.backWhy = 'x';
+  M.step(k, .1); check(rr.state === 'idle', 'with no tool a robot in back is not left standing');
+  pass('setDown/backDone: in back the piece stays in the hand, setDown writes it to the shore at the place and yaw the tool gave, only backDone frees the robot; wrong-state and bad calls refused; the job still ends');
+}
+{
+  // letLie: the tool could not close on the piece: the robot lets it lie, is not sent to it again; another robot may take it
+  const j = M.create(scene({ noLong: true, noSorter: true, robots: 2 })); let r = null;
+  for (let t = 0; t < 300 && !r; t += .1) { M.step(j, .1); r = j.robots.find(q => q.state === 'pick' && q.piece && M.pieceOf(j, q.piece).place === 'shore') || null; }
+  check(r, 'a robot reached a piece and is picking it');
+  const walker = j.robots.find(q => q.state === 'to_pick');
+  if (walker) check(M.letLie(j, walker.id, 'x') === false, 'letLie on a robot that has not reached its piece is refused');
+  const id = r.piece, p = M.pieceOf(j, id), px = p.x, pz = p.z, rid = r.id, other = j.robots.find(q => q !== r), n0 = j.log.length;
+  check(M.letLie(j, rid, 'the claw would not close') === true, 'letLie is accepted for a robot that is picking');
+  check(p.place === 'shore' && p.x === px && p.z === pz && p.res === null && !p.unreach, 'the piece lies where it lay, free, and is not marked as unreachable for everyone');
+  check(p.bar && p.bar[rid] === 1 && !p.bar[other.id], 'only this robot is barred from the piece');
+  check(r.piece === null && r.state === 'idle' && r.slot === null, 'the robot is free and holds nothing');
+  const e = j.log.slice(n0).find(x => x.type === 'cannot' && x.piece === id); check(e && /would not close/.test(e.text), 'the log says it was left where it lies and why');
+  check(M.letLie(j, rid, 'again') === false, 'letLie on a robot that holds nothing is refused');
+  const claimedBy = {}; for (let t = 0; t < 3000 && !j.done; t += .1) { M.step(j, .1); M.audit(j); const q = j.robots.find(z => z.piece === id); if (q) claimedBy[q.id] = 1; }
+  check(!claimedBy[rid], 'the barred robot is never sent to that piece again');
+  check(claimedBy[other.id] && j.done && p.place.indexOf('heap:') === 0, 'another robot takes it and the job ends with the piece on its heap');
+  // one robot only, and it is barred: the piece stays on the shore, the rest is cleared, the robot does not wait for it
+  const k = M.create(scene({ noLong: true, noSorter: true, robots: 1 })); let r1 = null;
+  for (let t = 0; t < 300 && !r1; t += .1) { M.step(k, .1); r1 = k.robots.find(q => q.state === 'pick' && q.piece) || null; }
+  const id1 = r1.piece; check(M.letLie(k, r1.id, 'no grip') === true, 'one robot: letLie accepted');
+  for (let t = 0; t < 3000; t += .1) { M.step(k, .1); M.audit(k); }
+  const c = M.counts(k), q1 = M.pieceOf(k, id1);
+  check(q1.place === 'shore' && q1.res === null && c.heap === 23 && !k.done, 'one robot, barred: that piece stays on the shore, the other 23 are cleared, the job is not called done');
+  check(k.robots[0].free === true && k.robots[0].state !== 'pick' && k.robots[0].state !== 'to_pick', 'the barred robot counts as having nothing to do (it goes home), it does not keep trying');
+  pass('letLie: the piece lies where it was, free; only that robot is barred; it is never sent again; another robot takes it; with one robot it stays on the shore and the robot is free');
 }
 console.log('ALL PASS');
