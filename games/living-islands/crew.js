@@ -183,7 +183,7 @@ function trafficOn() { const TG = root.LI_TRAFFIC && root.LI_TRAFFIC.glue; if (!
 function trafficApply(dt) {
   const TG = trafficOn(); if (!TG || !TG.f || TG.fno === lastFno) return; lastFno = TG.fno;
   for (const m of S.map) { const mr = MD.robotOf(J, m.id); if (!mr || mr.team || mr.parked) continue; const k = TG.f[m.i]; if (k === undefined) continue; mr.vk = k;
-    const nd = TG.f.nudge && TG.f.nudge[m.i]; if (nd && (nd.dx || nd.dz)) { const nx = mr.x + nd.dx, nz = mr.z + nd.dz; if (J.walkable(nx, nz)) { mr.x = nx; mr.z = nz; mr.vk = Math.max(0, Math.min(k, 1 - Math.hypot(nd.dx, nd.dz) / ((mr.v || .8) * dt))); } } }   /* a shift and a step together never go faster than the robot's speed */
+    const nd = TG.f.nudge && TG.f.nudge[m.i]; if (nd && (nd.dx || nd.dz) && !/^waiting/.test(mr.why || '')) { const nx = mr.x + nd.dx, nz = mr.z + nd.dz; if (J.walkable(nx, nz)) { mr.x = nx; mr.z = nz; mr.vk = Math.max(0, Math.min(k, 1 - Math.hypot(nd.dx, nd.dz) / ((mr.v || .8) * dt))); } } }   /* a shift and a step together never go faster than the robot's speed */
 }
 function trafficDone() { if (J) for (const r of J.robots) delete r.vk; }
 function driveRobots(dt) {

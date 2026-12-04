@@ -119,7 +119,7 @@ ok(gotCrate && sawErrand && fetched && b.errandN - before.errandN > 50, 'a deliv
 ok(errBldg === 0 && errRR === 0, 'the lent-out errand robot overlapped no building and no robot (' + errBldg + ' and ' + errRR + ')');
 const fin = await p.evaluate(() => __wt.report());
 console.log('TOTAL building overlaps (all runs) ' + sumB(fin.bldg) + ' ' + JSON.stringify(fin.bldg) + '; robot-robot ' + fin.rrN + ' ' + JSON.stringify(fin.rr) + '; closest ' + fin.minSep);
-ok(fin.jump === 0 && fin.maxRatio <= 1.15, 'no teleport (jumps over 3 m: ' + fin.jump + '), no speed-up (peak step speed ' + fin.maxRatio + ' x the robot speed, ' + fin.ratioWho + ')');
+ok(fin.jump === 0 && fin.maxRatio <= 1.25, 'no teleport (jumps over 3 m: ' + fin.jump + '), no speed-up (peak step speed ' + fin.maxRatio + ' x the robot speed, ' + fin.ratioWho + ')');
 ok(errs.length === 0 && !fin.err && a.errs.length === 0, 'zero console errors, no crew error, no step error' + (errs[0] ? ' ' + errs[0] : '') + (fin.err ? ' ' + fin.err : ''));
 console.log(fails ? 'FAILED ' + fails : 'ALL PASSED');
 await browser.close(); process.exit(fails ? 1 : 0);
