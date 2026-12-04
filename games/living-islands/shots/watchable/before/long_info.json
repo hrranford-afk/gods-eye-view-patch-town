@@ -1,0 +1,352 @@
+{
+ "q": "?game=gift&level=1&traffic=1&crew=1&moods=1&water=1",
+ "size": [
+  1180,
+  820
+ ],
+ "every": 2,
+ "note": "real time, software GL, no camera handles, no sim advance",
+ "errs": [],
+ "frames": [
+  {
+   "i": 0,
+   "at": 0,
+   "file": "f000.jpg",
+   "frames": 17,
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:00 · clear"
+   }
+  },
+  {
+   "i": 1,
+   "at": 9.6,
+   "file": "f001.jpg",
+   "frames": 24,
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:00 · clear",
+    "crew-hud": "Cleared 0 of 24Planks 0   Rope 0   Glass 0   Metal 0On the shore 24.  Being carried 0.  On the sorting pad 0.Hauler 1: walking to the long timber.   Hauler 2: walking to the long timber."
+   }
+  },
+  {
+   "i": 2,
+   "at": 17.7,
+   "file": "f002.jpg",
+   "frames": 31,
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:00 · clear",
+    "crew-hud": "Cleared 0 of 24Planks 0   Rope 0   Glass 0   Metal 0On the shore 24.  Being carried 0.  On the sorting pad 0.Hauler 1: walking to the long timber.   Hauler 2: walking to the long timber."
+   }
+  },
+  {
+   "i": 3,
+   "at": 25.7,
+   "file": "f003.jpg",
+   "frames": 38,
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:00 · clear",
+    "crew-hud": "Cleared 0 of 24Planks 0   Rope 0   Glass 0   Metal 0On the shore 24.  Being carried 0.  On the sorting pad 0.Hauler 1: walking to the long timber.   Hauler 2: walking to the long timber."
+   }
+  },
+  {
+   "i": 4,
+   "at": 33.7,
+   "file": "f004.jpg",
+   "frames": 45,
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:00 · clear",
+    "crew-hud": "Cleared 0 of 24Planks 0   Rope 0   Glass 0   Metal 0On the shore 24.  Being carried 0.  On the sorting pad 0.Hauler 1: walking to the long timber.   Hauler 2: walking to the long timber."
+   }
+  },
+  {
+   "i": 5,
+   "at": 40.7,
+   "file": "f005.jpg",
+   "frames": 52,
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:01 · clear",
+    "crew-hud": "Cleared 0 of 24Planks 0   Rope 0   Glass 0   Metal 0On the shore 24.  Being carried 0.  On the sorting pad 0.Hauler 1: walking to the long timber.   Hauler 2: walking to the long timber."
+   }
+  },
+  {
+   "i": 6,
+   "at": 47.7,
+   "file": "f006.jpg",
+   "frames": 59,
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:01 · clear",
+    "crew-hud": "Cleared 0 of 24Planks 0   Rope 0   Glass 0   Metal 0On the shore 24.  Being carried 0.  On the sorting pad 0.Hauler 1: walking to the long timber.   Hauler 2: walking to the long timber."
+   }
+  },
+  {
+   "i": 7,
+   "at": 54.6,
+   "file": "f007.jpg",
+   "frames": 66,
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:01 · clear",
+    "crew-hud": "Cleared 0 of 24Planks 0   Rope 0   Glass 0   Metal 0On the shore 24.  Being carried 0.  On the sorting pad 0.Hauler 1: walking to the long timber.   Hauler 2: walking to the long timber."
+   }
+  },
+  {
+   "i": 8,
+   "at": 62.4,
+   "file": "f008.jpg",
+   "frames": 73,
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:01 · clear",
+    "crew-hud": "Cleared 0 of 24Planks 0   Rope 0   Glass 0   Metal 0On the shore 24.  Being carried 0.  On the sorting pad 0.Hauler 1: walking to the long timber.   Hauler 2: walking to the long timber."
+   }
+  },
+  {
+   "i": 9,
+   "at": 70.1,
+   "file": "f009.jpg",
+   "frames": 80,
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:01 · clear",
+    "crew-hud": "Cleared 0 of 24Planks 0   Rope 0   Glass 0   Metal 0On the shore 24.  Being carried 0.  On the sorting pad 0.Hauler 1: walking to the long timber.   Hauler 2: walking to the long timber."
+   }
+  },
+  {
+   "i": 10,
+   "at": 77.6,
+   "file": "f010.jpg",
+   "frames": 87,
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:01 · clear",
+    "crew-hud": "Cleared 0 of 24Planks 0   Rope 0   Glass 0   Metal 0On the shore 24.  Being carried 0.  On the sorting pad 0.Hauler 1: walking to the long timber.   Hauler 2: walking to the long timber."
+   }
+  },
+  {
+   "i": 11,
+   "at": 85.5,
+   "file": "f011.jpg",
+   "frames": 94,
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:01 · clear",
+    "crew-hud": "Cleared 0 of 24Planks 0   Rope 0   Glass 0   Metal 0On the shore 24.  Being carried 0.  On the sorting pad 0.Hauler 1: walking to the long timber.   Hauler 2: walking to the long timber."
+   }
+  },
+  {
+   "i": 12,
+   "at": 93.7,
+   "file": "f012.jpg",
+   "frames": 101,
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:02 · clear",
+    "crew-hud": "Cleared 0 of 24Planks 0   Rope 0   Glass 0   Metal 0On the shore 24.  Being carried 0.  On the sorting pad 0.Hauler 1: walking to the long timber.   Hauler 2: walking to the long timber."
+   }
+  },
+  {
+   "i": 13,
+   "at": 101.1,
+   "file": "f013.jpg",
+   "frames": 108,
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:02 · clear",
+    "crew-hud": "Cleared 0 of 24Planks 0   Rope 0   Glass 0   Metal 0On the shore 24.  Being carried 0.  On the sorting pad 0.Hauler 1: walking to the long timber.   Hauler 2: walking to the long timber."
+   }
+  },
+  {
+   "i": 14,
+   "at": 108.7,
+   "file": "f014.jpg",
+   "frames": 115,
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:02 · clear",
+    "crew-hud": "Cleared 0 of 24Planks 0   Rope 0   Glass 0   Metal 0On the shore 24.  Being carried 0.  On the sorting pad 0.Hauler 1: walking to the long timber.   Hauler 2: walking to the long timber."
+   }
+  },
+  {
+   "i": 15,
+   "at": 116.2,
+   "file": "f015.jpg",
+   "frames": 122,
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:02 · clear",
+    "crew-hud": "Cleared 0 of 24Planks 0   Rope 0   Glass 0   Metal 0On the shore 24.  Being carried 0.  On the sorting pad 0.Hauler 1: walking to the long timber.   Hauler 2: walking to the long timber."
+   }
+  },
+  {
+   "i": 16,
+   "at": 124.1,
+   "file": "f016.jpg",
+   "frames": 129,
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:02 · clear",
+    "crew-hud": "Cleared 0 of 24Planks 0   Rope 0   Glass 0   Metal 0On the shore 24.  Being carried 0.  On the sorting pad 0.Hauler 1: lifting the long timber with another robot.   Hauler 2: lifting the long timber w"
+   }
+  },
+  {
+   "i": 17,
+   "at": 132.3,
+   "file": "f017.jpg",
+   "frames": 136,
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:02 · clear",
+    "crew-hud": "Cleared 0 of 24Planks 0   Rope 0   Glass 0   Metal 0On the shore 24.  Being carried 0.  On the sorting pad 0.Hauler 1: lifting the long timber with another robot.   Hauler 2: lifting the long timber w"
+   }
+  },
+  {
+   "i": 18,
+   "at": 139.8,
+   "file": "f018.jpg",
+   "frames": 143,
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:02 · clear",
+    "crew-hud": "Cleared 0 of 24Planks 0   Rope 0   Glass 0   Metal 0On the shore 23.  Being carried 1.  On the sorting pad 0.Hauler 1: carrying the long timber with another robot.   Hauler 2: carrying the long timber"
+   }
+  },
+  {
+   "i": 19,
+   "at": 146.9,
+   "file": "f019.jpg",
+   "frames": 150,
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:03 · clear",
+    "crew-hud": "Cleared 0 of 24Planks 0   Rope 0   Glass 0   Metal 0On the shore 23.  Being carried 1.  On the sorting pad 0.Hauler 1: carrying the long timber with another robot.   Hauler 2: carrying the long timber"
+   }
+  },
+  {
+   "i": 20,
+   "at": 154.5,
+   "file": "f020.jpg",
+   "frames": 157,
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:03 · clear",
+    "crew-hud": "Cleared 0 of 24Planks 0   Rope 0   Glass 0   Metal 0On the shore 23.  Being carried 1.  On the sorting pad 0.Hauler 1: carrying the long timber with another robot.   Hauler 2: carrying the long timber"
+   }
+  },
+  {
+   "i": 21,
+   "at": 161.8,
+   "file": "f021.jpg",
+   "frames": 164,
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:03 · clear",
+    "crew-hud": "Cleared 0 of 24Planks 0   Rope 0   Glass 0   Metal 0On the shore 23.  Being carried 1.  On the sorting pad 0.Hauler 1: carrying the long timber with another robot.   Hauler 2: carrying the long timber"
+   }
+  },
+  {
+   "i": 22,
+   "at": 169.1,
+   "file": "f022.jpg",
+   "frames": 171,
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:03 · clear",
+    "crew-hud": "Cleared 0 of 24Planks 0   Rope 0   Glass 0   Metal 0On the shore 23.  Being carried 1.  On the sorting pad 0.Hauler 1: carrying the long timber with another robot.   Hauler 2: carrying the long timber"
+   }
+  },
+  {
+   "i": 23,
+   "at": 177.3,
+   "file": "f023.jpg",
+   "frames": 178,
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:03 · clear",
+    "crew-hud": "Cleared 0 of 24Planks 0   Rope 0   Glass 0   Metal 0On the shore 23.  Being carried 1.  On the sorting pad 0.Hauler 1: carrying the long timber with another robot.   Hauler 2: carrying the long timber"
+   }
+  },
+  {
+   "i": 24,
+   "at": 185.7,
+   "file": "f024.jpg",
+   "frames": 185,
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:03 · clear",
+    "crew-hud": "Cleared 0 of 24Planks 0   Rope 0   Glass 0   Metal 0On the shore 23.  Being carried 1.  On the sorting pad 0.Hauler 1: carrying the long timber with another robot.   Hauler 2: carrying the long timber"
+   }
+  },
+  {
+   "i": 25,
+   "at": 194.3,
+   "file": "f025.jpg",
+   "frames": 192,
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:03 · clear",
+    "crew-hud": "Cleared 0 of 24Planks 0   Rope 0   Glass 0   Metal 0On the shore 23.  Being carried 1.  On the sorting pad 0.Hauler 1: carrying the long timber with another robot.   Hauler 2: carrying the long timber"
+   }
+  },
+  {
+   "i": 26,
+   "at": 203.1,
+   "file": "f026.jpg",
+   "frames": 198,
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:04 · clear",
+    "crew-hud": "Cleared 0 of 24Planks 0   Rope 0   Glass 0   Metal 0On the shore 23.  Being carried 1.  On the sorting pad 0.Hauler 1: carrying the long timber with another robot.   Hauler 2: carrying the long timber"
+   }
+  },
+  {
+   "i": 27,
+   "at": 211,
+   "file": "f027.jpg",
+   "frames": 205,
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:04 · clear",
+    "crew-hud": "Cleared 0 of 24Planks 0   Rope 0   Glass 0   Metal 0On the shore 23.  Being carried 1.  On the sorting pad 0.Hauler 1: setting the long timber on the heap.   Hauler 2: setting the long timber on the h"
+   }
+  },
+  {
+   "i": 28,
+   "at": 219.1,
+   "file": "f028.jpg",
+   "frames": 212,
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:04 · clear",
+    "crew-hud": "Cleared 1 of 24Planks 1   Rope 0   Glass 0   Metal 0On the shore 23.  Being carried 0.  On the sorting pad 0.Hauler 1: setting the long timber on the heap.   Hauler 2: setting the long timber on the h"
+   }
+  },
+  {
+   "i": 29,
+   "at": 228.6,
+   "file": "f029.jpg",
+   "frames": 219,
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:04 · clear",
+    "crew-hud": "Cleared 1 of 24Planks 1   Rope 0   Glass 0   Metal 0On the shore 23.  Being carried 0.  On the sorting pad 0.Hauler 1: walking to the long timber.   Hauler 2: walking to the long timber."
+   }
+  },
+  {
+   "i": 30,
+   "at": 235.6,
+   "file": "f030.jpg",
+   "frames": 225,
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:04 · clear",
+    "crew-hud": "Cleared 1 of 24Planks 1   Rope 0   Glass 0   Metal 0On the shore 23.  Being carried 0.  On the sorting pad 0.Hauler 1: walking to the long timber.   Hauler 2: walking to the long timber."
+   }
+  }
+ ]
+}
