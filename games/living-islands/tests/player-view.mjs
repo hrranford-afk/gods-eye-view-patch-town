@@ -45,7 +45,7 @@ async function sheet(file, frames, tw, crop) {
   const cell = fr => {
     const src = 'data:image/jpeg;base64,' + fs.readFileSync(path.join(FR, fr.file)).toString('base64');
     const img = crop ? '<div style="width:' + tw + 'px;height:' + th + 'px;overflow:hidden;position:relative"><img src="' + src + '" style="position:absolute;width:' + (W * tw / crop.s) + 'px;left:' + (-(crop.x - crop.s / 2) * tw / crop.s) + 'px;top:' + (-(crop.y - crop.s / 2) * tw / crop.s) + 'px"></div>' : '<img src="' + src + '" style="width:' + tw + 'px;height:' + th + 'px;display:block">';
-    return '<div style="position:relative">' + img + '<b style="position:absolute;left:4px;top:3px;background:#000b;color:#fff;font:700 15px system-ui;padding:1px 6px;border-radius:4px">' + Math.round(fr.at) + ' s' + (fr.game !== null && fr.game !== undefined ? ' (game ' + Math.round(fr.game) + ' s)' : '') + '</b></div>';
+    return '<div style="position:relative">' + img + '<b style="position:absolute;left:4px;top:3px;background:#000b;color:#fff;font:700 13px system-ui;padding:1px 5px;border-radius:4px">' + Math.round(fr.at) + 's' + (fr.game !== null && fr.game !== undefined ? ' g' + Math.round(fr.game) : '') + '</b></div>';   /* wall seconds, then the game's own seconds */
   };
   const cols = Math.min(COLS, frames.length), rows = Math.ceil(frames.length / cols); await s.setViewportSize({ width: cols * (tw + 4) + 4, height: rows * (th + 4) + 4 });
   await s.setContent('<body style="margin:0;background:#111"><div style="display:grid;grid-template-columns:repeat(' + cols + ',' + tw + 'px);gap:4px;padding:4px">' + frames.map(cell).join('') + '</div></body>');

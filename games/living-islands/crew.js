@@ -270,7 +270,7 @@ function buildHud() {
   (A.root() || document.body).appendChild(sy); S.say = { el: sy, key: '', until: 0, seen: {} };
 }
 const HUD_DEV = /[?&]dev=1(&|$)/.test(typeof location !== 'undefined' ? location.search : '');
-const SAY_S = 6;   /* seconds a line stays before it fades */
+const SAY_S = 8;   /* seconds a line stays before it fades */
 /* the one thing worth saying now, or null: [key, words]. A key is said once (the team lines once per timber). */
 function sayNow() {
   if (J.done) return null;   /* the end has its own card */
