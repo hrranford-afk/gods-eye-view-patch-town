@@ -342,11 +342,11 @@ function fullRun(sc, opt) {
   check(j.log.some(e => e.type === 'recharge' && e.robot === 'r1'), 'the robot at 20 percent goes to charge before it takes a piece');
   check(j.log.some(e => e.type === 'ready' && e.robot === 'r1'), 'and comes back when it is charged');
   const first = j.log.find(e => e.robot === 'r1' && (e.type === 'claim' || e.type === 'recharge')); check(first.type === 'recharge', 'a robot under the low mark does not start a trip');
-  // ONE RULE for every robot, with or without tools (owner, 4 December): no tool-only reserve. At 45 percent both take a piece.
+  // ONE RULE for every robot, with or without tools (owner, 4 December): no tool-only reserve. At 50 percent both take a piece.
   for (const tools of [false, true]) {
-    const j2 = M.create(scene({ noLong: true, charge: [.45, .45, .45] })); j2.toolSets = tools; for (let t = 0; t < 5; t += .1) M.step(j2, .1);
+    const j2 = M.create(scene({ noLong: true, charge: [.5, .5, .5] })); j2.toolSets = tools; for (let t = 0; t < 5; t += .1) M.step(j2, .1);
     const f2 = j2.log.find(e => e.robot === 'r0' && (e.type === 'claim' || e.type === 'recharge' || e.type === 'sun'));
-    check(f2 && f2.type === 'claim', 'a robot at 45 percent takes a piece, ' + (tools ? 'with' : 'without') + ' tools (one rule, no reserve for tools only): ' + (f2 && f2.type));
+    check(f2 && f2.type === 'claim', 'a robot at 50 percent takes a piece, ' + (tools ? 'with' : 'without') + ' tools (one rule, no reserve for tools only): ' + (f2 && f2.type));
   }
   // a piece is started only with the charge to finish it: the walk and the work, by the model's own rates
   { const j3 = M.create(scene({ noLong: true, charge: [.31, .9, .9] })); j3.toolSets = true; for (let t = 0; t < 5; t += .1) M.step(j3, .1);

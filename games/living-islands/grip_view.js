@@ -29,13 +29,13 @@ const wrap = a => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; ret
 const wrapPi = a => { a = wrap(a); if (a > PI / 2) a -= PI; if (a < -PI / 2) a += PI; return a; };   /* a line has no head or tail: error modulo half a turn */
 const toward = (v, g, m) => Math.abs(g - v) <= m ? g : v + Math.sign(g - v) * m;
 let A = null, T = null, J = null, CS = null, MD = null, L = null;
-const V = { blocked: [], left: [], t: 0, bots: {}, botList: [], pieces: {}, pieceList: [], beams: {}, beamList: [], beamWhy: {}, grp: null, errs: [], jumps: 0, setBacks: 0, edged: [], gaveUp: [], retryLog: [], jumpLog: [], wdt: 0, loose: 0, fallbacks: 0, maxStep: 0, cam: { on: Q0.get('gripcam') === '1', follow: null, saved: null, ang: null, side: 0, chk: 0, off: Number(Q0.get('gripang') || 1.0), zoom: Number(Q0.get('gripzoom') || 1), look: null }, ui: {}, frames: 0, uiT: 0 };
+const V = { blocked: [], left: [], swapped: [], t: 0, bots: {}, botList: [], pieces: {}, pieceList: [], beams: {}, beamList: [], beamWhy: {}, grp: null, errs: [], jumps: 0, setBacks: 0, edged: [], gaveUp: [], retryLog: [], jumpLog: [], wdt: 0, loose: 0, fallbacks: 0, maxStep: 0, cam: { on: Q0.get('gripcam') === '1', follow: null, saved: null, ang: null, side: 0, chk: 0, off: Number(Q0.get('gripang') || 1.0), zoom: Number(Q0.get('gripzoom') || 1), look: null }, ui: {}, frames: 0, uiT: 0 };
 const ERR = (tag, e) => { if (V.errs.length < 30) V.errs.push(tag + ' ' + (e && e.message || e)); };
 const rt = () => { try { return A.li().campstart.rt(); } catch (e) { return null; } };
 const gy = (x, z) => A.groundY(x, z);
 
 /* ---------------- tuning ---------------- */
-const K = { BLOCK_T: 4, OVER_MAX: 40, LOWER_REFUSALS: 4, LOWER_GAP: .5, EDGE_OFF: .9, HOVER: .18, DESCEND: .22, LIFT_RATE: .32, LOWER_RATE: .2, WRIST_V: .7, YAW_RATE: 2.0, YAW_HELD: 1.2, TOOL_YAW_RATE: 1.6, JOINT_RATE: 2.2, ROPE_W: 1.3, SHUFFLE_V: .4, PADL: .075, PALLET: .07, SWIVEL: .17, SHELL_OPEN: 1.0, SHELL_RATE: 1.4, READY_UP: .18, LIFT_UP: .16, LIFT_MAX: .7, RETRY_T: 8, BEAM_LIFT: .9, CLAW_V: .45, CLAW_CLOSE: .3, CLAW_SPREAD: .16, CLAW_BACK: .96 };
+const K = { BLOCK_T: 4, CLAW_STAND: .668, OVER_MAX: 40, LOWER_REFUSALS: 4, LOWER_GAP: .5, EDGE_OFF: .9, HOVER: .18, DESCEND: .22, LIFT_RATE: .32, LOWER_RATE: .2, WRIST_V: .7, YAW_RATE: 2.0, YAW_HELD: 1.2, TOOL_YAW_RATE: 1.6, JOINT_RATE: 2.2, ROPE_W: 1.3, SHUFFLE_V: .4, PADL: .075, PALLET: .07, SWIVEL: .17, SHELL_OPEN: 1.0, SHELL_RATE: 1.4, READY_UP: .18, LIFT_UP: .16, LIFT_MAX: .7, RETRY_T: 8, BEAM_LIFT: .9, CLAW_V: .45, CLAW_CLOSE: .3, CLAW_SPREAD: .16, CLAW_BACK: .96 };
 const DROP = { grapple: .15, pinch: .17, suction: .21, magnet: .12 };   /* m: wrist point to the tool's contact plane (the piece's top face; for the gripper the middle of the rope bundle) */
 const HALF = { planks: .04, rope: .07, glass: .01, metal: .22 };      /* m: half height of a piece lying at rest */
 const RIG = { LIM: [[-1.1, 1.1], [-.2, 3.4], [-3.2, .4], [-1.2, 2.7]], Q0: [.37, 3.0, -2.8, 1.1] };   /* the family arm's joint limits and elbow-up start, as measured on the live rig for custody_arm.js */
@@ -453,6 +453,7 @@ function stepClaw(B, dt, mr) {
 function tryGiveUp(B, mr, handClear) {
   const P = B.P, w = { tries: B.tries, open: true, handClear, moved: P.mesh.position.distanceTo(B.p0), why: B.lastWhy || 'the tool did not get onto the piece' };
   try { B.cause = GM.giveUp(L, B.gid, w, V.t); } catch (e) { if (!e.refused) throw e; B.refusal = e.message.slice(14); B.capDirty = true; return false; }
+  if (B.swap) { B.swap = false; (B.noClaw = B.noClaw || {})[P.id] = true; V.swapped.push({ t: +V.t.toFixed(1), rid: B.rid, pid: P.id, why: w.why }); B.phase = 'gaveup'; B.capDirty = true; B.st = 'fold'; B.P = null; B.gid = null; B.hasGoal = false; B.refusal = null; holdModel(mr); return true; }
   MD.letLie(J, B.rid, w.why); V.gaveUp.push({ t: +V.t.toFixed(1), rid: B.rid, pid: P.id, kind: P.kind, tool: L.grips[B.gid].tool, tries: B.tries, why: w.why });
   if (V.stall === B.rid) V.stall = null; B.phase = 'gaveup'; B.capDirty = true; B.st = 'fold'; B.P = null; B.gid = null; B.hasGoal = false; B.refusal = null; mr.timer = 0; return true;
 }
@@ -460,6 +461,7 @@ function tryGiveUp(B, mr, handClear) {
 function failedTry(B, mr) {
   const P = B.P, cp = MD.pieceOf(J, P.id); B.retries++; B.tries++; B.lastWhy = B.refusal || B.lastWhy;
   if (V.retryLog.length < 60) V.retryLog.push({ t: +V.t.toFixed(1), rid: B.rid, robot: B.kind, pid: P.id, kind: P.kind, tool: B.cw.on ? B.cw.tool : B.mounted, st: B.st, why: B.refusal, miss: +B.contact.distanceTo(B.gp).toFixed(4), tilt: +Math.acos(clamp(-B.down.y, -1, 1)).toFixed(3), ikErr: +B.ikErr.toFixed(4) });
+  if (B.tries >= GM.C.GIVE_UP_TRIES && !!cp && B.cw.on && cp.place.indexOf('intake:') === 0 && mr.state === 'pick') { B.swap = true; return true; }   /* the crab could not get its claws round a piece on the pad: it gives the CLAWS up (the ledger bars that tool for it) and takes the piece with its arm instead */
   return B.tries >= GM.C.GIVE_UP_TRIES && !!cp && cp.place === 'shore' && mr.state === 'pick';
 }
 function stepBot(B, dt) {
@@ -478,7 +480,7 @@ function stepBot(B, dt) {
   /* a new job: the tool head for the piece, the ledger's 'approach' */
   if ((B.st === 'idle' || B.st === 'fold') && (mr.state === 'to_pick' || mr.state === 'pick') && mr.piece && V.pieces[mr.piece] && !mr.team) {
     const np = V.pieces[mr.piece], nt = GM.TOOL_FOR[np.kind];
-    try { measureRobot(B); const own = !B.cl || Q0.get('claws') === '0' ? null : np.kind === 'planks' ? 'claws' : np.kind === 'rope' ? 'claw' : null;
+    try { measureRobot(B); const own = !B.cl || Q0.get('claws') === '0' || (B.noClaw && B.noClaw[np.id]) ? null : np.kind === 'planks' ? 'claws' : np.kind === 'rope' ? 'claw' : null;
       if (own) { const W = B.cw; B.gid = GM.begin(L, { robot: B.rid, piece: np.id, t: V.t, tool: own }); if (!W.on) for (let i = 0; i < 2; i++) { const c = B.cl[i]; W.X[i] = c.v.x; W.Y[i] = c.v.y; } W.on = true; W.tool = own; W.side = 0; W.unf = 0; W.use[1] = own === 'claws'; B.open = own === 'claw' ? B.cl[0].gap0 * B.k : 0; }
       else { B.cw.on = false; if (L.robots[B.rid].tool !== nt) { GM.mount(L, B.rid, nt, V.t); B.mounted = nt; B.open = openOf(nt); B.vac = 0; B.magOn = false; }
       B.gid = GM.begin(L, { robot: B.rid, piece: np.id, t: V.t }); } B.P = np; B.st = 'approach'; B.phase = 'approach'; B.phaseT = V.t; B.cause = L.log[L.log.length - 1].cause; B.refusal = null; B.hasGoal = false; B.grips++; B.adj = 0; B.cx = B.cz = 0; B.capDirty = true; B.tries = 0; B.lastWhy = null; B.p0.copy(np.mesh.position); }
@@ -713,7 +715,8 @@ const inScene = () => { let o = V.grp, top = null; while (o) { top = o; o = o.pa
 const api = {
   on: true, begin, tick, yaw, rebind: () => { for (let i = 0; i < V.botList.length; i++) bind(V.botList[i]); },   /* a test or clip tool that holds the crew's own frame tick still calls this each frame instead (the camp hands out fresh robot records) */
   draws: p => !!V.started, drives: rid => { const B = V.bots[rid]; if (!B) return false; const mr = MD.robotOf(J, rid); return !(mr && mr.team); },
-  reachOf: (kind, k) => CFG[kind] ? { dist: CFG[kind].stand * k, turn: CFG[kind].turn } : null, blocked: () => V.blocked.slice(), left: () => V.left.slice(),
+  /* where a robot of this kind stands to work (metres from the thing, the angle to its working side). The crab takes timber and rope in its own claws: close, straight in front (CLAW_STAND, measured on the page) */
+  reachOf: (kind, k) => CFG[kind] ? Object.assign({ dist: CFG[kind].stand * k, turn: CFG[kind].turn }, kind === 'crab' && Q0.get('claws') !== '0' ? { by: { planks: { dist: K.CLAW_STAND * k, turn: 0 }, rope: { dist: K.CLAW_STAND * k, turn: 0 } } } : {}) : null, blocked: () => V.blocked.slice(), left: () => V.left.slice(), swapped: () => V.swapped.slice(),
   follow, island, consistent, ledger: () => L, errs: () => V.errs.slice(), jumps: () => { watch(V.wdt); return V.jumps; }, jumpLog: () => V.jumpLog.slice(), loose: () => V.loose, fallbacks: () => V.fallbacks, gaveUp: () => V.gaveUp.slice(), edged: () => V.edged.slice(), dests: () => { const o = {}; for (const rid in V.bots) o[rid] = V.bots[rid].dest.key; return o; }, stall: rid => { V.stall = rid; }, retryLog: () => V.retryLog.slice(), setBacks: () => V.setBacks, maxStep: () => V.maxStep, beamWhy: () => Object.assign({}, V.beamWhy), inScene,
   state: () => { const o = {}; for (const rid in V.bots) { const B = V.bots[rid], P = B.P; o[rid] = { kind: B.kind, arm: B.cfg.arm, st: B.st, phase: B.phase, cause: B.cause, refusal: B.refusal, refusals: B.refusals, tool: B.cw.on ? B.cw.tool : B.mounted, claws: B.cw.on ? { X: B.cw.X.slice(), Y: B.cw.Y.slice(), a: [B.cl[0].a, B.cl[1].a], b: [B.cl[0].b, B.cl[1].b], c: [v3(B.cl[0].c), v3(B.cl[1].c)] } : null, pid: P ? P.id : null, grips: B.grips, open: B.open, vac: B.vac, mag: B.magOn, k: B.k, pad: v3(B.pad), contact: v3(B.contact), ikErr: B.ikErr, ikMax: B.ikMax, resolves: B.resolves, retries: B.retries, piece: P ? v3(P.mesh.position) : null, held: !!(P && P.held === B.rid), slip: P && P.held === B.rid ? slipOf(B, P) : null, downY: B.down.y, node: B.node ? v3(B.node.position) : null, yaw: B.node ? B.node.rotation.y : null, seatHand: B.seatHand, liftClear: B.liftClear, maxYawStep: B.maxYawStep, toolAt: B.tools[B.mounted] ? v3(B.tools[B.mounted].position) : null, shoulder: B.node && (B.cfg.arm !== 'rig' || B.n) ? v3(shoulder(B, new T.Vector3())) : null }; } return o; },
   pieces: () => { const o = {}; for (const id in V.pieces) { const P = V.pieces[id]; o[id] = { kind: P.kind, pos: v3(P.mesh.position), yaw: pieceYaw(P), held: P.held, bottom: +bottomOf(P).toFixed(4), sup: +P.sup.toFixed(4), place: L.pieces[id].place }; } return o; },

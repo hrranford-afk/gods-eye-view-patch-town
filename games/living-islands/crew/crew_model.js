@@ -24,7 +24,7 @@ const C = {
   LONG: 3.0, HALF: 1.2, SIDE: 1.25, CARRY_STEP: .5, TEAM_V: .9, CORRIDOR_PAD: .0, ROUTE_AHEAD: 2.2,
   INTAKE: 6, HEAP_MAX: 40, PARK_AFTER: 4,
   CELL: .5, LOS: .05, ROUTE_PAD: 12, ROUTE_CELLS: 160000, GRID_KEEP: 5,   /* the route finder: grid cell (m), sampling of a straight line (m), search box round the two ends (m), most cells in one search */
-  SIG_GAP: 3, STALL_GAP: 1.7, BEAM_OFF: .9, STALL_OUT: 1.5,         /* s: a piece whose way was blocked is looked at again this soon after the ground or the standing robots have changed */
+  SIG_GAP: 3, TRIP_SLACK: 1.15, STALL_GAP: 1.7, BEAM_OFF: .9, STALL_OUT: 1.5,         /* s: a piece whose way was blocked is looked at again this soon after the ground or the standing robots have changed */
   CARRY_MIN: MV.POWER.FLOOR + .04, TOOL_T: 45,   /* a robot that holds a piece and falls under CARRY_MIN sets it down, one walking to a piece lets it be; TOOL_T: seconds of tool work on one piece when the page draws real tools */
   RETRY: 45,          /* s before a piece that could not be reached or moved is tried again (the tide may have gone out) */
   CUT_RETRY: 5,       /* s between two tries of a robot whose way home is cut */
@@ -149,7 +149,7 @@ function route(J, ax, az, bx, bz) {
   return out;
 }
 /* is there a way from e to a place to work at loc? With the map and the robot's arm distance known: a legal working place round loc that has a route from e; else the old fixed standing place. */
-function wayOn(J, r, e, loc, stand) { if (J.ground && r.reach && loc && num(loc.x)) return !J.ground.spot(r.kind, loc, r.reach.dist, { turn: r.reach.turn, hint: { x: e[0], z: e[1] }, ok: (x, z) => !!route(J, e[0], e[1], x, z) }).refuse; return !!route(J, e[0], e[1], stand.x, stand.z); }
+function wayOn(J, r, e, loc, stand, kind) { if (J.ground && r.reach && loc && num(loc.x)) { const rc = (kind && r.reach.by && r.reach.by[kind]) || r.reach; return !J.ground.spot(r.kind, loc, rc.dist, { turn: rc.turn, hint: { x: e[0], z: e[1] }, ok: (x, z) => !!route(J, e[0], e[1], x, z) }).refuse; } return !!route(J, e[0], e[1], stand.x, stand.z); }
 /* the way through a list of way points, every leg a legal route; null when one leg has none */
 function legs(J, x, z, pts) { const out = []; let cx = x, cz = z; for (const p of pts) { const leg = route(J, cx, cz, p[0], p[1]); if (!leg) return null; for (const q of leg) out.push(q); cx = p[0]; cz = p[1]; } return out; }
 /* a piece that cannot be reached or moved stays where it lies, with the reason in plain words; it is tried again after RETRY seconds */
@@ -169,7 +169,7 @@ function pathTo(J, r, loc, off) {
      its whole drawn body and that it has a legal way to and no other robot has taken. Legal by construction; when there is none, the refusal says why (r.noSpot) and the caller leaves the thing where it is. */
   if (J.ground && r.reach && !loc.exact) {
     const from = pts.length ? pts[pts.length - 1] : [r.x, r.z]; let way = null;
-    const sp = J.ground.spot(r.kind, loc, r.reach.dist, { turn: r.reach.turn, hint: loc.stand || { x: from[0], z: from[1] }, ok: (x, z) => { if (J.robots.some(q => q !== r && ((q.spot && hyp(q.spot.x - x, q.spot.z - z) < hardOf(J, r, q)) || (!q.moving && !q.path.length && hyp(q.x - x, q.z - z) < hardOf(J, r, q))))) return false; way = legs(J, r.x, r.z, pts.concat([[x, z]])); return !!way; } });
+    const rc = reachFor(J, r, loc), sp = J.ground.spot(r.kind, loc, rc.dist, { turn: rc.turn, hint: loc.stand || { x: from[0], z: from[1] }, ok: (x, z) => { if (J.robots.some(q => q !== r && ((q.spot && hyp(q.spot.x - x, q.spot.z - z) < hardOf(J, r, q)) || (!q.moving && !q.path.length && hyp(q.x - x, q.z - z) < hardOf(J, r, q))))) return false; way = legs(J, r.x, r.z, pts.concat([[x, z]])); return !!way; } });
     if (sp.refuse) { r.noSpot = sp.refuse; return null; }
     r.spot = { x: sp.x, z: sp.z, yaw: sp.yaw }; return way;
   }
@@ -318,7 +318,7 @@ function lowPower(J, r) { const h = homeWay(J, r); if (h && MV.canHome(r.charge,
 const LOW_WHY = 'its charge is low';
 /* A PIECE IS STARTED ONLY WITH THE CHARGE TO FINISH IT: the walk to it and on to where it goes, and the work on it (seconds of real tool work when the page has tools), by the model's own drain rates.
    One measure for every robot. A robot that is all but full goes anyway (a trip longer than one charge is caught by the set-down rule in update()). */
-function tripNeed(J, r, way, from, to) { let m = 0, x = r.x, z = r.z; for (const q of way) { m += hyp(q[0] - x, q[1] - z); x = q[0]; z = q[1]; } m += hyp(to.x - from.x, to.z - from.z); return m / r.v * C.DRAIN_MOVE + (J.toolSets ? C.TOOL_T : C.PICK_T + C.PLACE_T) * C.DRAIN_WORK; }
+function tripNeed(J, r, way, from, to) { let m = 0, x = r.x, z = r.z; for (const q of way) { m += hyp(q[0] - x, q[1] - z); x = q[0]; z = q[1]; } m += hyp(to.x - from.x, to.z - from.z); return m * C.TRIP_SLACK / r.v * C.DRAIN_MOVE + (J.toolSets ? C.TOOL_T : C.PICK_T + C.PLACE_T) * C.DRAIN_WORK; }
 const canTrip = (J, r, way, from, to) => r.charge >= C.FULL - .05 || r.charge - tripNeed(J, r, way, from, to) >= C.CARRY_MIN;
 function decide(J, r) {
   if (r.charge < C.LOW) { lowPower(J, r); return; }
@@ -350,7 +350,7 @@ function decide(J, r) {
     const way = pathTo(J, r, p0, C.STAND);
     if (!way && r.noSpot) { (p0.bar = p0.bar || {})[r.id] = J.t + C.RETRY; say(J, 'cannot', r.id, p0.id, r.id + ' leaves ' + p0.id + ' for now: ' + r.noSpot); if (J.robots.every(q => q.role !== 'hauler' || q.leave || barred(J, p0, q))) markUnreach(J, p0, r.noSpot); r.why = 'no place to stand at a piece: it stays on the shore'; return; }   /* THIS robot's body has no legal place at it: a named refusal; another kind of robot may have one */
     if (!way) { markUnreach(J, p0, 'there is no dry, open way to it'); r.why = 'no way to a piece: it stays on the shore'; return; }
-    { const dst = direct ? J.heaps[p0.kind] : slot, e = way.length ? way[way.length - 1] : [r.x, r.z]; if (!wayOn(J, r, e, direct ? heapSlotXZ(J, p0.kind, Math.max(0, freeHeapSlot(J, p0.kind))) : slot, dst.stand)) { markUnreach(J, p0, 'there is no dry, open way from it to the sorting yard'); r.why = 'no way back from a piece: it stays on the shore'; return; } }
+    { const dst = direct ? J.heaps[p0.kind] : slot, e = way.length ? way[way.length - 1] : [r.x, r.z]; if (!wayOn(J, r, e, direct ? heapSlotXZ(J, p0.kind, Math.max(0, freeHeapSlot(J, p0.kind))) : slot, dst.stand, p0.kind)) { markUnreach(J, p0, 'there is no dry, open way from it to the sorting yard'); r.why = 'no way back from a piece: it stays on the shore'; return; } }
     { const dst = direct ? J.heaps[p0.kind] : slot; if (!canTrip(J, r, way, p0, dst.stand)) { lowPower(J, r); return; } }
     claimPiece(J, r, p0); p0.unreach = null;
     if (direct) { r.slot = { heap: p0.kind, n: reserveHeapSlot(J, p0.kind, r.id) }; } else { slot.res = r.id; r.slot = { intake: slot.i }; }
@@ -423,9 +423,12 @@ function moveBody(J, rid, tx, tz, maxLen) {
   const r = robotOf(J, rid); if (!r || r.dead || (r.state !== 'pick' && r.state !== 'drop' && r.state !== 'back') || !num(tx) || !num(tz) || !(maxLen >= 0)) return { moved: 0, why: { code: 'state', name: 'it is not at work' } };
   const g = J.ground || MV.create({ H: (x, z) => J.walkable(x, z) ? 1 : -1, sea: () => -.3 }), b = { id: r.id, kind: J.ground ? r.kind : undefined, x: r.x, z: r.z };
   const res = g.step(b, tx, tz, Math.min(maxLen, .25), J.robots.filter(o => o !== r).map(o => ({ id: o.id, kind: J.ground ? o.kind : undefined, x: o.x, z: o.z })));
-  r.x = b.x; r.z = b.z; return res;
+  r.x = b.x; r.z = b.z; if (!J.ground && res.why && res.why.code !== 'robot') res.why = { code: 'ground', name: 'ground it may not stand on' };   /* without a map the old ground test cannot say what it is */
+  return res;
 }
-function setReach(J, rid, dist, turn) { const r = robotOf(J, rid); if (!r || !(dist > 0)) return false; r.reach = { dist, turn: turn || 0 }; return true; }
+/* the page tells how far from a thing this robot stands to work on it and which side it works on; `by` (optional) gives another stance for some kinds of piece (the crab takes timber and rope in its own claws, close in front) */
+function setReach(J, rid, dist, turn, by) { const r = robotOf(J, rid); if (!r || !(dist > 0)) return false; r.reach = { dist, turn: turn || 0 }; if (by) { r.reach.by = {}; for (const k in by) if (by[k] && by[k].dist > 0) r.reach.by[k] = { dist: by[k].dist, turn: by[k].turn || 0 }; } return true; }
+function reachFor(J, r, loc) { const isPiece = !!(loc && loc.id && loc.kind && loc.place), pid = isPiece ? null : (r.piece || (loc && loc.piece) || null), k = isPiece ? loc.kind : pid ? pieceOf(J, pid).kind : null; return (k && r.reach.by && r.reach.by[k]) || r.reach; }
 /* a robot on its way home whose way is cut waits and looks again every CUT_RETRY seconds */
 function cutWait(J, r) { if (!r.cut) return; r.moving = false; if (J.t - (r.cutAt || -1e9) >= C.CUT_RETRY) { r.cutAt = J.t; r.replan = 0; r.cut = false; } r.why = 'the way home is cut: waiting'; }
 function placeOnHeap(J, r, p, k, reserved) {

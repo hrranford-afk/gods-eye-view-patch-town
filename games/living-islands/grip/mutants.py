@@ -192,7 +192,7 @@ M = [
  ('leave_keeps_the_piece', "g.w.left = { why }; g.phase = 'left'; g.since = t; r.grip = null; p.res = null;", "g.w.left = { why }; g.phase = 'left'; g.since = t; r.grip = null;"),
  ('leave_keeps_the_robot', "g.w.left = { why }; g.phase = 'left'; g.since = t; r.grip = null; p.res = null;", "g.w.left = { why }; g.phase = 'left'; g.since = t; p.res = null;"),
  ('leave_not_logged', "say(L, 'phase', r.id, p.id, 'left', cause, t, { grip: gid });", ''),
- ('leave_time_backwards', "need(num(t) && g.since - 1e-9 <= t, 'time must not run backwards');\n  need(g.phase === 'approach',", "need(g.phase === 'approach',"),
+ ('leave_time_backwards', "need(num(t) && g.since - 1e-9 <= t, 'time must not run backwards when a piece is left');\n  need(g.phase === 'approach',", "need(g.phase === 'approach',"),
 ]
 
 def run_one(m):

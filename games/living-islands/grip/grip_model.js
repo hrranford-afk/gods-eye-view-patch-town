@@ -285,7 +285,7 @@ const NEXT = ph => PHASES[PHASES.indexOf(ph) + 1] || null;
    or the ground map has no place for its body there. The piece lies where it lay, free for anyone, this robot included: nobody is barred. Only in 'approach'; later a grip ends by 'done' or by giveUp. */
 function leave(L, gid, why, t) {
   const g = L.grips[gid]; need(!!g, 'no grip ' + gid); const r = L.robots[g.robot], p = L.pieces[g.piece];
-  need(num(t) && g.since - 1e-9 <= t, 'time must not run backwards');
+  need(num(t) && g.since - 1e-9 <= t, 'time must not run backwards when a piece is left');
   need(g.phase === 'approach', 'a grip in phase ' + g.phase + ' cannot be left: the tool is out or the grip is over');
   need(typeof why === 'string' && why.length > 0, 'leaving a piece needs a reason');
   need(/^rest:/.test(p.place), p.id + ' is not lying at rest');

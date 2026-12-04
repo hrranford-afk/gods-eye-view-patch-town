@@ -193,10 +193,14 @@ if (want(5)) {
     while (n++ < 3000 && !G.gaveUp().length) { __crew.advance(.1); sts[G.state()[who].st] = 1; const q = G.pieces()[pid].pos; maxMove = Math.max(maxMove, Math.hypot(q[0] - pos0[0], q[1] - pos0[1], q[2] - pos0[2])); if (n % 10 === 0) { const c = G.consistent(); if (c.length && cons.length < 3) cons.push(c[0]); } }
     const L = G.ledger(), lp = L.pieces[pid], cp = M.pieces.find(q => q.id === pid), at = { place: lp.place, res: lp.res, barred: lp.barred, crewPlace: cp.place, crewRes: cp.res, bar: cp.bar, robotGrip: L.robots[who].grip, last: L.log.filter(e => e.piece === pid).slice(-1)[0], counts: window.LI_GRIP_MODEL.counts(L), tries: G.retryLog().filter(q => q.pid === pid) };
     /* the job goes on: another robot must take the piece */
-    n = 0; while (n++ < 30000 && !__crew.done()) { __crew.advance(.1); if (n % 20 === 0) { const c = G.consistent(); if (c.length && cons.length < 3) cons.push(c[0]); } }
+    /* THE ONE MOVER (4 December), at EVERY step to the end: the ledger and the crew agree exactly (no window); no robot the crew drives stands on ground the model forbids (the sea is a wall, for the tool layer's moves too); no robot sits at 0 charge */
+    n = 0; const zero = {}, GRD = __crew.ground && __crew.ground(); let zmax = 0, off = 0, offFirst = null, minCh = 1, steps = 0;
+    while (n++ < 30000 && !__crew.done()) { __crew.advance(.1); steps++; const c = G.consistent(); if (c.length && cons.length < 3) cons.push('t=' + M.t.toFixed(1) + ' ' + c[0]);
+      for (const r of M.robots) { if ((r.state === 'recharge' || r.state === 'home') && r.parked) { zero[r.id] = 0; continue; } minCh = Math.min(minCh, r.charge); if (r.charge <= .005) { zero[r.id] = (zero[r.id] || 0) + .1; zmax = Math.max(zmax, zero[r.id]); } else zero[r.id] = 0;
+        if (!(GRD ? GRD.ok(r.kind, r.x, r.z) : M.walkable(r.x, r.z))) { off++; offFirst = offFirst || r.id + ' ' + r.state + ' at t=' + M.t.toFixed(1); } } }
     let audit = 'ok'; try { window.LI_GRIP_MODEL.audit(L); } catch (e) { audit = e.message; }
     const taker = L.log.filter(e => e.piece === pid && e.phase === 'done').map(e => e.robot);
-    return { who, pid, sts, maxMove, cons, at, done: __crew.done(), line: __crew.line(), audit, taker, gave: G.gaveUp(), endPlace: L.pieces[pid].place, jumps: G.jumps(), loose: G.loose(), fb: G.fallbacks(), errs: G.errs(), cerr: __crew.errs(), uncleared: Object.keys(G.pieces()).filter(id => G.pieces()[id].place === 'rest:shore') }; });
+    return { zmax, off, offFirst, minCh, steps, left: G.left().length, sun: M.log.filter(e => e.type === 'sun').length, who, pid, sts, maxMove, cons, at, done: __crew.done(), line: __crew.line(), audit, taker, gave: G.gaveUp(), endPlace: L.pieces[pid].place, jumps: G.jumps(), loose: G.loose(), fb: G.fallbacks(), errs: G.errs(), cerr: __crew.errs(), uncleared: Object.keys(G.pieces()).filter(id => G.pieces()[id].place === 'rest:shore') }; });
   if (!g.who) ok(false, 'give up: no robot came to close on a shore piece');
   else {
     for (const q of g.at.tries) console.log('     give up: failed try ' + JSON.stringify(q));
@@ -207,7 +211,9 @@ if (want(5)) {
     ok(g.at.counts.tool + g.at.counts.rest === g.at.counts.total && g.at.counts.gaveUp === 1 && g.at.counts.barred.join() === g.pid, 'give up: the counts balance (' + g.at.counts.total + ' pieces, ' + g.at.counts.rest + ' at rest, ' + g.at.counts.tool + ' in a tool) and the barred piece is named');
     ok(g.done ? g.taker.length >= 1 && g.taker.indexOf(g.who) < 0 && g.endPlace.indexOf('rest:') === 0 && g.endPlace !== 'rest:shore' : g.uncleared.indexOf(g.pid) >= 0, g.done ? 'give up: other robots only (' + g.taker.join() + ') took ' + g.pid + ' and the whole job finished (' + g.line + ')' : 'give up: the job did not finish; not cleared: ' + g.uncleared.join(' ') + ' (' + g.line + ')');
     ok(g.done, 'give up: the whole job finishes after the give-up (' + g.line + ')');
-    ok(g.audit === 'ok' && g.cons.length === 0 && g.jumps === 0 && g.loose === 0 && g.fb === 0 && g.errs.length === 0 && g.cerr.length === 0 && errs.length === 0, 'give up: audit ' + g.audit + ', ledger and crew agree throughout, no jump, nothing loose, no fallback, no error ' + JSON.stringify([g.cons, g.errs, g.cerr, errs].flat().slice(0, 3)));
+    ok(g.off === 0, 'one mover: at every one of ' + g.steps + ' steps no robot the crew drives stood on ground the model forbids, the sea included (' + g.off + ' robot-steps' + (g.offFirst ? ', first ' + g.offFirst : '') + ')');
+    ok(g.zmax <= 5, 'power: no robot sat at 0 charge (longest ' + g.zmax.toFixed(1) + ' s; lowest charge ' + Math.round(g.minCh * 100) + ' percent; ' + g.sun + ' charges in the sun where it stood; ' + g.left + ' pieces left by name and tried again)');
+    ok(g.audit === 'ok' && g.cons.length === 0 && g.jumps === 0 && g.loose === 0 && g.fb === 0 && g.errs.length === 0 && g.cerr.length === 0 && errs.length === 0, 'give up: audit ' + g.audit + ', ledger and crew agree at every step, no jump, nothing loose, no fallback, no error ' + JSON.stringify([g.cons, g.errs, g.cerr, errs].flat().slice(0, 3)));
   }
   await p.close();
 }

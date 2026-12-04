@@ -87,7 +87,7 @@ function create(o) {
      'sun'    it is charging where it stands: it stays until RESUME, then carries on
      'stop'   below FLOOR wherever it is, even on the way home: it stops and charges where it stands. It never reaches 0 and never dies.
    sunRate(panel, daylight): what the panel gives per second (panel 1 = whole, 0 = broken: the hook for broken and upgraded panels). */
-const POWER = { LOW: .30, FLOOR: .08, RESUME: .5, SUN: .006 };
+const POWER = { LOW: .30, FLOOR: .08, RESUME: .7, SUN: .012 };   /* SUN: what a whole panel gives per second standing in the field in daylight (the bay's post gives .020: camp_start.js CHARGE.sun) */
 function power(charge, o) {
   o = o || {};
   if (o.sunning) return charge >= POWER.RESUME ? 'work' : 'sun';

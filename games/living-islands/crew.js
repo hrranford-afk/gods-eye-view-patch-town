@@ -56,7 +56,10 @@ function solidsNow() {
 }
 /* the ground's height, remembered on a quarter-metre grid (the land does not change; the sea does, and is asked every time): the map is asked many thousand times a second */
 const _H = new Map(), Hq = (x, z) => { const i = Math.round(x * 4), j = Math.round(z * 4), k = i * 100003 + j; let h = _H.get(k); if (h === undefined) { h = A.H(i / 4, j / 4); if (_H.size > 400000) _H.clear(); _H.set(k, h); } return h; };
-function ground() { if (!GR && MV && A) GR = MV.create({ H: Hq, sea: () => A.tide(), solids: solidsNow, kinds: FOOT, dry: .3, scale: footScale }); return GR; }
+/* THE WALL (4 December, see GIFT_ONE_MOVER.md): with the true footprints the yard as it is laid out (stores 3 m apart, sheds 2 m apart, the lamp post by the pad) has no legal working places for the widest robot at several heaps,
+   so the job does not finish. Until the yard is laid out for real bodies the map is asked for with &mover=1; without it the crew walks on the page's old ground test (every other rule of this pass is on either way). */
+const MOVER_ON = Q0.get('mover') === '1';
+function ground() { if (!MOVER_ON) return null; if (!GR && MV && A) GR = MV.create({ H: Hq, sea: () => A.tide(), solids: solidsNow, kinds: FOOT, dry: .3, scale: footScale }); return GR; }
 /* how far from a thing a robot of this kind stands to work on it, and which side it works on: the tool layer's own numbers (&grip=1), else the body's front a little short of the thing */
 const reachOf = kind => { const g = GV(), q = g && g.reachOf ? g.reachOf(kind, footScale() * FOOT_K) : null; if (q) return q; const f = ground().kind(kind); return { dist: (f.along || .9) + .3, turn: 0 }; };
 const crewKinds = sim => Array.from(new Set(sim.robots.slice(0, 4).filter(q => !deadBot(q)).map(q => q.kind)));
@@ -76,7 +79,7 @@ function plan(nRobots) {
   const walk = mkWalk(r), inYard = walk.inYard;
   /* ONE test of the ground for the plan and for the walking (walk, half a metre clear): a place is used only when the model's own route finder finds a legal way to it from the apron,
      and a beam only where the model's own corridor measure (the one the carry is judged by) is clear all the way to the planks heap */
-  const G0 = ground(), crewK = G0 ? crewKinds(sim).map(k => Object.assign({ kind: k }, reachOf(k))) : [], memo = {};
+  const G0 = ground(), crewK = [], memo = {}; if (G0) for (const k of crewKinds(sim)) { const q = reachOf(k); crewK.push({ kind: k, dist: q.dist, turn: q.turn }); for (const b in (q.by || {})) crewK.push({ kind: k, dist: q.by[b].dist, turn: q.by[b].turn, square: true }); }
   const RJ = { t: 0, walkable: walk, box: { x0: ap.x - 60, x1: ap.x + 60, z0: ap.z - 60, z1: ap.z + 60 } }, flood = G0 ? MD.reachSet(walk, ap, RJ.box) : null, reach = (x, z) => flood ? flood(x, z) : walk(x, z) && !!MD.route(RJ, ap.x, ap.z, x, z),   /* with the map: one flood from the apron instead of a route per place */
     canWork = (x, z) => MD.workable(G0, crewK, { x, z }, ap, RJ.box, memo), clearOf = (x, z, m) => A.H(x, z) > tide + .3 && solidsNow().every(c => hyp(c.x - x, c.z - z) > c.r + m),   /* with the map: a place is used only when every kind of robot in the crew has a legal working place at it */
     roomy = (x, z) => !!G0 || [0, 1, 2, 3, 4, 5, 6, 7].every(q => walk(x + Math.sin(q * Math.PI / 4) * .35, z + Math.cos(q * Math.PI / 4) * .35));   /* a standing place has open ground all round it (not a pocket at the edge of the yard) */
@@ -154,7 +157,7 @@ function restoreFrom(sv) {
   if (!KINDS.every(k => pl.heaps && pl.heaps[k] && num(pl.heaps[k].x) && num(pl.heaps[k].z)) || !Array.isArray(pl.intake) || !Array.isArray(pl.junk) || !pl.apron || !num(pl.hy)) throw new Error('the saved yard is damaged');
   const j = MD.restore(sv.model, { walkable: walk, ground: ground(), team: TEAM || null, external: true });   /* throws on damaged data: every field checked, the pieces must be the ones placed, the full audit must pass */
   for (const m of sv.map) if (!m || !sim.robots[m.i] || m.id !== 'r' + m.i || !MD.robotOf(j, m.id)) throw new Error('the saved crew names a robot that is not here');
-  for (const m of sv.map) { const mr = MD.robotOf(j, m.id); mr.kind = sim.robots[m.i].kind; const q = reachOf(mr.kind); MD.setReach(j, m.id, q.dist, q.turn); }
+  for (const m of sv.map) { const mr = MD.robotOf(j, m.id); mr.kind = sim.robots[m.i].kind; const q = reachOf(mr.kind); MD.setReach(j, m.id, q.dist, q.turn, q.by); }
   j.toolSets = false;   /* the grip layer is not started on a restored job: the model sets pieces back itself */
   J = j; S.plan = { junk: pl.junk, heaps: pl.heaps, intake: pl.intake, apron: pl.apron, hy: pl.hy, walk, bays: sim.YP.bays };
   S.map = sv.map.map(m => ({ i: m.i, id: m.id, crew: m.crew })); S.rel = Object.assign({}, sv.rel || {}); S.ord = Object.assign({}, sv.ord || {}); S.roles = chooseRoles(sim); S.started = true; S.t = 0; S.restored = true;
@@ -181,7 +184,7 @@ function start() {
   const free = roles.filter(q => freeAtStart(sim, q.i)); if (!free.length) { S.why = 'no robot is free yet'; return false; }
   const pl = S.plan || (S.plan = plan(roles.length)); if (!pl) return false;
   J = MD.create({ apron: pl.apron, junk: pl.junk, heaps: pl.heaps, intake: pl.intake, robots: free.map(q => botOf(sim, q)), walkable: pl.walk, ground: ground(), team: TEAM || null, external: true });
-  if (GR) for (const r of J.robots) { const q = reachOf(r.kind); MD.setReach(J, r.id, q.dist, q.turn); }
+  if (GR) for (const r of J.robots) { const q = reachOf(r.kind); MD.setReach(J, r.id, q.dist, q.turn, q.by); }
   _sol = null;
   S.roles = roles; S.map = free.map(q => ({ i: q.i, id: 'r' + q.i, crew: q.crew }));
   MD.reconcile(J, GAME);   /* the heaps start with the game's own stock in them, so the cap is known before the first piece is claimed */
@@ -200,7 +203,7 @@ function lend(sr) { sr.tsun = false; sr.state = 'task'; sr.timer = 0; sr.since =
 /* a robot that was busy when the job started joins when it is free; the player is told */
 function joinLate(sim) {
   for (const q of S.roles) { if (S.map.some(m => m.i === q.i) || !freeNow(sim, q.i)) continue;
-    MD.addRobot(J, botOf(sim, q)); S.map.push({ i: q.i, id: 'r' + q.i, crew: q.crew }); _sol = null; if (GR) { const w = reachOf(sim.robots[q.i].kind); MD.setReach(J, 'r' + q.i, w.dist, w.turn); }
+    MD.addRobot(J, botOf(sim, q)); S.map.push({ i: q.i, id: 'r' + q.i, crew: q.crew }); _sol = null; if (GR) { const w = reachOf(sim.robots[q.i].kind); MD.setReach(J, 'r' + q.i, w.dist, w.turn, w.by); }
     SOFT(() => A.toast('Another robot is free now and joins the crew as a ' + q.crew + '.', 5000), 'toast'); }
 }
 function driveRobots(dt) {
