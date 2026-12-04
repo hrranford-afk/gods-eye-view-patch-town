@@ -42,4 +42,15 @@ q = SL.add(q, { kind: 'planks', delta: -1, cause: 'robot_heap', who: 'robot r2' 
 const d1 = SL.due(q, 2100); ok(d1.ready.length === 1 && d1.ready[0].delta === 3 && d1.rest.length === 3, 'due(): only a group whose window has ended is told');
 const before = JSON.stringify(q); SL.add(q, ev, 5000); SL.due(q, 9000); ok(JSON.stringify(q) === before, 'pure: the queue passed in is never changed');
 const sum = SL.due(q, 99999).ready.reduce((a, e) => a + e.delta, 0); ok(sum === 3 + 1 + 1 - 1, 'the deltas of the lines add up to the deltas of the events (' + sum + ')');
+/* one line for every kind from the same cause and place */
+{ const sp = k => ({ kind: k, delta: { planks: 3, rope: 2, glass: 1, metal: 3 }[k], cause: 'spares' });
+  ok(SL.KINDS.every(k => SL.groupKey(sp(k)) === SL.groupKey(sp('planks'))), 'the four spares events share one group key');
+  const g = SL.groupLine({ deltas: { metal: 3, planks: 3, rope: 2, glass: 1 }, cause: 'spares' }, { warn });
+  ok(g.known && g.text === '+3 planks, +2 rope, +1 glass, +3 metal: from the spares crate', 'one line lists every kind: ' + g.text);
+  ok(SL.groupKey({ kind: 'planks', delta: 1, cause: 'robot_heap', who: 'robot r1' }) !== SL.groupKey({ kind: 'rope', delta: 1, cause: 'robot_heap', who: 'robot r1' }), 'a heap line names its heap, so each kind keeps its own line');
+  ok(SL.groupKey({ kind: 'planks', delta: 1, cause: 'robot_trip', who: 'robot r1' }) !== SL.groupKey({ kind: 'planks', delta: 1, cause: 'robot_trip', who: 'robot r2' }) && SL.groupKey({ kind: 'planks', delta: 1, cause: 'build', where: 'a' }) !== SL.groupKey({ kind: 'planks', delta: 1, cause: 'build', where: 'b' }) && SL.groupKey({ kind: 'planks', delta: 1, cause: 'build' }) !== SL.groupKey({ kind: 'planks', delta: -1, cause: 'build' }), 'another robot, another place, or a gain against a spend is another line');
+  const one = SL.groupLine({ deltas: { planks: 1 }, cause: 'robot_heap', who: 'robot r2' }, { warn }); ok(one.text === SL.lineFor({ kind: 'planks', delta: 1, cause: 'robot_heap', who: 'robot r2' }, { warn }).text, 'a one-kind group reads exactly as the single line');
+  const w1 = warns.length, u = SL.groupLine({ deltas: { metal: 1, rope: 2 }, cause: 'mystery' }, { warn }); ok(!u.known && /^\+2 rope, \+1 metal: unaccounted/.test(u.text) && warns.length === w1 + 1, 'an unknown cause in a group is still unaccounted and warns once: ' + u.text);
+  const e0 = SL.groupLine({ deltas: {}, cause: 'spares' }, { warn }); ok(!e0.known && /unaccounted/.test(e0.text), 'an empty group is unaccounted, not silence');
+  const parsed = {}; g.text.split(': ')[0].split(', ').forEach(t => { const m = /^([+-]\d+) (\w+)$/.exec(t); parsed[m[2] === 'plank' ? 'planks' : m[2]] = +m[1]; }); ok(SL.KINDS.every(k => parsed[k] === g.deltas[k]), 'the numbers in the text are the deltas, kind by kind'); }
 console.log('\n' + (n - fails) + '/' + n + ' passed'); process.exit(fails ? 1 : 0);

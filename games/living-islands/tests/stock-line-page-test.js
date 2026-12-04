@@ -14,6 +14,7 @@ async function open(q, wantGame) {
   const p = await ctx.newPage(), errs = [], warns = [], reqs = []; p.setDefaultTimeout(900000); await p.setViewportSize({ width: 900, height: 620 });
   p.on('console', m => { const t = m.text(); if (NOISE.test(t)) return; if (m.type() === 'error') errs.push(t); if (m.type() === 'warning') warns.push(t); });
   p.on('pageerror', e => errs.push('pageerror: ' + e.message)); p.on('request', r => { if (/stock_line\.js/.test(r.url())) reqs.push(r.url()); });
+  await p.addInitScript(() => { window.__disp = []; new MutationObserver(() => { const e = document.getElementById('gd-ledgerline'); if (e) [...e.children].forEach(c => { const t = c.textContent; if (t && !window.__disp.includes(t)) window.__disp.push(t); }); }).observe(document, { childList: true, subtree: true, characterData: true }); });   /* every line that was ever on screen */
   await p.goto('file://' + ROOT + '/islands_look.html' + q);
   await p.waitForFunction(() => window.__li && window.__li.ready && window.__liFrames > 2, null, { timeout: 900000 });
   if (wantGame) { await p.waitForFunction(() => window.__gift && window.__gift.spots() && __li.campstart.rt().ready(), null, { timeout: 900000 }); if (wantGame === true) await p.waitForFunction(() => __gift.ledger().exp, null, { timeout: 300000 }); }
@@ -30,6 +31,8 @@ const KINDS = ['planks', 'rope', 'glass', 'metal'];
     ok(reqs.length === 0 && !r.sl && !r.door && !r.on && errs.length === 0, 'the Gift with both flags off: nothing fetched, no ledger, no door, zero console errors'); await p.close(); }
   else ok(false, 'the Gift with both flags off could not be opened'); }
 /* one short run: the spares crate by its real card, one plank by hand (level one keeps a pile for it), then the crew and the camp robots for eight game-minutes */
+/* let every waiting line take its turn on screen (4 s each, 3 at a time), then hand back what was really displayed */
+async function drain(p) { for (let i = 0; i < 80; i++) { if (await S(p, () => __gift.ledger().pending === 0 && !__gift.ledger().visible)) break; await p.waitForTimeout(1500); } await p.waitForTimeout(800); return S(p, () => window.__disp.slice()); }
 async function scenario(p) {
   await S(p, () => { __gift.setHour(10); });
   const st0 = await S(p, () => Object.assign({}, __gift.state().stock));
@@ -40,20 +43,20 @@ async function scenario(p) {
   const h1 = pk >= 0 ? await S(p, i => __gift.handHold('litter' + i, 20), pk) : null;
   await S(p, () => { __gift.setHour(10); __crew.start(); });
   for (let k = 0; k < 8; k++) { await S(p, () => { __gift.setHour(10); __crew.advance(60); }); await p.waitForTimeout(2200); }
-  await p.waitForTimeout(3500);   /* frames flush the 2 s windows */
+  const disp = await drain(p);
   const L = await S(p, () => __gift.ledger()), st1 = await S(p, () => Object.assign({}, __gift.state().stock));
   console.log('INFO: crew ' + JSON.stringify(await S(p, () => ({ started: __crew.started(), why: __crew.why(), cleared: __crew.progress() && __crew.progress().cleared })))); console.log('INFO: events ' + L.events.length + ', lines ' + L.lines.length); L.lines.forEach(l => console.log('  line: ' + l.text));
-  return { L, st0, st1, o1, h1, vis };
+  return { L, st0, st1, o1, h1, vis, disp };
 }
 function sums(r, label) {
-  const { L, st0, st1 } = r;
+  const { L, st0, st1, disp } = r;
   for (const k of KINDS) {
-    const dLines = L.lines.filter(l => l.kind === k).reduce((a, l) => a + l.delta, 0), dEv = L.events.filter(e => e.kind === k).reduce((a, e) => a + e.delta, 0), dStock = (st1[k] || 0) - (st0[k] || 0);
-    ok(dLines === dStock && dEv === dStock, label + ' ' + k + ': the lines add up to ' + dLines + ', the events to ' + dEv + ', the stock changed by ' + dStock);
+    const dLines = L.lines.reduce((a, l) => a + (l.deltas[k] || 0), 0), dShown = L.lines.filter(l => disp.includes(l.text)).reduce((a, l) => a + (l.deltas[k] || 0), 0), dEv = L.events.filter(e => e.kind === k).reduce((a, e) => a + e.delta, 0), dStock = (st1[k] || 0) - (st0[k] || 0);
+    ok(dLines === dStock && dEv === dStock && dShown === dStock, label + ' ' + k + ': the lines add up to ' + dLines + ', the lines DISPLAYED on screen to ' + dShown + ', the events to ' + dEv + ', the stock changed by ' + dStock);
   }
-  ok(L.lines.length >= 2, label + ': ' + L.lines.length + ' lines in the run');
+  ok(L.lines.length >= 1 && L.lines.every(l => disp.includes(l.text)) && L.pending === 0, label + ': every one of the lines took its turn on screen, none dropped, none waiting; ' + L.lines.length + ' lines');
   ok(L.lines.every(l => l.known && !/unaccounted/.test(l.text)) && L.warns === 0, label + ': zero "unaccounted" lines');
-  ok(L.lines.every(l => /^[+-]\d+ (plank|planks|rope|glass|metal): .+/.test(l.text)), label + ': every line is "+n kind: where it came from" or "-n kind: where it went"');
+  ok(L.lines.every(l => /^[+-]\d+ (plank|planks|rope|glass|metal)(, [+-]\d+ (plank|planks|rope|glass|metal))*: .+/.test(l.text)), label + ': every line is "+n kind, ...: where it came from" or "-n kind: where it went"');
 }
 /* 3 */
 { const { p, errs, warns, reqs } = await open('?game=gift&level=1&crew=1&q=low&giftsave=0', true);
@@ -61,19 +64,17 @@ function sums(r, label) {
   const r = await scenario(p), L = r.L;
   ok(r.o1 === true && (r.h1 === null || r.h1.ok), 'level one: the spares crate opened by its own button' + (r.h1 ? ', one hand pick ' + JSON.stringify(r.h1) : ', no pile kept for a hand pick'));
   sums(r, 'level one');
-  ok(r.vis.shown && /\+3 planks: from the spares crate/.test(r.vis.text) && /\+2 rope: from the spares crate/.test(r.vis.text), 'level one: within 1.2 s of the crate opening the stock lines are on screen in their own line ("' + r.vis.text.replace(/\n/g, ' | ').slice(0, 120) + '") ' + (r.vis.goal ? 'while the goal is still current (hint "' + r.vis.hint + '")' : 'but the goal had passed'));
+  ok(r.vis.shown && /\+3 planks, \+2 rope, \+1 glass, \+3 metal: from the spares crate/.test(r.vis.text), 'level one: within 1.2 s of the crate opening the stock lines are on screen in their own line ("' + r.vis.text.replace(/\n/g, ' | ').slice(0, 120) + '") ' + (r.vis.goal ? 'while the goal is still current (hint "' + r.vis.hint + '")' : 'but the goal had passed'));
   ok(r.vis.goal && r.vis.hint !== '' && !/spares crate/.test(r.vis.hint), 'level one: the goal line is left alone (it still says "' + r.vis.hint + '")');
   ok(errs.length === 0 && warns.filter(w => /stock-line/.test(w)).length === 0, 'level one: zero console errors, zero stock-line warnings' + (errs.length ? ' (' + errs.slice(0, 2).join(' | ').slice(0, 300) + ')' : ''));
   await p.close(); }
 /* 4 */
 { const { p, errs, warns } = await open('?game=gift&ledgerline=1&crew=1&q=low&giftsave=0', true);
-  await S(p, () => { window.__seen = []; const t = document.getElementById('gd-ledgerline') || (() => { const d = document.createElement('div'); document.body.appendChild(d); return d; })(); window.__seenEl = t; new MutationObserver(() => { const x = t.textContent.trim(); if (x && window.__seen[window.__seen.length - 1] !== x) window.__seen.push(x); }).observe(t, { childList: true, characterData: true, subtree: true, attributes: true }); });
   const r = await scenario(p), L = r.L;
   sums(r, '&ledgerline=1');
   const heap = L.lines.filter(l => /stacked it on the/.test(l.text)).length, trip = L.lines.filter(l => /brought a load/.test(l.text)).length;
   ok(heap + trip >= 1, '&ledgerline=1: ' + heap + ' lines of a crew robot stacking on a heap, ' + trip + ' of a camp robot bringing a load');
-  const seen = await S(p, () => window.__seen.slice());
-  ok(seen.some(t => /\+3 planks: from the spares crate/.test(t)) && seen.some(t => /\+2 rope: from the spares crate/.test(t)), '&ledgerline=1: the spares lines come up in the page toast: ' + JSON.stringify(seen.filter(t => /spares crate/.test(t)).slice(-1)));
+  ok(r.vis.shown && /\+3 planks, \+2 rope, \+1 glass, \+3 metal: from the spares crate/.test(r.vis.text), '&ledgerline=1: the spares crate is ONE line on screen: "' + r.vis.text.replace(/\n/g, ' | ').slice(0, 120) + '"');
   const before = L.lines.length;
   await S(p, () => { __gift.addStock('metal', 1); }); await p.waitForTimeout(3500);
   const L2 = await S(p, () => __gift.ledger()), last = L2.lines[L2.lines.length - 1];
@@ -93,9 +94,10 @@ function sums(r, label) {
   console.log('INFO: build chosen ' + picked + ', confirmed ' + conf);
   for (let k = 0; k < 10; k++) { await S(p, () => { __gift.setHour(10); __crew.advance(60); }); await p.waitForTimeout(2200); }
   await p.waitForTimeout(3500);
+  const disp = await drain(p);
   const L = await S(p, () => __gift.ledger()), st1 = await S(p, () => Object.assign({}, __gift.state().stock));
   console.log('INFO: events ' + L.events.length + ', lines ' + L.lines.length); L.lines.forEach(l => console.log('  line: ' + l.text));
-  sums({ L, st0, st1 }, 'crew and build');
+  sums({ L, st0, st1, disp }, 'crew and build');
   const heap = L.lines.filter(l => /robot r\d+ stacked it on the (plank|rope|glass|metal) heap/.test(l.text)).length, lift = L.lines.filter(l => /^-\d+ .*: robot r\d+ took it from the .* heap to the /.test(l.text)).length;
   ok(heap >= 1, 'crew and build: ' + heap + ' lines of a crew robot stacking on a heap, named by its real "set" row');
   console.log('INFO (not asserted): robot_lift lines in the build part: ' + lift + (lift ? '' : '. The build was chosen and confirmed, but no robot lifted a unit inside the test clock, so the "took it from the heap to the build" line is proven only by its pure test and the code path, not on the page.'));
@@ -109,11 +111,12 @@ function sums(r, label) {
   await S(p, () => { __gift.closeCard(); __gift.build(); }); await p.waitForTimeout(600);
   const picked = await S(p, () => { const bs = [...document.querySelectorAll('.gd-card .gd-item')].filter(d => /cistern/i.test(d.textContent)); const b = bs[0] && [...bs[0].querySelectorAll('button')].find(x => !x.disabled); if (b) { b.click(); return true; } return false; });
   await p.waitForTimeout(600); const conf = picked && await S(p, () => __gift.clickBtn('Build it')); await p.waitForTimeout(2500);
+  const disp = await drain(p);
   const L = await S(p, () => __gift.ledger()), st1 = await S(p, () => Object.assign({}, __gift.state().stock));
   console.log('INFO: doBuild path: chosen ' + picked + ', confirmed ' + conf + ', stock ' + JSON.stringify(st0) + ' -> ' + JSON.stringify(st1)); L.lines.forEach(l => console.log('  line: ' + l.text));
   ok(o1 === true && /spares crate/.test(gain) && picked && conf, 'doBuild path: the crate opened, the cistern chosen and confirmed on the game\'s own cards');
-  ok(L.lines.some(l => /^-\d+ \w+: used on the rain cistern$/.test(l.text)), 'doBuild path: a spend line "used on the rain cistern" is shown');
-  sums({ L, st0, st1 }, 'doBuild path');
+  ok(L.lines.some(l => /^-1 plank, -3 metal: used on the rain cistern$/.test(l.text)), 'doBuild path: a spend line "used on the rain cistern" is shown');
+  sums({ L, st0, st1, disp }, 'doBuild path');
   ok(errs.length === 0, 'doBuild path: zero console errors');
   await p.close(); }
 await browser.close();

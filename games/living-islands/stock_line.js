@@ -60,7 +60,18 @@ function due(q, t, windowMs) {
   q.forEach(x => (t - x.t >= w ? ready : rest).push(x));
   return { ready: ready.map(x => x.ev), rest };
 }
-const API = { KINDS, KNOWN, UNACCOUNTED, CAUSES, lineFor, signed, add, due, keyOf };
+/* ONE line for every kind that arrives from the same cause, by the same robot, at the same place, inside the window: "+3 planks, +2 rope, +1 glass, +3 metal: from the spares crate".
+   A cause whose words name the kind (a heap, a lift) keeps one line per kind. groupKey says which events share a line; groupLine builds the line from { deltas:{kind:n}, cause, who, where }. */
+const KIND_BOUND = { robot_heap: 1, robot_lift: 1, robot_return: 1 };
+const groupKey = e => [KIND_BOUND[e.cause] ? e.kind : '', e.cause, e.who || '', e.where || '', e.delta > 0 ? '+' : '-'].join('|');
+function groupLine(g, opts) {
+  const o = opts || {}, warn = o.warn === undefined ? (typeof console !== 'undefined' ? m => console.warn(m) : null) : o.warn, d = (g && g.deltas) || {}, kinds = KINDS.filter(k => Math.round(+d[k]) && isFinite(+d[k]));
+  if (!kinds.length) { if (warn) warn('stock-line: a group with no usable kind or delta'); return { text: UNACCOUNTED + ': a stock change with no kind or count', known: false, deltas: {} }; }
+  const parts = kinds.map(k => signed(k, Math.round(d[k]))).join(', '), f = CAUSES[g.cause], deltas = {}; kinds.forEach(k => { deltas[k] = Math.round(d[k]); });
+  if (typeof f !== 'function') { if (warn) warn('stock-line: ' + UNACCOUNTED + ' ' + parts + ', cause "' + String(g.cause) + '" is not one anyone knows'); return { text: parts + ': ' + UNACCOUNTED + ' (cause ' + (g.cause ? '"' + String(g.cause) + '"' : 'not given') + ')', known: false, deltas }; }
+  return { text: parts + ': ' + f({ cause: g.cause, who: g.who, where: g.where, kind: kinds[0], delta: deltas[kinds[0]] }), known: true, deltas };
+}
+const API = { KINDS, KNOWN, UNACCOUNTED, CAUSES, lineFor, signed, add, due, keyOf, groupKey, groupLine };
 root.LI_STOCKLINE = API;
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
