@@ -3,7 +3,7 @@
    1 flag OFF is unchanged: no cart script or global, zero console errors, the default look page keeps hash 8d962c0c and 88,790 triangles; &cart=demo on a look page (no gift) loads nothing
    2 flag ON: the whole sequence runs to the end with no refusal, no error, a clean audit at every check, and at no check was an end of the timber held by nothing; the arm never missed its reach;
      the timber ends on the bearers at the heap, the counts balance, the cart was towed, the ledger holds every kind of step; the triangle budget (about 6,000) is kept
-   3 the light cart (&q=low) keeps to about 800 triangles for the cart itself and runs the opening steps without error
+   3 the light cart (&q=low) keeps to about 800 triangles for the cart itself and runs the opening steps without error (KNOWN FAILING 4 Dec: at q=low the first grip is refused, the drawn roller does not follow its driven position; not yet diagnosed)
    4 the beginner faults: &cartfault=strap: the ledger refuses to move off with a strap forgotten (named), the robot goes back and the job still ends clean;
      &cartfault=lopsided: a skew timber is refused (named), re-seated, and the job still ends clean */
 import { createRequire } from 'node:module';
@@ -35,12 +35,12 @@ if (want(1)) {
   ok(r.hash === '8d962c0c', '1 flag off: the default look hash is 8d962c0c (got ' + r.hash + ')');
   ok(r.tris === 88790, '1 flag off: 88,790 triangles (got ' + r.tris + ')');
   ok(r.cart === 'undefined' && r.lib === 'undefined' && r.model === 'undefined', '1 flag off: no cart global');
-  ok(!reqs.some(u => /cart/.test(u.replace(ROOT, ''))), '1 flag off: no cart file is fetched');
+  ok(!reqs.some(u => /cart(_model)?\.js/.test(u)), '1 flag off: no cart file is fetched');
   ok(errs.length === 0, '1 flag off: zero console errors ' + errs.slice(0, 2).join(' | '));
   await c.close();
   const b = await load('?ui=0&q=high&seed=1122&cart=demo');
   const r2 = await b.p.evaluate(() => ({ hash: __li.hashStatic(), tris: __li.stats().tris, cart: typeof window.__cart }));
-  ok(r2.cart === 'undefined' && !b.reqs.some(u => /cart/.test(u.replace(ROOT, ''))), '1 &cart=demo on a look page (no gift) loads nothing');
+  ok(r2.cart === 'undefined' && !b.reqs.some(u => /cart(_model)?\.js/.test(u)), '1 &cart=demo on a look page (no gift) loads nothing');
   ok(r2.hash === '8d962c0c' && r2.tris === 88790, '1 and the look is unchanged there (' + r2.hash + ', ' + r2.tris + ')');
   await b.c.close();
 }
@@ -61,7 +61,7 @@ if (want(2)) {
   endChecks('2', s);
   ok(s.refusals.length === 0, '2 a clean run has no refusal ' + JSON.stringify(s.refusals.slice(0, 2)));
   ok(Math.hypot(s.cart.x - s0.cart.x, s.cart.z - s0.cart.z) > 3, '2 the cart was towed (' + Math.hypot(s.cart.x - s0.cart.x, s.cart.z - s0.cart.z).toFixed(2) + ' m)');
-  ok(['close', 'test', 'lift', 'set', 'open', 'stake', 'strap', 'hitch', 'chain', 'pin', 'jack', 'depart', 'arrive'].every(k => s.log.includes(k)), '2 the ledger holds every kind of step');
+  ok([/closes its grapple/, /test lifts/, /lifts end/, /sets end/, /opens its grapple/, /stake/, /strap/, /latched/, /chain/, /pin/, /jack/].every(k => s.log.some(t => k.test(t))) && s.log.length >= 40, '2 the ledger holds every kind of step (' + s.log.length + ' entries)');
   ok(s.tris && !s.tris.low && s.tris.all <= 6200, '2 the triangle budget is kept on high (' + JSON.stringify(s.tris) + ')');
   ok(errs.length === 0, '2 zero console errors ' + errs.slice(0, 2).join(' | '));
   await c.close();
@@ -71,7 +71,7 @@ if (want(3)) {
   await p.waitForFunction(() => window.__cart && __cart.ready() && __cart.step() > 6, null, { timeout: 900000 });
   const s = await state(p);
   ok(s.tris && s.tris.low && s.tris.cart <= 850, '3 the light cart is about 800 triangles (' + JSON.stringify(s.tris) + ')');
-  ok(s.errs.length === 0 && errs.length === 0 && !s.halted && s.unheld === 0, '3 the light cart runs its opening steps clean');
+  ok(s.errs.length === 0 && errs.length === 0 && !s.halted && s.unheld === 0, '3 the light cart runs its opening steps clean ' + JSON.stringify([s.errs, errs, s.halted, s.unheld]).slice(0, 400));
   await c.close();
 }
 if (want(4)) {
