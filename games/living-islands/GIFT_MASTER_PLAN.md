@@ -79,3 +79,14 @@ Open problem: the story clock runs in game days up to day 842, but a game hour i
 
 ## The water robot STAYS (owner's correction, 3 Dec)
 Earlier note here said it was retired. That was a misreading. The owner wants the water (pontoon) robot kept, but its drive must be ARCHIMEDES SCREWS (atlas Sheet 02, no. 6: dual screws, land, mud, marsh and shallow water, about 1.0 m/s, 350 kg) and NOT paddle wheels on the sides ("pedal boat" look). Work: change the model and its clip from paddle_spin to a screw spin, re-allow the plan in the default camp choice, keep the water rules (shallow water, not on cliffs, beached on land), re-run the robot-world tests. The pontoon floats and the screws are the drive. Atlas Sheet 06 pattern 4 (amphibious handoff) stays valid.
+
+## Owner decisions, 4 December 2026
+
+1. **Handling first.** One goal until it passes the owner's eye on the iPad: in the plain link (`?game=gift&level=1`) every piece is visibly held by something from tide line to heap to build. Order: arms and claws on by default; camera shows single-robot handling; the long timber goes on a log cart (each robot lifts one end on with its arm, strap, one tows); stacking you can see, badly at first; hand-over to the player. Parked meanwhile: more dressing, drones, market, trees.
+2. **Storms come in two sizes, in this order.**
+   - **Small storms first.** About eight heaps, about 35 pieces, no wreck. This is where the player and the robots learn to handle, cart and stack.
+   - **The big storm (the Great Wash) is midway through the game**, once the player is past the small storms and has learned the tools. Thousands of counted parts covering a good part of the island, the wreck, the whirlpool. It is the next chapter, not the opening.
+   - Mismatch to resolve in code and notes, not yet changed: `storm.js` has 24 heaps (`NHEAP`), `&storm53=1` gives 53 pieces, `GIFT_STORM.md` describes the first storm as the Great Wash.
+3. **One plank's journey.** After handling: one blue-painted plank the player can follow by eye from the tide line into the claws, onto its own heap slot, and into the jetty deck where it can still be picked out. Each piece keeps its id and a where-from note through the heap and into the build. No new tide friction; random-action scores are not play evidence.
+4. **Looking before telling.** Nothing is called good until CAIRN has looked at a real-time capture from the player's seat (`tests/player-view.mjs`, plain link). Merged is not applied: finished work is turned on in the plain link. Every link is fetched from its real address before it is sent.
+5. **Robot playtester** ordered for town hardware: `ORDER_ROBOT_PLAYTESTER.md`. Filed, not yet delivered.
