@@ -618,14 +618,15 @@ function openLanding(L) {
   if (ERRAND_ON && b.avail) row2.push(A.btn('Send it on an errand', startErrand));
   row2.push(A.btn('Close', A.closeCard)); el.appendChild(A.row(...row2));
 }
+const LN = ev => { try { const g = root.LI_GIFT; if (g && g.stockNote) g.stockNote(ev); } catch (e) { /* the line is a courtesy, the stock is not hers */ } };   /* WHERE IT WENT: the event for each stock write below (gift_day.js stockNote) */
 function loadKind(k) {
   const b = P.b, s = A.S(), r = K.loadFromStock(b, s.stock, k, 2); if (!r.moved) { A.toast('Nothing to load.', 2000); return; }
-  P.b = r.boat; A.patch({ stock: r.stock }); commit(); A.afterChange(); A.toast('Loaded ' + r.moved + ' ' + k + '.', 2600); openLanding(P.landNow);
+  P.b = r.boat; A.patch({ stock: r.stock }); LN({ kind: k, delta: -r.moved, cause: 'boat_load' }); commit(); A.afterChange(); A.toast('Loaded ' + r.moved + ' ' + k + '.', 2600); openLanding(P.landNow);
 }
 function unload() {
   const b = P.b, s = A.S(); let r = K.unloadToStock(b, s.stock); if (!r.moved) { A.toast('Nothing to unload.', 2000); return; }
   { const CU = root.LI_CUSTODY && root.LI_CUSTODY.page; if (CU && CU.on) { r = CU.onUnload(r, P.landNow, s.stock); if (!r.moved && CU.aboardUnits()) { A.toast('The marked plank stays aboard: ' + (root.__custody && root.__custody.state().refusal), 4200); return; } } }   /* custody (&custody=1): the marked plank goes onto the dock, not into the stock; if its unload is refused it stays aboard */
-  const was = loadText(b.load); P.b = r.boat; A.patch({ stock: r.stock }); commit(); A.afterChange();
+  const was = loadText(b.load); P.b = r.boat; K.STOCK_IDS.forEach(k => { const d = (r.stock[k] || 0) - (s.stock[k] || 0); if (d) LN({ kind: k, delta: d, cause: 'boat_unload' }); }); A.patch({ stock: r.stock }); commit(); A.afterChange();
   A.toast('Unloaded: ' + was + '. Yard stock: ' + A.stockLine(r.stock) + '.', 5200); if (K.loadTotal(P.b)) A.toast('Some did not fit: the yard holds ' + K.STOCK_CAP + ' of each.', 4000); openLanding(P.landNow);
 }
 function fit() {
@@ -659,7 +660,7 @@ function startErrand() {
 }
 function finishErrand() {
   const b = P.b, s = A.S(), c = K.cacheNow(b, s.seed, dayNo()); P.errand = null; let msg = 'The boat is back at the jetty.';
-  if (c) { const stock = Object.assign({}, s.stock); let got = []; for (const k of K.STOCK_IDS) { const n = c.units[k] || 0; if (n) { stock[k] = Math.min(K.STOCK_CAP, (stock[k] || 0) + n); got.push(n + ' ' + KIND_NAME[k]); } } A.patch({ stock }); P.b = Object.assign(b, { cacheDay: dayNo(), part: b.part || c.engine, got: Object.assign({}, b.got, { engine: b.got.engine || c.engine }), trips: b.trips + 1 }); msg = 'The boat is back. In the yard stock: ' + got.join(' and ') + '.' + (c.engine ? ' A small motor came in oilcloth, in the boat.' : ''); A.afterChange(); updateCrateMesh(); }
+  if (c) { const stock = Object.assign({}, s.stock); let got = []; for (const k of K.STOCK_IDS) { const n = c.units[k] || 0; if (n) { const b0 = stock[k] || 0; stock[k] = Math.min(K.STOCK_CAP, b0 + n); if (stock[k] !== b0) LN({ kind: k, delta: stock[k] - b0, cause: 'boat_cache' }); got.push(n + ' ' + KIND_NAME[k]); } } A.patch({ stock }); P.b = Object.assign(b, { cacheDay: dayNo(), part: b.part || c.engine, got: Object.assign({}, b.got, { engine: b.got.engine || c.engine }), trips: b.trips + 1 }); msg = 'The boat is back. In the yard stock: ' + got.join(' and ') + '.' + (c.engine ? ' A small motor came in oilcloth, in the boat.' : ''); A.afterChange(); updateCrateMesh(); }
   const home = P.errandHome || P.lands.find(l => l.id === 'jetty'), bt = berthFor(home); b.x = bt.x; b.z = bt.z; b.yaw = bt.yaw; b.u = 0; P.mode = 'docked'; b.at = home.id; P.landNow = home; P.errandHome = null; commit(); A.toast(msg, 7000);
 }
 

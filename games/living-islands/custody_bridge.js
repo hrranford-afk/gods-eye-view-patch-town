@@ -233,7 +233,7 @@ function arriveBay() {
   const st = X.stockOf(), m = { clearance: clearanceAt(r.x, r.z), roomUnits: (st.planks || 0) < STOCK_CAP(), supportErr: bot.min.y - bb.max.y };
   try { S.sh.ledger.transfer({ id: ID, to: 'yard_bay', witness: W.bay(m), completionId: 'bay-in-' + (S.bayN = (S.bayN || 0) + 1), cause: 'carried up the beach and laid on the yard bench' }); }
   catch (e) { S.refusal = 'not laid in the bay: ' + e.message; S.bayN--; S.carry.c = Object.assign({}, S.carry.c, { phase: 'carry', d: Math.max(0, S.carry.c.total - .01) }); return; }
-  S.refusal = ''; S.carry = null; const s2 = Object.assign({}, X.stockOf()); s2.planks = (s2.planks || 0) + 1; X.A().patch({ stock: s2 }); X.A().renderUi(); X.A().toast('The marked plank is on the yard bench.', 3600);
+  S.refusal = ''; S.carry = null; const s2 = Object.assign({}, X.stockOf()); s2.planks = (s2.planks || 0) + 1; X.A().patch({ stock: s2 }); LN({ kind: 'planks', delta: 1, cause: 'bench' }); X.A().renderUi(); X.A().toast('The marked plank is on the yard bench.', 3600);
 }
 
 /* ---- the game's own counters, read for the audit ---- */
@@ -427,6 +427,7 @@ function jobTick(dt) {
   if (j.phase === 'putback') { putbackStep(j, o, node, sr, dt); return; }
   if (j.phase === 'return') { returnStep(j, o, node, sr); return; }
 }
+const LN = ev => { try { const g = root.LI_GIFT; if (g && g.stockNote) g.stockNote(ev); } catch (e) { /* the line is a courtesy, the stock is not hers */ } };   /* WHERE IT WENT: the event for each stock write below (gift_day.js stockNote) */
 function doTransfer(j, o, node, sr, rg) {
   const L = S.sh.ledger, b = X.ph().b, plan = X.planFor(b.id), tk = X.takeUnit(b, plan), st = Object.assign({}, X.stockOf());
   if (!tk.ok || tk.kind !== 'planks' || (st.planks || 0) < 1) { S.refusal = 'transfer refused: the build does not want a plank in a hand now'; j.stuck = S.refusal; return; }
@@ -434,7 +435,7 @@ function doTransfer(j, o, node, sr, rg) {
   const m = { jump, mass: PLANK_MASS, capacity: ROBOT_CAP, tilt: tiltOf(node), charge: simRobot(j.i).charge }; j.m = Object.assign({}, j.m, { jump });
   try { L.advance({ jobId: j.id, phase: 'transfer', witness: W.transfer(m), cause: 'lifted in the fingers: the plank is now parented to the arm, world pose unchanged to ' + (jump * 1000).toFixed(2) + ' mm' }); }
   catch (e2) { dismountToWorld(); S.refusal = 'transfer refused: ' + e2.message; j.stuck = S.refusal; return; }
-  st.planks--; X.A().patch({ stock: st }); X.ph().b = tk.b; X.A().renderUi();   /* one unit leaves the yard stock and is in a hand, in the same step the ledger moved the plank */
+  st.planks--; X.A().patch({ stock: st }); LN({ kind: 'planks', delta: -1, cause: 'custody_take', who: 'robot r' + j.i }); X.ph().b = tk.b; X.A().renderUi();   /* one unit leaves the yard stock and is in a hand, in the same step the ledger moved the plank */
   const sk = j.sk, pathBlocked = routeBlocked(j.pick.x, j.pick.z, j.r2, 1), tm = { attached: S.mesh.parent === rg.tip, blocked: pathBlocked, slope: X.A().slope(j.site.x, j.site.z), charge: simRobot(j.i).charge };
   try { L.advance({ jobId: j.id, phase: 'travel', witness: W.travel(tm), cause: 'cargo attached to the arm, route to the cistern: ' + pathBlocked + ' blocked samples' }); }
   catch (e2) { S.refusal = 'travel refused: ' + e2.message; j.stuck = S.refusal; j.phase = 'putback'; j.t = 0; return; }
@@ -504,7 +505,7 @@ function putbackStep(j, o, node, sr, dt) {
   dismountToWorld();
   try { L.abortJob({ jobId: j.id, witness: { stableSupport: true, place: 'yard_bay' }, cause: 'called away: the plank was carried back and set down on the yard bench (underside ' + ((pg.bottom - bb) * 1000).toFixed(1) + ' mm from the sleepers)' }); }
   catch (e2) { mountOn(rg.tip); S.refusal = 'put back refused: ' + e2.message; return; }
-  const b = X.ph().b, ab = X.abortUnit(b); if (ab.ok) X.ph().b = ab.b; const st = Object.assign({}, X.stockOf()); st.planks = (st.planks || 0) + 1; X.A().patch({ stock: st }); X.A().renderUi(); clearFlags(j.i); endAct(o); S.job = null;
+  const b = X.ph().b, ab = X.abortUnit(b); if (ab.ok) X.ph().b = ab.b; const st = Object.assign({}, X.stockOf()); st.planks = (st.planks || 0) + 1; X.A().patch({ stock: st }); LN({ kind: 'planks', delta: 1, cause: 'custody_back', who: 'robot r' + j.i }); X.A().renderUi(); clearFlags(j.i); endAct(o); S.job = null;
 }
 /* the stage gate: at the lining stage the plank must be installed at its socket in the ledger, installed by the held press that sets the stage (the player's hand is the fastening) */
 function gate(b, plan, act) {
