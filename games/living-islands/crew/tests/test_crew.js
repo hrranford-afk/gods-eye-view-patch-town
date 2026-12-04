@@ -100,9 +100,10 @@ function fullRun(sc, opt) {
   const by = {}; j.log.filter(e => e.type === 'set').forEach(e => { by[e.robot] = (by[e.robot] || 0) + 1; });
   check(by.r2 > 0 && by.r0 > 0 && by.r1 > 0, 'every robot must have set pieces down: ' + J(by));
   const claims = j.log.filter(e => e.type === 'claim'); const claimed = {}; claims.forEach(e => { claimed[e.piece] = (claimed[e.piece] || 0) + 1; });
-  check(Object.keys(claimed).every(k => claimed[k] <= 2), 'a piece was claimed more than twice');   // twice: hauler to intake, then sorter to heap
+  const backs = {}; j.log.filter(e => e.type === 'back' || e.type === 'letgo').forEach(e => { backs[e.piece] = (backs[e.piece] || 0) + 1; });   // the power rule (4 December): a robot that can no longer carry its piece sets it down, logged, and the piece is offered again
+  check(Object.keys(claimed).every(k => claimed[k] <= 2 + 2 * (backs[k] || 0)), 'a piece was claimed more often than twice, plus twice for each logged set-down (it is hauled and sorted again)');   // twice: hauler to intake, then sorter to heap
   const haulerClaims = claims.filter(e => e.robot !== 'r2'), hc = {}; haulerClaims.forEach(e => { hc[e.piece] = (hc[e.piece] || 0) + 1; });
-  check(Object.keys(hc).every(k => hc[k] === 1), 'no two haulers took the same piece');
+  check(Object.keys(hc).every(k => hc[k] <= 1 + (backs[k] || 0)), 'no two haulers took the same piece (one more only after a logged set-down)');
   pass('roles: haulers ' + (by.r0 || 0) + '+' + (by.r1 || 0) + ' sets, sorter ' + (by.r2 || 0) + ' sets; no piece claimed by two haulers');
   // team carry: one record in the real ledger, every phase in order
   check(ev.teamSeen && j.teams.length >= 1 && j.teams.every(T => T.done), 'the long pieces must be carried by a finished team job (' + j.teams.length + ')');
@@ -341,12 +342,39 @@ function fullRun(sc, opt) {
   check(j.log.some(e => e.type === 'recharge' && e.robot === 'r1'), 'the robot at 20 percent goes to charge before it takes a piece');
   check(j.log.some(e => e.type === 'ready' && e.robot === 'r1'), 'and comes back when it is charged');
   const first = j.log.find(e => e.robot === 'r1' && (e.type === 'claim' || e.type === 'recharge')); check(first.type === 'recharge', 'a robot under the low mark does not start a trip');
-  // with the page's tools (toolSets) a piece takes minutes: a robot at 45 percent charges first; without them it takes the piece (g-grip-slot: a robot with 8 percent left died on its way home with a piece)
+  // ONE RULE for every robot, with or without tools (owner, 4 December): no tool-only reserve. At 45 percent both take a piece.
   for (const tools of [false, true]) {
     const j2 = M.create(scene({ noLong: true, charge: [.45, .45, .45] })); j2.toolSets = tools; for (let t = 0; t < 5; t += .1) M.step(j2, .1);
-    const f2 = j2.log.find(e => e.robot === 'r0' && (e.type === 'claim' || e.type === 'recharge'));
-    check(f2 && f2.type === (tools ? 'recharge' : 'claim'), 'a robot at 45 percent ' + (tools ? 'charges first when the page draws real tools' : 'takes a piece when it has no tools') + ': ' + (f2 && f2.type));
+    const f2 = j2.log.find(e => e.robot === 'r0' && (e.type === 'claim' || e.type === 'recharge' || e.type === 'sun'));
+    check(f2 && f2.type === 'claim', 'a robot at 45 percent takes a piece, ' + (tools ? 'with' : 'without') + ' tools (one rule, no reserve for tools only): ' + (f2 && f2.type));
   }
+  // a piece is started only with the charge to finish it: the walk and the work, by the model's own rates
+  { const j3 = M.create(scene({ noLong: true, charge: [.31, .9, .9] })); j3.toolSets = true; for (let t = 0; t < 5; t += .1) M.step(j3, .1);
+    const f3 = j3.log.find(e => e.robot === 'r0' && (e.type === 'claim' || e.type === 'recharge' || e.type === 'sun'));
+    check(f3 && f3.type !== 'claim', 'a robot whose charge does not last the trip (31 percent, 45 s of tool work) does not start it: ' + (f3 && f3.type)); }
+  // NEVER A DEAD END: a robot that is low and has no way home stops and charges in the sun where it stands, then carries on
+  { const wall = (x, z) => !(z < -1 && z > -2.4);   // a strip of bad ground between the yard and the bays: nobody gets home
+    const sc = scene({ noLong: true, n: 8, charge: [.5, .5, .5], walkable: wall }); sc.robots.forEach(r => { r.z = 1; r.x = r.bay.x; });
+    const j4 = M.create(sc); j4.robots.forEach(r => { r.at = { via: [] }; }); let minC = 1, zero = 0, suns = 0, sunMove = 0; const last = {};
+    for (let t = 0; t < 4000 && !j4.done; t += .1) { M.step(j4, .1); M.audit(j4); for (const r of j4.robots) { minC = Math.min(minC, r.charge); if (r.charge <= 0) zero++; if (r.state === 'sun') { suns++; if (last[r.id] && (last[r.id].s === 'sun') && (last[r.id].x !== r.x || last[r.id].z !== r.z)) sunMove++; } last[r.id] = { s: r.state, x: r.x, z: r.z }; } }
+    check(j4.done, 'with no way home at all the job still finishes: ' + M.line(j4) + ' ' + j4.robots.map(r => r.state + ' ' + r.why).join('; '));
+    check(j4.log.some(e => e.type === 'sun') && j4.log.some(e => e.type === 'ready' && /sun/.test(e.text)), 'a low robot stopped in the sun and carried on afterwards');
+    check(!j4.log.some(e => e.type === 'recharge'), 'none set off for a bay it cannot reach');
+    check(minC > 0 && zero === 0, 'no robot ever stood at 0 (lowest ' + minC.toFixed(3) + ')'); check(sunMove === 0, 'a robot charging in the sun does not move');
+    pass('power: no way home = charge in the sun where it stands, then carry on; lowest charge in the run ' + (minC * 100).toFixed(0) + ' percent, ' + j4.log.filter(e => e.type === 'sun').length + ' sun stops'); }
+  // no sun at night: it does not charge (and the model says so), and charges again by day
+  { const j5 = M.create(scene({ noLong: true, n: 4, robots: 1, charge: [.2] })); j5.robots[0].bay = null; j5.daylight = false; for (let t = 0; t < 30; t += .1) M.step(j5, .1);
+    check(j5.robots[0].state === 'sun' && Math.abs(j5.robots[0].charge - .2) < 1e-9, 'at night the panel gives nothing'); j5.daylight = true; for (let t = 0; t < 30; t += .1) M.step(j5, .1); check(j5.robots[0].charge > .3, 'by day it charges');
+    j5.robots[0].panel = 0; const c0 = j5.robots[0].charge; j5.robots[0].state = 'sun'; M.step(j5, .1); check(j5.robots[0].charge === c0, 'a broken panel (the hook: panel 0) gives nothing'); }
+  // a robot that can no longer carry its piece sets it down, logged, where it stands; the piece is offered again at once
+  { const j6 = M.create(scene({ noLong: true, n: 4, noSorter: true, robots: 2, charge: [.9, .9] })); let held = null;
+    for (let t = 0; t < 200 && !held; t += .1) { M.step(j6, .1); held = j6.robots.find(r => r.state === 'to_drop'); }
+    check(!!held, 'a robot carries a piece'); const pid = held.piece; held.charge = M.C.CARRY_MIN - .01; M.step(j6, .1); M.audit(j6);
+    const p = M.pieceOf(j6, pid), e = j6.log[j6.log.length - 1];
+    check(p.place === 'shore' && Math.hypot(p.x - held.x, p.z - held.z) < 1e-9 && p.res === null && !p.unreach, 'the piece is on the ground where the robot stands, free, not marked unreachable');
+    check(j6.log.some(q => q.type === 'back' && q.piece === pid && /its charge is low/.test(q.text)), 'the set-down is in the log with its reason');
+    check(held.state === 'sun' || held.state === 'recharge' || held.state === 'idle', 'the robot then goes to charge: ' + held.state);
+    for (let t = 0; t < 3000 && !j6.done; t += .1) { M.step(j6, .1); M.audit(j6); } check(j6.done && j6.log.filter(q => q.type === 'claim' && q.piece === pid).length >= 2, 'the piece is taken again and the job finishes'); }
   pass('battery: a robot at 20 percent goes to its bay, charges, and comes back; none goes below 0 or above 1');
 }
 
@@ -387,7 +415,8 @@ function fullRun(sc, opt) {
   const { j } = fullRun(scene({ robots: 4, noLong: true }), { maxT: 3000 });
   check(j.done, 'four robots (two haulers, two sorters) clear the shore');
   const by = {}; j.log.filter(e => e.type === 'claim' && (e.robot === 'r2' || e.robot === 'r3')).forEach(e => { by[e.piece] = (by[e.piece] || 0) + 1; });
-  check(Object.keys(by).every(k => by[k] === 1), 'no piece was claimed by two sorters');
+  const bk = {}; j.log.filter(e => e.type === 'back' || e.type === 'letgo').forEach(e => { bk[e.piece] = (bk[e.piece] || 0) + 1; });   // a logged set-down (the power rule) offers the piece again
+  check(Object.keys(by).every(k => by[k] <= 1 + (bk[k] || 0)), 'no piece was claimed by two sorters (one more only after a logged set-down)');
   pass('two sorters: each intake piece is taken by exactly one of them');
 }
 // ---------------- the team waits for a robot in its way ----------------
@@ -507,6 +536,7 @@ function extStep(j, dt, o) {
   o = o || {};
   for (const r of j.robots) {
     if ((r.state === 'recharge' || r.state === 'home') && r.parked) { r.charge = Math.min(1, r.charge + .02 * dt); if (!o.noRejoin && (r.state === 'home' ? r.charge >= M.C.JOIN : r.charge >= .8) && !j.paused) M.rejoin(j, r.id, r.bay.x, r.bay.z, 0, r.charge); }
+    else if (r.state === 'sun') r.charge = Math.min(1, r.charge + M.MV.sunRate(1, !o.night) * dt);   // the page charges a robot that stands in the sun (camp_start.js tsun), as it charges one in its bay
     else if (o.drain && o.drain(r)) r.charge = Math.max(0, r.charge - o.drain(r) * dt);
   }
   M.step(j, dt); M.audit(j);
@@ -788,5 +818,108 @@ function bookOk(j, g, tag) {
   M.setDead(j, 'r0', false); for (let t = 0; t < 3000 && !j.done; t += .1) { M.step(j, .1); M.audit(j); }
   check(j.done && r0.trips > 0 && j.log.some(e => e.type === 'mended'), 'once mended the robot works again and the job ends');
   pass('setDead: a dead robot stays put and gets no piece, cannot rejoin, the others finish; mended it works again');
+}
+
+// ================= THE ONE MOVER (4 December): the crew on a ground map with a footprint per robot kind =================
+const KINDS_FP = { family: { across: .79, along: 1.17 }, roller: { across: .73, along: 1.58 }, crab: { across: 1.43, along: 1.24 } };
+function groundScene(o) {
+  o = o || {}; const sc = scene(Object.assign({ noLong: true, n: 12 }, o)), rocks = o.rocks || [{ x: 0, z: 12.5, r: 1.2, kind: 'rock', name: 'a rock' }], sea = { y: 0 };
+  // the beach falls away to the north: dry up to z = 27 (the junk lies between z = 15 and 25)
+  sc.ground = M.MV.create({ H: (x, z) => 3 - Math.max(0, z - 12) * .2 + 0 * x, sea: () => sea.y, solids: () => rocks, kinds: KINDS_FP });
+  ['family', 'roller', 'crab'].forEach((k, i) => { if (sc.robots[i]) sc.robots[i].kind = k; }); sc.sea = sea; sc.rocks = rocks; return sc;
+}
+{
+  const sc = groundScene(), j = M.create(sc), G = sc.ground; let worst = 1e9, arrive = 0, badGround = 0, badPose = 0;
+  const REACH = { family: [1.21, .352], roller: [2.18, Math.PI / 2], crab: [1.87, Math.PI / 2] };
+  for (const r of j.robots) check(M.setReach(j, r.id, REACH[r.kind][0], REACH[r.kind][1]), 'the page tells the model each robot\'s arm distance');
+  check(M.setReach(j, 'nobody', 1, 0) === false && M.setReach(j, 'r0', 0, 0) === false, 'setReach refuses an unknown robot or no distance');
+  let nlog = 0;
+  for (let t = 0; t < 4000 && !j.done; t += .1) {
+    M.step(j, .1); M.audit(j);
+    for (const r of j.robots) { if (!G.ok(r.kind, r.x, r.z) && !(r.at && r.at.bay)) badGround++; }
+    for (let a = 0; a < j.robots.length; a++) for (let b = a + 1; b < j.robots.length; b++) { const A = j.robots[a], B = j.robots[b]; if ((A.at && A.at.bay && B.at && B.at.bay && !A.moving && !B.moving)) continue; worst = Math.min(worst, hyp(A.x - B.x, A.z - B.z) - M.hardOf(j, A, B)); }
+    for (; nlog < j.log.length; nlog++) { const e = j.log[nlog]; if (e.type !== 'arrive') continue; const r = M.robotOf(j, e.robot); arrive++;
+      check(r.spot && hyp(r.x - r.spot.x, r.z - r.spot.z) < .06, e.robot + ' stands on the working place the map gave it');
+      if (G.poseWhy(r.kind, r.spot.x, r.spot.z, r.spot.yaw)) badPose++; }
+  }
+  check(j.done, 'three kinds of robot with their own footprints clear the shore on the map: ' + M.line(j) + ' ' + j.robots.map(r => r.state + ' ' + r.why).join('; '));
+  check(badGround === 0, 'no robot ever stood where the map forbids its kind (' + badGround + ' robot-steps)');
+  check(worst >= -1e-6, 'no two robots ever closer than their two drawn bodies (closest ' + worst.toFixed(3) + ' m beyond)');
+  check(arrive >= 12 && badPose === 0, 'every one of ' + arrive + ' working places is legal for the whole drawn body');
+  check(M.hardOf(j, j.robots[0], j.robots[2]) > 1.3 && Math.abs(M.hardOf(M.create(scene()), { kind: null }, { kind: null }) - 1.3) < 1e-9, 'separation is the two bodies of the kinds; 1.3 m for robots with no kind, as before');
+  pass('one mover: family, roller and crab clear 12 pieces; ground, bodies and working places legal at every step (closest pair ' + worst.toFixed(2) + ' m clear)');
+}
+// a piece with no legal place to stand at it is refused BY NAME; none stalls; when the way clears it is taken again
+{
+  const sc = groundScene({ n: 4, robots: 2, noSorter: true }); sc.junk[0].x = 0; sc.junk[0].z = 12.5 + 1.2 + .3;   // 0.3 m from the rock's wall
+  sc.rocks.push({ x: 0, z: 15.8, r: 1.2, kind: 'rock', name: 'a rock' }); sc.rocks.push({ x: -1.9, z: 14.2, r: 1.0, kind: 'rock', name: 'a rock' }); sc.rocks.push({ x: 1.9, z: 14.2, r: 1.0, kind: 'rock', name: 'a rock' });   // rocks all round it
+  const j = M.create(sc); for (const r of j.robots) M.setReach(j, r.id, 1.2, 0);
+  for (let t = 0; t < 600 && M.counts(j).heap < 3; t += .1) { M.step(j, .1); M.audit(j); }
+  const p = j.pieces[0], said = j.log.filter(e => e.type === 'cannot' && e.piece === p.id).map(e => e.text);
+  check(M.counts(j).heap === 3 && p.place === 'shore', 'the other pieces are cleared; the walled-in piece stays on the shore: ' + M.line(j));
+  check(said.length >= 1 && said.some(t => /a rock is in the way/.test(t)), 'the refusal names what is in the way: ' + said[0]);
+  check(/a rock is in the way/.test(p.unreach || '') && M.notes(j).some(n => /a rock is in the way/.test(n)), 'when no robot has a place the piece is named in the notes');
+  check(j.robots.every(r => ['idle', 'park', 'aside', 'recharge', 'sun'].indexOf(r.state) >= 0), 'no robot is stuck on it: ' + j.robots.map(r => r.state).join());
+  const t0 = j.t; sc.rocks.length = 0; for (let t = 0; t < 200 && !j.done; t += .1) { M.step(j, .1); M.audit(j); }
+  const again = j.log.find(e => e.type === 'claim' && e.piece === p.id);
+  check(j.done && again && again.t - t0 < M.C.RETRY - 5, 'when the way clears the piece is taken again at once (after ' + (again ? (again.t - t0).toFixed(1) : '?') + ' s, not the ' + M.C.RETRY + ' s retry) and the job finishes');
+  pass('named refusals: "' + said[0] + '"; retried when the way clears');
+}
+// moveBody: the tool layer's own body moves go through the same map
+{
+  const sc = groundScene({ n: 4, robots: 2, noSorter: true }), j = M.create(sc), G = sc.ground; j.toolSets = true; for (const r of j.robots) M.setReach(j, r.id, 1.2, 0);
+  let r = null; for (let t = 0; t < 300 && !r; t += .1) { M.step(j, .1); r = j.robots.find(q => q.state === 'pick'); }
+  check(!!r, 'a robot is at work on a piece'); const other = j.robots.find(q => q !== r);
+  check(other.state === 'pick' || M.moveBody(j, other.id, other.x + 1, other.z, .04).moved === 0, 'a robot that is not at work on a piece is not moved by the tool layer');
+  const x0 = r.x, z0 = r.z, a = M.moveBody(j, r.id, r.x + 1, r.z, .04); check(Math.abs(a.moved - .04) < 1e-9 && Math.abs(r.x - x0 - .04) < 1e-9 && r.z === z0, 'a legal shuffle moves the body by what was asked');
+  check(M.moveBody(j, r.id, r.x + 9, r.z, 5).moved <= .25 + 1e-9, 'never more than a quarter metre in one call, whatever is asked');
+  r.x = 0; r.z = 12.5 + 1.2 + G.kind(r.kind).r + .5; let n = 0, last = null; while (n++ < 200) { const q = M.moveBody(j, r.id, 0, 12.5, .04); if (!q.moved) { last = q.why; break; } }
+  check(last && last.name === 'a rock' && G.ok(r.kind, r.x, r.z) && Math.abs(r.z - (12.5 + 1.2 + G.kind(r.kind).r)) < .03, 'shuffling at a rock it stops at the wall and is told "a rock"');
+  r.x = -9; r.z = 24; n = 0; last = null; while (n++ < 400) { const q = M.moveBody(j, r.id, -9, 40, .04); if (!q.moved) { last = q.why; break; } }
+  check(last && last.code === 'sea' && G.ok(r.kind, r.x, r.z), 'shuffling at the sea it stops on dry ground and is told "the sea"');
+  other.x = r.x + 3; other.z = r.z; n = 0; last = null; while (n++ < 200) { const q = M.moveBody(j, r.id, other.x, other.z, .04); if (!q.moved) { last = q.why; break; } }
+  check(last && last.code === 'robot' && hyp(r.x - other.x, r.z - other.z) >= M.hardOf(j, r, other) - 1e-6, 'shuffling at another robot it stops a body apart and is told which robot');
+  M.setDead(j, r.id, true); const xd = r.x; check(M.moveBody(j, r.id, r.x - 1, r.z, .04).moved === 0 && r.x === xd, 'a faulted robot is never moved'); M.setDead(j, r.id, false);
+  check(M.moveBody(j, r.id, NaN, 0, .04).moved === 0 && M.moveBody(j, 'nobody', 0, 0, .04).moved === 0, 'bad input moves nothing');
+  const j2 = M.create(scene({ noLong: true, n: 4, walkable: (x, z) => x < 3 })); j2.toolSets = true; let r2 = null; for (let t = 0; t < 300 && !r2; t += .1) { M.step(j2, .1); r2 = j2.robots.find(q => q.state === 'pick'); }
+  r2.x = 2.9; r2.z = 3; n = 0; while (n++ < 50 && M.moveBody(j2, r2.id, 9, 3, .04).moved) { /* walk at the bad ground */ } check(r2.x < 3 && r2.x > 2.9, 'on a job with only walkable() the body move stops at its edge too (x = ' + r2.x.toFixed(3) + ')');
+  pass('moveBody: every tool-layer body move is tested by the one map (wall, sea, other robot, faulted robot)');
+}
+// the ledger leads: gripped() and released() put the piece in the hand and at its place at that instant
+{
+  const j = M.create(scene({ noLong: true, n: 4, robots: 2, noSorter: true })); j.toolSets = true; let r = null;
+  check(M.gripped(j, 'r0') === false && M.released(j, 'r0') === false, 'gripped and released are refused when the robot is not at that step');
+  for (let t = 0; t < 300 && !r; t += .1) { M.step(j, .1); r = j.robots.find(q => q.state === 'pick'); } const pid = r.piece, p = M.pieceOf(j, pid);
+  check(p.place === 'shore', 'while the tool closes the piece is still on the shore'); check(M.gripped(j, r.id) === true && p.place === 'hand:' + r.id, 'the instant the ledger grants the seat the piece is in that hand'); M.audit(j);
+  check(M.gripped(j, r.id) === false, 'not twice'); const picks = j.log.filter(e => e.type === 'pick' && e.piece === pid).length;
+  r.timer = 0; M.step(j, .1); check(r.state === 'to_drop' && p.place === 'hand:' + r.id && j.log.filter(e => e.type === 'pick' && e.piece === pid).length === picks && picks === 1, 'the model then carries it; the lift is logged once');
+  for (let t = 0; t < 300 && r.state !== 'drop'; t += .1) M.step(j, .1); check(r.state === 'drop' && p.place === 'hand:' + r.id, 'at the heap it is still in the hand while the tool lowers');
+  const slot = r.slot.n, k = r.slot.heap; check(M.released(j, r.id) === true && p.place === 'heap:' + k + ':' + slot && r.piece === null && r.state === 'drop', 'the instant the ledger grants the release the piece is on its reserved slot; the robot is still opening its tool'); M.audit(j);
+  check(M.released(j, r.id) === false, 'not twice'); r.timer = 0; M.step(j, .1); check(r.state !== 'drop' && j.stock[k] === 1, 'then the robot is free and the stock counts one');
+  const j1 = M.create(scene({ noLong: true, n: 4 })); check(M.gripped(j1, 'r0') === false, 'without the page\'s tools the model keeps its own timing');
+  pass('ledger leads: the piece changes hands in the crew model at the ledger\'s own instant, once');
+}
+// heap slots: where each lies, and a bad mark is cleared when the heap changes
+{
+  const j = M.create(scene({ noLong: true, n: 8, noSorter: true, robots: 2 })), h = j.heaps.metal, q0 = M.heapSlotXZ(j, 'metal', 0), q1 = M.heapSlotXZ(j, 'metal', 1), q3 = M.heapSlotXZ(j, 'metal', 3), g5 = M.heapSlotXZ(j, 'glass', 5);
+  check(Math.abs(hyp(q1.x - h.x, q1.z - h.z) - 1) < 1e-9 && Math.abs(hyp(q0.x - q1.x, q0.z - q1.z) - .55) < 1e-9 && Math.abs(hyp(q3.x - q0.x, q3.z - q0.z) - .55) < 1e-9, 'metal slots: a row of three 0.55 m apart, 1 m out from the heap, the next row 0.55 m further out');
+  check(g5.lay === 5 && Math.abs(g5.x - M.heapSlotXZ(j, 'glass', 0).x) < 1e-9, 'glass panes stack in one place, one layer each');
+  h.bad = [0, 1]; check(M.freeHeapSlot(j, 'metal') === 2, 'a slot marked bad is passed over');
+  j.heaps.rope.bad = [0];
+  for (let t = 0; t < 2000 && j.heaps.metal.n < 1; t += .1) M.step(j, .1);
+  check(j.heaps.metal.n === 1 && j.heaps.metal.bad.length === 0, 'once the heap has changed (a piece was set on it) its bad marks are cleared');
+  check(j.heaps.rope.n > 0 || j.heaps.rope.bad.length === 1, 'a heap that has not changed keeps its marks');
+  pass('heap slots: one geometry for tool and robot; bad marks clear when the heap changes');
+}
+// a robot standing still in the way is gone round
+{
+  const sc = scene({ noLong: true, n: 4, robots: 2, noSorter: true }), j = M.create(sc), a = j.robots[0], b = j.robots[1];
+  for (let t = 0; t < 300 && a.state !== 'to_pick'; t += .1) M.step(j, .1);
+  const tg = a.path[a.path.length - 1]; M.setDead(j, b.id, true); b.state = 'idle'; b.path = []; b.moving = false; if (b.piece) { const p = M.pieceOf(j, b.piece); p.res = null; b.piece = null; if (b.slot) { if (b.slot.heap !== undefined) j.heaps[b.slot.heap].pend--; b.slot = null; } }
+  a.path = [tg]; b.x = (a.x + tg[0]) / 2; b.z = (a.z + tg[1]) / 2; b.at = { via: [] }; const bx = b.x, bz = b.z;
+  let arrived = false; for (let q = 0; q < 1500 && !arrived; q++) { M.step(j, .1); M.audit(j); arrived = a.state === 'pick' || a.state === 'to_drop'; }
+  check(arrived, 'a robot whose straight way is blocked by one that stands still goes round it and arrives (it used to wait for ever): ' + a.state + ' ' + a.why);
+  check(b.x === bx && b.z === bz, 'the standing (switched off) robot never moved');
+  pass('walking: a standing robot in the way is gone round');
 }
 console.log('ALL PASS');

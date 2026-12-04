@@ -41,6 +41,8 @@ M = [
  ('spot_refusal_not_named', "'there is no place to stand at it: ' + (first ? first.name : 'the ground') + ' is in the way'", "'no'"),
  ('spot_no_way_not_told', "seen ? 'there is no open way to a place to stand at it' :", ""),
  ('spot_bad_input', "if (!target || !fin(target.x) || !fin(target.z) || !(dist >= 0)) return { refuse: 'there is no such place' };", "if (!target) return { refuse: 'there is no such place' };"),
+ ('sig_blind_to_tide', "Math.round(sea() * 50) + ':' + solidsOf().length;", "'' + solidsOf().length;"),
+ ('sig_blind_to_solids', "Math.round(sea() * 50) + ':' + solidsOf().length;", "'' + Math.round(sea() * 50);"),
  ('power_no_floor', "if (!(charge >= POWER.FLOOR)) return 'stop';", ""),
  ('power_no_low', "if (charge < POWER.LOW) return 'low';", ""),
  ('power_sun_for_ever', "return charge >= POWER.RESUME ? 'work' : 'sun';", "return 'sun';"),

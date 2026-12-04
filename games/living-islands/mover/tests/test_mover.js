@@ -36,6 +36,7 @@ const M = world();
   check(M.ok(undefined, 18.4, 30) && !M.ok(undefined, 18.6, 30), 'a point body may stand right at the dry line and not beyond it');
   check(M.ok('pontoon', 20.0, 30) && !M.ok('pontoon', 21.5, 30), 'a kind that may wade 0.5 m goes that deep and no deeper');
   SEA = 1; check(!M.ok('family', 13.2, 30) && M.ok('family', 8, 30), 'when the tide rises the wall moves up the beach'); SEA = 0;
+  const s0 = M.sig(); SEA = .005; check(M.sig() === s0, 'a ripple (half a centimetre) is not a change'); SEA = .1; check(M.sig() !== s0, 'the tide moving 10 cm is a change worth another look'); SEA = 0; solids.push({ x: 99, z: 99, r: 1 }); check(M.sig() !== s0, 'so is a new solid'); solids.pop();
   pass('water: the sea, and water deeper than a robot may wade, is a wall'); }
 
 // ---- the bay sheds: by the door lane only ----

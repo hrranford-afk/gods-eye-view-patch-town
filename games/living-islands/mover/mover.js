@@ -77,7 +77,8 @@ function create(o) {
     }
     return { refuse: seen ? 'there is no open way to a place to stand at it' : 'there is no place to stand at it: ' + (first ? first.name : 'the ground') + ' is in the way' };
   }
-  return { kind, why, ok, poseWhy, poseDiscs, step, spot, touching, dry, LANE };
+  const sig = () => Math.round(sea() * 50) + ':' + solidsOf().length;   /* changes when the tide moves 2 cm or a solid comes or goes: a blocked way is then worth another look */
+  return { kind, why, ok, poseWhy, poseDiscs, step, spot, touching, sig, dry, LANE };
 }
 /* THE POWER RULE, one for every robot (with or without a tool). charge 0..1. What a robot with this charge must do now:
      'work'   carry on
