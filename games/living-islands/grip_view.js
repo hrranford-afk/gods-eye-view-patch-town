@@ -29,13 +29,13 @@ const wrap = a => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; ret
 const wrapPi = a => { a = wrap(a); if (a > PI / 2) a -= PI; if (a < -PI / 2) a += PI; return a; };   /* a line has no head or tail: error modulo half a turn */
 const toward = (v, g, m) => Math.abs(g - v) <= m ? g : v + Math.sign(g - v) * m;
 let A = null, T = null, J = null, CS = null, MD = null, L = null;
-const V = { t: 0, bots: {}, botList: [], pieces: {}, pieceList: [], beams: {}, beamList: [], beamWhy: {}, grp: null, errs: [], jumps: 0, setBacks: 0, edged: [], gaveUp: [], retryLog: [], jumpLog: [], wdt: 0, loose: 0, fallbacks: 0, maxStep: 0, cam: { on: Q0.get('gripcam') === '1', follow: null, saved: null, ang: null, side: 0, chk: 0, off: Number(Q0.get('gripang') || 1.0), zoom: Number(Q0.get('gripzoom') || 1), look: null }, ui: {}, frames: 0, uiT: 0 };
+const V = { blocked: [], left: [], t: 0, bots: {}, botList: [], pieces: {}, pieceList: [], beams: {}, beamList: [], beamWhy: {}, grp: null, errs: [], jumps: 0, setBacks: 0, edged: [], gaveUp: [], retryLog: [], jumpLog: [], wdt: 0, loose: 0, fallbacks: 0, maxStep: 0, cam: { on: Q0.get('gripcam') === '1', follow: null, saved: null, ang: null, side: 0, chk: 0, off: Number(Q0.get('gripang') || 1.0), zoom: Number(Q0.get('gripzoom') || 1), look: null }, ui: {}, frames: 0, uiT: 0 };
 const ERR = (tag, e) => { if (V.errs.length < 30) V.errs.push(tag + ' ' + (e && e.message || e)); };
 const rt = () => { try { return A.li().campstart.rt(); } catch (e) { return null; } };
 const gy = (x, z) => A.groundY(x, z);
 
 /* ---------------- tuning ---------------- */
-const K = { OVER_MAX: 40, LOWER_REFUSALS: 4, LOWER_GAP: .5, EDGE_OFF: .9, HOVER: .18, DESCEND: .22, LIFT_RATE: .32, LOWER_RATE: .2, WRIST_V: .7, YAW_RATE: 2.0, YAW_HELD: 1.2, TOOL_YAW_RATE: 1.6, JOINT_RATE: 2.2, ROPE_W: 1.3, SHUFFLE_V: .4, PADL: .075, PALLET: .07, SWIVEL: .17, SHELL_OPEN: 1.0, SHELL_RATE: 1.4, READY_UP: .18, LIFT_UP: .16, LIFT_MAX: .7, RETRY_T: 8, BEAM_LIFT: .9, CLAW_V: .45, CLAW_CLOSE: .3, CLAW_SPREAD: .16, CLAW_BACK: .96 };
+const K = { BLOCK_T: 4, OVER_MAX: 40, LOWER_REFUSALS: 4, LOWER_GAP: .5, EDGE_OFF: .9, HOVER: .18, DESCEND: .22, LIFT_RATE: .32, LOWER_RATE: .2, WRIST_V: .7, YAW_RATE: 2.0, YAW_HELD: 1.2, TOOL_YAW_RATE: 1.6, JOINT_RATE: 2.2, ROPE_W: 1.3, SHUFFLE_V: .4, PADL: .075, PALLET: .07, SWIVEL: .17, SHELL_OPEN: 1.0, SHELL_RATE: 1.4, READY_UP: .18, LIFT_UP: .16, LIFT_MAX: .7, RETRY_T: 8, BEAM_LIFT: .9, CLAW_V: .45, CLAW_CLOSE: .3, CLAW_SPREAD: .16, CLAW_BACK: .96 };
 const DROP = { grapple: .15, pinch: .17, suction: .21, magnet: .12 };   /* m: wrist point to the tool's contact plane (the piece's top face; for the gripper the middle of the rope bundle) */
 const HALF = { planks: .04, rope: .07, glass: .01, metal: .22 };      /* m: half height of a piece lying at rest */
 const RIG = { LIM: [[-1.1, 1.1], [-.2, 3.4], [-3.2, .4], [-1.2, 2.7]], Q0: [.37, 3.0, -2.8, 1.1] };   /* the family arm's joint limits and elbow-up start, as measured on the live rig for custody_arm.js */
@@ -267,7 +267,7 @@ function ask(B, to, w) { try { B.cause = GM.advance(L, B.gid, to, w, V.t); B.ref
 /* the same honest way out when the piece cannot be got over its place at all (the arm cannot reach it and the body cannot walk nearer): after OVER_MAX s it is set down where it hangs, on the ground by the heap */
 function overWatch(B, mr, dt) {
   B.overT = (B.overT || 0) + dt;
-  if (B.overT > K.OVER_MAX && !B.back && MD.edgeBack(J, B.rid, 'it could not be brought over ' + B.dest.key.slice(5) + ' in ' + K.OVER_MAX + ' s')) { B.edge = 'reach'; B.overT = 0; }
+  if (B.overT > K.OVER_MAX && !B.back && MD.edgeBack(J, B.rid, 'it could not be brought over ' + B.dest.key.slice(5) + ' in ' + K.OVER_MAX + ' s')) { B.edge = /^rest:heap:/.test(B.dest.key) ? 'reach' : false; B.overT = 0; }
 }
 function tryLower(B, mr, w) {
   if (ask(B, 'lower', w)) { B.lowerRef = 0; return true; }
@@ -318,7 +318,10 @@ function measureRobot(B) {
 /* the model is told the heading; the robot is turned to it at YAW_RATE (yaw() below); the error is measured on the drawn robot */
 const yawTo = (B, mr, x, z) => { const want = Math.atan2(x - mr.x, z - mr.z) - B.cfg.turn; mr.yaw = want; return wrap(B.node.rotation.y - want); };
 /* shuffle: the robot moves along the line to the point until it stands at the distance its arm needs; returns the remaining error */
-function shuffle(B, mr, x, z, dt) { const dx = mr.x - x, dz = mr.z - z, d = hyp(dx, dz) || 1, err = B.cfg.stand * B.k + B.adj - d; if (Math.abs(err) <= .02) return 0; const s = clamp(err, -K.SHUFFLE_V * dt, K.SHUFFLE_V * dt); mr.x += dx / d * s; mr.z += dz / d * s; B.moved = true; return err - s; }
+/* THE ONE MOVER: the tool layer never writes a robot's place itself. Every body move is asked of the crew model (moveBody), which asks the ground map (mover/mover.js): not into the sea, a building, a heap or another robot.
+   A move that is refused is counted (blockT, with the name of what is in the way) so the robot can say so and let the piece be instead of standing there. */
+function bodyTo(B, mr, tx, tz, len, dt) { const q = MD.moveBody(J, B.rid, tx, tz, len); if (q.moved > 1e-6) B.moved = true; if (q.moved < len * .5 && q.why) { B.blockT = (B.blockT || 0) + dt; B.blockWhy = q.why.name; } else B.blockT = 0; return q.moved; }
+function shuffle(B, mr, x, z, dt) { const dx = mr.x - x, dz = mr.z - z, d = hyp(dx, dz) || 1, err = B.cfg.stand * B.k + B.adj - d; if (Math.abs(err) <= .02) return 0; const s = clamp(err, -K.SHUFFLE_V * dt, K.SHUFFLE_V * dt), m = bodyTo(B, mr, mr.x + dx / d * s, mr.z + dz / d * s, Math.abs(s), dt); return err - (s < 0 ? -m : m); }
 const slewTool = (B, want, dt) => { B.toolYaw += clamp(wrapPi(want - B.toolYaw), -K.TOOL_YAW_RATE * dt, K.TOOL_YAW_RATE * dt); return Math.abs(wrapPi(want - B.toolYaw)); };
 function carryGoal(B, P) { const c = B.cfg.carry, hang = (DROP[B.mounted] || .12) + (P.kind === 'rope' ? .47 : 2 * HALF[P.kind]); toW(B, c.lat, c.bottom, c.fwd, B.goal); B.goal.y += hang; }
 const holdModel = mr => { if (mr.state === 'pick' || mr.state === 'drop') mr.timer = Math.max(mr.timer, .6); };
@@ -353,7 +356,7 @@ function clawPose(B) {
   if (P && P.held === B.rid) { const dy = B.fy - W.fy0; _q3.setFromAxisAngle(YAX, dy); P.mesh.position.copy(W.off).applyQuaternion(_q3).add(B.pad); P.mesh.quaternion.copy(_q3).multiply(W.pq0); P.mesh.updateMatrixWorld(true); }
 }
 /* the body is walked (at SHUFFLE_V) to model position rx, rz; true when it moved this step */
-function walkTo(B, mr, rx, rz, dt) { const dx = rx - mr.x, dz = rz - mr.z, d = hyp(dx, dz); if (d < 1e-4) return false; const s = Math.min(d, K.SHUFFLE_V * dt); mr.x += dx / d * s; mr.z += dz / d * s; B.moved = true; return true; }
+function walkTo(B, mr, rx, rz, dt) { const dx = rx - mr.x, dz = rz - mr.z, d = hyp(dx, dz); if (d < 1e-4) return false; return bodyTo(B, mr, rx, rz, Math.min(d, K.SHUFFLE_V * dt), dt) > 1e-6; }
 function stepClaw(B, dt, mr) {
   const W = B.cw, P = B.P, T0 = GM.TOOLS[W.tool], two = W.tool === 'claws', cl = B.cl, node = B.node, kp = W.kp || B.k, n = two ? 2 : 1;
   B.hasGoal = false; B.cov = toward(B.cov, 0, K.SHELL_RATE * dt);                         /* the boom stays folded under the closed shell */
@@ -400,7 +403,7 @@ function stepClaw(B, dt, mr) {
     } else { const pl = L.grips[B.gid].plan; B.open = Math.max(pl.close, B.open - (T0.open - pl.close) / T0.closeT * dt); if (B.open > pl.close) shut = false; kin(B, dt);
       w.handDist = B.pad.distanceTo(W.G[0]); w.alignErr = wrapPi(Math.atan2(-(W.G[0].z - pc.z), W.G[0].x - pc.x) - B.fy); w.padGap = B.open; }
     if (!shut || V.t - B.closeT < T0.closeT) return;
-    if (ask(B, 'seat', w)) { P.held = B.rid; W.fy0 = B.fy; W.off.copy(pc).sub(B.pad); W.pq0.copy(P.mesh.quaternion); B.seatDist = pc.distanceTo(B.pad); B.seatHand = w.handDist; B.ys = P.sup; B.st = 'raise'; }
+    if (ask(B, 'seat', w)) { MD.gripped(J, B.rid); P.held = B.rid; W.fy0 = B.fy; W.off.copy(pc).sub(B.pad); W.pq0.copy(P.mesh.quaternion); B.seatDist = pc.distanceTo(B.pad); B.seatHand = w.handDist; B.ys = P.sup; B.st = 'raise'; }
     return;
   }
   const lift = d => { for (let i = 0; i < n; i++) W.Y[i] += d / kp; };
@@ -431,7 +434,7 @@ function stepClaw(B, dt, mr) {
   if (B.st === 'lowering') {
     holdModel(mr); const D = B.dest, gap = bottomOf(P) - D.sup; if (gap > .002) lift(-Math.min(gap, K.LOWER_RATE * dt));
     kin(B, dt); const g2 = bottomOf(P) - D.sup;
-    if (g2 <= .004) { const w = B.wit.release; w.bottomGap = g2; w.slip = slipOf(B, P); if (ask(B, 'release', w)) { P.held = null; P.justSet = true; P.sup = D.sup; B.setAt.copy(pc); B.st = 'open'; if (B.back) MD.setDown(J, B.rid, pc.x, pc.z, pieceYaw(P)); } }
+    if (g2 <= .004) { const w = B.wit.release; w.bottomGap = g2; w.slip = slipOf(B, P); if (ask(B, 'release', w)) { P.held = null; P.justSet = true; P.sup = D.sup; B.setAt.copy(pc); B.st = 'open'; if (B.back) MD.setDown(J, B.rid, pc.x, pc.z, pieceYaw(P)); else MD.released(J, B.rid); } }
     return;
   }
   if (B.st === 'open') {                                                                 /* the claws swing apart (the pincer opens), then tip up off the piece */
@@ -462,12 +465,16 @@ function failedTry(B, mr) {
 function stepBot(B, dt) {
   if (!bind(B)) return; const mr = MD.robotOf(J, B.rid); if (!mr) return; B.moved = false;
   /* the crew model has no legal way on with the piece (its state 'back'): the tool sets the piece down where the robot stands; the model writes it to the shore when the tool says it is released */
-  if (!B.back && B.P && B.P.held === B.rid && (B.st === 'carry' || (B.edge && B.st === 'over')) && mr.state === 'back') { const D = B.dest, pp = B.P.mesh.position; B.back = B.P.id; D.key = 'rest:shore'; D.x = pp.x; D.z = pp.z;
+  if (!B.back && B.P && B.P.held === B.rid && (B.st === 'carry' || B.st === 'over') && mr.state === 'back') { const D = B.dest, pp = B.P.mesh.position; B.back = B.P.id; D.key = 'rest:shore'; D.x = pp.x; D.z = pp.z;
     if (B.edge) { const hp = J.heaps[B.P.kind], dx = hp.stand.x - hp.x, dz = hp.stand.z - hp.z, l = hyp(dx, dz) || 1, vx = dz / l, vz = -dx / l, sg = ((pp.x - hp.x) * vx + (pp.z - hp.z) * vz) >= 0 ? 1 : -1; D.key = 'rest:edge:' + B.P.kind + ':' + B.P.id; const off = B.edge === 'refused' ? K.EDGE_OFF : 0; D.x = pp.x + vx * sg * off; D.z = pp.z + vz * sg * off; V.edged.push({ t: +V.t.toFixed(1), rid: B.rid, pid: B.P.id, kind: B.P.kind, place: D.key }); B.edge = false; }
     D.sup = groundUnder(B.P); D.yaw = NaN; B.cw.yaw0 = mr.yaw; B.hov = B.pad.y; B.st = 'over'; V.setBacks++; }
   if (mr.parked) B.yawD = B.node.rotation.y;   /* on its charging post the camp turns it; the rate-limited heading starts again from where it stands */
   if (B.st !== 'over') B.overT = 0;
   const P = B.P, tool = B.mounted, T0 = GM.TOOLS[tool] || null;
+  /* the crew model called the robot off a piece it was only walking to (low charge, shelter, the way cut, no place to stand): the ledger's 'leave' ends the grip, nobody is barred, the tool was never out */
+  if (B.P && B.gid && B.st === 'approach' && B.phase === 'approach' && (mr.piece !== B.P.id || (mr.state !== 'to_pick' && mr.state !== 'pick'))) {
+    try { B.cause = GM.leave(L, B.gid, B.leaveWhy || mr.why || 'the crew called it off', V.t); } catch (e) { if (!e.refused) throw e; }
+    V.left.push({ t: +V.t.toFixed(1), rid: B.rid, pid: B.P.id, why: B.leaveWhy || mr.why || '' }); B.phase = null; B.capDirty = true; B.st = 'fold'; B.P = null; B.gid = null; B.hasGoal = false; B.refusal = null; B.leaveWhy = null; B.blockT = 0; }
   /* a new job: the tool head for the piece, the ledger's 'approach' */
   if ((B.st === 'idle' || B.st === 'fold') && (mr.state === 'to_pick' || mr.state === 'pick') && mr.piece && V.pieces[mr.piece] && !mr.team) {
     const np = V.pieces[mr.piece], nt = GM.TOOL_FOR[np.kind];
@@ -475,7 +482,9 @@ function stepBot(B, dt) {
       if (own) { const W = B.cw; B.gid = GM.begin(L, { robot: B.rid, piece: np.id, t: V.t, tool: own }); if (!W.on) for (let i = 0; i < 2; i++) { const c = B.cl[i]; W.X[i] = c.v.x; W.Y[i] = c.v.y; } W.on = true; W.tool = own; W.side = 0; W.unf = 0; W.use[1] = own === 'claws'; B.open = own === 'claw' ? B.cl[0].gap0 * B.k : 0; }
       else { B.cw.on = false; if (L.robots[B.rid].tool !== nt) { GM.mount(L, B.rid, nt, V.t); B.mounted = nt; B.open = openOf(nt); B.vac = 0; B.magOn = false; }
       B.gid = GM.begin(L, { robot: B.rid, piece: np.id, t: V.t }); } B.P = np; B.st = 'approach'; B.phase = 'approach'; B.phaseT = V.t; B.cause = L.log[L.log.length - 1].cause; B.refusal = null; B.hasGoal = false; B.grips++; B.adj = 0; B.cx = B.cz = 0; B.capDirty = true; B.tries = 0; B.lastWhy = null; B.p0.copy(np.mesh.position); }
-    catch (e) { if (!e.refused) throw e; B.refusal = e.message.slice(14); B.st = 'refused'; B.P = np; V.fallbacks++; B.capDirty = true; }
+    catch (e) { if (!e.refused) throw e;
+      if (/is already taken by/.test(e.message) && np.held == null) { holdModel(mr); B.refusal = e.message.slice(14); B.capDirty = true; return kin(B, dt); }   /* another robot's tool is still letting go of this piece (it set it down a moment ago): wait and ask the ledger again next step */
+      B.refusal = e.message.slice(14); B.st = 'refused'; B.P = np; V.fallbacks++; B.capDirty = true; }
     return kin(B, dt);
   }
   if (B.st === 'refused') {                                                               /* the ledger said no to the whole job: the crew's old carry takes it (counted: the page test wants none) */
@@ -489,6 +498,9 @@ function stepBot(B, dt) {
     if (mr.state !== 'pick') { B.hasGoal = false; return kin(B, dt); }
     holdModel(mr); frame(B); gripPoint(B, P); const se = shuffle(B, mr, B.gp.x, B.gp.z, dt), yawErr = yawTo(B, mr, B.gp.x, B.gp.z);
     kin(B, dt);
+    if (B.blockT > K.BLOCK_T) { const cp = MD.pieceOf(J, P.id), why = 'the robot cannot stand where its arm reaches: ' + (B.blockWhy || 'something') + ' is in the way'; B.blockT = 0;   /* the map refused its last steps for BLOCK_T seconds: a named refusal, the piece lies for another robot */
+      if (B.phase === 'approach') { if (cp && cp.place === 'shore' && MD.noStand(J, B.rid, why)) { V.blocked.push({ t: +V.t.toFixed(1), rid: B.rid, pid: P.id, why }); B.leaveWhy = why; return; } }   /* (the ledger's 'leave' follows at the next step, above) */
+      else { B.refusal = why; if (failedTry(B, mr)) { B.st = 'giveup'; B.stT = V.t; return; } } }   /* the tool was already out: a failed try like any other, given up after the ledger's count */
     if (se === 0 && Math.abs(yawErr) <= GM.C.YAW_TOL - .02) { const S0 = shoulder(B, _v1), w = B.wit.reach; w.standDist = hyp(B.gp.x - S0.x, B.gp.z - S0.z); w.yawErr = yawErr; if (B.phase === 'approach') { const wu = B.wit.unfold; wu.still = !B.moved; wu.yawErr = yawErr;   /* stood still this step: the shuffle did not move it */ if (ask(B, 'unfold', wu)) { B.st = 'unfold'; B.stT = V.t; } }
       else if (B.phase === 'unfold') { B.st = 'unfold'; B.stT = V.t; }
       else { B.st = 'hover'; B.stT = V.t; if (isNaN(B.gpYaw)) B.gpYaw = B.toolYaw; B.hov = K.HOVER; } }
@@ -526,7 +538,7 @@ function stepBot(B, dt) {
     else B.magOn = V.t - B.closeT >= .15;
     drawTool(B);
     if (V.t - B.closeT < T0.closeT || (tool === 'suction' && B.vac < T0.vacMin)) return;
-    if (ask(B, 'seat', seatWitness(B, P))) {
+    if (ask(B, 'seat', seatWitness(B, P))) { MD.gripped(J, B.rid);
       P.held = B.rid; B.tools[tool].updateMatrixWorld(true); P.mesh.updateMatrixWorld(true); B.rel.copy(B.tools[tool].matrixWorld).invert().multiply(P.mesh.matrixWorld);
       B.gripL.copy(B.gp).applyMatrix4(_m2.copy(P.mesh.matrixWorld).invert()); B.seatHand = B.contact.distanceTo(B.gp);
       B.ys = P.sup; B.y0 = B.pad.y; B.lift = 0; if (P.kind === 'rope') { B.ropeSign = Math.cos(B.toolYaw - B.gpYaw) >= 0 ? 1 : -1; B.arc = 0; ropePose(B, P); P.mesh.updateMatrixWorld(true); }   /* the closing pads draw the bundle the last millimetres (at most HAND_TOL) into the jaws */
@@ -557,7 +569,8 @@ function stepBot(B, dt) {
     /* where the wrist must be for the piece to end on its place: measured from where the piece hangs under it now (a coil lies down one ring radius beyond the gripper) */
     let wx, wz; if (P.kind === 'rope') { wx = D.x - B.rdx * .2; wz = D.z - B.rdz * .2; } else { wx = D.x + B.pad.x - P.mesh.position.x; wz = D.z + B.pad.z - P.mesh.position.z; }
     if (B.st === 'over') {
-      overWatch(B, mr, dt); const se = shuffle(B, mr, wx, wz, dt), yawErr = yawTo(B, mr, wx, wz);
+      overWatch(B, mr, dt); let se = shuffle(B, mr, wx, wz, dt); const yawErr = yawTo(B, mr, wx, wz);
+      if (B.back && B.blockT > K.BLOCK_T) se = 0;   /* a set-back goes down where the piece hangs: a body the map will not let shuffle any further lowers it from where it stands */
       if (!isNaN(D.yaw)) B.relYaw += clamp(wrapPi(D.yaw - B.toolYaw), -K.TOOL_YAW_RATE * dt, K.TOOL_YAW_RATE * dt);
       B.toolYaw = B.fy + B.relYaw;
       const hang = B.pad.y - bottomOf(P), top = D.sup + hang + K.HOVER; if (se === 0 && Math.abs(yawErr) < .1) B.hov = toward(B.hov, top, K.LIFT_RATE * dt);
@@ -571,7 +584,7 @@ function stepBot(B, dt) {
     if (gap > .002) B.hov -= Math.min(gap, K.LOWER_RATE * dt);
     B.goal.set(B.fix.x, B.hov, B.fix.z); kin(B, dt);
     const g2 = P.kind === 'rope' ? B.ropeH : bottomOf(P) - D.sup;
-    if (g2 <= .004 && B.pad.distanceTo(B.goal) < .01) { const w = B.wit.release; w.bottomGap = g2; w.slip = slipOf(B, P); if (ask(B, 'release', w)) { P.held = null; P.justSet = true; P.sup = D.sup; B.setAt.copy(P.mesh.position); B.st = 'open'; B.up = 0; if (B.back) MD.setDown(J, B.rid, P.mesh.position.x, P.mesh.position.z, pieceYaw(P)); } }
+    if (g2 <= .004 && B.pad.distanceTo(B.goal) < .01) { const w = B.wit.release; w.bottomGap = g2; w.slip = slipOf(B, P); if (ask(B, 'release', w)) { P.held = null; P.justSet = true; P.sup = D.sup; B.setAt.copy(P.mesh.position); B.st = 'open'; B.up = 0; if (B.back) MD.setDown(J, B.rid, P.mesh.position.x, P.mesh.position.z, pieceYaw(P)); else MD.released(J, B.rid); } }
     return;
   }
   if (B.st === 'open') {
@@ -686,12 +699,12 @@ function tick(dt) {
 }
 /* the robot's heading: turned at YAW_RATE toward what the model wants, never in one step */
 function yaw(rid, want, dt) { const B = V.bots[rid]; if (!B) return want; if (B.yawD === undefined) B.yawD = want; else { const yr = (B.P && B.P.held === rid ? K.YAW_HELD : K.YAW_RATE) * dt, s = clamp(wrap(want - B.yawD), -yr, yr);   /* slower with a piece on the tool: it swings on a long arm */ if (Math.abs(s) > B.maxYawStep) B.maxYawStep = Math.abs(s); B.yawD = wrap(B.yawD + s); } return B.yawD; }
-/* does the ledger agree with the crew model about where every piece is? (the short windows in which the tool already has it, or has already set it down, and the crew model has not yet said so are allowed) */
+/* does the ledger agree with the crew model about where every piece is? (EXACTLY, at every step: the ledger leads. The instant it grants a seat or a release the crew model is told, see gripped() and released() in crew_model.js; no window is allowed) */
 function consistent() {
   const bad = [];
   for (const cp of J.pieces) { if (cp.long) continue; const lp = L.pieces[cp.id]; if (!lp) { bad.push(cp.id + ' unknown'); continue; } const pl = cp.place;
-    if (lp.place.indexOf('tool:') === 0) { const rid = lp.place.slice(5), mr = MD.robotOf(J, rid); if (!(mr && mr.piece === cp.id && (pl === 'hand:' + rid || mr.state === 'pick' || mr.state === 'drop'))) bad.push(cp.id + ' ledger ' + lp.place + ' crew ' + pl); }
-    else { const want = pl === 'shore' ? 'rest:shore' : 'rest:' + pl, heapOk = (pl.indexOf('heap:') === 0 && lp.place.indexOf('rest:heap:' + cp.kind + ':') === 0) || (pl === 'shore' && lp.place.indexOf('rest:edge:' + cp.kind + ':') === 0); if (lp.place !== want && !heapOk && !(pl.indexOf('hand:') === 0 && MD.robotOf(J, pl.slice(5)).state === 'drop')) bad.push(cp.id + ' ledger ' + lp.place + ' crew ' + pl); } }
+    if (lp.place.indexOf('tool:') === 0) { const rid = lp.place.slice(5), mr = MD.robotOf(J, rid); if (!(mr && mr.piece === cp.id && pl === 'hand:' + rid)) bad.push(cp.id + ' ledger ' + lp.place + ' crew ' + pl); }
+    else { const want = pl === 'shore' ? 'rest:shore' : 'rest:' + pl, heapOk = (pl.indexOf('heap:') === 0 && lp.place.indexOf('rest:heap:' + cp.kind + ':') === 0) || (pl === 'shore' && lp.place.indexOf('rest:edge:' + cp.kind + ':') === 0); if (lp.place !== want && !heapOk) bad.push(cp.id + ' ledger ' + lp.place + ' crew ' + pl); } }
   const c = GM.counts(L), n = J.pieces.filter(p => !p.long).length; if (c.total !== n) bad.push('ledger has ' + c.total + ' pieces, crew has ' + n + ' short ones');
   return bad;
 }
@@ -700,6 +713,7 @@ const inScene = () => { let o = V.grp, top = null; while (o) { top = o; o = o.pa
 const api = {
   on: true, begin, tick, yaw, rebind: () => { for (let i = 0; i < V.botList.length; i++) bind(V.botList[i]); },   /* a test or clip tool that holds the crew's own frame tick still calls this each frame instead (the camp hands out fresh robot records) */
   draws: p => !!V.started, drives: rid => { const B = V.bots[rid]; if (!B) return false; const mr = MD.robotOf(J, rid); return !(mr && mr.team); },
+  reachOf: (kind, k) => CFG[kind] ? { dist: CFG[kind].stand * k, turn: CFG[kind].turn } : null, blocked: () => V.blocked.slice(), left: () => V.left.slice(),
   follow, island, consistent, ledger: () => L, errs: () => V.errs.slice(), jumps: () => { watch(V.wdt); return V.jumps; }, jumpLog: () => V.jumpLog.slice(), loose: () => V.loose, fallbacks: () => V.fallbacks, gaveUp: () => V.gaveUp.slice(), edged: () => V.edged.slice(), dests: () => { const o = {}; for (const rid in V.bots) o[rid] = V.bots[rid].dest.key; return o; }, stall: rid => { V.stall = rid; }, retryLog: () => V.retryLog.slice(), setBacks: () => V.setBacks, maxStep: () => V.maxStep, beamWhy: () => Object.assign({}, V.beamWhy), inScene,
   state: () => { const o = {}; for (const rid in V.bots) { const B = V.bots[rid], P = B.P; o[rid] = { kind: B.kind, arm: B.cfg.arm, st: B.st, phase: B.phase, cause: B.cause, refusal: B.refusal, refusals: B.refusals, tool: B.cw.on ? B.cw.tool : B.mounted, claws: B.cw.on ? { X: B.cw.X.slice(), Y: B.cw.Y.slice(), a: [B.cl[0].a, B.cl[1].a], b: [B.cl[0].b, B.cl[1].b], c: [v3(B.cl[0].c), v3(B.cl[1].c)] } : null, pid: P ? P.id : null, grips: B.grips, open: B.open, vac: B.vac, mag: B.magOn, k: B.k, pad: v3(B.pad), contact: v3(B.contact), ikErr: B.ikErr, ikMax: B.ikMax, resolves: B.resolves, retries: B.retries, piece: P ? v3(P.mesh.position) : null, held: !!(P && P.held === B.rid), slip: P && P.held === B.rid ? slipOf(B, P) : null, downY: B.down.y, node: B.node ? v3(B.node.position) : null, yaw: B.node ? B.node.rotation.y : null, seatHand: B.seatHand, liftClear: B.liftClear, maxYawStep: B.maxYawStep, toolAt: B.tools[B.mounted] ? v3(B.tools[B.mounted].position) : null, shoulder: B.node && (B.cfg.arm !== 'rig' || B.n) ? v3(shoulder(B, new T.Vector3())) : null }; } return o; },
   pieces: () => { const o = {}; for (const id in V.pieces) { const P = V.pieces[id]; o[id] = { kind: P.kind, pos: v3(P.mesh.position), yaw: pieceYaw(P), held: P.held, bottom: +bottomOf(P).toFixed(4), sup: +P.sup.toFixed(4), place: L.pieces[id].place }; } return o; },

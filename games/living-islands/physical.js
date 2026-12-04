@@ -347,7 +347,8 @@ const openSockets = () => { try { return C.li().repair.sockets().filter(q => !q.
 const isShelter = r => { const s = simR(); return !!(s && (s.env.rain || (s.env.night && (!s.shifts || !r || r.nc)))); };   /* Job 6b: at night only the robots on the charging shift shelter (camp_start.js shiftPlan) */
 function freeRobots(any) {   /* robots with nothing in their hands: idle at the post, sorting, or walking out. any = a partner for a two-handed job takes one from the shore too (never one that carries a load). */
   const s = simR(), L = layout(); if (!s || !L) return []; const out = [];
-  s.robots.forEach((r, i) => { if (!A.S().robots[i] || r.state === 'task' || P.err[i]) return; if (isShelter(r)) return;
+  const crewHolds = i => { try { const K = root.LI_CREW && root.LI_CREW.page; return !!(K && K.holds && K.holds(i)); } catch (e) { return false; } };   /* a crew robot that is charging in its bay is still the crew's while the clearing job runs: it is not lent to an errand */
+  s.robots.forEach((r, i) => { if (!A.S().robots[i] || r.state === 'task' || P.err[i] || crewHolds(i)) return; if (isShelter(r)) return;
     if ((r.state === 'bay' && r.charge > .5) || r.state === 'sort' || (r.state === 'out' && !r.load && (any || hypot(r.x - L.YP.apron.x, r.z - L.YP.apron.z) < 9)) || (any && (r.state === 'work' || r.state === 'home') && !r.load && r.charge > .5)) out.push(i); });
   return out;
 }

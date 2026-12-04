@@ -1928,7 +1928,7 @@ function attachSpotter() {   /* the lookout robot (spotter.js, &spotter=1 only):
 /* ==== CREW HOOK: the handle the clearing crew (crew.js, &crew=1 only) is given: read-only helpers, the one stock writer the storm haul already uses, the card helpers and the build card ==== */
 function attachCrew() {
   const K = root.LI_CREW; if (!K || !K.attach || G.crewOn || Q0.get('crew') !== '1') return;
-  const ok = K.attach({ THREE: () => THREE, C: () => C, li: () => C.li(), groot: () => G.root, H: (x, z) => C.H(x, z), tide: () => C.tide(), seed: () => C.seed, free: (x, z, r) => free(G.spots.S, x, z, r), groundY, S: () => G.s, stock: () => G.s.stock, addStock: addStockUnits,
+  const ok = K.attach({ THREE: () => THREE, C: () => C, li: () => C.li(), groot: () => G.root, H: (x, z) => C.H(x, z), tide: () => C.tide(), seed: () => C.seed, free: (x, z, r) => free(G.spots.S, x, z, r), solids: () => G.spots.S.ex, groundY, S: () => G.s, stock: () => G.s.stock, addStock: addStockUnits,
     toast, card, closeCard, btn, row, xbtn, root: () => G.ui.root, focus, weather: weatherState, isNight, ready: () => !!G.ready && !G.cardOpen, openBuild: () => buildCard(), saveOk: SAVE_OK, save: () => save(), stockCap: () => STOCK_CAP, fromSave: () => !!G.fromSave });   /* buildCard opens the menu itself when &menu=1 */
   G.crewOn = !!ok;
 }

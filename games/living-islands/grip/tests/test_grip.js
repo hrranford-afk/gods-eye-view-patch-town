@@ -286,6 +286,22 @@ for (const [pid, kind, dest] of [['p1', 'planks', 'rest:intake:0'], ['c1', 'rope
   refused(L, () => G.advance(L, ic, 'seat', { handDist: .005, alignErr: 0, padGap: .05 }, 34), 'crushing', 'claw: a crushing pincer is refused');
   G.advance(L, ic, 'seat', { handDist: .005, alignErr: 0, padGap: .13 }, 34); ok(L.pieces.c1.place === 'tool:one', 'claw: one claw squeezes the coil and holds it');
   const snap = G.snapshot(L), L3 = G.restore(snap); G.audit(L3); ok(L3.robots.cr.claws === 2 && L3.grips[ic].tool === 'claw', 'claws survive snapshot and restore'); }
+/* ---- LEAVE: a robot called off a piece it was only walking to; nothing touched, nobody barred ---- */
+{ const L = G.create(); G.addRobot(L, { id: 'a', payload: 25, reachMin: .3, reachMax: 1.4 }); G.addPiece(L, piece('g1', 'glass', { surface: 'clean' })); G.mount(L, 'a', 'suction', 0);
+  const ga = G.begin(L, { robot: 'a', piece: 'g1', t: 1 }), n0 = L.log.length;
+  refused(L, () => G.leave(L, ga, '', 2), 'reason', 'leave: the reason must be named');
+  refused(L, () => G.leave(L, ga, 'its charge is low', 0), 'backwards', 'leave: time must not run backwards');
+  const cause = G.leave(L, ga, 'its charge is low', 2);
+  ok(/a leaves g1 before its tool was out \(its charge is low\)/.test(cause), 'leave: the cause names robot, piece and reason');
+  ok(L.pieces.g1.place === 'rest:shore' && L.pieces.g1.res === null && L.robots.a.grip === null && L.grips[ga].phase === 'left' && !(L.pieces.g1.barred || []).length, 'leave: the piece lies where it lay, free; the robot is free; nobody is barred');
+  ok(L.log.length === n0 + 1 && L.log[L.log.length - 1].phase === 'left' && L.log[L.log.length - 1].piece === 'g1', 'leave: it is in the log');
+  ok(G.audit(L) === true && G.counts(L).gaveUp === 0, 'leave: the audit passes; it is not a give-up');
+  refused(L, () => G.leave(L, ga, 'again', 3), 'cannot be left', 'leave: not twice');
+  const gb = G.begin(L, { robot: 'a', piece: 'g1', t: 4 }); ok(L.pieces.g1.res === 'a' && L.robots.a.grip === gb, 'leave: the same robot may come back for the piece');
+  G.advance(L, gb, 'unfold', { still: true, yawErr: 0 }, 5);
+  refused(L, () => G.leave(L, gb, 'its charge is low', 6), 'cannot be left', 'leave: once the tool is out the grip ends by done or by a counted give-up, not by leaving');
+  ok(L.robots.a.grip === gb && L.pieces.g1.res === 'a', 'leave: a refused leave changes nothing');
+  const L2 = G.restore(G.snapshot(L)); ok(L2.grips[ga].phase === 'left' && G.audit(L2) === true, 'leave: survives snapshot and restore'); }
 /* ---- GIVE UP: a robot that cannot close on a piece lets it lie; it is barred for that robot and tool, free for another ---- */
 { const L = G.create(); G.addRobot(L, { id: 'a', payload: 25, reachMin: .3, reachMax: 1.4 }); G.addRobot(L, { id: 'b', payload: 25, reachMin: .3, reachMax: 1.4 });
   G.addPiece(L, piece('g1', 'glass', { surface: 'clean' })); G.addPiece(L, piece('g2', 'glass', { surface: 'clean' }));
