@@ -144,3 +144,13 @@ snap to ground that suits them and face themselves. Free builds (hide,
 stores, road) can be moved and turned by the player. Every build is fed by
 a supply chain of stations (tide line, sorting, heap, workshop, site), and
 at every station the piece is held by something.
+
+Owner decisions, 4 December, 19:00:
+- Physics: real physics is welcome where there is speed to spare and the
+  game stays playable. It matters most zoomed right in. A slow iPad is
+  acceptable. Counted rules stay as the base so no piece is lost.
+- Learning: robots learn later in the game, not at the start.
+- Solar: every robot has solar. Some panels start broken and need fixing.
+  Solar can be upgraded. A robot low on charge stops and charges.
+- Wider island: farming and tree planting by robots, trees grow and are
+  cut for timber. Wanted. Comes after the handling chain.
