@@ -262,6 +262,29 @@ function buildHud() {
   el.style.cssText = 'position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:40;background:rgba(32,28,22,.78);color:#f3ead4;font:600 15px/1.35 system-ui,sans-serif;padding:7px 14px;border-radius:12px;border:1px solid rgba(255,235,190,.35);pointer-events:none;text-align:center;max-width:92vw';
   el.innerHTML = '<div id="crew-line" style="font-size:17px"></div><div id="crew-heaps" style="font-weight:500;font-size:13px;opacity:.9"></div><div id="crew-who" style="font-weight:500;font-size:13px;opacity:.85"></div><div id="crew-robots" style="font-weight:500;font-size:13px;opacity:.85"></div><div id="crew-notes" style="font-weight:600;font-size:14px;color:#ffd98a"></div>';
   (A.root() || document.body).appendChild(el); S.hud = el;
+  /* PLAYERS do not see the panel above: it is a developer tool (&dev=1). It stays in the page, hidden, so the tests and __crew.hud/text read the same words. The grip caption (&grip=1) is a developer tool too.
+     For players there is one short plain line, in the goal hint's own style, only when something worth saying happens; it fades after a few seconds. No robot ids, no measurements. */
+  if (!HUD_DEV) { el.style.display = 'none'; const st = document.createElement('style'); st.textContent = '#grip-cap{display:none !important}'; document.head.appendChild(st); }
+  const sy = document.createElement('div'); sy.id = 'crew-say'; sy.setAttribute('aria-live', 'polite');
+  sy.style.cssText = 'position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:40;background:rgba(246,239,224,.94);color:#2a2118;font:700 22px/1.3 Georgia,serif;padding:12px 22px;border-radius:14px;border:2px solid rgba(120,100,70,.5);box-shadow:0 3px 14px rgba(0,0,0,.3);pointer-events:none;text-align:center;max-width:min(560px,calc(100vw - 420px));min-width:0;opacity:0;transition:opacity .6s';
+  (A.root() || document.body).appendChild(sy); S.say = { el: sy, key: '', until: 0, seen: {} };
+}
+const HUD_DEV = /[?&]dev=1(&|$)/.test(typeof location !== 'undefined' ? location.search : '');
+const SAY_S = 8;   /* seconds a line stays before it fades */
+/* the one thing worth saying now, or null: [key, words]. A key is said once (the team lines once per timber). */
+function sayNow() {
+  if (J.done) return null;   /* the end has its own card */
+  if (J.paused) return ['pause', 'The robots are sheltering'];
+  for (const n of MD.notes(J)) { const m = /^The (\w+) heap is full/.exec(n); if (m) return ['full' + m[1], 'The ' + m[1] + ' pile is full']; }
+  const T0 = J.teams.find(t => !t.done);
+  if (T0) { const ph = T0.phase; return ph === 'walk' ? [T0.id + 'w', 'Two robots are going to the long timber'] : ph === 'engage' || ph === 'lift' ? [T0.id + 'l', 'Two robots are lifting the long timber'] : ph === 'carry' || ph === 'carry0' ? [T0.id + 'c', 'Two robots are carrying the long timber'] : [T0.id + 's', 'They set the long timber on the pile']; }
+  if (J.robots.some(r => r.state === 'to_pick' || r.state === 'pick' || r.state === 'to_drop')) return ['clear', 'The robots are clearing the shore'];
+  return null;
+}
+function sayTick() {
+  const y = S.say; if (!y) return; const now = S.t * 1000, w = SOFT(sayNow, 'say') || null;   /* the crew's own clock (game time), not the wall clock */
+  if (w && !y.seen[w[0]]) { y.seen[w[0]] = true; y.key = w[0]; y.el.textContent = w[1]; y.el.style.opacity = '1'; y.until = now + SAY_S * 1000; }
+  else if (y.until && now > y.until) { y.until = 0; y.el.style.opacity = '0'; }
 }
 const NAME = { planks: 'Planks', rope: 'Rope', glass: 'Glass', metal: 'Metal' };
 const ROLE = m => { const same = S.map.filter(q => q.crew === m.crew); return (m.crew === 'sorter' ? 'Sorter' : 'Hauler') + (same.length > 1 ? ' ' + (same.indexOf(m) + 1) : ''); };
@@ -274,7 +297,7 @@ function hudText() {
 function hudTick() {
   if (!S.hud) return; const t = hudText(), q = id => S.hud.querySelector(id);
   q('#crew-line').textContent = t.line; q('#crew-heaps').textContent = t.heaps; q('#crew-who').textContent = t.who; q('#crew-robots').textContent = t.robots; q('#crew-notes').textContent = t.notes; q('#crew-notes').style.display = t.notes ? '' : 'none';
-  S.hud.dataset.line = t.line;
+  S.hud.dataset.line = t.line; sayTick();
 }
 function clearCard() {
   if (S.cardShown) return; S.cardShown = true;
@@ -312,7 +335,7 @@ const api = {
   has, model: () => J, plan: () => S.plan && { heaps: S.plan.heaps, intake: S.plan.intake, junk: S.plan.junk.map(p => Object.assign({}, p)), apron: S.plan.apron }, map: () => S.map.slice(),
   ordered: i => { S.ord[i] = true; }, probe: (x, z) => { const Y = rt().yard(); return { H: +A.H(x, z).toFixed(2), free: A.free(x, z, .5), free9: A.free(x, z, .9), tide: A.tide(), rect: root.LI_CAMP.rectDist(Y, x, z) }; },
   started: () => S.started, why: () => S.why || null, errs: () => S.errs.slice(), hud: () => S.hud && S.hud.dataset.line, text: () => S.hud && S.hud.textContent, view: () => S.view && { beams: S.view.beams.count, planks: S.view.im.planks.count, rope: S.view.im.rope.count, glass: S.view.im.glass.count, metal: S.view.im.metal.count },
-  line: () => J && MD.line(J), words: () => J && hudText(), roles: () => S.roles.slice(), heapList, done: () => !!(J && J.done), log: () => J ? J.log.slice() : [], arm: () => Object.assign({}, S.arm), sheltered
+  say: () => S.say && { text: S.say.el.textContent, on: S.say.el.style.opacity === '1', dev: HUD_DEV, panel: !!S.hud && S.hud.style.display !== 'none' }, line: () => J && MD.line(J), words: () => J && hudText(), roles: () => S.roles.slice(), heapList, done: () => !!(J && J.done), log: () => J ? J.log.slice() : [], arm: () => Object.assign({}, S.arm), sheltered
 };
 root.LI_CREW.page = api; root.LI_CREW.attach = attach; root.__crew = api;
 })(typeof window !== 'undefined' ? window : globalThis);
