@@ -17,7 +17,7 @@ const sound = (L, msg) => { const a = M.audit(L); ok(a.length === 0, msg + (a.le
 const W = {
   close: () => ({ gap: .002, wrap: 1, still: true }), test: () => ({ rise: .02, held: .8, slip: .001 }), lift: () => ({ rise: .2, slip: .001 }),
   bunk: (lat, side, along) => ({ gap: .003, lat: lat || 0, side: side || 'L', along }), rest: () => ({ gap: .003 }), open: () => ({ clear: .06 }),
-  strap: () => ({ tension: 220, over: true }), hitch: () => ({ gap: .004 }), bearers: () => ({ n: 2, slope: .5 })
+  strap: () => ({ tension: 220, over: true }), chain: () => ({ crossed: true }), hitch: () => ({ gap: .004 }), bearers: () => ({ n: 2, slope: .5 })
 };
 function world(nT) {
   const L = M.create();
@@ -29,7 +29,7 @@ const stakesOut = L => { M.stake(L, 'rear:L', false); M.stake(L, 'front:L', fals
 const stakesIn = L => { M.stake(L, 'rear:L', true); M.stake(L, 'front:L', true); };
 function endOn(L, rid, tid, e, where, w) { M.close(L, rid, tid, e, W.close()); M.testLift(L, rid, W.test()); M.lift(L, rid, W.lift()); M.setOn(L, rid, where, w); M.open(L, rid, W.open()); }
 function load(L, tid, lat, along) { endOn(L, 'roller', tid, 'a', 'bunk:rear', W.bunk(lat, 'L')); endOn(L, 'roller', tid, 'b', 'bunk:front', W.bunk(lat, 'L', along === undefined ? .2 : along)); }
-function hitchUp(L) { M.latch(L, 'roller', true, W.hitch()); M.pin(L, true); M.jack(L, true); }
+function hitchUp(L) { M.latch(L, 'roller', true, W.hitch()); M.pin(L, true); M.chain(L, 0, true, W.chain()); M.chain(L, 1, true, W.chain()); M.jack(L, true); }
 function loaded(nT) { const L = world(nT); stakesOut(L); load(L, 't1', nT > 1 ? -.15 : 0); if (nT > 1) load(L, 't2', .15); stakesIn(L); return L; }
 function ready(nT) { const L = loaded(nT); M.strap(L, 0, true, W.strap()); M.strap(L, 1, true, W.strap()); hitchUp(L); return L; }
 function drive(L, dist) { M.depart(L); const cap = M.speedCap(L); let v = 0; const dt = .1; while (L.cart.dist < dist) { v = Math.min(cap, v + C.ACC * dt); M.move(L, dt, v); } while (v > 0) { v = Math.max(0, v - C.ACC * dt); M.move(L, dt, v); } M.arrive(L); }
@@ -209,17 +209,31 @@ function drive(L, dist) { M.depart(L); const cap = M.speedCap(L); let v = 0; con
   granted(L, () => M.jack(L, true), 'the jack is wound up'); ok(M.steady(L), 'hitched, the cart is steady without its jack');
   refused(L, () => M.pin(L, false), 'jack_up', 'the pin stays in while the jack is up');
   sound(L, 'latched, pinned, jack up is sound');
+  /* the two safety chains */
+  refused(L, () => M.chain(L, 2, true, W.chain()), 'unknown', 'there are two safety chains');
+  refused(L, () => M.chain(L, 0, true, { crossed: false }), 'chains_uncrossed', 'a chain hooked straight, not across, is refused');
+  refused(L, () => M.chain(L, 0, true, {}), 'chains_uncrossed', 'a chain needs to be seen crossing');
+  refused(L, () => M.chain(L, 0, false), 'state', 'a chain that is off cannot come off');
+  granted(L, () => M.chain(L, 0, true, W.chain()), 'the first chain is hooked across'); refused(L, () => M.chain(L, 0, true, W.chain()), 'state', 'a chain is hooked once');
+  refused(L, () => M.depart(L), 'chain_off', 'one chain is not enough to travel'); M.chain(L, 1, true, W.chain());
   M.jack(L, false); M.pin(L, false);
+  refused(L, () => M.latch(L, 'roller', false), 'chained', 'no unlatching with a safety chain still on'); M.chain(L, 0, false);
+  refused(L, () => M.latch(L, 'roller', false), 'chained', 'nor with the other one on'); M.chain(L, 1, false);
   L.cart.jack = 'up'; refused(L, () => M.latch(L, 'roller', false), 'jack_up', 'no unlatching with the jack up: the drawbar would drop'); L.cart.jack = 'down';
   granted(L, () => M.latch(L, 'roller', false), 'jack down, pin out, the roller unlatches'); ok(L.cart.latched === null, 'the hitch is free');
   const L2 = world(); L2.cart.jack = 'up'; ok(M.audit(L2).some(s => /drawbar is held by nothing/.test(s)) && !M.steady(L2), 'the audit names a drawbar that nothing holds');
-  const L3 = world(); L3.cart.pinned = true; ok(M.audit(L3).some(s => /open hitch/.test(s)), 'the audit names a pin in an open hitch'); }
+  const L3 = world(); L3.cart.pinned = true; ok(M.audit(L3).some(s => /open hitch/.test(s)), 'the audit names a pin in an open hitch');
+  const L4 = world(); L4.cart.chains[1] = true; ok(M.audit(L4).some(s => /hooked to nothing/.test(s)), 'the audit names a chain hooked to nothing');
+  const L5 = world(); refused(L5, () => M.chain(L5, 0, true, W.chain()), 'not_latched', 'no chain before the hitch is latched');
+  const L6 = ready(); M.depart(L6); refused(L6, () => M.chain(L6, 0, false), 'cart_moving', 'no chain comes off a moving cart'); }
 
 /* ---------- 7 travel: every condition, each by name ---------- */
 { const tryGo = (f, code, msg) => { const L = ready(); f(L); refused(L, () => M.depart(L), code, msg); ok(M.whyNotGo(L)[1] === code, 'whyNotGo names the same reason: ' + code); };
-  tryGo(L => { L.cart.jack = 'down'; L.cart.pinned = false; L.cart.latched = null; }, 'not_latched', 'no travel with nothing hitched');
+  tryGo(L => { L.cart.jack = 'down'; L.cart.pinned = false; L.cart.chains = [false, false]; L.cart.latched = null; }, 'not_latched', 'no travel with nothing hitched');
   tryGo(L => { L.cart.jack = 'down'; L.cart.pinned = false; }, 'not_pinned', 'no travel with the pin out');
   tryGo(L => { L.cart.jack = 'down'; }, 'jack_down', 'no travel with the jack leg down');
+  tryGo(L => { L.cart.chains[0] = false; }, 'chain_off', 'no travel with the first safety chain off');
+  tryGo(L => { L.cart.chains[1] = false; }, 'chain_off', 'no travel with the second safety chain off');
   tryGo(L => { L.cart.stakes['front:R'] = false; }, 'stakes_out', 'no travel with a stake out');
   tryGo(L => { L.cart.straps[0] = false; }, 'strap_off', 'the rear strap forgotten: travel refused');
   tryGo(L => { L.cart.straps[1] = false; }, 'strap_off', 'the front strap forgotten: travel refused');
@@ -318,7 +332,7 @@ function drive(L, dist) { M.depart(L); const cap = M.speedCap(L); let v = 0; con
   ok(M.counts(L).heap === 2 && M.counts(L).heaps.planks === 2, 'both timbers end on the planks heap');
   ok(places.some(c => c.loading === 1) && places.some(c => c.unloading === 1) && places.some(c => c.cart === 2), 'on the way they were seen loading, on the cart and unloading');
   ok(L.log.length > 40 && L.log.every((e, i) => e.n === i + 1 && typeof e.cause === 'string' && e.cause.length > 5), 'every granted step is in the log, in order, in words');
-  const kinds = {}; L.log.forEach(e => { kinds[e.type] = 1; }); ok(['timber', 'bearers', 'close', 'test', 'lift', 'set', 'open', 'stake', 'strap', 'hitch', 'pin', 'jack', 'depart', 'arrive'].every(k => kinds[k]), 'the log has every kind of step');
+  const kinds = {}; L.log.forEach(e => { kinds[e.type] = 1; }); ok(['timber', 'bearers', 'close', 'test', 'lift', 'set', 'open', 'stake', 'strap', 'hitch', 'chain', 'pin', 'jack', 'depart', 'arrive'].every(k => kinds[k]), 'the log has every kind of step');
   const before = L.log.length; let thrown = false; try { M.depart(L); } catch (e) { thrown = true; } ok(thrown && L.log.length === before, 'a refused step writes nothing to the log'); }
 
 console.log(fails ? fails + ' of ' + n + ' FAILED' : 'ALL PASS (' + n + ' checks)');

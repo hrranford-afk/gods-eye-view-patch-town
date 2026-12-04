@@ -1,6 +1,6 @@
-/* THE LOG CART, ledger (cart/CART.md). Pure rules: no page, no THREE, no clock of its own.
+/* THE LOG CART, ledger. Pure rules: no page, no THREE, no clock of its own.
    The long timber (3 m, too long for one robot) is not carried between two robots. One END at a time is lifted by a tool onto a small cart, the load is strapped, one robot tows.
-   The cart is a real thing with places: two wheels on one axle, a REAR and a FRONT bunk (cradle) each with a left and a right side stake, a drawbar with a hitch eye, a jack leg, two straps.
+   The cart is a real thing with places: two wheels on one axle, a REAR and a FRONT bunk (cradle) each with a left and a right side stake, a drawbar with a hitch eye, a jack leg, two straps, two safety chains.
    Along the cart everything is measured in metres from the AXLE, forward (toward the hitch) positive.
    A timber has two ENDS (a, b). At every moment each end is held by exactly one of: the ground, a bunk, a heap's bearers, or a CLOSED tool that has passed its test lift. There is no other state.
    One end's steps:   close (jaws fully round, measured)  ->  testLift (small rise, held, no slip)  ->  lift  ->  setOn (ground / bunk / bearers, measured)  ->  open.
@@ -84,6 +84,9 @@ const REFUSALS = {
   jack_down: 'the jack leg is down',
   jack_up: 'the jack leg is up: the drawbar would drop',
   no_hitch: 'the coupler is not on the hitch eye',
+  chain_off: 'a safety chain is not hooked on',
+  chains_uncrossed: 'the safety chains must cross under the drawbar',
+  chained: 'a safety chain is still hooked on',
   cannot_tow: 'this robot has no tow hitch',
   tail_heavy: 'tail heavy: the load is too far back',
   nose_heavy: 'nose heavy: the load is too far forward',
@@ -101,7 +104,7 @@ function say(L, type, who, what, cause, t) { L.n++; const e = { n: L.n, t: num(t
 function create() {
   const stakes = {}; STAKES.forEach(s => { stakes[s] = true; });
   return { n: 0, log: [], robots: {}, timbers: {}, order: [], heaps: {},
-    cart: { moving: false, v: 0, dist: 0, trips: 0, stakes, straps: [false, false], latched: null, pinned: false, jack: 'down' } };
+    cart: { moving: false, v: 0, dist: 0, trips: 0, stakes, straps: [false, false], chains: [false, false], latched: null, pinned: false, jack: 'down' } };
 }
 function addRobot(L, o) {
   need(o && typeof o.id === 'string', 'bad_witness', 'robot id'); need(!L.robots[o.id], 'duplicate', o.id); need(num(o.endMax) && o.endMax > 0, 'bad_witness', 'endMax');
@@ -174,6 +177,7 @@ function audit(L) {
   for (const rid in L.robots) { const g = L.robots[rid].grip; if (g && !(L.timbers[g.timber] && L.timbers[g.timber].ends[g.end].tool === rid)) bad.push(rid + ' holds an end that does not know it'); }
   for (const bk of BUNKS) if (touchingCart(L).filter(tb => ENDS.some(e => !tb.ends[e].lifted && bunkOf(tb.ends[e].rest) === bk)).length > C.CAP) bad.push('the ' + bk + ' bunk is over full');
   if (K.pinned && !K.latched) bad.push('the pin is in an open hitch');
+  if (K.chains.some(Boolean) && !K.latched) bad.push('a safety chain is hooked to nothing');
   if (K.jack === 'up' && !(K.latched && K.pinned)) bad.push('the jack is up and the drawbar is held by nothing');
   if (K.moving) { const w = whyNotGo(L); if (w) bad.push('the cart is moving but: ' + w[0]); }
   if (!K.moving && Math.abs(K.v) > C.STILL) bad.push('the cart has speed but is not on a journey');
@@ -246,7 +250,13 @@ function strap(L, i, on, w, t) {
 function latch(L, rid, on, w, t) {
   const K = L.cart, r = L.robots[rid]; need(r, 'unknown', rid); need(!K.moving, 'cart_moving');
   if (on) { need(r.tow, 'cannot_tow', rid); need(!K.latched, 'state', 'the hitch is taken'); need(!r.grip, 'hands_full', rid); need(w && num(w.gap) && Math.abs(w.gap) <= C.HITCH_GAP, 'no_hitch'); K.latched = rid; say(L, 'hitch', rid, null, rid + ' backs its coupler onto the hitch eye: latched', t); return true; }
-  need(K.latched === rid, 'not_latched'); need(!K.pinned, 'pinned'); need(K.jack === 'down', 'jack_up'); K.latched = null; say(L, 'hitch', rid, null, rid + ' unlatches', t); return true;
+  need(K.latched === rid, 'not_latched'); need(!K.chains.some(Boolean), 'chained'); need(!K.pinned, 'pinned'); need(K.jack === 'down', 'jack_up'); K.latched = null; say(L, 'hitch', rid, null, rid + ' unlatches', t); return true;
+}
+/* the two safety chains go from the drawbar to the far side of the tow bar, so they cross and would cradle the drawbar if the hitch let go */
+function chain(L, i, on, w, t) {
+  const K = L.cart; need(i === 0 || i === 1, 'unknown', 'chain ' + i); need(!K.moving, 'cart_moving'); need(K.chains[i] !== !!on, 'state', 'chain ' + i);
+  if (on) { need(K.latched, 'not_latched'); need(w && w.crossed === true, 'chains_uncrossed'); }
+  K.chains[i] = !!on; say(L, 'chain', K.latched, 'chain' + i, on ? 'safety chain ' + i + ' hooked across' : 'safety chain ' + i + ' unhooked', t); return true;
 }
 function pin(L, on, t) {
   const K = L.cart; need(!K.moving, 'cart_moving'); need(K.pinned !== !!on, 'state', 'pin');
@@ -263,7 +273,7 @@ function jack(L, up, t) {
 /* the first thing that forbids travel, as [words, code], or null */
 function whyNotGo(L) {
   const K = L.cart, on = onCart(L), touch = touchingCart(L), q = c => [REFUSALS[c], c];
-  if (!K.latched) return q('not_latched'); if (!K.pinned) return q('not_pinned'); if (K.jack !== 'up') return q('jack_down');
+  if (!K.latched) return q('not_latched'); if (!K.pinned) return q('not_pinned'); if (!K.chains[0] || !K.chains[1]) return q('chain_off'); if (K.jack !== 'up') return q('jack_down');
   if (touch.length !== on.length) return q('half_loaded'); if (on.some(tb => ENDS.some(e => tb.ends[e].tool))) return q('tool_on_load');
   if (!STAKES.every(s => K.stakes[s])) return q('stakes_out');
   if (on.length) { if (lopsided(L).length) return q('lopsided'); if (!K.straps[0] || !K.straps[1]) return q('strap_off');
@@ -284,6 +294,6 @@ function arrive(L, t) {
   K.moving = false; K.v = 0; say(L, 'arrive', K.latched, null, 'the cart stops and settles', t); return true;
 }
 
-return { C, REFUSALS, BUNKS, STAKES, ENDS, create, addRobot, addTimber, addHeap, layBearers, close, testLift, lift, setOn, open, stake, strap, latch, pin, jack, depart, move, arrive, whyNotGo,
+return { C, REFUSALS, BUNKS, STAKES, ENDS, create, addRobot, addTimber, addHeap, layBearers, close, testLift, lift, setOn, open, stake, strap, latch, chain, pin, jack, depart, move, arrive, whyNotGo,
   supportOf, placeOf, loadOf, lopsided, steady, speedCap, counts, audit, snapshot, onCart, touchingCart };
 });
