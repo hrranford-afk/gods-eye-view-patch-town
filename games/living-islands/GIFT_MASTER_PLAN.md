@@ -90,3 +90,29 @@ Earlier note here said it was retired. That was a misreading. The owner wants th
 3. **One plank's journey.** After handling: one blue-painted plank the player can follow by eye from the tide line into the claws, onto its own heap slot, and into the jetty deck where it can still be picked out. Each piece keeps its id and a where-from note through the heap and into the build. No new tide friction; random-action scores are not play evidence.
 4. **Looking before telling.** Nothing is called good until CAIRN has looked at a real-time capture from the player's seat (`tests/player-view.mjs`, plain link). Merged is not applied: finished work is turned on in the plain link. Every link is fetched from its real address before it is sent.
 5. **Robot playtester** ordered for town hardware: `ORDER_ROBOT_PLAYTESTER.md`. Filed, not yet delivered.
+
+## Owner's playtest findings, evening of 4 December 2026 (iPad and PC)
+
+Queue, in order, after or beside the handling work. None is started unless marked.
+
+1. **Clock stuck.** The time of day sat at about 2 o'clock for the whole day. Find the cause first: if the clock does not run, the boat never comes, which may be the same fault as item 2.
+2. **No way to know when the boat comes.** It gates the next robot. Show the time it is due and the time now in the goal line, show the boat approaching, and offer "Rest until the boat".
+3. **Robot drove under the sea** (iPad, going to the Skerry). The movers have no water rule. Water deeper than a robot's wheels is a wall, in the same shared footprint list as buildings.
+4. **Crossing water is earned.** One screw barge cannot carry a robot: it would sink. Two barges lashed side by side make a raft that can. The robot drives up a ramp, is strapped down, and is carried over. Getting the second barge is a step the player progresses to.
+5. **Battery ran out on the rock.** A robot drawn with solar panels stopped dead mid-job. Rule: a robot with panels that runs low stops where it is safe, charges in the sun, and carries on; the job just takes longer. Never a dead end. Today only a robot with the bought solar kit charges (`camp_start.js` `SOLAR`), while the models show panels regardless: make what is drawn and what is true agree.
+6. **Going to the Skerry on a PC is too hard.** CAIRN to play it with mouse and keys from the player's seat before changing anything.
+7. **The road is given away finished.** Keep a short built piece from the yard to the first lantern as the sample; the rest is stakes and string; laying it (dig, gravel, roll, edge stones, lantern post) is a robot job; lanterns light only on built stretches; the player extends the network. Same test for all dressing: there from the start, or earned.
+8. **No wildlife in the game.** `animals.js` (seals, gannets, puffins, kelp, fish shoals) exists behind `&life=1` but was built for the plain world view. Try it in level one, look, and turn it on if it holds. Bigger wildlife work stays tied to play (the hide brings birds; a cleaned shore brings seals).
+9. **Trees look samey.** Later; looks only.
+10. **Robots that join together.** A land robot locked onto the barge deck is one bigger machine. Follows item 4.
+
+### Before building any job: walk the whole loop on paper
+
+The battery and the boat faults are the same kind: a job was built without asking what happens around it. Each job card now answers these before any code:
+
+1. How does the player know it has started, and what to do next?
+2. What does it need (energy, parts, tide, daylight, a boat) and where does each come from?
+3. What happens when one of those runs out half-way? There must be a visible, honest way through that only costs time.
+4. How long does the player wait, and what tells them how long?
+5. What does it look like from the player's seat, on an iPad and on a PC?
+6. Which finished things does it use that are still switched off?
