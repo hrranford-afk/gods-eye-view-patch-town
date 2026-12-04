@@ -8,7 +8,9 @@
      A build takes a plank: the top piece leaves the heap by id, the picture and the stock agree. RELOAD after the end: nothing is back on the shore, the stock is unchanged.
      A DAMAGED save (a heap piece put back on the shore): the crew refuses to start, the stock is unchanged.
    4 a short job (crewn=8): NIGHT: the robots finish what they hold and go home, nothing moves; the stock CAP: a piece that does not fit waits on the shore, the player is told, none is lost;
-     the end card and the build choice (the menu with &menu=1) */
+     the end card and the build choice (the menu with &menu=1)
+   5 &level=1&crew=1, no taps: the first crew robot leaves its bay for a piece within 10 s (game time, counted from the scene being ready), on a fresh load and on a reload from the save
+   6 &level=1&crew=1: the stalled (off, faulty) robot is never lent or walked, even after 200 s of game time, and the slow player still finishes the battery goal; an explicit order equal to the opening's seed is the player's */
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -30,13 +32,14 @@ async function load(p, qs) {
   await p.waitForFunction(() => window.__li && window.__li.ready && window.__liFrames > 2, null, { timeout: 900000 });
   if (/game=gift/.test(qs)) { await p.waitForFunction(() => window.__gift && window.__gift.spots(), null, { timeout: 300000 }); await p.waitForFunction(() => __li.campstart.rt().ready(), null, { timeout: 300000 }).catch(() => { }); }
 }
-async function open(qs) {
+async function open(qs, init) {
   const c2 = await browser.newContext({ viewport: { width: 1200, height: 800 }, deviceScaleFactor: 1 }), local = process.env.THREE_JS || '/tmp/three.js';
   if (fs.existsSync(local)) await c2.route('**/three.min.js', r => r.fulfill({ path: local, contentType: 'application/javascript' }));
   const p = await c2.newPage(), errs = [], reqs = []; const close0 = p.close.bind(p); p.close = async () => { await close0().catch(() => { }); await c2.close().catch(() => { }); };
   p.setDefaultTimeout(900000);
   p.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && !NOISE.test(m.text())) errs.push(m.type() + ': ' + m.text()); }); p.on('pageerror', e => errs.push('pageerror: ' + e.message));
   p.on('request', r => reqs.push(r.url()));
+  if (init) await p.addInitScript(init);
   await load(p, qs);
   return { p, errs, reqs };
 }
@@ -207,6 +210,66 @@ if (want(4)) { let P4 = null; try {
   ok(errs.length === 0 && r.errs.length === 0 && r2.errs.length === 0 && n1.errs.length === 0, 'the short job: zero console errors and no crew error' + (errs[0] ? ' ' + errs[0] : '') + (r.errs[0] || r2.errs[0] || n1.errs[0] || ''));
   await p.close();
 } catch (e) { ok(false, 'the short job broke off: ' + String(e && e.message).slice(0, 300)); if (P4) await P4.close(); } }
+/* ================= 5. level 1: the crew works within 10 s, with no tap ================= */
+if (want(5)) { let P5 = null; try {
+  const LV = '?game=gift&q=high&device=desktop&giftsave=1&glide=0&weather=fair&level=1&crew=1';
+  const CLOCK = () => { window.__sim = 0; let last = 0; const f = t => { if (last) window.__sim += Math.min(Math.max((t - last) / 1000, 0), .25); last = t; requestAnimationFrame(f); }; requestAnimationFrame(f); };   /* game time: what the game's own tick counts (frame time, at most .25 s a frame), not wall time on a slow software renderer */
+  const goes = (p, limit) => p.evaluate(async (limit) => {
+    const t0 = window.__sim;
+    for (;;) {
+      const c = window.__crew, J = c && c.model();
+      if (J) { const r = J.robots.find(q => q.moving || q.piece); if (r) return { t: window.__sim - t0, robot: r.id, state: r.state, why: r.why, started: true }; }
+      if (window.__sim - t0 > limit) return { t: null, started: !!(c && c.started()), why: c && c.why(), robots: J ? J.robots.map(q => q.id + ' ' + q.role + ' ' + q.state + (q.parked ? ':parked' : '')) : null };
+      await new Promise(r => setTimeout(r, 100));
+    }
+  }, limit);
+  const { p, errs } = await open(LV, CLOCK); P5 = p;
+  const g1 = await goes(p, 60);
+  ok(g1.t !== null && g1.t <= 10, 'level 1, fresh load, no tap: the first crew robot leaves for a piece ' + (g1.t === null ? 'never within 60 s (' + JSON.stringify(g1) + ')' : g1.t.toFixed(1) + ' s after the scene is ready') + ' (limit 10 s)');
+  const w1 = await S(p, () => { const J = __crew.model(); return { n: J.robots.length, free: J.robots.map(q => q.id) }; });
+  ok(w1.n >= 2, 'level 1: the crew has at least two robots at work from the start (' + w1.free.join() + ')');
+  /* wait for the crew's save (written with the game's own), then reload as a player does */
+  await p.waitForFunction(() => { try { return !!localStorage.getItem('li.gift.day1.crew'); } catch (e) { return false; } }, null, { timeout: 120000, polling: 500 }).catch(() => { });
+  const saved = await S(p, () => { try { return !!localStorage.getItem('li.gift.day1.crew'); } catch (e) { return false; } });
+  ok(saved, 'level 1: the crew job is saved with the game');
+  await load(p, LV);
+  const g2 = await goes(p, 60);
+  const r2 = await S(p, () => ({ restored: __crew.restored(), broken: __crew.broken() }));
+  ok(r2.restored && !r2.broken, 'level 1, reload: the saved job is carried on (not laid out again)');
+  ok(g2.t !== null && g2.t <= 10, 'level 1, reload from the save, no tap: a crew robot is on its way ' + (g2.t === null ? 'never within 60 s (' + JSON.stringify(g2) + ')' : g2.t.toFixed(1) + ' s after the scene is ready') + ' (limit 10 s)');
+  ok(errs.length === 0, 'level 1: zero console errors' + (errs[0] ? ' ' + errs[0] : ''));
+  await p.close();
+} catch (e) { ok(false, 'the level 1 start broke off: ' + String(e && e.message).slice(0, 300)); if (P5) await P5.close(); } }
+/* ================= 6. level 1: the dead robot is never lent; an explicit order is the player's even when equal to the seed ================= */
+if (want(6)) { let P6 = null; try {
+  const LV = '?game=gift&q=high&device=desktop&giftsave=1&glide=0&weather=fair&level=1&crew=1';
+  const { p, errs } = await open(LV); P6 = p;
+  await settled(p);
+  const fi = await S(p, () => __gift.state().fault.findIndex(Boolean));
+  ok(fi >= 0, 'level 1: the stalled carrier is robot ' + fi);
+  /* a slow player: 200 s of game time pass before the first tap */
+  const slow = await S(p, () => { let moved = 0, lent = 0; const sim = __li.campstart.rt().sim(), b = sim.robots[__gift.state().fault.findIndex(Boolean)], x0 = b.x, z0 = b.z; for (let k = 0; k < 400; k++) { __crew.advance(.5); if (b.state === 'task') lent++; if (Math.hypot(b.x - x0, b.z - z0) > .01) moved++; } const J = __crew.model(); const m = J && J.robots.find(q => q.id === 'r' + __gift.state().fault.findIndex(Boolean)); return { lent, moved, off: b.off, fault: b.fault, state: b.state, dead: m ? !!m.dead : null, crewMoved: m ? !!(m.moving || m.piece) : null }; });
+  ok(slow.lent === 0 && slow.moved === 0 && slow.off === true && slow.fault === 'battery' && slow.state === 'bay', 'level 1, 200 s of game time with no tap: the stalled robot is never lent and never moves: ' + JSON.stringify(slow));
+  ok(!slow.crewMoved, 'level 1: the crew does not walk the dead robot (' + JSON.stringify(slow) + ')');
+  /* now the battery goal, as a player does it, and it finishes */
+  await S(p, () => { try { __gift.closeCard(); } catch (e) { } __gift.act('spares'); });
+  await p.waitForTimeout(600);
+  ok(await S(p, () => __gift.clickBtn('Open it')), 'level 1: the spares crate is opened');
+  await p.waitForTimeout(600); await S(p, () => { __gift.closeCard(); });
+  await S(p, i => __gift.robotCardOpen(i), fi); await p.waitForTimeout(500);
+  ok(await S(p, () => __gift.clickBtn('Fit a battery')), 'level 1: "Fit a battery" is pressed');
+  await p.waitForTimeout(500);
+  ok((await S(p, () => __gift.fitState())) !== null, 'level 1: the fit is under way after 200 s');
+  const hh = await S(p, () => __gift.handHold('fitpost', 10));
+  await p.waitForFunction(i => __gift.state().fault[i] === null && __gift.state().robots[i] === true, fi, { timeout: 300000, polling: 300 }).catch(() => { });
+  const fx = await S(p, i => ({ fault: __gift.state().fault[i], on: __gift.state().robots[i], off: __li.campstart.rt().sim().robots[i].off, hh: __gift.state().jobs }), fi);
+  ok(fx.fault === null && fx.on === true && fx.off === false, 'level 1: the slow player finishes the battery goal (' + JSON.stringify(fx) + ', hold ' + JSON.stringify(hh) + ')');
+  /* an explicit order equal to the seed */
+  const o1 = await S(p, () => { __gift.giveOrder(0, 'rope'); __gift.giveOrder(0, 'planks'); const m = () => __crew.model() && __crew.model().robots.find(q => q.id === 'r0'); const out = { jobs: __gift.state().jobs.slice(0, 2) }; for (let k = 0; k < 120; k++) __crew.advance(.5); const r = m(); out.leave = r ? r.leave : null; out.state = r ? r.state : null; out.piece = r ? r.piece : null; out.campState = __li.campstart.rt().sim().robots[0].state; return out; });
+  ok(o1.jobs[0] === 'planks' && o1.leave === true && o1.piece === null && o1.state !== 'to_pick' && o1.state !== 'pick' && o1.state !== 'to_drop', 'level 1: an explicit order equal to the seed is the player\'s: the crew lets robot 0 go (' + JSON.stringify(o1) + ')');
+  ok(errs.length === 0, 'level 1: zero console errors' + (errs[0] ? ' ' + errs[0] : ''));
+  await p.close();
+} catch (e) { ok(false, 'the level 1 dead-robot run broke off: ' + String(e && e.message).slice(0, 300)); if (P6) await P6.close(); } }
 await browser.close();
 console.log((fails ? 'FAIL ' : 'PASS ') + (n - fails) + ' of ' + n);
 process.exit(fails ? 1 : 0);

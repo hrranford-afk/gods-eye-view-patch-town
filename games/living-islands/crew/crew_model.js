@@ -76,6 +76,8 @@ function addRobot(J, r) { const q = mkRobot(J, r); if (J.ledger) J.ledger.regist
 function setPaused(J, on, why) { on = !!on; if (on !== !!J.paused) say(J, on ? 'shelter' : 'resume', null, null, on ? 'the crew stops for ' + (why || 'shelter') + ': each robot finishes what it holds and goes home' : 'the crew may work again'); J.paused = on; J.pauseWhy = on ? (why || '') : ''; }
 /* a robot the player gave another job: it finishes what it holds, goes home and stays out of the crew until leave(J, id, false) */
 function leave(J, rid, on) { const r = robotOf(J, rid); if (!r) return false; on = on !== false; if (on && !r.leave) say(J, 'leave', rid, null, rid + ' is called to another job: it finishes what it holds and leaves the crew'); r.leave = on; return true; }
+/* a robot the page says is dead (switched off or with a named fault: a dead battery): it does not move, is not sent for a piece and is not taken back into the crew until it is mended. One that holds a piece finishes it (it is called away like a robot with another job). */
+function setDead(J, rid, on) { const r = robotOf(J, rid); if (!r) return false; on = !!on; if (on !== !!r.dead) say(J, on ? 'dead' : 'mended', rid, null, rid + (on ? ' is switched off or faulty: it stays where it is and leaves the crew' : ' is mended')); r.dead = on; return true; }
 function say(J, type, robot, piece, text, extra) { const e = Object.assign({ n: J.log.length + 1, t: +J.t.toFixed(2), type, robot, piece, text }, extra || {}); J.log.push(e); if (J.log.length > 4000) J.log.shift(); return e; }
 const robotOf = (J, id) => J.robots.find(r => r.id === id);
 const pieceOf = (J, id) => J.pieces.find(p => p.id === id);
@@ -321,6 +323,7 @@ function placeOnHeap(J, r, p, k, reserved) {
 }
 function update(J, r, dt) {
   r.working = false;
+  if (r.dead && !r.piece && r.state !== 'team' && r.state !== 'back') { r.moving = false; r.arm = 'rest'; return; }   /* a dead robot does not move or look for work */
   switch (r.state) {
     case 'idle': {
       r.moving = false; r.arm = 'rest'; r.free = false; decide(J, r);
@@ -417,7 +420,7 @@ function asideSpot(J, r) {
 }
 function nearStand(J, r, d) { d = d || 2.2; for (const s of J.intake) if (hyp(r.x - s.stand.x, r.z - s.stand.z) < d) return true; for (const k of KINDS) { const h = J.heaps[k]; if (hyp(r.x - h.stand.x, r.z - h.stand.z) < d) return true; } return false; }
 /* the page calls this when the camp routine has parked and charged a robot (J.external) */
-function rejoin(J, rid, x, z, yaw, charge) { const r = robotOf(J, rid); if (!r || (r.state !== 'recharge' && r.state !== 'home')) return false; if (J.paused || r.leave) return false;   /* no robot is put to work while the crew shelters, or while it is on another job */ r.x = x; r.z = z; r.yaw = yaw; r.charge = charge; r.at = { via: [], bay: true }; r.state = 'idle'; r.why = 'ready'; r.path = []; say(J, 'ready', rid, null, rid + ' is charged and back at work'); return true; }
+function rejoin(J, rid, x, z, yaw, charge) { const r = robotOf(J, rid); if (!r || (r.state !== 'recharge' && r.state !== 'home')) return false; if (J.paused || r.leave || r.dead) return false;   /* no robot is put to work while the crew shelters, or while it is on another job */ r.x = x; r.z = z; r.yaw = yaw; r.charge = charge; r.at = { via: [], bay: true }; r.state = 'idle'; r.why = 'ready'; r.path = []; say(J, 'ready', rid, null, rid + ' is charged and back at work'); return true; }
 function checkDone(J) { if (!J.done && J.pieces.every(p => p.place.indexOf('heap:') === 0 || p.place === 'used')) { J.done = true; J.doneAt = J.t; say(J, 'clear', null, null, 'the shore is clear: ' + J.pieces.length + ' pieces are on the heaps'); } }
 
 /* ---------------------------------------------------------------- the heaps and the game's stock ----------------------------------------------------------------
@@ -741,7 +744,7 @@ function notes(J) {
 function progress(J) { const c = counts(J); return { cleared: c.heap + c.used, used: c.used, waiting: c.waiting, total: c.total, shore: c.shore, carried: c.hand + c.team, intake: c.intake, cannot: c.cannot, byHeap: c.byHeap, done: J.done }; }
 function line(J) { const p = progress(J); return 'Cleared ' + p.cleared + ' of ' + p.total; }
 
-const API = { KINDS, C, create, step, run, audit, counts, progress, line, rejoin, robotOf, pieceOf, pathTo, corridor, routeClear, snapshot, restore, route, clearWay, beamWay, teamStop, addRobot, setPaused, leave, teamNeed, doing, notes, reconcile, heapView, credited, heapRoom, fetchRoom, setDown, backDone, letLie };
+const API = { KINDS, C, create, step, run, audit, counts, progress, line, rejoin, robotOf, pieceOf, pathTo, corridor, routeClear, snapshot, restore, route, clearWay, beamWay, teamStop, addRobot, setPaused, leave, teamNeed, doing, notes, reconcile, heapView, credited, heapRoom, fetchRoom, setDown, backDone, letLie, setDead };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 root.LI_CREW_MODEL = API;
 })(typeof window !== 'undefined' ? window : globalThis);

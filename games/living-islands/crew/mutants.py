@@ -19,7 +19,7 @@ M = [
  ('heap_slot_fixed', "const h = J.heaps[k], slotN = h.n;", "const h = J.heaps[k], slotN = 0;"),
  ('piece_set_on_wrong_heap', "else placeOnHeap(J, r, p, r.slot.heap, r.slot.n);", "else placeOnHeap(J, r, p, 'planks', r.slot.n);"),
  # ---- reservations: no two robots take one piece ----
- ('piece_reservation_ignored_hauler', "const lying = J.pieces.filter(p => p.place === 'shore' && !p.res && !p.long && ready(J, p));", "const lying = J.pieces.filter(p => p.place === 'shore' && !p.long && ready(J, p));"),
+ ('piece_reservation_ignored_hauler', "const lying = J.pieces.filter(p => p.place === 'shore' && !p.res && !p.long && ready(J, p) && !(p.bar && p.bar[r.id]));", "const lying = J.pieces.filter(p => p.place === 'shore' && !p.long && ready(J, p) && !(p.bar && p.bar[r.id]));"),
  ('claim_does_not_reserve', "function claimPiece(J, r, p) { if (p.res) fail('piece ' + p.id + ' is already taken by ' + p.res); p.res = r.id; r.piece = p.id; }", "function claimPiece(J, r, p) { r.piece = p.id; }"),
  ('intake_slot_not_reserved', "function freeIntake(J) { return J.intake.find(s => !s.piece && !s.res) || null; }", "function freeIntake(J) { return J.intake.find(s => !s.piece) || null; }"),
  ('piece_reservation_kept', "p.res = null; r.piece = null; r.slot = null; r.trips++; r.state = 'idle';", "r.piece = null; r.slot = null; r.trips++; r.state = 'idle';"),
@@ -37,7 +37,7 @@ M = [
  # ---- roles and routes ----
  ('direct_haul_always', "const hasSorter = J => J.robots.some(r => r.role === 'sorter');", "const hasSorter = J => false;"),
  ('sorter_never_assumed', "const hasSorter = J => J.robots.some(r => r.role === 'sorter');", "const hasSorter = J => true;"),
- ('hauler_takes_long_alone', "const lying = J.pieces.filter(p => p.place === 'shore' && !p.res && !p.long && ready(J, p));", "const lying = J.pieces.filter(p => p.place === 'shore' && !p.res && ready(J, p));"),
+ ('hauler_takes_long_alone', "const lying = J.pieces.filter(p => p.place === 'shore' && !p.res && !p.long && ready(J, p) && !(p.bar && p.bar[r.id]));", "const lying = J.pieces.filter(p => p.place === 'shore' && !p.res && ready(J, p) && !(p.bar && p.bar[r.id]));"),
  # ---- team carry on the real ledger ----
  ('team_lift_not_told_to_ledger', "if (adv('lift')) { T.ledgerPhase = 'lift'; T.lifted = true;", "if (true) { T.ledgerPhase = 'lift'; T.lifted = true;"),
  ('team_speed_over_limit', "const teamV = (J, T) => Math.min(robotOf(J, T.front).v, robotOf(J, T.rear).v) * C.TEAM_V;", "const teamV = (J, T) => Math.min(robotOf(J, T.front).v, robotOf(J, T.rear).v) * 1.6;"),
@@ -67,7 +67,7 @@ M = [
  ('piece_with_no_way_taken', "if (!way) { markUnreach(J, p0, 'there is no dry, open way to it'); r.why = 'no way to a piece: it stays on the shore'; return; }", "if (!way) { r.path = [[p0.x, p0.z]]; }"),
  ('cannot_reach_not_counted', "if (pl === 'shore' && p.unreach && !p.res) c.cannot++;", ""),
  ('unreachable_never_retried', "const ready = (J, p) => !p.unreach || J.t >= p.retryAt;", "const ready = (J, p) => !p.unreach;"),
- ('set_back_loses_the_piece', "p.place = 'shore'; p.x = r.x; p.z = r.z; p.res = null; p.lift = 0; r.piece = null; r.state = 'idle';", "p.x = r.x; p.z = r.z; p.res = null; p.lift = 0; r.piece = null; r.state = 'idle';"),
+ ('set_back_loses_the_piece', "p.place = 'shore'; p.x = x; p.z = z; if (num(yaw)) p.yaw = yaw;", "p.x = x; p.z = z; if (num(yaw)) p.yaw = yaw;"),
  ('set_back_keeps_the_slot', "const p = pieceOf(J, r.piece); freeSlot(J, r, true);", "const p = pieceOf(J, r.piece); r.slot = null;"),
  ('cut_way_ignored_when_carrying', "else if (r.cut) setBack(J, r, 'the way to the sorting yard is cut');", "else if (r.cut) { r.cut = false; r.x = r.path[0][0]; r.z = r.path[0][1]; }"),
  # ---- FINDING 3: a blocked beam way: measured before the team forms; bounded refusals; safe set-down; robots freed ----
@@ -86,7 +86,7 @@ M = [
  ('shelter_drops_a_lifted_beam', "else if ((J.paused || rf.leave || rr.leave) && p.place !== 'team:' + T.id) teamStop(", "else if ((J.paused || rf.leave || rr.leave)) teamStop("),
  ('shelter_leaves_team_walking', "else if ((J.paused || rf.leave || rr.leave) && p.place !== 'team:' + T.id) teamStop(", "else if (false) teamStop("),
  ('shelter_never_ends', "if (r.homeWhy === 'shelter' && !J.paused && !r.leave && !(J.external && r.parked)) {", "if (false) {"),
- ('rejoin_while_sheltering', "if (J.paused || r.leave) return false;   /* no robot is put to work", "if (r.leave) return false;   /* no robot is put to work"),
+ ('rejoin_while_sheltering', "if (J.paused || r.leave || r.dead) return false;   /* no robot is put to work", "if (r.leave || r.dead) return false;   /* no robot is put to work"),
  ('home_is_where_it_stands', "r.state = 'home'; r.homeWhy = why; r.parked = !r.bay || atBay(r);", "r.state = 'home'; r.homeWhy = why; r.parked = true;"),
  # ---- FINDING 7: the battery of a team ----
  ('team_battery_not_watched', "else if (Math.min(rf.charge, rr.charge) < C.TEAM_LOW) teamStop(J, T, 'a battery is low');", "else if (false) teamStop(J, T, 'a battery is low');"),
@@ -124,6 +124,30 @@ M = [
  ('audit_counted_off_heap_allowed', "if (p.credited && p.place !== 'used' && p.place.indexOf('heap:') !== 0) fail(", 'if (false) fail('),
  ('trapped_behind_a_thin_strip', "if (!stepOk(J, r, nx, nz)) for (const f of [.5, .25]) {", "if (false) for (const f of [.5, .25]) {"),
  ('route_first_leg_unchecked', "if (ok(k) && clearWay(J, px, pz, cx(i), cz(j)) && clearWay(J, cx(i), cz(j), px, pz)) o.push(k);", "if (ok(k)) o.push(k);"),
+ # ---- the grip layer: state back, setDown, backDone, letLie ----
+ ('tool_set_down_written_at_once', "if (J.toolSets) { if (r.state !== 'back') {", "if (false) { if (r.state !== 'back') {"),
+ ('set_down_at_the_robot_not_the_tool', "setBackNow(J, r, r.backWhy || 'no way on', x, z, yaw); return true; }", "setBackNow(J, r, r.backWhy || 'no way on', r.x, r.z, yaw); return true; }"),
+ ('set_down_ignores_the_yaw', "setBackNow(J, r, r.backWhy || 'no way on', x, z, yaw); return true; }", "setBackNow(J, r, r.backWhy || 'no way on', x, z, null); return true; }"),
+ ('set_down_from_any_state', "function setDown(J, rid, x, z, yaw) { const r = robotOf(J, rid); if (!r || r.state !== 'back' || !r.piece", "function setDown(J, rid, x, z, yaw) { const r = robotOf(J, rid); if (!r || !r.piece"),
+ ('set_down_without_a_place', "|| !num(x) || !num(z)) return false; setBackNow(", "|| false) return false; setBackNow("),
+ ('set_down_frees_the_robot', "setBackNow(J, r, r.backWhy || 'no way on', x, z, yaw); return true; }", "setBackNow(J, r, r.backWhy || 'no way on', x, z, yaw); r.state = 'idle'; return true; }"),
+ ('back_done_with_the_piece_still_held', "if (!r || r.state !== 'back' || r.piece) return false; r.state = 'idle';", "if (!r || r.state !== 'back') return false; r.state = 'idle';"),
+ ('back_done_from_any_state', "function backDone(J, rid) { const r = robotOf(J, rid); if (!r || r.state !== 'back' || r.piece) return false;", "function backDone(J, rid) { const r = robotOf(J, rid); if (!r || r.piece) return false;"),
+ ('back_done_never_frees', "r.state = 'idle'; r.why = 'ready'; r.backWhy = null; return true; }", "r.why = 'ready'; r.backWhy = null; return true; }"),
+ ('back_forgets_why', "r.state = 'back'; r.backWhy = why; r.path = [];", "r.state = 'back'; r.path = [];"),
+ ('let_lie_from_any_state', "function letLie(J, rid, why) { const r = robotOf(J, rid); if (!r || r.state !== 'pick' || !r.piece)", "function letLie(J, rid, why) { const r = robotOf(J, rid); if (!r || !r.piece)"),
+ ('let_lie_does_not_bar', "(p.bar = p.bar || {})[rid] = 1; unclaim(J, r, null);", "unclaim(J, r, null);"),
+ ('let_lie_bars_every_robot', "(p.bar = p.bar || {})[rid] = 1; unclaim(J, r, null);", "J.robots.forEach(q => { (p.bar = p.bar || {})[q.id] = 1; }); unclaim(J, r, null);"),
+ ('let_lie_keeps_the_claim', "(p.bar = p.bar || {})[rid] = 1; unclaim(J, r, null);", "(p.bar = p.bar || {})[rid] = 1;"),
+ ('let_lie_marks_it_unreachable', "(p.bar = p.bar || {})[rid] = 1; unclaim(J, r, null);", "(p.bar = p.bar || {})[rid] = 1; unclaim(J, r, why);"),
+ ('barred_robot_sent_again', "&& ready(J, p) && !(p.bar && p.bar[r.id]));", "&& ready(J, p));"),
+ ('barred_robot_waits_for_the_piece', "(p.place === 'shore' && !p.res && (!!p.unreach || !fetchRoom(J, p.kind) || !!(p.bar && p.bar[r.id]))));", "(p.place === 'shore' && !p.res && (!!p.unreach || !fetchRoom(J, p.kind))));"),
+ # ---- a dead robot, the yaw of a set-down, letLie's place guard ----
+ ('dead_robot_still_moves', "if (r.dead && !r.piece && r.state !== 'team' && r.state !== 'back') { r.moving = false; r.arm = 'rest'; return; }", "if (false) { r.moving = false; r.arm = 'rest'; return; }"),
+ ('dead_robot_rejoins', "if (J.paused || r.leave || r.dead) return false;", "if (J.paused || r.leave) return false;"),
+ ('dead_mark_not_stored', "r.dead = on; return true; }", "return true; }"),
+ ('set_down_yaw_written_even_when_not_a_number', "if (num(yaw)) p.yaw = yaw;", "p.yaw = yaw;"),
+ ('let_lie_without_the_place_guard', "const p = pieceOf(J, r.piece); if (p.place !== 'shore') return false; (p.bar", "const p = pieceOf(J, r.piece); (p.bar"),
  # ---- FINDING 1: save and load; the audit's own count of the pieces placed ----
  ('audit_id_check_removed', "if (now[i] !== J.ids[i]) fail('piece '", "if (false) fail('piece '"),
  ('audit_made_vs_ids_removed', "if (!Array.isArray(J.ids) || J.made !== J.ids.length) fail(", "if (false) fail("),
@@ -167,12 +191,14 @@ def main():
     base = subprocess.run(['node', os.path.join(HERE, 'tests', 'test_crew.js')], capture_output=True, text=True, timeout=600)
     if base.returncode != 0:
         print('the unmutated test fails:', base.stdout[-300:], base.stderr[-300:]); sys.exit(2)
-    caught = 0
+    caught = 0; bad = 0
     with ThreadPoolExecutor(max_workers=4) as ex:
         for name, res, why in ex.map(run_one, todo):
             print('%-36s %-9s %s' % (name, res, why))
             if res == 'CAUGHT': caught += 1
+            if res == 'BADMUTANT': bad += 1
     print('MUTANTS CAUGHT %d of %d' % (caught, len(todo)))
+    if bad: print('ERROR: %d mutant(s) no longer match the source (BADMUTANT): fix the pattern, it is not a catch' % bad); sys.exit(3)
     sys.exit(0 if caught == len(todo) else 1)
 
 if __name__ == '__main__':
