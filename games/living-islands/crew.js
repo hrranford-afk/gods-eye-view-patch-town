@@ -282,7 +282,7 @@ function sayNow() {
   return null;
 }
 function sayTick() {
-  const y = S.say; if (!y) return; const now = performance.now(), w = SOFT(sayNow, 'say') || null;
+  const y = S.say; if (!y) return; const now = S.t * 1000, w = SOFT(sayNow, 'say') || null;   /* the crew's own clock (game time), not the wall clock */
   if (w && !y.seen[w[0]]) { y.seen[w[0]] = true; y.key = w[0]; y.el.textContent = w[1]; y.el.style.opacity = '1'; y.until = now + SAY_S * 1000; }
   else if (y.until && now > y.until) { y.until = 0; y.el.style.opacity = '0'; }
 }

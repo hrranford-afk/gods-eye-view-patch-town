@@ -1165,12 +1165,12 @@ function focusTick(dt) {
 }
 
 /* ---------------- LEVEL 1 (&level=1): one goal, the camera on it, the shore before the boat ---------------- */
-const LV = { cur: null, age: 0, userT: -1e9, userSince: false, recentred: false, firstIn: null, plankI: -1, tries: 0, ready: false, q: null, ptrDown: false, flush: false, g: null, css: false };
+const LV = { gt: 0, cur: null, age: 0, userT: -1e9, userSince: false, recentred: false, firstIn: null, plankI: -1, tries: 0, ready: false, q: null, ptrDown: false, flush: false, g: null, css: false };
 const lvLog = (m) => { (LV.log = LV.log || []).push(Math.round(performance.now() / 100) / 10 + ' ' + m); if (LV.log.length > 24) LV.log.shift(); };
-function levelUser() { lvLog('user'); LV.ptrDown = true; LV.userT = performance.now(); LV.userSince = true; G.focusT = null; if (LV.show && !LV.show.done) { if (LV.show.step === 'work') LV.backNow = true; LV.show.done = true; } }   /* a touch while the camera is away with the robots: the show is over, and unless it is a drag the goal comes back at once */
+function levelUser() { lvLog('user'); LV.ptrDown = true; LV.userT = LV.gt * 1000; LV.userSince = true; G.focusT = null; if (LV.show && !LV.show.done) { if (LV.show.step === 'work' || LV.show.step === 'both') LV.backNow = true; LV.show.done = true; } }   /* a touch while the camera is away with the robots: the show is over, and unless it is a drag the goal comes back at once */
 /* A DRAG, A PINCH OR THE WHEEL gives the player the camera for good (a plain tap does not: taps are how the goals are done). Only a tap on the goal hint hands it back. */
 function levelOwn(why) { if (!LV.own) lvLog('own ' + why); LV.own = true; }
-function levelHintTap() { if (!LEVEL) return; lvLog('hint'); if (LV.show) LV.show.done = true; LV.backNow = false; LV.own = false; LV.userT = -1e9; LV.userSince = false; LV.recentred = false; const g = LV.g; if (g && g.target) { const cam = C.cam, d = cam.dist > 45 ? 30 : cam.dist < 12 ? 16 : cam.dist; LV.glideT = performance.now(); focus(g.target.x, g.target.z, d); G.focusT.rate = 4.5; } }
+function levelHintTap() { if (!LEVEL) return; lvLog('hint'); if (LV.show) LV.show.done = true; LV.backNow = false; LV.own = false; LV.userT = -1e9; LV.userSince = false; LV.recentred = false; const g = LV.g; if (g && g.target) { const cam = C.cam, d = cam.dist > 45 ? 30 : cam.dist < 12 ? 16 : cam.dist; LV.glideT = LV.gt * 1000; lvLog('glide hint'); focus(g.target.x, g.target.z, d); G.focusT.rate = 4.5; } }
 /* THE WORK IN VIEW (the crew is on with level one): the crew robots nearest the goal that are doing a job. A two-robot team first (both robots), else the one robot with a piece or on its way to one. Read only. */
 function levelWork(t) {
   const c = CRW(); if (!c || !c.started || !c.started()) return null; const J = c.model(); if (!J || J.done || J.paused) return null;
@@ -1187,26 +1187,47 @@ function robotFrac() { try { const f = (C.camera.fov || 30) * Math.PI / 180, w =
 function showDist(span) { const fov = (C.camera.fov || 30) * Math.PI / 180, max = robotH() / (SHOW.MIN_FRAC * 2 * Math.tan(fov / 2)), asp = Math.max(.6, Math.min(1.6, innerWidth / Math.max(1, innerHeight))); return { want: Math.max(12, span * (1.25 / asp) / (2 * Math.tan(fov / 2)) * 1.45 + 6), max }; }
 /* where the camera must look for the robots to sit in the middle of the picture: the camera looks at a point at sea level, the robots stand on a hill, so the point is pushed on along the view by the hill's height */
 function showAim(w) { try { const y = groundY(w.rx, w.rz) + robotH() * .5, p = C.camera.position, dh = Math.hypot(p.x - C.cam.tx, p.z - C.cam.tz), f = camFwd(), k = p.y > 2 ? Math.min(2.5, dh / p.y) : 0; return { x: w.rx + f.x * y * k, z: w.rz + f.z * y * k }; } catch (e) { return { x: w.rx, z: w.rz }; } }
-/* the opening picture of the first goal while the crew works. Returns true while it holds the camera.
-   The goal is seen first (the hint names it). Then: one framing that holds BOTH the goal and the working robots when they are near enough for the robots to read;
-   if they are too far apart, the camera goes to the robots, stays with their job, and then glides ONCE back to the goal. Then it rests. Any touch ends it. */
+/* is a tree between the camera and the robots, for a camera standing at angle th round them? Trees only (the world's own list): a trunk and crown as an upright cylinder against the line of sight. No ray is cast into the scene. */
+function showBlocked(w, th, phi) {
+  const W = C.W, ux = Math.sin(th), uz = Math.cos(th), tp = Math.tan(Math.max(.2, Math.min(1.45, phi))), ry = groundY(w.rx, w.rz) + .4, half = w.team ? 1.4 : .6;
+  for (const L of [W.conifers, W.broad]) { if (!L) continue; for (const t of L) { const dx = t.x - w.rx, dz = t.z - w.rz; if (dx * dx + dz * dz > 196) continue; const sAlong = dx * ux + dz * uz; if (sAlong < .4) continue; const h = t.h || 5, rad = Math.max(1, h * .3) + half; if (Math.abs(dx * uz - dz * ux) < rad && ry + (sAlong - rad) * tp < (t.y || groundY(t.x, t.z)) + h) return true; } }
+  return false;
+}
+const SWING = [0, .4, -.4, .8, -.8, 1.2, -1.2, 1.6, -1.6];
+function showSwing(sh, w, dt) {   /* when a tree is in the way the camera swings round the robots to the nearest clear side (looked at every half second of game time; it never hunts while the view is clear) */
+  sh.chk = (sh.chk || 0) - dt; const cam = C.cam, phi = G.focusT ? G.focusT.phi : cam.phi;
+  if (sh.th === undefined) sh.th = cam.theta;
+  if (sh.chk <= 0) { sh.chk = .5; if (showBlocked(w, sh.th, phi)) { for (const o of SWING) { if (!showBlocked(w, sh.th + o, phi)) { if (o) { sh.th += o; sh.swings = (sh.swings || 0) + 1; lvLog('swing ' + o); } break; } } } }
+  if (G.focusT) G.focusT.theta = sh.th; else { let d = sh.th - cam.theta; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; cam.theta += d * Math.min(1, dt * 1.6); }
+}
+/* THE WATCH: while the crew works and the player has not touched the screen, the camera shows the work. Returns true while it holds the camera. All its clocks are game time.
+   The goal is seen first (the hint names it). Each two-robot timber is followed from the walk to the pile. Between timbers the camera rests: on one framing that holds BOTH the goal ring and the
+   working robots when they are near enough to each other for the robots to read, else on the goal. Any touch ends it. */
+function showBoth(g, w) { const span = Math.hypot(w.x - g.target.x, w.z - g.target.z) + w.rad + 3, d = showDist(span); return d.want <= d.max ? { x: (w.x + g.target.x) / 2, z: (w.z + g.target.z) / 2, dist: d.want, span } : null; }
+function showFollow(sh, w) { sh.step = 'work'; sh.t = 0; sh.team = w.team; sh.th = C.cam.theta; sh.chk = 0; lvLog('show work'); const a = showAim(w), d = showDist(4); if (sh.phi0 === undefined) sh.phi0 = C.cam.phi; if (sh.dist0 === undefined) sh.dist0 = C.cam.dist; if (sh.th0 === undefined) sh.th0 = C.cam.theta; focus(a.x, a.z, Math.max(10, Math.min(d.max * .9, SHOW.FAR)), undefined, Math.max(sh.phi0, SHOW.PHI)); G.focusT.rate = 1.8; }   /* a little steeper, so trees and sheds hide the robots less */
+function showRest(sh, g, w) {
+  const b = w && showBoth(g, w); sh.t = 0;
+  if (b) { sh.step = 'both'; sh.bx = b.x; sh.bz = b.z; lvLog('show both ' + b.span.toFixed(0)); focus(b.x, b.z, b.dist, sh.th0, sh.phi0); G.focusT.rate = 1.4; }
+  else { sh.step = 'rest'; lvLog('show goal'); LV.glideT = LV.gt * 1000; focus(g.target.x, g.target.z, Math.max(16, Math.min(30, sh.dist0 || 24)), sh.th0, sh.phi0); G.focusT.rate = 1.1; }   /* back to the angle the goal was first shown from */
+}
 function levelShow(g, dt) {
-  const sh = LV.show; if (!sh || sh.done || sh.id !== g.id) return false; sh.t += dt;
+  const sh = LV.show; if (!sh || sh.done) return false; sh.t += dt;
+  const w = levelWork(g.target);
   if (sh.step === 'wait') {   /* the goal is framed as always; the crew may not have started yet */
     if (LV.firstIn === null || LV.age < LV.firstIn + SHOW.SEE_S) return false;
-    const w = levelWork(g.target); if (!w) { if (sh.t > SHOW.WAIT_S + SHOW.SEE_S) sh.done = true; return false; }
-    const span = Math.hypot(w.x - g.target.x, w.z - g.target.z) + w.rad + 3, d = showDist(span);
-    if (d.want <= d.max) { sh.step = 'both'; sh.t = 0; lvLog('show both ' + span.toFixed(0)); focus((w.x + g.target.x) / 2, (w.z + g.target.z) / 2, d.want); G.focusT.rate = 1.6; }
-    else { sh.step = 'work'; sh.t = 0; sh.team = w.team; lvLog('show work ' + span.toFixed(0)); const a = showAim(w); sh.phi0 = C.cam.phi; focus(a.x, a.z, Math.max(10, Math.min(d.max * .9, SHOW.FAR)), undefined, Math.max(C.cam.phi, SHOW.PHI));   /* a little steeper, so trees and sheds hide the robots less */ G.focusT.rate = 1.8; }
+    if (!w) return false;
+    if (w.team && !showBoth(g, w)) showFollow(sh, w); else if (showBoth(g, w)) showRest(sh, g, w); else return false;
     return true;
   }
-  if (sh.step === 'both') { if (!G.focusT) sh.done = true; return true; }   /* it rests there: the goal is in the picture */
-  if (sh.step === 'work') {   /* stay with the robots (they walk: the look-at point follows them), then one glide to the goal */
-    const w = levelWork(g.target), stay = w && (sh.team ? (w.team === sh.team && sh.t < SHOW.JOB_S) : sh.t < SHOW.HOLD_S);   /* a two-robot job is watched to its end: the timber is on the pile */
-    if (stay) { const a = showAim(w); if (G.focusT) { G.focusT.tx = a.x; G.focusT.tz = a.z; } else { const k = Math.min(1, dt * 2.5); C.cam.tx += (a.x - C.cam.tx) * k; C.cam.tz += (a.z - C.cam.tz) * k; } return true; }
-    sh.done = true; lvLog('show goal'); LV.glideT = performance.now(); focus(g.target.x, g.target.z, Math.max(16, Math.min(30, C.cam.dist * 1.4)), undefined, sh.phi0); G.focusT.rate = 1.1; return true;
+  if (sh.step === 'work') {   /* stay with the two robots (they walk: the look-at point follows them) until their timber is on the pile */
+    if (w && w.team && w.team !== sh.team) { sh.team = w.team; sh.t = 0; lvLog('show next'); }   /* the next timber: stay with the robots */
+    if (w && w.team && sh.t < SHOW.JOB_S) { const a = showAim(w); showSwing(sh, w, dt); if (G.focusT) { G.focusT.tx = a.x; G.focusT.tz = a.z; } else { const k = Math.min(1, dt * 2.5); C.cam.tx += (a.x - C.cam.tx) * k; C.cam.tz += (a.z - C.cam.tz) * k; } return true; }
+    showRest(sh, g, w); return true;
   }
-  return false;
+  /* resting ('both' or 'rest'): a new two-robot timber is followed; robots that come within reach of the goal are taken into the picture */
+  if (w && w.team && w.team !== sh.team && !showBoth(g, w)) { showFollow(sh, w); return true; }
+  if (sh.t > 3 && !G.focusT) { const b = w && showBoth(g, w); if (b && (sh.step !== 'both' || Math.hypot(b.x - sh.bx, b.z - sh.bz) > 5)) showRest(sh, g, w); else if (!b && sh.step === 'both') showRest(sh, g, null); }
+  return sh.step === 'both' || !!G.focusT;   /* on the goal alone the usual goal camera rules apply again */
 }
 function levelLook() {   /* level one only: a mild tilt-shift (the framed work area stays sharp) and a lift in the dark hours, so robots and pieces can be seen at the 05:00 start. The clock is not touched. */
   try { const h = ((G.s.gh % 24) + 24) % 24, k = h < 5 ? 1 : h < 8 ? 1 - (h - 5) / 3 : h > 19 ? Math.min(1, (h - 19) / 2) : 0; C.li().xboat.look({ soft: .3, band: .26, expo: 1 + LOOK_LIFT * k }); } catch (e) { /* the look stays */ }
@@ -1251,9 +1272,10 @@ function levelInView(t) {
   const sc = screenOf(t.x, groundY(t.x, t.z) + .5, t.z); if (!sc) return false; const r = C.renderer.domElement.getBoundingClientRect();
   return sc.x > r.left + r.width * .08 && sc.x < r.left + r.width * .92 && sc.y > r.top + r.height * .12 && sc.y < r.top + r.height * .78;
 }
-function levelInfo() { const g = LV.g; return { goal: g ? { id: g.id, text: g.text, target: g.target } : null, age: LV.age, firstIn: LV.firstIn, queued: LV.q && LV.q.t, ready: LV.ready, plankI: LV.plankI, plankGot: levelPlankGot(), inView: !!(g && g.target && levelInView(g.target)), recentred: LV.recentred, own: !!LV.own, show: LV.show ? { step: LV.show.step, done: LV.show.done, t: LV.show.t } : null, work: (g && g.target && levelWork(g.target)) || null, robotFrac: robotFrac(), robotH: robotH(), userSince: LV.userSince, userAgoMs: performance.now() - LV.userT, glide: !!G.focusT, card: !!G.cardOpen, hand: !!(G.hand && G.hand.down), cam: { tx: C.cam.tx, tz: C.cam.tz, dist: C.cam.dist, phi: C.cam.phi }, log: LV.log, ft: G.focusT ? { t: G.focusT.t, tx: G.focusT.tx, tz: G.focusT.tz } : null }; }
+function levelInfo() { const g = LV.g; return { goal: g ? { id: g.id, text: g.text, target: g.target } : null, age: LV.age, firstIn: LV.firstIn, queued: LV.q && LV.q.t, ready: LV.ready, plankI: LV.plankI, plankGot: levelPlankGot(), inView: !!(g && g.target && levelInView(g.target)), recentred: LV.recentred, own: !!LV.own, show: LV.show ? { step: LV.show.step, done: LV.show.done, t: LV.show.t, swings: LV.show.swings || 0, blocked: !!(g && g.target && levelWork(g.target) && showBlocked(levelWork(g.target), C.cam.theta, C.cam.phi)) } : null, work: (g && g.target && levelWork(g.target)) || null, robotFrac: robotFrac(), robotH: robotH(), userSince: LV.userSince, userAgoMs: LV.gt * 1000 - LV.userT, gt: LV.gt, glide: !!G.focusT, card: !!G.cardOpen, hand: !!(G.hand && G.hand.down), cam: { tx: C.cam.tx, tz: C.cam.tz, dist: C.cam.dist, phi: C.cam.phi }, log: LV.log, ft: G.focusT ? { t: G.focusT.t, tx: G.focusT.tx, tz: G.focusT.tz } : null }; }
 function levelTick(dt) {
   if (!G.ready || !C.cam) return;
+  LV.gt += dt;
   if (!LV.css) { LV.css = true; const st = document.createElement('style'); st.textContent = '#mn-goal{display:none !important}'; document.head.appendChild(st); }   /* the one goal is the hint line: the yellow box would be a second place to read it */
   levelLook();
   if (!LV.ready) levelPrep(); else levelPlank();
@@ -1262,13 +1284,13 @@ function levelTick(dt) {
   if (!g || !g.target) { LV.cur = null; LV.age = 0; return; }   /* no target to show yet: the goal has not appeared for the player */
   let boatOut = false; try { boatOut = g.id === 'row' && BDP().state().mode !== 'idle'; } catch (e) { boatOut = false; }
   if (boatOut || G.cardOpen) return;   /* a driven boat has its own follow camera; a card has its own focus */
-  const now = performance.now(), cam = C.cam;
+  const now = LV.gt * 1000, cam = C.cam;   /* GAME time in ms (the sum of the frame steps): no camera rule reads the wall clock, so a slow machine behaves like a fast one */
   const glide = () => { LV.glideT = now; lvLog('glide ' + g.id + ' ' + (G.focusT ? 'over ' + (G.focusT.slow ? 'slow' : 'ft') : '')); const d = cam.dist > 45 ? 30 : cam.dist < 12 ? 16 : cam.dist; focus(g.target.x, g.target.z, d); G.focusT.rate = 4.5; };   /* a glide, a little quicker than the page's own: the goal is in view inside a second or two */
   const busy = LV.ptrDown || (G.hand && G.hand.down);   /* a finger on the screen or a hold in progress: the camera does not move from under it */
   if (g.id !== LV.cur && busy) return;
-  if (g.id !== LV.cur) { LV.cur = g.id; LV.age = 0; LV.firstIn = null; LV.recentred = false; LV.userSince = false; LV.q = null; if (!LV.own) { glide(); if (!LV.shown && CRW()) { LV.shown = true; LV.show = { id: g.id, step: 'wait', t: 0, done: false }; } } return; }
+  if (g.id !== LV.cur) { LV.cur = g.id; LV.age = 0; LV.firstIn = null; LV.recentred = false; LV.userSince = false; LV.q = null; if (!LV.own) { glide(); if (!LV.show && CRW()) LV.show = { step: 'wait', t: 0, done: false }; } return; }
   if (LV.firstIn === null && levelInView(g.target)) LV.firstIn = LV.age;   /* how long after the goal appeared its target was first inside the view */
-  if (LV.backNow && !busy) { LV.backNow = false; if (!LV.own) { if (LV.show && LV.show.phi0 !== undefined) { focus(g.target.x, g.target.z, 24, undefined, LV.show.phi0); G.focusT.rate = 2.2; LV.glideT = now; lvLog('glide back'); } else glide(); return; } }
+  if (LV.backNow && !busy) { LV.backNow = false; if (!LV.own) { if (LV.show && LV.show.phi0 !== undefined) { focus(g.target.x, g.target.z, 24, LV.show.th0, LV.show.phi0); G.focusT.rate = 2.2; LV.glideT = now; lvLog('glide back'); } else glide(); return; } }
   if (LV.own) return;   /* the player dragged or pinched: the camera is theirs until they tap the goal hint */
   if (G.focusT && G.focusT.slow) { glide(); return; }   /* the slow dawn glide to the crate is not the goal's glide */
   if (!busy && levelShow(g, dt)) return;   /* the opening shows the robots at work, once */
