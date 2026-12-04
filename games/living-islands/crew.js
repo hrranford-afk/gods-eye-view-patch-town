@@ -26,7 +26,7 @@ const KINDS = MD.KINDS;
 const PIECE_COL = { planks: [0xa88a5c, 0x9a7448, 0xb59868], rope: [0xb19a6b, 0xa68f60, 0xc2ad7c], glass: [0x58b8a4, 0x6fb9a8, 0x4aa38f], metal: [0x8d9291, 0x7b8180, 0x9a6a4a] };   /* the colours physical.js gives its heap pieces (so a piece set on a heap does not change colour) */
 const TOTAL = Math.max(8, Math.min(40, parseInt(Q0.get('crewn') || '24', 10) || 24));
 let A = null, T = null, J = null;
-const S = { on: false, ready: false, started: false, t: 0, errs: [], roles: [], map: [], rel: {}, hud: null, cardShown: false, toasted: {}, view: null, plan: null, calls: 0, arm: {} };
+const S = { on: false, ready: false, started: false, t: 0, errs: [], roles: [], map: [], rel: {}, ord: {}, hud: null, cardShown: false, toasted: {}, view: null, plan: null, calls: 0, arm: {} };
 const SOFT = (f, tag) => { try { return f(); } catch (e) { if (S.errs.length < 30) S.errs.push(tag + ' ' + e.message); return undefined; } };
 const rt = () => { try { return A.li().campstart.rt(); } catch (e) { return null; } };
 const simR = () => { const r = rt(); try { return r && r.sim(); } catch (e) { return null; } };
@@ -95,10 +95,13 @@ function chooseRoles(sim) {
 /* a robot the player gave a hauling job is the player's: the crew does not take it */
 /* &level=1: the opening seeds two carriers with a job (gift_day.js EASY.jobs) before the player has touched anything. That seed is the game's, not the player's choice, so the crew may take those two robots at once; a job the player sets (anything but the seed) is still the player's. */
 const LV1 = Q0.get('level') === '1', LV1_SEED = ['planks', 'metal', null];
-const playerJob = i => { try { const j = (A.S().jobs || [])[i]; return !!j && !(LV1 && A.S().easy && j === LV1_SEED[i]); } catch (e) { return false; } };
-const freeNow = (sim, i) => { const s = sim.robots[i]; return !!s && s.state === 'bay' && !s.load && !playerJob(i); };
+/* only the UNTOUCHED seed is exempt: any order the player gives (gift_day.js giveOrder calls ordered(i)), even one equal to the seed, is theirs for good and is saved with the job */
+const playerJob = i => { try { const j = (A.S().jobs || [])[i]; return !!j && !(LV1 && A.S().easy && j === LV1_SEED[i] && !S.ord[i]); } catch (e) { return false; } };
+/* a robot with a named fault (the tutorial carrier with a dead battery) is nobody's worker: it is never lent, sent or taken back, and one that becomes so is released */
+const deadBot = s => !!s && !!s.fault;   /* the game's own named fault (gift_day.js sets r.fault; the opening's stalled carrier has fault 'battery' and is off). A robot that is merely not switched on yet has no fault and is the crew's to use, as before. */
+const freeNow = (sim, i) => { const s = sim.robots[i]; return !!s && !deadBot(s) && s.state === 'bay' && !s.load && !playerJob(i); };
 /* &level=1 (&crew=1): a new player must SEE the crew at work within ten seconds, with no tap. At the start of the job a robot that is out on the camp's round with nothing in its hands counts as free too (it is lent from where it stands, as a robot in its bay is); without this the job started with the one robot that sat in its bay charging, the sorter, and no hauler for a minute or more. Only the start, only level 1. */
-const freeAtStart = (sim, i) => freeNow(sim, i) || (LV1 && !!sim.robots[i] && (sim.robots[i].state === 'out' || sim.robots[i].state === 'work' || sim.robots[i].state === 'home') && !sim.robots[i].load && !playerJob(i));
+const freeAtStart = (sim, i) => freeNow(sim, i) || (LV1 && !!sim.robots[i] && !deadBot(sim.robots[i]) && (sim.robots[i].state === 'out' || sim.robots[i].state === 'work' || sim.robots[i].state === 'home') && !sim.robots[i].load && !playerJob(i));
 const botOf = (sim, q) => { const s = sim.robots[q.i], bay = sim.YP.bays[s.bay]; return { id: 'r' + q.i, role: q.crew, x: s.x, z: s.z, yaw: s.yaw, v: s.v, charge: s.charge, bay: { x: bay.x, z: bay.z, fx: bay.fx, fz: bay.fz, yaw: bay.yaw } }; };
 const COUNT = ['No', 'One', 'Two', 'Three', 'Four'];
 /* ---- save and load (the job survives a reload: the pieces with their ids and places, the heaps, what was already added to the game's stock) ----
@@ -106,7 +109,7 @@ const COUNT = ['No', 'One', 'Two', 'Three', 'Four'];
 const SKEY = 'li.gift.day1.crew';
 function save() {
   if (!S.started || !J || !A.saveOk || !A.saveOk()) return false;
-  try { const pl = S.plan; localStorage.setItem(SKEY, JSON.stringify({ v: 1, seed: A.seed() >>> 0, model: MD.snapshot(J), plan: { junk: pl.junk, heaps: pl.heaps, intake: pl.intake, apron: pl.apron, hy: pl.hy }, map: S.map, rel: S.rel })); S.savedAt = S.t; return true; } catch (e) { return false; }
+  try { const pl = S.plan; localStorage.setItem(SKEY, JSON.stringify({ v: 1, seed: A.seed() >>> 0, model: MD.snapshot(J), plan: { junk: pl.junk, heaps: pl.heaps, intake: pl.intake, apron: pl.apron, hy: pl.hy }, map: S.map, rel: S.rel, ord: S.ord })); S.savedAt = S.t; return true; } catch (e) { return false; }
 }
 function readSaved() {
   if (!A.saveOk || !A.saveOk()) return null; let t = null; try { t = localStorage.getItem(SKEY); } catch (e) { return null; } if (!t) return null;
@@ -121,7 +124,7 @@ function restoreFrom(sv) {
   for (const m of sv.map) if (!m || !sim.robots[m.i] || m.id !== 'r' + m.i || !MD.robotOf(j, m.id)) throw new Error('the saved crew names a robot that is not here');
   j.toolSets = false;   /* the grip layer is not started on a restored job: the model sets pieces back itself */
   J = j; S.plan = { junk: pl.junk, heaps: pl.heaps, intake: pl.intake, apron: pl.apron, hy: pl.hy, walk, bays: sim.YP.bays };
-  S.map = sv.map.map(m => ({ i: m.i, id: m.id, crew: m.crew })); S.rel = Object.assign({}, sv.rel || {}); S.roles = chooseRoles(sim); S.started = true; S.t = 0; S.restored = true;
+  S.map = sv.map.map(m => ({ i: m.i, id: m.id, crew: m.crew })); S.rel = Object.assign({}, sv.rel || {}); S.ord = Object.assign({}, sv.ord || {}); S.roles = chooseRoles(sim); S.started = true; S.t = 0; S.restored = true;
   root.__crewHeap = heapList;
   /* the robots stand where they stood when the job was saved (a robot that was charging at its bay is left with the camp routine) */
   for (const m of S.map) { const sr = sim.robots[m.i], mr = MD.robotOf(J, m.id); if (S.rel[m.id] || ((mr.state === 'recharge' || mr.state === 'home') && mr.parked)) { S.rel[m.id] = true; continue; } lend(sr); sr.x = mr.x; sr.z = mr.z; sr.yaw = mr.yaw; }
@@ -171,17 +174,19 @@ function driveRobots(dt) {
   joinLate(sim);
   for (const m of S.map) {
     const sr = sim.robots[m.i], mr = MD.robotOf(J, m.id); if (!sr || !mr) continue;
-    const job = playerJob(m.i);
-    if (job && !mr.leave) { MD.leave(J, m.id); SOFT(() => A.toast('You gave a crew robot another job: it finishes what it holds, then leaves the crew.', 6000), 'toast'); }
-    else if (!job && mr.leave) MD.leave(J, m.id, false);
+    const dead = deadBot(sr), job = playerJob(m.i) || dead; MD.setDead(J, m.id, dead);   /* a dead robot is treated like one with another job: it is called away, never rejoined */
+    if (job && !mr.leave) { MD.leave(J, m.id); if (!dead) SOFT(() => A.toast('You gave a crew robot another job: it finishes what it holds, then leaves the crew.', 6000), 'toast'); }
+    else if (!job && mr.leave && !mr.dead) MD.leave(J, m.id, false);
     if (mr.state === 'recharge' || mr.state === 'home') {
       if (!mr.parked) { if (sr.state !== 'task') lend(sr); sr.x = mr.x; sr.z = mr.z; sr.yaw = GV() ? GV().yaw(m.id, mr.yaw, dt) : mr.yaw; sr.tmove = !!mr.moving; sr.twork = false; sr.tstall = false; sr.why = null; mr.charge = sr.charge; continue; }   /* walks home on the model's own path (separation kept) */
       /* parked at its bay: given back to the camp routine, which charges it (or sends it on the player's job); taken again when it is charged, the shelter is over and it has no other job */
       if (!S.rel[m.id]) { S.rel[m.id] = true; if (sr.state === 'task') { const bay = sim.YP.bays[sr.bay]; sr.state = 'bay'; sr.timer = 2; sr.tmove = false; sr.twork = false; sr.x = bay.x; sr.z = bay.z; if (!GV()) sr.yaw = bay.yaw; sr.moving = false; sr.since = 0; } }   /* it is already at its bay: put it on the charging post, no second walk through the yard */
       mr.x = sr.x; mr.z = sr.z; mr.yaw = sr.yaw; mr.charge = sr.charge; mr.moving = false;
-      if (S.rel[m.id] && sr.state === 'bay' && !sr.load && !shelter && !mr.leave && sr.charge >= (mr.state === 'recharge' ? .8 : MD.C.JOIN) && MD.rejoin(J, m.id, sr.x, sr.z, sr.yaw, sr.charge)) { S.rel[m.id] = false; lend(sr); }
+      if (S.rel[m.id] && sr.state === 'bay' && !sr.load && !shelter && !mr.leave && !dead && sr.charge >= (mr.state === 'recharge' ? .8 : MD.C.JOIN) && MD.rejoin(J, m.id, sr.x, sr.z, sr.yaw, sr.charge)) { S.rel[m.id] = false; lend(sr); }
       continue;
     }
+    if (dead && sr.state !== 'task') continue;   /* never lend a dead robot */
+    if (dead && !mr.piece) { sr.state = 'bay'; sr.tmove = false; sr.twork = false; sr.timer = 1e6; continue; }   /* one that went dead while lent stops where it is and is the camp's again (the model froze it) */
     if (sr.state !== 'task') { if (sr.state === 'bay' || (!job && (sr.state === 'out' || sr.state === 'home' || sr.state === 'sort'))) lend(sr); else continue; }
     sr.x = mr.x; sr.z = mr.z; sr.yaw = GV() ? GV().yaw(m.id, mr.yaw, dt) : mr.yaw; sr.tmove = !!mr.moving; sr.twork = !!mr.working; sr.tstall = false;
     sr.why = mr.why && /^waiting/.test(mr.why) ? 'wait_player' : null;
@@ -305,7 +310,7 @@ function attach(a) { if (A) return api; A = a; T = a.THREE(); S.on = true; retur
 const api = {
   tick, start, advance, progress, attach, save, SKEY, broken: () => !!S.broken, restored: () => !!S.restored,
   has, model: () => J, plan: () => S.plan && { heaps: S.plan.heaps, intake: S.plan.intake, junk: S.plan.junk.map(p => Object.assign({}, p)), apron: S.plan.apron }, map: () => S.map.slice(),
-  probe: (x, z) => { const Y = rt().yard(); return { H: +A.H(x, z).toFixed(2), free: A.free(x, z, .5), free9: A.free(x, z, .9), tide: A.tide(), rect: root.LI_CAMP.rectDist(Y, x, z) }; },
+  ordered: i => { S.ord[i] = true; }, probe: (x, z) => { const Y = rt().yard(); return { H: +A.H(x, z).toFixed(2), free: A.free(x, z, .5), free9: A.free(x, z, .9), tide: A.tide(), rect: root.LI_CAMP.rectDist(Y, x, z) }; },
   started: () => S.started, why: () => S.why || null, errs: () => S.errs.slice(), hud: () => S.hud && S.hud.dataset.line, text: () => S.hud && S.hud.textContent, view: () => S.view && { beams: S.view.beams.count, planks: S.view.im.planks.count, rope: S.view.im.rope.count, glass: S.view.im.glass.count, metal: S.view.im.metal.count },
   line: () => J && MD.line(J), words: () => J && hudText(), roles: () => S.roles.slice(), heapList, done: () => !!(J && J.done), log: () => J ? J.log.slice() : [], arm: () => Object.assign({}, S.arm), sheltered
 };

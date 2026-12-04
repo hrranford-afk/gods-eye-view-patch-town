@@ -698,6 +698,11 @@ function bookOk(j, g, tag) {
   check(M.backDone(j, r.id) === false, 'backDone on a robot that is already free is refused');
   shut = false; for (let t = 0; t < 3000 && !j.done; t += .1) { M.step(j, .1); M.audit(j); for (const q of j.robots) if (q.state === 'back') { if (q.piece) M.setDown(j, q.id, q.x, q.z, 0); else M.backDone(j, q.id); } }   // the page's tool, as it does
   check(j.done && j.robots.every(q => q.state !== 'back') && M.counts(j).heap === 24, 'afterwards the job runs to the end, every piece cleared, no robot stuck in back');
+  { // setDown with no usable yaw leaves the piece's own yaw alone (the tool did not say how it lies)
+    let sh2 = false; const band2 = (x, z) => sh2 && z > 12 && z < 13.5; const j2 = M.create(scene({ noLong: true, walkable: (x, z) => !band2(x, z) })); j2.toolSets = true; let r2 = null;
+    for (let t = 0; t < 900 && !r2; t += .1) { if (!sh2 && j2.robots.some(q => q.state === 'to_drop' && q.z > 15) && j2.robots.every(q => q.z < 11.5 || q.z > 14)) sh2 = true; M.step(j2, .1); r2 = j2.robots.find(q => q.state === 'back') || null; }
+    const p2 = M.pieceOf(j2, r2.piece); p2.yaw = .7; check(M.setDown(j2, r2.id, r2.x + .2, r2.z, undefined) === true && p2.yaw === .7 && p2.place === 'shore', 'setDown with no yaw keeps the yaw the piece had (it is not set to undefined)');
+  }
   // without a tool (J.toolSets false) a robot in back sets the piece down itself and goes on (a page reloaded without the grip layer)
   const k = M.create(scene({ noLong: true })); k.toolSets = false; const rr = k.robots[0]; rr.state = 'back'; rr.backWhy = 'x';
   M.step(k, .1); check(rr.state === 'idle', 'with no tool a robot in back is not left standing');
@@ -720,6 +725,13 @@ function bookOk(j, g, tag) {
   const claimedBy = {}; for (let t = 0; t < 3000 && !j.done; t += .1) { M.step(j, .1); M.audit(j); const q = j.robots.find(z => z.piece === id); if (q) claimedBy[q.id] = 1; }
   check(!claimedBy[rid], 'the barred robot is never sent to that piece again');
   check(claimedBy[other.id] && j.done && p.place.indexOf('heap:') === 0, 'another robot takes it and the job ends with the piece on its heap');
+  { // a sorter picking from the pad: the piece is on the pad, not on the shore, so letLie does nothing (the guard is on where the piece lies)
+    const js = M.create(scene({ noLong: true })); let sr = null;
+    for (let t = 0; t < 900 && !sr; t += .1) { M.step(js, .1); sr = js.robots.find(q => q.role === 'sorter' && q.state === 'pick' && q.piece && M.pieceOf(js, q.piece).place.indexOf('intake') === 0) || null; }
+    check(sr, 'a sorter is picking a piece from the pad');
+    const ps = M.pieceOf(js, sr.piece), pl0 = ps.place;
+    check(M.letLie(js, sr.id, 'x') === false && ps.place === pl0 && !ps.bar && sr.state === 'pick' && sr.piece === ps.id, 'letLie on a piece that is not lying on the shore is refused and changes nothing');
+  }
   // one robot only, and it is barred: the piece stays on the shore, the rest is cleared, the robot does not wait for it
   const k = M.create(scene({ noLong: true, noSorter: true, robots: 1 })); let r1 = null;
   for (let t = 0; t < 300 && !r1; t += .1) { M.step(k, .1); r1 = k.robots.find(q => q.state === 'pick' && q.piece) || null; }
@@ -729,5 +741,20 @@ function bookOk(j, g, tag) {
   check(q1.place === 'shore' && q1.res === null && c.heap === 23 && !k.done, 'one robot, barred: that piece stays on the shore, the other 23 are cleared, the job is not called done');
   check(k.robots[0].free === true && k.robots[0].state !== 'pick' && k.robots[0].state !== 'to_pick', 'the barred robot counts as having nothing to do (it goes home), it does not keep trying');
   pass('letLie: the piece lies where it was, free; only that robot is barred; it is never sent again; another robot takes it; with one robot it stays on the shore and the robot is free');
+}
+// ---------------- a dead robot (switched off, a named fault): setDead ----------------
+{
+  const j = M.create(scene({ noLong: true })); const r0 = j.robots[0], x0 = r0.x, z0 = r0.z;
+  check(M.setDead(j, 'nobody', true) === false, 'setDead on a robot that is not in the crew is refused');
+  check(M.setDead(j, 'r0', true) === true && r0.dead === true && j.log.some(e => e.type === 'dead' && e.robot === 'r0'), 'setDead marks the robot and says so in the log');
+  for (let t = 0; t < 120; t += .1) { M.step(j, .1); M.audit(j); }
+  check(r0.x === x0 && r0.z === z0 && !r0.piece && r0.state === 'idle' && j.log.every(e => !(e.type === 'claim' && e.robot === 'r0')), 'a dead robot does not move and is never sent for a piece');
+  check(j.robots.filter(q => q !== r0).some(q => q.trips > 0) && M.counts(j).heap > 0, 'the others go on clearing');
+  const rc = M.create(scene({ noLong: true, external: true })), q = rc.robots[0]; q.state = 'recharge'; q.parked = true; M.setDead(rc, 'r0', true);
+  check(M.rejoin(rc, 'r0', q.x, q.z, 0, .95) === false && q.state === 'recharge', 'a dead robot is not taken back into the crew (rejoin refused)');
+  M.setDead(rc, 'r0', false); check(M.rejoin(rc, 'r0', q.x, q.z, 0, .95) === true, 'a mended robot may rejoin');
+  M.setDead(j, 'r0', false); for (let t = 0; t < 3000 && !j.done; t += .1) { M.step(j, .1); M.audit(j); }
+  check(j.done && r0.trips > 0 && j.log.some(e => e.type === 'mended'), 'once mended the robot works again and the job ends');
+  pass('setDead: a dead robot stays put and gets no piece, cannot rejoin, the others finish; mended it works again');
 }
 console.log('ALL PASS');

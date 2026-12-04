@@ -86,7 +86,7 @@ M = [
  ('shelter_drops_a_lifted_beam', "else if ((J.paused || rf.leave || rr.leave) && p.place !== 'team:' + T.id) teamStop(", "else if ((J.paused || rf.leave || rr.leave)) teamStop("),
  ('shelter_leaves_team_walking', "else if ((J.paused || rf.leave || rr.leave) && p.place !== 'team:' + T.id) teamStop(", "else if (false) teamStop("),
  ('shelter_never_ends', "if (r.homeWhy === 'shelter' && !J.paused && !r.leave && !(J.external && r.parked)) {", "if (false) {"),
- ('rejoin_while_sheltering', "if (J.paused || r.leave) return false;   /* no robot is put to work", "if (r.leave) return false;   /* no robot is put to work"),
+ ('rejoin_while_sheltering', "if (J.paused || r.leave || r.dead) return false;   /* no robot is put to work", "if (r.leave || r.dead) return false;   /* no robot is put to work"),
  ('home_is_where_it_stands', "r.state = 'home'; r.homeWhy = why; r.parked = !r.bay || atBay(r);", "r.state = 'home'; r.homeWhy = why; r.parked = true;"),
  # ---- FINDING 7: the battery of a team ----
  ('team_battery_not_watched', "else if (Math.min(rf.charge, rr.charge) < C.TEAM_LOW) teamStop(J, T, 'a battery is low');", "else if (false) teamStop(J, T, 'a battery is low');"),
@@ -142,6 +142,12 @@ M = [
  ('let_lie_marks_it_unreachable', "(p.bar = p.bar || {})[rid] = 1; unclaim(J, r, null);", "(p.bar = p.bar || {})[rid] = 1; unclaim(J, r, why);"),
  ('barred_robot_sent_again', "&& ready(J, p) && !(p.bar && p.bar[r.id]));", "&& ready(J, p));"),
  ('barred_robot_waits_for_the_piece', "(p.place === 'shore' && !p.res && (!!p.unreach || !fetchRoom(J, p.kind) || !!(p.bar && p.bar[r.id]))));", "(p.place === 'shore' && !p.res && (!!p.unreach || !fetchRoom(J, p.kind))));"),
+ # ---- a dead robot, the yaw of a set-down, letLie's place guard ----
+ ('dead_robot_still_moves', "if (r.dead && !r.piece && r.state !== 'team' && r.state !== 'back') { r.moving = false; r.arm = 'rest'; return; }", "if (false) { r.moving = false; r.arm = 'rest'; return; }"),
+ ('dead_robot_rejoins', "if (J.paused || r.leave || r.dead) return false;", "if (J.paused || r.leave) return false;"),
+ ('dead_mark_not_stored', "r.dead = on; return true; }", "return true; }"),
+ ('set_down_yaw_written_even_when_not_a_number', "if (num(yaw)) p.yaw = yaw;", "p.yaw = yaw;"),
+ ('let_lie_without_the_place_guard', "const p = pieceOf(J, r.piece); if (p.place !== 'shore') return false; (p.bar", "const p = pieceOf(J, r.piece); (p.bar"),
  # ---- FINDING 1: save and load; the audit's own count of the pieces placed ----
  ('audit_id_check_removed', "if (now[i] !== J.ids[i]) fail('piece '", "if (false) fail('piece '"),
  ('audit_made_vs_ids_removed', "if (!Array.isArray(J.ids) || J.made !== J.ids.length) fail(", "if (false) fail("),

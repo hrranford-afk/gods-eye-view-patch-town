@@ -9,7 +9,8 @@
      A DAMAGED save (a heap piece put back on the shore): the crew refuses to start, the stock is unchanged.
    4 a short job (crewn=8): NIGHT: the robots finish what they hold and go home, nothing moves; the stock CAP: a piece that does not fit waits on the shore, the player is told, none is lost;
      the end card and the build choice (the menu with &menu=1)
-   5 &level=1&crew=1, no taps: the first crew robot leaves its bay for a piece within 10 s (game time, counted from the scene being ready), on a fresh load and on a reload from the save */
+   5 &level=1&crew=1, no taps: the first crew robot leaves its bay for a piece within 10 s (game time, counted from the scene being ready), on a fresh load and on a reload from the save
+   6 &level=1&crew=1: the stalled (off, faulty) robot is never lent or walked, even after 200 s of game time, and the slow player still finishes the battery goal; an explicit order equal to the opening's seed is the player's */
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -239,6 +240,36 @@ if (want(5)) { let P5 = null; try {
   ok(errs.length === 0, 'level 1: zero console errors' + (errs[0] ? ' ' + errs[0] : ''));
   await p.close();
 } catch (e) { ok(false, 'the level 1 start broke off: ' + String(e && e.message).slice(0, 300)); if (P5) await P5.close(); } }
+/* ================= 6. level 1: the dead robot is never lent; an explicit order is the player's even when equal to the seed ================= */
+if (want(6)) { let P6 = null; try {
+  const LV = '?game=gift&q=high&device=desktop&giftsave=1&glide=0&weather=fair&level=1&crew=1';
+  const { p, errs } = await open(LV); P6 = p;
+  await settled(p);
+  const fi = await S(p, () => __gift.state().fault.findIndex(Boolean));
+  ok(fi >= 0, 'level 1: the stalled carrier is robot ' + fi);
+  /* a slow player: 200 s of game time pass before the first tap */
+  const slow = await S(p, () => { let moved = 0, lent = 0; const sim = __li.campstart.rt().sim(), b = sim.robots[__gift.state().fault.findIndex(Boolean)], x0 = b.x, z0 = b.z; for (let k = 0; k < 400; k++) { __crew.advance(.5); if (b.state === 'task') lent++; if (Math.hypot(b.x - x0, b.z - z0) > .01) moved++; } const J = __crew.model(); const m = J && J.robots.find(q => q.id === 'r' + __gift.state().fault.findIndex(Boolean)); return { lent, moved, off: b.off, fault: b.fault, state: b.state, dead: m ? !!m.dead : null, crewMoved: m ? !!(m.moving || m.piece) : null }; });
+  ok(slow.lent === 0 && slow.moved === 0 && slow.off === true && slow.fault === 'battery' && slow.state === 'bay', 'level 1, 200 s of game time with no tap: the stalled robot is never lent and never moves: ' + JSON.stringify(slow));
+  ok(!slow.crewMoved, 'level 1: the crew does not walk the dead robot (' + JSON.stringify(slow) + ')');
+  /* now the battery goal, as a player does it, and it finishes */
+  await S(p, () => { try { __gift.closeCard(); } catch (e) { } __gift.act('spares'); });
+  await p.waitForTimeout(600);
+  ok(await S(p, () => __gift.clickBtn('Open it')), 'level 1: the spares crate is opened');
+  await p.waitForTimeout(600); await S(p, () => { __gift.closeCard(); });
+  await S(p, i => __gift.robotCardOpen(i), fi); await p.waitForTimeout(500);
+  ok(await S(p, () => __gift.clickBtn('Fit a battery')), 'level 1: "Fit a battery" is pressed');
+  await p.waitForTimeout(500);
+  ok((await S(p, () => __gift.fitState())) !== null, 'level 1: the fit is under way after 200 s');
+  const hh = await S(p, () => __gift.handHold('fitpost', 10));
+  await p.waitForFunction(i => __gift.state().fault[i] === null && __gift.state().robots[i] === true, fi, { timeout: 300000, polling: 300 }).catch(() => { });
+  const fx = await S(p, i => ({ fault: __gift.state().fault[i], on: __gift.state().robots[i], off: __li.campstart.rt().sim().robots[i].off, hh: __gift.state().jobs }), fi);
+  ok(fx.fault === null && fx.on === true && fx.off === false, 'level 1: the slow player finishes the battery goal (' + JSON.stringify(fx) + ', hold ' + JSON.stringify(hh) + ')');
+  /* an explicit order equal to the seed */
+  const o1 = await S(p, () => { __gift.giveOrder(0, 'rope'); __gift.giveOrder(0, 'planks'); const m = () => __crew.model() && __crew.model().robots.find(q => q.id === 'r0'); const out = { jobs: __gift.state().jobs.slice(0, 2) }; for (let k = 0; k < 120; k++) __crew.advance(.5); const r = m(); out.leave = r ? r.leave : null; out.state = r ? r.state : null; out.piece = r ? r.piece : null; out.campState = __li.campstart.rt().sim().robots[0].state; return out; });
+  ok(o1.jobs[0] === 'planks' && o1.leave === true && o1.piece === null && o1.state !== 'to_pick' && o1.state !== 'pick' && o1.state !== 'to_drop', 'level 1: an explicit order equal to the seed is the player\'s: the crew lets robot 0 go (' + JSON.stringify(o1) + ')');
+  ok(errs.length === 0, 'level 1: zero console errors' + (errs[0] ? ' ' + errs[0] : ''));
+  await p.close();
+} catch (e) { ok(false, 'the level 1 dead-robot run broke off: ' + String(e && e.message).slice(0, 300)); if (P6) await P6.close(); } }
 await browser.close();
 console.log((fails ? 'FAIL ' : 'PASS ') + (n - fails) + ' of ' + n);
 process.exit(fails ? 1 : 0);

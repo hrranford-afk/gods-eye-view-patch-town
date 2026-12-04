@@ -1439,7 +1439,7 @@ function robotCard(i) {
   if (!on && F && !((s.sp || {})[F.part])) c.appendChild(h('p', '', '<small>' + (s.spares && s.spares.open ? 'No ' + F.partName + ' left.' : 'Open the spares crate on the dock first.') + '</small>')); if (on) bs.push(btn('Stock and builds', robotsCard)); bs.push(btn('Close', closeCard)); c.appendChild(row(...bs));
 }
 function giveOrder(i, id) {
-  G.s = setJob(G.s, i, id); toast('Order given: ' + stockById(id).name.toLowerCase() + '. It heads for the shore.', 4500);
+  G.s = setJob(G.s, i, id); try { if (CRW()) CRW().ordered(i); } catch (e) { /* CREW HOOK: an order the player gives is theirs, even one equal to the opening's seed */ } toast('Order given: ' + stockById(id).name.toLowerCase() + '. It heads for the shore.', 4500);
   const rt = C.li().campstart.rt(); try { const r = rt.sim().robots[i]; if (r && r.state === 'bay' && r.timer > 1e5) r.timer = 0.4; } catch (e) { G.err.push('order ' + e.message); }
   afterChange(); robotCard(i);
 }
