@@ -345,6 +345,24 @@ function fullRun(sc, opt) {
 }
 
 
+// ---------------- one source of truth for a heap slot (g-grip-slot): the lowest slot no piece lies in and nothing has reserved ----------------
+{
+  const j = M.create(scene({ noSorter: true, noLong: true, robots: 3 })), pl = j.pieces.filter(p => p.kind === 'planks');
+  check(M.freeHeapSlot(j, 'planks') === 0 && M.heapSlotTaken(j, 'planks').size === 0, 'a bare heap: slot 0 is free');
+  pl[0].place = 'heap:planks:2'; j.robots[0].slot = { heap: 'planks', n: 0 }; j.teams.push({ done: false, slot: 3 }); j.robots[1].slot = { heap: 'rope', n: 1 }; j.robots[2].slot = { intake: 0 };
+  check(J([...M.heapSlotTaken(j, 'planks')].sort()) === J([0, 2, 3]), 'taken = a piece lying there, a robot that reserved it, a team that reserved it; other heaps and intake slots do not count: ' + J([...M.heapSlotTaken(j, 'planks')]));
+  check(M.freeHeapSlot(j, 'planks') === 1 && M.freeHeapSlot(j, 'rope') === 0 && M.freeHeapSlot(j, 'glass') === 0, 'the free slot is the lowest one nobody holds (1 on planks, with 3 taken above it)');
+  j.teams[0].done = true; j.robots[0].slot = null; check(J([...M.heapSlotTaken(j, 'planks')]) === J([2]), 'a finished team and a robot that gave its reservation up hold nothing');
+  // a robot that could not set its piece on a slot (the tool was refused again and again) puts it down at the heap's edge and the piece is offered again on ANOTHER slot
+  const j2 = M.create(scene({ noSorter: true, noLong: true, robots: 3 })), q = j2.pieces.find(p => p.kind === 'rope'), r = j2.robots[0];
+  check(M.edgeBack(j2, r.id, 'x') === false, 'edgeBack: nothing happens to a robot that is not setting a piece down, and without the page tool');
+  j2.toolSets = true; q.place = 'hand:' + r.id; q.res = r.id; r.piece = q.id; r.state = 'drop'; r.slot = { heap: 'rope', n: 0 }; j2.heaps.rope.pend = 1;
+  check(M.edgeBack(j2, r.id, 'the place would not take it') === true && r.state === 'back' && q.place === 'hand:' + r.id, 'edgeBack: the robot goes to state back with the piece still in its hand (the tool sets it down)');
+  check(M.setDown(j2, r.id, r.x, r.z, 0) && q.place === 'shore' && r.slot === null && j2.heaps.rope.pend === 0 && j2.heaps.rope.n === 0, 'edgeBack: the tool set it on the ground: the piece is on the shore, counted once, the reservation is given up');
+  check(M.freeHeapSlot(j2, 'rope') === 1 && J(j2.heaps.rope.bad) === J([0]), 'edgeBack: the slot that could not be used is not offered again: the next piece takes slot 1 (bad ' + J(j2.heaps.rope.bad) + ')');
+  M.audit(j2); M.backDone(j2, r.id);
+  pass('heap slots: one function says which slot is free (pieces lying there, robots and teams that reserved it); a given-up reservation frees it');
+}
 // ---------------- a heap takes its pieces in slot order ----------------
 {
   const sc = scene({ noSorter: true, noLong: true, robots: 3 }); sc.junk = [sc.junk[0], sc.junk[4], sc.junk[8]].map((p, i) => Object.assign({}, p, { kind: 'planks', x: -11 + i * 1, z: [30, 14, 22][i] }));
@@ -352,6 +370,8 @@ function fullRun(sc, opt) {
   const { j } = fullRun(sc, { free: true });
   check(j.done, 'three planks at three distances, three haulers, one heap: all are set (no deadlock at the heap)');
   const order = j.log.filter(e => e.type === 'set').map(e => e.slot); check(J(order.slice().sort()) === J([0, 1, 2]) && j.pieces.every(p => p.place === 'heap:planks:' + order[j.log.filter(e => e.type === 'set').findIndex(e => e.piece === p.id)]), 'the planks went on slots 0, 1, 2, each on the slot it was given, each used once: ' + J(order));
+  const claimed = {}; j.log.filter(e => e.type === 'claim').forEach(e => { const m = /reserves planks heap slot (\d+)/.exec(e.text); if (m) claimed[e.piece] = +m[1]; });
+  check(j.log.filter(e => e.type === 'set').every(e => claimed[e.piece] === e.slot) && Object.keys(claimed).length === 3, 'each plank was set on the very slot named when its robot took it: ' + J(claimed) + ' vs ' + J(order));
   pass('heap order: three haulers, one heap: each piece goes to the slot it reserved (0, 1, 2, each once); nobody waits on a robot that waits on them');
 }
 // ---------------- two sorters never take one piece ----------------

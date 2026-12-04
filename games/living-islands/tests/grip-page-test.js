@@ -9,6 +9,7 @@
        beam     the two-robot beam rises, travels and comes down without a step larger than its rates allow, and ends lying still on its stack
        ledger   every grip in the log runs approach, unfold, reach, seat, lift, carry, lower, release, done in order; the ledger audit passes; ledger and crew agree; every tool head made at least one grip; every robot kind gripped
    3 the same with &polish=1 (the robots are drawn 1.25 times larger): same checks, capped in model time (cap=, default 420 s)
+   6 level one (&level=1&crew=1&grip=1) to the end, three runs and one with &traffic=1: 24 of 24 or every uncleared piece named; ledger and crew agree on every heap slot (only=6)
    4 the camera and the page: &gripcam=1 follows a robot (feet, hand and caption on screen), the caption names the phase, Island view returns the camera, a tap picks a robot;
      a tier change (setQuality low, then high) keeps the grip group in the live scene and the job goes on; a stretch on the page's own frames (no test stepping) gives no jump and no error */
 import { createRequire } from 'node:module';
@@ -209,6 +210,31 @@ if (want(5)) {
     ok(g.audit === 'ok' && g.cons.length === 0 && g.jumps === 0 && g.loose === 0 && g.fb === 0 && g.errs.length === 0 && g.cerr.length === 0 && errs.length === 0, 'give up: audit ' + g.audit + ', ledger and crew agree throughout, no jump, nothing loose, no fallback, no error ' + JSON.stringify([g.cons, g.errs, g.cerr, errs].flat().slice(0, 3)));
   }
   await p.close();
+}
+/* ================= 6. level one (&level=1&crew=1&grip=1), the whole job to the end: 24 of 24 or every uncleared piece named. Run three times (the stall varied run to run) and once with &traffic=1.
+   Added with the heap-slot fix: part 2 uses stage=jobs, which finished while the level-one scene (its own ground, huts and rocks) stalled with a robot in 'drop' and the tool 'over' a heap slot that already held a piece. ================= */
+if (want(6)) {
+  const L1 = '?game=gift&q=high&device=desktop&giftsave=1&glide=0&level=1&crew=1&grip=1';
+  for (const [run, extra] of [[1, ''], [2, ''], [3, ''], [4, '&traffic=1']]) {
+    const tag = 'level one run ' + run + (extra ? ' (' + extra.slice(1) + ')' : '');
+    const { p, errs } = await open(L1 + extra);
+    await S(p, () => { __crew.start(); });
+    let last = null, t = 0;
+    while (t < 3200) { last = await S(p, () => { __crew.advance(200); return { done: __crew.done(), pr: __crew.progress() }; }); t += 200; if (last.done) break; }
+    const r = await S(p, () => {
+      const J = __crew.model(), L = __grip.ledger(); let audit = 'ok'; try { window.LI_GRIP_MODEL.audit(L); } catch (e) { audit = e.message; }
+      const st = __grip.state(), un = J.pieces.filter(q => q.place.indexOf('heap:') !== 0 && q.place !== 'used').map(q => q.id + ' (' + q.kind + ', ' + q.place + (q.unreach ? ', ' + q.unreach : '') + ')');
+      const heap = {}; let dup = [];
+      for (const q of J.pieces) if (q.place.indexOf('heap:') === 0) { if (heap[q.place]) dup.push(q.place); heap[q.place] = q.id; }
+      const lp = id => L.pieces[id] && L.pieces[id].place, mism = J.pieces.filter(q => !q.long && q.place.indexOf('heap:') === 0 && lp(q.id) !== 'rest:' + q.place).map(q => q.id + ' crew ' + q.place + ' ledger ' + lp(q.id));
+      return { line: __crew.line(), done: __crew.done(), t: J.t, un, dup, mism, audit, cons: __grip.consistent(), errs: __grip.errs(), cerr: __crew.errs(), jumps: __grip.jumps(), loose: __grip.loose(), fb: __grip.fallbacks(), gave: __grip.gaveUp().length, edged: __grip.edged(), robots: J.robots.map(q => q.id + ':' + q.state + ':' + (st[q.id] ? st[q.id].st + '/' + st[q.id].refusal : '-')), pr: __crew.progress() };
+    });
+    ok(r.done && r.pr.cleared === 24, tag + ': ' + r.line + ' in ' + r.t.toFixed(0) + ' model seconds' + (r.done ? '' : '; NOT cleared: ' + r.un.join('; ') + '; robots ' + r.robots.join(', ')));
+    ok(r.audit === 'ok' && r.cons.length === 0 && r.dup.length === 0 && r.mism.length === 0, tag + ': ledger audit ' + r.audit + ', ledger and crew agree on every heap slot (' + (r.cons.concat(r.mism)[0] || 'no difference') + '), no two pieces in one slot');
+    ok(r.edged.length === 0 || r.done, tag + ': ' + r.edged.length + ' piece(s) set down at a heap edge' + (r.edged.length ? ' (' + r.edged.map(e => e.pid + ' ' + e.place).join(', ') + ')' : '') + ', all cleared in the end');
+    ok(r.errs.length === 0 && r.cerr.length === 0 && errs.length === 0 && r.fb === 0, tag + ': no layer error, no console error, no fallback to the crew\'s old carry' + (errs[0] ? ' ' + errs[0] : ''));
+    await p.close();
+  }
 }
 await browser.close();
 console.log(fails ? `FAILED (${fails} of ${n})` : `ALL PASS (${n} checks)`);

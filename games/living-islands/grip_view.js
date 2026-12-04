@@ -35,7 +35,7 @@ const rt = () => { try { return A.li().campstart.rt(); } catch (e) { return null
 const gy = (x, z) => A.groundY(x, z);
 
 /* ---------------- tuning ---------------- */
-const K = { LOWER_REFUSALS: 4, LOWER_GAP: .5, EDGE_OFF: .9, HOVER: .18, DESCEND: .22, LIFT_RATE: .32, LOWER_RATE: .2, WRIST_V: .7, YAW_RATE: 2.0, YAW_HELD: 1.2, TOOL_YAW_RATE: 1.6, JOINT_RATE: 2.2, ROPE_W: 1.3, SHUFFLE_V: .4, PADL: .075, PALLET: .07, SWIVEL: .17, SHELL_OPEN: 1.0, SHELL_RATE: 1.4, READY_UP: .18, LIFT_UP: .16, LIFT_MAX: .7, RETRY_T: 8, BEAM_LIFT: .9, CLAW_V: .45, CLAW_CLOSE: .3, CLAW_SPREAD: .16, CLAW_BACK: .96 };
+const K = { OVER_MAX: 40, LOWER_REFUSALS: 4, LOWER_GAP: .5, EDGE_OFF: .9, HOVER: .18, DESCEND: .22, LIFT_RATE: .32, LOWER_RATE: .2, WRIST_V: .7, YAW_RATE: 2.0, YAW_HELD: 1.2, TOOL_YAW_RATE: 1.6, JOINT_RATE: 2.2, ROPE_W: 1.3, SHUFFLE_V: .4, PADL: .075, PALLET: .07, SWIVEL: .17, SHELL_OPEN: 1.0, SHELL_RATE: 1.4, READY_UP: .18, LIFT_UP: .16, LIFT_MAX: .7, RETRY_T: 8, BEAM_LIFT: .9, CLAW_V: .45, CLAW_CLOSE: .3, CLAW_SPREAD: .16, CLAW_BACK: .96 };
 const DROP = { grapple: .15, pinch: .17, suction: .21, magnet: .12 };   /* m: wrist point to the tool's contact plane (the piece's top face; for the gripper the middle of the rope bundle) */
 const HALF = { planks: .04, rope: .07, glass: .01, metal: .22 };      /* m: half height of a piece lying at rest */
 const RIG = { LIM: [[-1.1, 1.1], [-.2, 3.4], [-3.2, .4], [-1.2, 2.7]], Q0: [.37, 3.0, -2.8, 1.1] };   /* the family arm's joint limits and elbow-up start, as measured on the live rig for custody_arm.js */
@@ -264,11 +264,16 @@ function ask(B, to, w) { try { B.cause = GM.advance(L, B.gid, to, w, V.t); B.ref
 
 /* a refused 'lower' (the place already holds a piece) is asked again at most every LOWER_GAP s; after LOWER_REFUSALS refusals the robot does not wait for ever:
    the crew model puts it in 'back' and the tool sets the piece down on the ground at the heap's edge (ledger place rest:edge:<kind>:<id>), where it lies on the shore and is offered again after the model's RETRY */
+/* the same honest way out when the piece cannot be got over its place at all (the arm cannot reach it and the body cannot walk nearer): after OVER_MAX s it is set down where it hangs, on the ground by the heap */
+function overWatch(B, mr, dt) {
+  B.overT = (B.overT || 0) + dt;
+  if (B.overT > K.OVER_MAX && !B.back && MD.edgeBack(J, B.rid, 'it could not be brought over ' + B.dest.key.slice(5) + ' in ' + K.OVER_MAX + ' s')) { B.edge = 'reach'; B.overT = 0; }
+}
 function tryLower(B, mr, w) {
   if (ask(B, 'lower', w)) { B.lowerRef = 0; return true; }
   if (!/already holds a piece/.test(B.refusal || '') || B.back) return false;
   if (V.t - (B.lowerT === undefined ? -9 : B.lowerT) >= K.LOWER_GAP) { B.lowerT = V.t; B.lowerRef = (B.lowerRef || 0) + 1; }
-  if (B.lowerRef >= K.LOWER_REFUSALS && MD.edgeBack(J, B.rid, 'the place ' + B.dest.key.slice(5) + ' would not take it (' + B.lowerRef + ' refusals)')) { B.edge = true; B.lowerRef = 0; }
+  if (B.lowerRef >= K.LOWER_REFUSALS && MD.edgeBack(J, B.rid, 'the place ' + B.dest.key.slice(5) + ' would not take it (' + B.lowerRef + ' refusals)')) { B.edge = 'refused'; B.lowerRef = 0; }
   return false;
 }
 
@@ -416,7 +421,7 @@ function stepClaw(B, dt, mr) {
   if (two && P.held === B.rid) { const d = (cl[0].c.y - cl[1].c.y) * .25 / kp; W.Y[0] -= d; W.Y[1] += d; }   /* on a slope the body leans: each claw dips or tips up until both contact points are measured at one height, so the timber rides level */
   if (B.st === 'carry') { if (mr.state === 'drop') { B.st = 'over'; destOf(B, mr, P); W.yaw0 = mr.yaw; holdModel(mr); } return kin(B, dt); }
   if (B.st === 'over') {                                                                 /* the body turns and walks until the piece it holds hangs over its place */
-    holdModel(mr); frame(B); const D = B.dest; let want = W.yaw0; if (!isNaN(D.yaw)) want = B.fy + wrapPi(D.yaw - th);
+    holdModel(mr); overWatch(B, mr, dt); frame(B); const D = B.dest; let want = W.yaw0; if (!isNaN(D.yaw)) want = B.fy + wrapPi(D.yaw - th);
     mr.yaw = want; const dx = pc.x - node.position.x, dz = pc.z - node.position.z, oL = dx * B.fc - dz * B.fs, oF = dx * B.fs + dz * B.fc, cw = Math.cos(want), sw = Math.sin(want);
     walkTo(B, mr, D.x - (cw * oL + sw * oF), D.z - (-sw * oL + cw * oF), dt); kin(B, dt);
     const horiz = hyp(pc.x - D.x, pc.z - D.z), yawOk = isNaN(D.yaw) || Math.abs(wrapPi(D.yaw - pieceYaw(P))) < .03;
@@ -458,12 +463,13 @@ function stepBot(B, dt) {
   if (!bind(B)) return; const mr = MD.robotOf(J, B.rid); if (!mr) return; B.moved = false;
   /* the crew model has no legal way on with the piece (its state 'back'): the tool sets the piece down where the robot stands; the model writes it to the shore when the tool says it is released */
   if (!B.back && B.P && B.P.held === B.rid && (B.st === 'carry' || (B.edge && B.st === 'over')) && mr.state === 'back') { const D = B.dest, pp = B.P.mesh.position; B.back = B.P.id; D.key = 'rest:shore'; D.x = pp.x; D.z = pp.z;
-    if (B.edge) { const hp = J.heaps[B.P.kind], dx = hp.stand.x - hp.x, dz = hp.stand.z - hp.z, l = hyp(dx, dz) || 1, vx = dz / l, vz = -dx / l, sg = ((pp.x - hp.x) * vx + (pp.z - hp.z) * vz) >= 0 ? 1 : -1; D.key = 'rest:edge:' + B.P.kind + ':' + B.P.id; D.x = pp.x + vx * sg * K.EDGE_OFF; D.z = pp.z + vz * sg * K.EDGE_OFF; V.edged.push({ t: +V.t.toFixed(1), rid: B.rid, pid: B.P.id, kind: B.P.kind, place: D.key }); B.edge = false; }
+    if (B.edge) { const hp = J.heaps[B.P.kind], dx = hp.stand.x - hp.x, dz = hp.stand.z - hp.z, l = hyp(dx, dz) || 1, vx = dz / l, vz = -dx / l, sg = ((pp.x - hp.x) * vx + (pp.z - hp.z) * vz) >= 0 ? 1 : -1; D.key = 'rest:edge:' + B.P.kind + ':' + B.P.id; const off = B.edge === 'refused' ? K.EDGE_OFF : 0; D.x = pp.x + vx * sg * off; D.z = pp.z + vz * sg * off; V.edged.push({ t: +V.t.toFixed(1), rid: B.rid, pid: B.P.id, kind: B.P.kind, place: D.key }); B.edge = false; }
     D.sup = groundUnder(B.P); D.yaw = NaN; B.cw.yaw0 = mr.yaw; B.hov = B.pad.y; B.st = 'over'; V.setBacks++; }
   if (mr.parked) B.yawD = B.node.rotation.y;   /* on its charging post the camp turns it; the rate-limited heading starts again from where it stands */
+  if (B.st !== 'over') B.overT = 0;
   const P = B.P, tool = B.mounted, T0 = GM.TOOLS[tool] || null;
   /* a new job: the tool head for the piece, the ledger's 'approach' */
-  if ((B.st === 'idle' || B.st === 'fold') && mr.state === 'to_pick' && mr.piece && V.pieces[mr.piece] && !mr.team) {
+  if ((B.st === 'idle' || B.st === 'fold') && (mr.state === 'to_pick' || mr.state === 'pick') && mr.piece && V.pieces[mr.piece] && !mr.team) {
     const np = V.pieces[mr.piece], nt = GM.TOOL_FOR[np.kind];
     try { measureRobot(B); const own = !B.cl || Q0.get('claws') === '0' ? null : np.kind === 'planks' ? 'claws' : np.kind === 'rope' ? 'claw' : null;
       if (own) { const W = B.cw; B.gid = GM.begin(L, { robot: B.rid, piece: np.id, t: V.t, tool: own }); if (!W.on) for (let i = 0; i < 2; i++) { const c = B.cl[i]; W.X[i] = c.v.x; W.Y[i] = c.v.y; } W.on = true; W.tool = own; W.side = 0; W.unf = 0; W.use[1] = own === 'claws'; B.open = own === 'claw' ? B.cl[0].gap0 * B.k : 0; }
@@ -551,7 +557,7 @@ function stepBot(B, dt) {
     /* where the wrist must be for the piece to end on its place: measured from where the piece hangs under it now (a coil lies down one ring radius beyond the gripper) */
     let wx, wz; if (P.kind === 'rope') { wx = D.x - B.rdx * .2; wz = D.z - B.rdz * .2; } else { wx = D.x + B.pad.x - P.mesh.position.x; wz = D.z + B.pad.z - P.mesh.position.z; }
     if (B.st === 'over') {
-      const se = shuffle(B, mr, wx, wz, dt), yawErr = yawTo(B, mr, wx, wz);
+      overWatch(B, mr, dt); const se = shuffle(B, mr, wx, wz, dt), yawErr = yawTo(B, mr, wx, wz);
       if (!isNaN(D.yaw)) B.relYaw += clamp(wrapPi(D.yaw - B.toolYaw), -K.TOOL_YAW_RATE * dt, K.TOOL_YAW_RATE * dt);
       B.toolYaw = B.fy + B.relYaw;
       const hang = B.pad.y - bottomOf(P), top = D.sup + hang + K.HOVER; if (se === 0 && Math.abs(yawErr) < .1) B.hov = toward(B.hov, top, K.LIFT_RATE * dt);
