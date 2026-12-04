@@ -757,4 +757,15 @@ function bookOk(j, g, tag) {
   check(j.done && r0.trips > 0 && j.log.some(e => e.type === 'mended'), 'once mended the robot works again and the job ends');
   pass('setDead: a dead robot stays put and gets no piece, cannot rejoin, the others finish; mended it works again');
 }
+// ---------------- the page's traffic yield: r.vk, a speed factor 0..1 (absent = full speed) ----------------
+{
+  const dist = (vk) => { const j = M.create(scene({ noLong: true, robots: 1 })), r = j.robots[0]; if (vk !== undefined) r.vk = vk; let t = 0, x0 = r.x, z0 = r.z, moved = 0, guard = 0;
+    while (t < 40 && moved < 1e-9 && guard++ < 400) { M.step(j, .1); t += .1; moved = Math.hypot(r.x - x0, r.z - z0); }
+    const a = { x: r.x, z: r.z, moving: r.moving, path: r.path.length }; for (let q = 0; q < 50; q++) { r.vk = vk; M.step(j, .1); } return { walked: Math.hypot(r.x - a.x, r.z - a.z), mid: a }; };
+  const full = dist(undefined), half = dist(.5), none = dist(0);
+  check(full.walked > 1, 'a robot with no traffic factor walks at full speed (' + full.walked.toFixed(2) + ' m in 5 s)');
+  check(none.walked < 1e-9, 'a traffic factor of 0 holds the robot still (it did not move: ' + none.walked.toFixed(4) + ' m)');
+  check(half.walked > full.walked * .35 && half.walked < full.walked * .65, 'a traffic factor of 0.5 halves the speed (' + half.walked.toFixed(2) + ' of ' + full.walked.toFixed(2) + ' m)');
+  pass('r.vk: the traffic yield slows a robot (0 = held, 0.5 = half), absent = full speed');
+}
 console.log('ALL PASS');

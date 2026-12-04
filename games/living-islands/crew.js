@@ -39,11 +39,14 @@ function hashI(k, salt) { let h = Math.imul(k | 0, 374761393) + Math.imul(salt |
 /* where a robot may put its feet: dry enough, and clear of trees, rocks and camp pieces by half a metre. ONE test for the plan, the walking and the beam's corridor. */
 function mkWalk(r) {
   const Y = r.yard(), LCmp = root.LI_CAMP, inYard = (x, z) => { try { return LCmp.rectDist(Y, x, z) < 1.5; } catch (e) { return false; } };   /* the yard rectangle is an exclusion for the page's pieces, but it is where the robots live: they walk through it */
-  const walk = (x, z) => A.H(x, z) > A.tide() + .3 && (A.free(x, z, .5) || inYard(x, z));
+  const TG = root.LI_TRAFFIC && root.LI_TRAFFIC.glue && root.LI_TRAFFIC.glue.on() ? root.LI_TRAFFIC.glue : null;   /* &traffic=1: the router uses the traffic planner's ONE footprint list (bays, heaps, bench, stores, post, the dressing's props), and the yard is no exemption */
+  const walk = TG ? (x, z) => A.H(x, z) > A.tide() + .3 && TG.clear(x, z, .5) : (x, z) => A.H(x, z) > A.tide() + .3 && (A.free(x, z, .5) || inYard(x, z));
   walk.inYard = inYard; return walk;
 }
 function plan(nRobots) {
   const r = rt(), sim = simR(), PH = PHYS(); if (!r || !sim || !PH || !r.ready()) { S.why = 'camp or physical not ready'; return null; }
+  { const TG = root.LI_TRAFFIC && root.LI_TRAFFIC.glue && root.LI_TRAFFIC.glue.on() ? root.LI_TRAFFIC.glue : null;   /* &traffic=1: the pieces are laid out round every footprint, the dressing's props included, so wait until they are in the list (30 s at most) */
+    if (TG) { SOFT(() => TG.world(), 'world'); if (root.LI_DRESS && !TG.dressSettled() && S.t < 30) { S.why = 'the dressing has not settled yet'; return null; } } }
   const L = PH.page.layout(); if (!L || !L.stores) { S.why = 'no physical layout'; return null; }
   const C = A.C(), tan = C.W.camp.rt, hy = Math.atan2(tan[0], tan[1]) + 1.57, YP = sim.YP, ap = YP.apron, tide = A.tide(), seed = (A.seed() >>> 0) || 1;
   const dry = (x, z) => A.H(x, z) > 1.1 && A.H(x, z) < 4.6;
@@ -168,6 +171,21 @@ function joinLate(sim) {
     MD.addRobot(J, botOf(sim, q)); S.map.push({ i: q.i, id: 'r' + q.i, crew: q.crew });
     SOFT(() => A.toast('Another robot is free now and joins the crew as a ' + q.crew + '.', 5000), 'toast'); }
 }
+/* &traffic=1: the crew robots are in the traffic yield with every other robot. The yield (traffic.js, one step per camp frame) is told where each lent crew robot means to go next (crewHead), and gives back a speed factor
+   and a small sideways or backward shift for it; the shift is taken only onto ground the one footprint list allows. A robot that holds one end of a long timber keeps priority (ord -1) and is never slowed or shifted
+   (the two ends must stay together); everybody else gives way to it. */
+let lastFno = -1;
+function crewHead(sr, i) {
+  if (!J || !S.started) return null; const m = S.map.find(q => q.i === i); if (!m) return null; const mr = MD.robotOf(J, m.id); if (!mr || mr.parked || !mr.path || !mr.path.length || sr.state !== 'task') return null;
+  return { x: mr.path[0][0], z: mr.path[0][1], ord: mr.team ? -1 : undefined };
+}
+function trafficOn() { const TG = root.LI_TRAFFIC && root.LI_TRAFFIC.glue; if (!(TG && TG.on())) return null; if (!TG.crewHead) TG.crewHead = crewHead; return TG; }
+function trafficApply(dt) {
+  const TG = trafficOn(); if (!TG || !TG.f || TG.fno === lastFno) return; lastFno = TG.fno;
+  for (const m of S.map) { const mr = MD.robotOf(J, m.id); if (!mr || mr.team || mr.parked) continue; const k = TG.f[m.i]; if (k === undefined) continue; mr.vk = k;
+    const nd = TG.f.nudge && TG.f.nudge[m.i]; if (nd && (nd.dx || nd.dz)) { const nx = mr.x + nd.dx, nz = mr.z + nd.dz; if (J.walkable(nx, nz)) { mr.x = nx; mr.z = nz; mr.vk = Math.max(0, Math.min(k, 1 - Math.hypot(nd.dx, nd.dz) / ((mr.v || .8) * dt))); } } }   /* a shift and a step together never go faster than the robot's speed */
+}
+function trafficDone() { if (J) for (const r of J.robots) delete r.vk; }
 function driveRobots(dt) {
   const sim = simR(); if (!sim) return; const shelter = sheltered();
   MD.setPaused(J, !!shelter, shelter);   /* SHELTER: the model stops the crew (no new piece, finish what is held, walk home) */
@@ -289,7 +307,7 @@ function clearCard() {
 function tick(dt) {
   if (!S.on) return; dt = clamp(dt, 0, .25); S.t += dt;
   if (!S.started) { if (!S.broken && S.t > 2 && (S.calls++ % 10 === 0) && A.ready()) SOFT(start, 'start'); if (!S.started) return; }
-  SOFT(() => { driveRobots(dt); stepModel(dt); if (GV()) GV().tick(dt); }, 'step');
+  SOFT(() => { trafficApply(dt); driveRobots(dt); stepModel(dt); trafficDone(); if (GV()) GV().tick(dt); }, 'step');
   SOFT(creditStock, 'stock'); SOFT(drawPieces, 'draw'); SOFT(() => poseArms(dt), 'arms'); SOFT(hudTick, 'hud');
   if (J.done && !S.cardShown) clearCard();
 }
@@ -300,7 +318,7 @@ function advance(sec) {
   while (t < sec - 1e-9) {
     const d = Math.min(.5, sec - t);
     if (!S.started) { if (A.ready()) SOFT(start, 'start'); if (!S.started) { SOFT(() => rt().advance(d), 'adv'); t += d; continue; } }
-    SOFT(() => { driveRobots(d); stepModel(d); }, 'step'); SOFT(creditStock, 'stock'); SOFT(() => rt().advance(d), 'adv'); if (GV()) SOFT(() => GV().tick(d, true), 'grip');
+    SOFT(() => { trafficApply(d); driveRobots(d); stepModel(d); trafficDone(); }, 'step'); SOFT(creditStock, 'stock'); SOFT(() => rt().advance(d), 'adv'); if (GV()) SOFT(() => GV().tick(d, true), 'grip');
     if (J.done && !S.cardShown) clearCard(); t += d;
   }
   SOFT(drawPieces, 'draw'); SOFT(() => poseArms(.1), 'arms'); SOFT(hudTick, 'hud'); return progress();

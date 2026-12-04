@@ -26,7 +26,10 @@ M = [
  ('sorter_takes_reserved_slot', "const cand = J.intake.filter(s => s.piece && !s.res && heapRoom(J, pieceOf(J, s.piece).kind));", "const cand = J.intake.filter(s => s.piece && heapRoom(J, pieceOf(J, s.piece).kind));"),
  # ---- real motion: reach, speed, separation ----
  ('lift_from_afar', "STAND: 1.15,", "STAND: 3.0,"),
- ('robot_speed_doubled', "sp = r.v * (vk || 1) * dt;", "sp = r.v * (vk || 1) * dt * 2;"),
+ ('robot_speed_doubled', "sp = r.v * (vk !== undefined ? vk : (r.vk !== undefined ? r.vk : 1)) * dt;", "sp = r.v * (vk !== undefined ? vk : (r.vk !== undefined ? r.vk : 1)) * dt * 2;"),
+ ('traffic_factor_ignored', "sp = r.v * (vk !== undefined ? vk : (r.vk !== undefined ? r.vk : 1)) * dt;", "sp = r.v * (vk !== undefined ? vk : 1) * dt;"),
+ ('traffic_factor_zero_means_full', "sp = r.v * (vk !== undefined ? vk : (r.vk !== undefined ? r.vk : 1)) * dt;", "sp = r.v * (vk !== undefined ? vk : (r.vk ? r.vk : 1)) * dt;"),
+ ('traffic_factor_not_a_factor', "sp = r.v * (vk !== undefined ? vk : (r.vk !== undefined ? r.vk : 1)) * dt;", "sp = r.v * (vk !== undefined ? vk : (r.vk !== undefined ? Math.sqrt(r.vk) : 1)) * dt;"),
  ('robots_walk_through_each_other', "const blocker = blockerAt(J, r, nx, nz);", "const blocker = null;"),
  ('hard_floor_removed', "if (side || dn < C.HARD || o.ord < r.ord || !o.moving) return o;", "if (side || o.ord < r.ord || !o.moving) return o;"),
  ('separation_shrunk', "ARRIVE: .05, SEP: 1.5, HARD: 1.3,", "ARRIVE: .05, SEP: .6, HARD: .5,"),

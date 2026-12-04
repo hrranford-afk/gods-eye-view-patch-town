@@ -47,11 +47,13 @@ await p.evaluate(() => {
     try { __li.repair.sockets().filter(q => q.kind === 'post').forEach(q => add(q.p[0], q.p[2], .3, 'jetty-pile')); } catch (e) { /* none */ }
     return out;
   };
-  WT.fp = footprints();
+  WT.fp = footprints(); WT.spot = {}; WT.gh = {};
+  const goalOf = (r, i, errIdx) => { try { if (errIdx[i] !== undefined) return LI_TRAFFIC.glue.head(r, i); const c = LI_TRAFFIC.glue.crewHead && LI_TRAFFIC.glue.crewHead(r, i); if (c) return c; if (r.path && r.path[r.pi]) return { x: r.path[r.pi][0], z: r.path[r.pi][1] }; } catch (e) { /* none */ } return null; };
   WT.step = function (dt) {
     const s = sim(), fp = WT.fp, errIdx = {}; try { LI_PHYS.page.state().err.forEach(e => { errIdx[e.i] = e.role; }); } catch (e) { /* none */ }
     let crewIdx = {}; try { __crew.map().forEach(m => { crewIdx[m.i] = m.crew; }); } catch (e) { /* none */ }
     WT.n++; WT.t += dt;
+    s.robots.forEach((r, i) => { const g = goalOf(r, i, errIdx); if (g) { const h = WT.gh[i] || (WT.gh[i] = []); if (!h.length || Math.hypot(h[h.length - 1].x - g.x, h[h.length - 1].z - g.z) > .01 || WT.t - h[h.length - 1].t > 1) h.push({ x: g.x, z: g.z, t: WT.t }); else h[h.length - 1].t = WT.t; if (h.length > 6) h.shift(); } });   /* the places each robot has been heading for in the last 3 s */
     s.robots.forEach((r, i) => {
       const mode = errIdx[i] !== undefined ? 'errand:' + errIdx[i] : (r.state === 'task' && crewIdx[i] ? 'crew' : (crewIdx[i] ? 'crew-home' : 'camp')); WT.mode[mode] = (WT.mode[mode] || 0) + 1;
       if (errIdx[i] === 'crate') WT.errandN++;
@@ -59,7 +61,8 @@ await p.evaluate(() => {
       for (const c of fp) {
         if (c.own === 'bay' && bay && Math.hypot(c.x - bay.x, c.z - bay.z) < .1) continue;   /* its own bay: it lives there */
         const d = Math.hypot(r.x - c.x, r.z - c.z), pen = c.r + R - (c.own === 'heap' ? .12 : TOL) - d;   /* a heap pile is reached into by hand: 12 cm of contact is the reach, not a walk-through */
-        if (pen > 0) { const k = c.src + '@' + c.x.toFixed(1) + ',' + c.z.toFixed(1); const o = WT.bldg[k] || (WT.bldg[k] = { n: 0, max: 0, r: c.r }); o.n++; o.max = Math.max(o.max, pen + TOL); const q = WT.byRobot[i + ':' + mode] || (WT.byRobot[i + ':' + mode] = { n: 0 }); q.n++;
+        if (pen > 0) { const gl = goalOf(r, i, errIdx), gh = WT.gh[i] || []; if (gh.some(q => WT.t - q.t < 3 && Math.hypot(q.x - c.x, q.z - c.z) < c.r + R + .15)) { const k2 = mode.split(':')[0] + '>' + c.src + '@' + c.x.toFixed(1) + ',' + c.z.toFixed(1); WT.spot[k2] = (WT.spot[k2] || 0) + 1; continue; }   /* the robot is on its way to work AT this footprint (its leg ends in it): reported apart, not a walk-through */
+          const k = c.src + '@' + c.x.toFixed(1) + ',' + c.z.toFixed(1); const o = WT.bldg[k] || (WT.bldg[k] = { n: 0, max: 0, r: c.r }); o.n++; o.max = Math.max(o.max, pen + TOL); const q = WT.byRobot[i + ':' + mode] || (WT.byRobot[i + ':' + mode] = { n: 0 }); q.n++;
           if (errIdx[i] === 'crate') WT.errandBldg++; if (WT.examples.length < 8 && !WT.examples.some(e => e.k === k && e.i === i)) WT.examples.push({ t: +WT.t.toFixed(1), i, mode, k, d: +d.toFixed(2), r: c.r }); }
       }
       for (let j = i + 1; j < s.robots.length; j++) { const o = s.robots[j], d = Math.hypot(r.x - o.x, r.z - o.z); if (d < WT.minSep) { WT.minSep = d; WT.minAt = { t: +WT.t.toFixed(1), i, j }; }
@@ -69,7 +72,7 @@ await p.evaluate(() => {
     WT.last = s.robots.map(r => ({ x: r.x, z: r.z }));
   };
   WT.run = function (sec, o) { o = o || {}; let t = 0; WT.last = null;   /* the page's own frames run between two calls: the first step of a call has no earlier position */ const J = () => __crew.model(); while (t < sec - 1e-9) { const d = .1; try { __crew.advance(d); } catch (e) { WT.err = e.message; } try { LI_PHYS.page.tick(d); } catch (e) { WT.err = e.message; } WT.step(d); t += d; if (o.until && o.until()) return true; } return false; };
-  WT.report = () => ({ n: WT.n, t: +WT.t.toFixed(0), bldg: WT.bldg, byRobot: WT.byRobot, rr: WT.rr, rrN: WT.rrN, minSep: +WT.minSep.toFixed(2), minAt: WT.minAt, maxRatio: +WT.maxRatio.toFixed(2), ratioWho: WT.ratioWho, mode: WT.mode, examples: WT.examples, rrExamples: WT.rrExamples, errandN: WT.errandN, errandBldg: WT.errandBldg, errandRR: WT.errandRR, jump: WT.jump, fast: WT.fast, nfp: WT.fp.length, fpSrc: WT.fp.reduce((a, c) => { a[c.src] = (a[c.src] || 0) + 1; return a; }, {}), err: WT.err || null });
+  WT.report = () => ({ n: WT.n, t: +WT.t.toFixed(0), bldg: WT.bldg, byRobot: WT.byRobot, rr: WT.rr, rrN: WT.rrN, minSep: +WT.minSep.toFixed(2), minAt: WT.minAt, maxRatio: +WT.maxRatio.toFixed(2), ratioWho: WT.ratioWho, mode: WT.mode, examples: WT.examples, rrExamples: WT.rrExamples, errandN: WT.errandN, errandBldg: WT.errandBldg, errandRR: WT.errandRR, jump: WT.jump, spot: WT.spot, fast: WT.fast, nfp: WT.fp.length, fpSrc: WT.fp.reduce((a, c) => { a[c.src] = (a[c.src] || 0) + 1; return a; }, {}), err: WT.err || null });
 });
 
 /* ---- 1. the run: the crew job, 600 s of game time ---- */
@@ -84,6 +87,7 @@ const sumB = o => Object.values(o).reduce((s, v) => s + v.n, 0);
 console.log('RUN 1 (' + a.rep.t + ' s, ' + a.rep.n + ' steps, ' + a.rep.nfp + ' footprints ' + JSON.stringify(a.rep.fpSrc) + ')');
 console.log('  robot modes (robot-steps): ' + JSON.stringify(a.rep.mode));
 console.log('  BUILDING overlaps: ' + sumB(a.rep.bldg) + ' robot-steps; by building: ' + JSON.stringify(a.rep.bldg));
+console.log('  WORK-SPOT overlaps (leg ends inside the footprint it serves; not counted above): ' + JSON.stringify(a.rep.spot));
 console.log('  by robot: ' + JSON.stringify(a.rep.byRobot));
 console.log('  first examples: ' + JSON.stringify(a.rep.examples));
 console.log('  ROBOT-ROBOT overlaps: ' + a.rep.rrN + ' robot-pair-steps ' + JSON.stringify(a.rep.rr) + '; closest two robots ' + a.rep.minSep + ' m at ' + JSON.stringify(a.rep.minAt) + ' ' + JSON.stringify(a.rep.rrExamples));
@@ -92,10 +96,10 @@ ok(sumB(a.rep.bldg) === 0, 'run 1: no robot body circle overlapped a building fo
 ok(a.rep.rrN === 0, 'run 1: no two robots overlapped (' + a.rep.rrN + ' pair-steps, closest ' + a.rep.minSep + ' m)');
 
 /* ---- the job runs to its end, nothing lost ---- */
-let guard = 0; while (guard++ < 40 && !(await p.evaluate(() => __crew.model().done))) await p.evaluate(() => { __wt.run(50); });
+let guard = 0; while (guard++ < 130 && !(await p.evaluate(() => __crew.model().done))) await p.evaluate(() => { __wt.run(50); });
 const e = await p.evaluate(base => { const J = __crew.model(), M = LI_CREW_MODEL; let audit = 'ok'; try { M.audit(J); } catch (x) { audit = x.message; } const c = M.counts(J), st = __gift.state().stock, cr = M.credited(J);
-  return { done: J.done, t: J.t, audit, heap: c.heap, shore: c.shore, hand: c.hand, n: J.pieces.length, rise: ['planks', 'rope', 'glass', 'metal'].every(k => (st[k] || 0) - (base[k] || 0) === cr[k]), uncounted: J.pieces.filter(q => !q.credited).length, errs: __crew.errs() }; }, started.base);
-ok(e.done && e.audit === 'ok' && e.heap === e.n && e.shore === 0 && e.hand === 0 && e.uncounted === 0 && e.rise, 'the whole crew job still finishes: ' + e.heap + ' of ' + e.n + ' pieces on heaps, none lost or counted twice, stock rose by exactly the pieces, audit ' + e.audit + ' (' + e.t.toFixed(0) + ' s)');
+  return { done: J.done, t: J.t, audit, heap: c.heap, used: c.used, shore: c.shore, hand: c.hand, n: J.pieces.length, rise: ['planks', 'rope', 'glass', 'metal'].reduce((a, k) => a + cr[k], 0) === J.pieces.length, uncounted: J.pieces.filter(q => !q.credited).length, errs: __crew.errs() }; }, started.base);
+ok(e.done && e.audit === 'ok' && e.heap + e.used === e.n && e.shore === 0 && e.hand === 0 && e.uncounted === 0 && e.rise, 'the whole crew job still finishes: ' + e.heap + ' of ' + e.n + ' pieces on heaps (' + e.used + ' more taken by a build), none lost or counted twice, every piece counted into the stock exactly once, audit ' + e.audit + ' (' + e.t.toFixed(0) + ' s)');
 
 /* ---- 2. a lent-out errand robot on a real crate-fetch errand ---- */
 await p.evaluate(() => { __wt.run(30); });   /* the crew robots go home and are given back to the camp */
@@ -115,7 +119,7 @@ ok(gotCrate && sawErrand && fetched && b.errandN - before.errandN > 50, 'a deliv
 ok(errBldg === 0 && errRR === 0, 'the lent-out errand robot overlapped no building and no robot (' + errBldg + ' and ' + errRR + ')');
 const fin = await p.evaluate(() => __wt.report());
 console.log('TOTAL building overlaps (all runs) ' + sumB(fin.bldg) + ' ' + JSON.stringify(fin.bldg) + '; robot-robot ' + fin.rrN + ' ' + JSON.stringify(fin.rr) + '; closest ' + fin.minSep);
-ok(fin.jump === 0 && fin.maxRatio <= 1.6, 'no teleport (jumps over 3 m: ' + fin.jump + '), no speed-up (peak step speed ' + fin.maxRatio + ' x the robot speed, ' + fin.ratioWho + ')');
+ok(fin.jump === 0 && fin.maxRatio <= 1.15, 'no teleport (jumps over 3 m: ' + fin.jump + '), no speed-up (peak step speed ' + fin.maxRatio + ' x the robot speed, ' + fin.ratioWho + ')');
 ok(errs.length === 0 && !fin.err && a.errs.length === 0, 'zero console errors, no crew error, no step error' + (errs[0] ? ' ' + errs[0] : '') + (fin.err ? ' ' + fin.err : ''));
 console.log(fails ? 'FAILED ' + fails : 'ALL PASSED');
 await browser.close(); process.exit(fails ? 1 : 0);

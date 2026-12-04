@@ -130,43 +130,55 @@ const yieldStep = (robots, dt) => _default.step(robots, dt);
 const glue = { world: null, head: null, radius: .42, f: null, ids: null, stats: { plans: 0, fallback: 0, frames: 0 }, Y: createYield({ free: (x, z, r) => glue.free(x, z, r) }),
   on() { return typeof glue.world === 'function'; },
   free(x, z, r) { try { const w = glue.world(); if (!w) return true; if (w.walkable && !w.walkable(x, z)) return false; return !w.circles.some(c => hypot(c.x - x, c.z - z) < c.r + r - .05); } catch (e) { return true; } },
+  /* a way round the footprints; when the ground test (tide) leaves no way, the way round the footprints alone (a wet foot is better than a walk through a wall) */
+  planR(a, b, w) { let pl = plan(a, b, glue.radius, w); if (!pl && w && w.walkable) pl = plan(a, b, glue.radius, { circles: w.circles }); return pl; },
+  /* the one ground test for a robot's centre that walks with a body of radius r: clear of every footprint (a bay shed is entered and left only along its door) */
+  clear(x, z, r) { let w; try { w = glue.world(); } catch (e) { return true; } if (!w) return true;
+    for (const c of w.circles) { if (hypot(c.x - x, c.z - z) >= c.r + r) continue;
+      if (c.own === 'bay' && c.exit) { const el = hypot(c.exit.x, c.exit.z) || 1, ux = c.exit.x / el, uz = c.exit.z / el, t = Math.max(0, Math.min(el, (x - c.x) * ux + (z - c.z) * uz)); if (hypot(x - c.x - ux * t, z - c.z - uz * t) < .6) continue; }
+      return false; }
+    return true; },
   route(p0, pts) { /* pts: [[x,z],...] or [{x,z}] -> same shape, planned leg by leg; a leg with no way stays straight */
     if (!glue.on()) return pts; let w; try { w = glue.world(); } catch (e) { return pts; } if (!w) return pts; const out = []; let cur = { x: p0.x, z: p0.z };
-    for (const q of pts) { const to = Array.isArray(q) ? { x: q[0], z: q[1] } : q, pl = plan(cur, to, glue.radius, w); glue.stats.plans++; if (!pl) { glue.stats.fallback++; out.push(q); } else for (let k = 0; k < pl.length; k++) { const last = k === pl.length - 1; out.push(last ? q : (Array.isArray(q) ? [pl[k].x, pl[k].z] : { x: pl[k].x, z: pl[k].z })); } cur = to; }
+    for (const q of pts) { const to = Array.isArray(q) ? { x: q[0], z: q[1] } : q, pl = glue.planR(cur, to, w); glue.stats.plans++; if (!pl) { glue.stats.fallback++; out.push(q); } else for (let k = 0; k < pl.length; k++) { const last = k === pl.length - 1; out.push(last ? q : (Array.isArray(q) ? [pl[k].x, pl[k].z] : { x: pl[k].x, z: pl[k].z })); } cur = to; }
     return out; },
   /* a robot that waited too long: the rest of its way planned afresh with the other robots as small buildings (null when there is no way: it keeps waiting) */
   detour(r, pts, robots) { let w; try { w = glue.world(); } catch (e) { return null; } if (!w) return null; const others = robots.filter(o => o !== r && hypot(o.x - r.x, o.z - r.z) > .96).map(o => ({ x: o.x, z: o.z, r: glue.radius + .1 })), W = { circles: w.circles.concat(others), walkable: w.walkable }, out = []; let cur = { x: r.x, z: r.z };
-    for (const q of pts) { const to = Array.isArray(q) ? { x: q[0], z: q[1] } : q, pl = plan(cur, to, glue.radius, W); if (!pl) return null; pl.forEach((p, k) => out.push(k === pl.length - 1 ? q : (Array.isArray(q) ? [p.x, p.z] : { x: p.x, z: p.z }))); cur = to; } return out; },
+    for (const q of pts) { const to = Array.isArray(q) ? { x: q[0], z: q[1] } : q, pl = glue.planR(cur, to, W); if (!pl) return null; pl.forEach((p, k) => out.push(k === pl.length - 1 ? q : (Array.isArray(q) ? [p.x, p.z] : { x: p.x, z: p.z }))); cur = to; } return out; },
   frame(robots, dt, nextOf) { /* once per frame, from the camp routine: all robots; the physical errands read the result */
-    if (!glue.on()) return null; const list = robots.map((r, i) => { let nx = (nextOf && nextOf(r, i)) || (glue.head ? glue.head(r, i) : null); if (nx && hypot(nx.x - r.x, nx.z - r.z) <= 1e-6) nx = null; return { id: i, x: r.x, z: r.z, r: glue.radius, ord: i, next: nx, v: r.v }; }); const f = _stepOn(list, dt); if (!f) return null; glue.f = f; glue.robots = robots; glue.fresh = {}; glue.off = glue.off || {}; for (let i = 0; i < robots.length; i++) { glue.fresh[i] = true; if (glue.off[i] > 0) glue.off[i] -= dt; } glue.stats.frames++; return f; },
+    if (!glue.on()) return null; const list = robots.map((r, i) => { let nx = (nextOf && nextOf(r, i)) || (glue.head ? glue.head(r, i) : null) || (glue.crewHead ? glue.crewHead(r, i) : null); if (nx && hypot(nx.x - r.x, nx.z - r.z) <= 1e-6) nx = null; return { id: i, x: r.x, z: r.z, r: glue.radius, ord: nx && fin(nx.ord) ? nx.ord : i, next: nx, v: r.v }; }); const f = _stepOn(list, dt); if (!f) return null; glue.f = f; glue.robots = robots; glue.fresh = {}; glue.off = glue.off || {}; for (let i = 0; i < robots.length; i++) { glue.fresh[i] = true; if (glue.off[i] > 0) glue.off[i] -= dt; } glue.stats.frames++; glue.fno = (glue.fno || 0) + 1; return f; },
   errand(i, e, dt) { /* a lent-out robot: its next leg is routed once (extra legs spliced in front of it), then it is nudged and slowed by this frame's yielding. Never while it works (an act or a zero-length leg keeps its own time). */
     if (!glue.on()) return dt; let L = e.legs[e.i], w = null; if (!L) return dt;
-    if (!L.tr) { try { w = glue.world(); } catch (x) { w = null; } L.tr = true; if (w) { const pl = plan({ x: e.x, z: e.z }, L, glue.radius, w); glue.stats.plans++; if (!pl) glue.stats.fallback++; else if (pl.length > 1) e.legs.splice(e.i, 0, ...pl.slice(0, -1).map(p => ({ x: p.x, z: p.z, tr: true, mid: true }))); } }
+    if (!L.tr) { try { w = glue.world(); } catch (x) { w = null; } L.tr = true; if (w) { const pl = glue.planR({ x: e.x, z: e.z }, L, w); glue.stats.plans++; if (!pl) glue.stats.fallback++; else if (pl.length > 1) e.legs.splice(e.i, 0, ...pl.slice(0, -1).map(p => ({ x: p.x, z: p.z, tr: true, mid: true }))); } }
     L = e.legs[e.i]; if (!L || hypot(L.x - e.x, L.z - e.z) <= 1e-6) return dt;
     const f = glue.f; if (!f || !glue.fresh || !glue.fresh[i] || !(i in f)) return dt; glue.fresh[i] = false;   /* no frame since the last call (the camp routine paused): no yielding, never a stale 0 */
     if (f.replan[i] && glue.robots) { let k = e.i; while (k < e.legs.length && e.legs[k].mid) k++; const real = e.legs[k]; let w2 = null; try { w2 = glue.world(); } catch (x) { w2 = null; }
-      if (real && w2) { const others = glue.robots.filter((o, j) => j !== i && hypot(o.x - e.x, o.z - e.z) > .96).map(o => ({ x: o.x, z: o.z, r: glue.radius + .1 })), pl = plan({ x: e.x, z: e.z }, real, glue.radius, { circles: w2.circles.concat(others), walkable: w2.walkable }); glue.stats.plans++;
+      if (real && w2) { const others = glue.robots.filter((o, j) => j !== i && hypot(o.x - e.x, o.z - e.z) > .96).map(o => ({ x: o.x, z: o.z, r: glue.radius + .1 })), pl = glue.planR({ x: e.x, z: e.z }, real, { circles: w2.circles.concat(others), walkable: w2.walkable }); glue.stats.plans++;
         if (pl) { e.legs.splice(e.i, k - e.i, ...pl.slice(0, -1).map(p => ({ x: p.x, z: p.z, tr: true, mid: true }))); glue.stats.replans = (glue.stats.replans || 0) + 1; glue.rc = glue.rc || {}; if ((glue.rc[i] = (glue.rc[i] || 0) + 1) >= 2) { glue.rc[i] = 0; glue.off[i] = 4; } } else { glue.off[i] = 3; glue.stats.fallback++; } } }
     if (glue.off && glue.off[i] > 0) return dt;
     const nd = f.nudge[i]; if (nd && (nd.dx || nd.dz)) { e.x += nd.dx; e.z += nd.dz; } return dt * f[i]; },
 };
 /* the page world: the page's own exclusion circles (S.ex) minus the one big "keep building out of the yard" circle, plus the yard's real footprints: each bay shed (r .95, its door faces the open front), each heap pile (r .55),
    the bench (r .8), each stock store (r .9) and the lantern post (r .3). They are also appended to S.ex once, so every later reader of S.ex (custody routes, placement scans) sees them. */
+const dressSettled = () => { try { const D = root.__dress; return !!(D && D.ready() && D.settled()); } catch (e) { return false; } };
 glue.attach = function (api) {
   let key = '', cache = null;
   glue.head = api.head || null;
   glue.world = function () {
-    const S = api.spots(), L = api.layout(); if (!S || !S.S || !L || !L.YP) return null; const ex = S.S.ex, YP = L.YP, Y = L.Y || {}, k = ex.length + ':' + (L.stores ? L.stores.length : 0); if (cache && key === k) return cache;
+    const S = api.spots(), L = api.layout(); if (!S || !S.S || !L || !L.YP) return null; const ex = S.S.ex, YP = L.YP, Y = L.Y || {}, k = ex.length + ':' + (L.stores ? L.stores.length : 0) + ':' + (dressSettled() ? 1 : 0); if (cache && key === k) return cache;
     if (!ex.some(c => c.own)) { const own = [];   /* re-added if the page ever rebuilds S.ex */
       YP.bays.forEach(b => own.push({ x: b.x, z: b.z, r: .95, exit: { x: b.fx - b.x, z: b.fz - b.z }, own: 'bay' })); (YP.piles || []).forEach(p => own.push({ x: p.x, z: p.z, r: .55, own: 'heap' }));
       if (YP.bench) own.push({ x: YP.bench.x, z: YP.bench.z, r: .8, own: 'bench' }); (L.stores || []).forEach(s => own.push({ x: s.x, z: s.z, r: .9, own: 'store' })); if (L.post) own.push({ x: L.post.x, z: L.post.z, r: .3, own: 'post' });
       own.forEach(o => ex.push(o)); }
+    /* the dressing's solid props (the lean-to's workbench, lantern posts, crates, drums, bags, coils) are footprints too, once the dressing has settled: ONE list for the router, the yield and the crew */
+    if (!ex.some(c => c.own === 'dress')) { try { const D = root.__dress, P = dressSettled() && D.plan(); if (P && P.solid) P.solid.forEach(q => { if (fin(q.x) && fin(q.z) && fin(q.r)) ex.push({ x: q.x, z: q.z, r: q.r, own: 'dress' }); }); } catch (e) { /* no dressing */ } }
     const ap = YP.apron, circles = ex.filter(c => !(c.r === 8.5 && ((Y.x !== undefined && Math.abs(c.x - Y.x) < .01 && Math.abs(c.z - Y.z) < .01) || (ap && hypot(c.x - ap.x, c.z - ap.z) < 6))));
     cache = { circles, walkable: (x, z) => api.H(x, z) >= api.tide() + .25 }; key = k; return cache; };
   return true;
 };
 function _stepOn(list, dt) { const f = glue.Y.step(list, dt); if (!f) return null; const m = {}; for (let k = 0; k < list.length; k++) m[list[k].id] = f[k]; m.nudge = {}; for (let k = 0; k < list.length; k++) m.nudge[list[k].id] = f.nudge[k]; m.replan = {}; for (let k = 0; k < list.length; k++) m.replan[list[k].id] = f.replan[k]; return m; }
 
+glue.dressSettled = dressSettled;
 const API = { plan, createYield, yieldStep, glue, MARGIN, HARD, WAIT_MAX };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 root.LI_TRAFFIC = Object.assign(root.LI_TRAFFIC || {}, API);

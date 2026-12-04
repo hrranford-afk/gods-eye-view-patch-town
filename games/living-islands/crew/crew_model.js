@@ -157,7 +157,7 @@ const stepOk = (J, r, x, z) => J.walkable(x, z) || !J.walkable(r.x, r.z);
 function walk(J, r, dt, vk) {
   r.moving = false;
   if (!r.path.length) return true;
-  const tg = r.path[0], dx = tg[0] - r.x, dz = tg[1] - r.z, d = hyp(dx, dz), sp = r.v * (vk || 1) * dt;
+  const tg = r.path[0], dx = tg[0] - r.x, dz = tg[1] - r.z, d = hyp(dx, dz), sp = r.v * (vk !== undefined ? vk : (r.vk !== undefined ? r.vk : 1)) * dt;   /* r.vk: the page's traffic yield (a factor 0..1, set by the page each step; absent = full speed) */
   if (d <= 1e-9) { r.path.shift(); return !r.path.length; }
   let stepL = Math.min(sp, d), nx = r.x + dx / d * stepL, nz = r.z + dz / d * stepL;
   /* a full step that would land on ground it may not walk: a shorter step (a half, a quarter) is tried first. Every landing point is still tested and no step is longer than the speed allows.

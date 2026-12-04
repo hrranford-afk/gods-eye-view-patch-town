@@ -109,4 +109,14 @@ function errandRun(W, parked, legs, start, secs, frames) { G.world = () => W; G.
   const pD = T.plan({ x: 0, z: 0 }, { x: 9, z: 0 }, .42, world([{ x: 0, z: 0, r: 1 }, { x: .8, z: 0, r: 1 }])); ok(!!pD, 'start inside two overlapping footprints: a way out'); }
 { const rs = [], W = world([], () => true); for (let i = 0; i < 12; i++) { const a = i % 2 ? 1 : -1, r = mk(i, a * (6 + Math.floor(i / 2) * 1.2), (i % 3 - 1) * .4, -a * 8, (i % 3 - 1) * .4); rs.push(r); }
   const o = sim(rs, W, 300); ok(o.minGap >= 0 && rs.filter(r => r.pi >= r.path.length).length >= 8, '12 robots, 6 each way, open corridor: none overlap, at least 8 of 12 settle within 4 m of goal (KNOWN GAP: not all 12)', 'gap ' + o.minGap.toFixed(2) + ' arrived ' + Object.keys(o.arrivedAt).length); }
+/* the one footprint list for the crew router: clear() (a bay is entered and left only along its door), planR() (a tide that leaves no way never sends a robot straight through a building), the dressing's props in the world */
+{ const G = T.glue, bay = { x: 0, z: 0, r: .95, exit: { x: 2, z: 0 }, own: 'bay' }, hut = { x: 10, z: 0, r: 3 };
+  G.world = () => ({ circles: [bay, hut], walkable: () => true });
+  ok(G.clear(0, 0, .5) && G.clear(1.5, 0, .5), 'clear: the middle of a bay and its doorway are open ground');
+  ok(!G.clear(0, 1.4, .5) && !G.clear(0, -1.4, .5) && !G.clear(-1.4, 0, .5), 'clear: the bay shed sides and back are walls (1.4 m from the middle, body .5)');
+  ok(!G.clear(10, 0, .5) && !G.clear(12.9, 0, .5) && G.clear(13.6, 0, .5), 'clear: a hut circle blocks to its rim plus the body radius, open beyond');
+  const wet = () => ({ circles: [hut], walkable: (x, z) => !(x > 4 && x < 6) });   /* a strip of water across the only straight way */
+  G.world = wet; const a = { x: 0, z: 0.5 }, b = { x: 20, z: 0.5 }, pl = G.planR(a, b, wet());
+  ok(!!pl && samples(pl, a).every(q => hypot(q.x - hut.x, q.z - hut.z) >= hut.r), 'planR: no dry way, so the way round the footprints alone, never through the hut');
+  }
 console.log(pass + ' of ' + (pass + fail) + ' passed'); process.exit(fail ? 1 : 0);

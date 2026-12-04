@@ -570,10 +570,13 @@ function lidsTick(dt) { P.lids = P.lids.filter(a => { a.t += dt; const k = clamp
 const unloaded = () => !crateList().some(c => c.phys && (c.phys.st === 'boat' || c.phys.st === 'queued') && c.phys.run === 'dlv');
 
 /* ---- ferrying: a robot takes the next unit from its heap to the site ---- */
+/* &traffic=1: a robot lifts from a stock bay at its mouth (1.5 m from the shed's middle, on the yard side), not from inside the shed */
+function storeStand(st) { const TG = root.LI_TRAFFIC && root.LI_TRAFFIC.glue; if (!st || !(TG && TG.on())) return st; const ap = layout().YP.apron, base = Math.atan2(ap.z - st.z, ap.x - st.x);
+  for (const k of [0, .4, -.4, .8, -.8, 1.3, -1.3, 2, -2]) { const a = base + k, x = st.x + Math.cos(a) * 1.5, z = st.z + Math.sin(a) * 1.5; if (TG.clear(x, z, .45)) return { x, z }; } return st; }
 function ferryTick() {
   const b = ph().b; if (!b || isDone(b)) return; const plan = planFor(b.id), k = wantUnit(b, plan); if (!k || (stockOf()[k] || 0) - (CU() ? CU().reserved(k) : 0) < 1) return;   /* custody: the marked plank is kept back from every count-based errand */
   if (CU() && CU().takesOver(b, k)) return;   /* custody: the cistern's plank is carried by its own measured job (custody_bridge.js) */
-  const L = layout(), sp = siteOf(b.id), store = storeOf(k), yaw = Math.atan2(sp.mark.x - sp.stand.x, sp.mark.z - sp.stand.z);
+  const L = layout(), sp = siteOf(b.id), store = storeStand(storeOf(k)), yaw = Math.atan2(sp.mark.x - sp.stand.x, sp.mark.z - sp.stand.z);
   const legs = [{ x: store.x, z: store.z }, { x: store.x, z: store.z, act: 'lift', dur: HOLD.lift }, { x: sp.stand.x, z: sp.stand.z }, { x: sp.stand.x, z: sp.stand.z, act: 'place', dur: HOLD.place, yaw }];
   const docker = Object.keys(P.err).map(Number).find(i => P.err[i].role === 'dock' && !P.err[i].busy && !P.err[i].kind && !P.err[i].carry);
   if (docker !== undefined) { const r = simR().robots[docker], pos = L.dock.stand[docker % 2]; P.err[docker] = { e: errandNew(r.x, r.z, legs.concat([{ x: pos.x, z: pos.z }, { x: pos.x, z: pos.z, act: 'hold', dur: 1e9, yaw: L.dock.psi }]), r.v), role: 'dock', kind: k }; return; }
