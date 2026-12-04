@@ -768,4 +768,13 @@ function bookOk(j, g, tag) {
   check(half.walked > full.walked * .35 && half.walked < full.walked * .65, 'a traffic factor of 0.5 halves the speed (' + half.walked.toFixed(2) + ' of ' + full.walked.toFixed(2) + ' m)');
   pass('r.vk: the traffic yield slows a robot (0 = held, 0.5 = half), absent = full speed');
 }
+// ---------------- a way point a hand's width ahead that a standing robot is in the way of is as good as reached ----------------
+{
+  const j = M.create(scene({ noLong: true, robots: 2 })), r = j.robots[0], o = j.robots[1];
+  r.state = 'to_pick'; r.path = [[r.x + .2, r.z], [r.x + 4, r.z]]; o.x = r.x + .6; o.z = r.z; o.moving = false; o.path = []; o.state = 'idle';
+  const n0 = r.path.length; M.step(j, .1);
+  check(r.path.length < n0 || r.path[0][0] > r.x + 1, 'a blocked way point 0.2 m ahead is skipped (path ' + n0 + ' to ' + r.path.length + ')');
+  { const j2 = M.create(scene({ noLong: true, robots: 2 })), q = j2.robots[0], w = j2.robots[1]; q.state = 'to_pick'; q.path = [[q.x + .2, q.z]]; w.x = q.x + .6; w.z = q.z; w.moving = false; w.path = []; w.state = 'idle'; M.step(j2, .1); check(q.path.length === 1, 'the END of a walk is never skipped, even blocked'); }
+  pass('NEAR_WP: a near blocked way point is skipped, not waited on');
+}
 console.log('ALL PASS');

@@ -30,6 +30,8 @@ M = [
  ('traffic_factor_ignored', "sp = r.v * (vk !== undefined ? vk : (r.vk !== undefined ? r.vk : 1)) * dt;", "sp = r.v * (vk !== undefined ? vk : 1) * dt;"),
  ('traffic_factor_zero_means_full', "sp = r.v * (vk !== undefined ? vk : (r.vk !== undefined ? r.vk : 1)) * dt;", "sp = r.v * (vk !== undefined ? vk : (r.vk ? r.vk : 1)) * dt;"),
  ('traffic_factor_not_a_factor', "sp = r.v * (vk !== undefined ? vk : (r.vk !== undefined ? r.vk : 1)) * dt;", "sp = r.v * (vk !== undefined ? vk : (r.vk !== undefined ? Math.sqrt(r.vk) : 1)) * dt;"),
+ ('near_waypoint_not_skipped', "if (blocker && d < C.NEAR_WP && r.path.length > 1) { r.path.shift(); return false; }", ""),
+ ('near_waypoint_skips_the_end', "d < C.NEAR_WP && r.path.length > 1)", "d < C.NEAR_WP && r.path.length > 0)"),
  ('robots_walk_through_each_other', "const blocker = blockerAt(J, r, nx, nz);", "const blocker = null;"),
  ('hard_floor_removed', "if (side || dn < C.HARD || o.ord < r.ord || !o.moving) return o;", "if (side || o.ord < r.ord || !o.moving) return o;"),
  ('separation_shrunk', "ARRIVE: .05, SEP: 1.5, HARD: 1.3,", "ARRIVE: .05, SEP: .6, HARD: .5,"),

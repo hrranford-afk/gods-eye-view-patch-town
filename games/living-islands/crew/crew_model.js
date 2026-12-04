@@ -22,7 +22,7 @@ const C = {
   LOW: .30, FULL: .85, JOIN: .5, CHARGE_RATE: .02, DRAIN_MOVE: .0046, DRAIN_WORK: .003,
   LONG: 3.0, HALF: 1.2, SIDE: 1.25, CARRY_STEP: .5, TEAM_V: .9, CORRIDOR_PAD: .0, ROUTE_AHEAD: 2.2,
   INTAKE: 6, HEAP_MAX: 40, PARK_AFTER: 4,
-  CELL: .5, LOS: .05, ROUTE_PAD: 12, ROUTE_CELLS: 160000, GRID_KEEP: 5,   /* the route finder: grid cell (m), sampling of a straight line (m), search box round the two ends (m), most cells in one search */
+  CELL: .5, LOS: .05, NEAR_WP: .3, ROUTE_PAD: 12, ROUTE_CELLS: 160000, GRID_KEEP: 5,   /* the route finder: grid cell (m), sampling of a straight line (m), search box round the two ends (m), most cells in one search */
   RETRY: 45,          /* s before a piece that could not be reached or moved is tried again (the tide may have gone out) */
   CUT_RETRY: 5,       /* s between two tries of a robot whose way home is cut */
   TEAM_REFUSE_MAX: 6, ASK_GAP: 2, TEAM_LOW: .22, TEAM_WALK_MAX: 300   /* a team gives up after this many refusals in a row (asked ASK_GAP s apart), or when a battery falls under TEAM_LOW, or after this long walking to the grips */
@@ -174,6 +174,7 @@ function walk(J, r, dt, vk) {
     r.cut = true; r.replan = 0; r.rpe = null; r.rpd = undefined; r.why = 'the way is cut'; return false;   /* (the next walk has its own three tries) */
   }
   const blocker = blockerAt(J, r, nx, nz);
+  if (blocker && d < C.NEAR_WP && r.path.length > 1) { r.path.shift(); return false; }   /* a way point (not the end) a hand's width ahead that a robot is in the way of: it is as good as reached, go on to the next (else two robots at a crossing each wait for the other to leave a spot they both pass) */
   if (blocker) {
     r.wait += dt; r.why = 'waiting for ' + blocker.id;
     if (r.wait > C.WAIT_SIDE && (r.id > blocker.id || !blocker.moving)) {   /* step aside: right of the way, then left */

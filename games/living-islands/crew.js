@@ -177,7 +177,7 @@ function joinLate(sim) {
 let lastFno = -1;
 function crewHead(sr, i) {
   if (!J || !S.started) return null; const m = S.map.find(q => q.i === i); if (!m) return null; const mr = MD.robotOf(J, m.id); if (!mr || mr.parked || !mr.path || !mr.path.length || sr.state !== 'task') return null;
-  return { x: mr.path[0][0], z: mr.path[0][1], ord: mr.team ? -1 : undefined };
+  return { x: mr.path[0][0], z: mr.path[0][1], ord: mr.team ? -1 : undefined, fixed: true };   /* crew against crew: the model's own order (lowest first), never swapped by a wait grant */
 }
 function trafficOn() { const TG = root.LI_TRAFFIC && root.LI_TRAFFIC.glue; if (!(TG && TG.on())) return null; if (!TG.crewHead) TG.crewHead = crewHead; return TG; }
 function trafficApply(dt) {
@@ -326,6 +326,7 @@ function advance(sec) {
 const progress = () => J ? Object.assign({ t: J.t }, MD.progress(J), { stock: Object.assign({}, J.stock), credited: MD.credited(J) }) : null;
 function attach(a) { if (A) return api; A = a; T = a.THREE(); S.on = true; return api; }
 const api = {
+  holds: i => { try { if (!J || !S.started) return false; const m = S.map.find(q => q.i === i), mr = m && MD.robotOf(J, m.id), sr = simR() && simR().robots[i]; return !!(mr && sr && S.rel[m.id] && !mr.leave && !mr.dead && sr.charge < .85); } catch (e) { return false; } },   /* a crew robot charging to rejoin is not lent to a camp errand (it would come back drained and never get to .8) */
   tick, start, advance, progress, attach, save, SKEY, broken: () => !!S.broken, restored: () => !!S.restored,
   has, model: () => J, plan: () => S.plan && { heaps: S.plan.heaps, intake: S.plan.intake, junk: S.plan.junk.map(p => Object.assign({}, p)), apron: S.plan.apron }, map: () => S.map.slice(),
   ordered: i => { S.ord[i] = true; }, probe: (x, z) => { const Y = rt().yard(); return { H: +A.H(x, z).toFixed(2), free: A.free(x, z, .5), free9: A.free(x, z, .9), tide: A.tide(), rect: root.LI_CAMP.rectDist(Y, x, z) }; },
