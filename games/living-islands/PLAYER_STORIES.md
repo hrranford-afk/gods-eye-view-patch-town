@@ -14,6 +14,20 @@ Every step has four parts:
 A step with an empty TOLD is a fault. A step where the player must wait
 says how long, and shows the thing they wait for.
 
+## Story 1 is the training (Harry, 4 December)
+
+It is the most choreographed part of the game. Everything must be super
+simple and plain to follow. Rules for Story 1 only:
+
+1. One new thing per step. Never two lessons at once.
+2. The thing to tap is marked on the ground or on the robot, not only named.
+3. One short line of words at a time, large, in plain language.
+4. The camera goes to what matters and holds there until it is done.
+5. Show first, then ask: the crew does a thing once before the player is
+   asked to direct it.
+6. Nothing can go wrong that the player was not shown how to fix.
+7. A person who has never seen the game finishes day one without help.
+
 ## Story 1: the first day (draft for Harry to correct)
 
 1. Dawn, 05:00.
