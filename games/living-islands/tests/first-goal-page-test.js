@@ -68,6 +68,14 @@ let tt = await shown(p);
 await p.evaluate(() => document.getElementById('gd-toast').classList.remove('on'));
 await p.evaluate(() => __gift.say('A gull sits on the roof.', 6000)); await p.waitForTimeout(400);
 tt = await shown(p); ok(!tt.out.some(o => /gull/.test(o.text)) && (await lvl(p)).queued === 'A gull sits on the roof.', 'an ordinary message is held, not shown, and kept (latest only)');
+/* the crew comes with level one: once the goal has been seen, the camera goes to the robots doing the first job, large enough to read. A tap on the goal hint brings the goal back. */
+await p.waitForFunction(() => { const l = __gift.level(); return l.show && l.show.step === 'work' && !l.glide; }, null, { timeout: 600000, polling: 300 }).catch(async () => console.log('DIAG ' + JSON.stringify(await lvl(p))));
+const sw = await lvl(p);
+ok(!!sw.show && sw.show.step === 'work' && !!sw.work && sw.robotFrac >= 0.08, 'the opening shows the robots at work: the camera is on them and a robot is ' + (sw.robotFrac * 100).toFixed(1) + ' percent of the screen height (at least 8)');
+await p.click('#gd-hint');
+await p.waitForFunction(() => __gift.level().inView && !__gift.level().glide, null, { timeout: 120000, polling: 300 }).catch(async () => console.log('DIAG ' + JSON.stringify(await lvl(p))));
+const sb = await lvl(p);
+ok(sb.inView && sb.show.done, 'a tap on the goal hint brought the crate back into view and ended the show');
 ok(await tapTarget(p, 'spares'), 'tapped the spares crate'); await p.waitForTimeout(800);
 ok(await clickCard(p, 'Open it'), 'pressed "Open it"');
 

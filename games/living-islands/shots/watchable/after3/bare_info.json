@@ -1,0 +1,499 @@
+{
+ "q": "?game=gift&level=1",
+ "size": [
+  1180,
+  820
+ ],
+ "every": 6,
+ "note": "real time, software GL, no camera handles, no sim advance",
+ "errs": [],
+ "frames": [
+  {
+   "i": 0,
+   "at": 0,
+   "file": "f000.jpg",
+   "frames": 17,
+   "game": null,
+   "robotPct": null,
+   "show": "wait",
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:00 · clear"
+   }
+  },
+  {
+   "i": 1,
+   "at": 13.5,
+   "file": "f001.jpg",
+   "frames": 24,
+   "game": 1.5,
+   "robotPct": 8.4,
+   "show": "work",
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:00 · clear",
+    "crew-say": "Two robots are going to the long timber"
+   }
+  },
+  {
+   "i": 2,
+   "at": 23,
+   "file": "f002.jpg",
+   "frames": 31,
+   "game": 3.3,
+   "robotPct": 11.7,
+   "show": "work",
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:00 · clear"
+   }
+  },
+  {
+   "i": 3,
+   "at": 32,
+   "file": "f003.jpg",
+   "frames": 38,
+   "game": 5,
+   "robotPct": 11.8,
+   "show": "work",
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:00 · clear"
+   }
+  },
+  {
+   "i": 4,
+   "at": 43.2,
+   "file": "f004.jpg",
+   "frames": 45,
+   "game": 6.7,
+   "robotPct": 12,
+   "show": "work",
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:00 · clear"
+   }
+  },
+  {
+   "i": 5,
+   "at": 53.4,
+   "file": "f005.jpg",
+   "frames": 52,
+   "game": 8.5,
+   "robotPct": 12.1,
+   "show": "work",
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:01 · clear"
+   }
+  },
+  {
+   "i": 6,
+   "at": 63.7,
+   "file": "f006.jpg",
+   "frames": 59,
+   "game": 10.2,
+   "robotPct": 12.4,
+   "show": "work",
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:01 · clear"
+   }
+  },
+  {
+   "i": 7,
+   "at": 74.7,
+   "file": "f007.jpg",
+   "frames": 66,
+   "game": 12,
+   "robotPct": 12.8,
+   "show": "work",
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:01 · clear"
+   }
+  },
+  {
+   "i": 8,
+   "at": 84.6,
+   "file": "f008.jpg",
+   "frames": 73,
+   "game": 13.7,
+   "robotPct": 13,
+   "show": "work",
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:01 · clear"
+   }
+  },
+  {
+   "i": 9,
+   "at": 95.7,
+   "file": "f009.jpg",
+   "frames": 80,
+   "game": 15.5,
+   "robotPct": 13.3,
+   "show": "work",
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:01 · clear"
+   }
+  },
+  {
+   "i": 10,
+   "at": 106.7,
+   "file": "f010.jpg",
+   "frames": 87,
+   "game": 17.3,
+   "robotPct": 13.6,
+   "show": "work",
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:01 · clear"
+   }
+  },
+  {
+   "i": 11,
+   "at": 117,
+   "file": "f011.jpg",
+   "frames": 94,
+   "game": 19,
+   "robotPct": 13.8,
+   "show": "work",
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:01 · clear"
+   }
+  },
+  {
+   "i": 12,
+   "at": 126.9,
+   "file": "f012.jpg",
+   "frames": 101,
+   "game": 20.8,
+   "robotPct": 14.1,
+   "show": "work",
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:02 · clear"
+   }
+  },
+  {
+   "i": 13,
+   "at": 137.2,
+   "file": "f013.jpg",
+   "frames": 108,
+   "game": 22.5,
+   "robotPct": 14.3,
+   "show": "work",
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:02 · clear"
+   }
+  },
+  {
+   "i": 14,
+   "at": 147,
+   "file": "f014.jpg",
+   "frames": 115,
+   "game": 24.3,
+   "robotPct": 14.6,
+   "show": "work",
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:02 · clear"
+   }
+  },
+  {
+   "i": 15,
+   "at": 157.5,
+   "file": "f015.jpg",
+   "frames": 122,
+   "game": 26,
+   "robotPct": 14.8,
+   "show": "work",
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:02 · clear"
+   }
+  },
+  {
+   "i": 16,
+   "at": 167.8,
+   "file": "f016.jpg",
+   "frames": 129,
+   "game": 27.8,
+   "robotPct": 14.9,
+   "show": "work",
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:02 · clear",
+    "crew-say": "Two robots are lifting the long timber"
+   }
+  },
+  {
+   "i": 17,
+   "at": 178.4,
+   "file": "f017.jpg",
+   "frames": 136,
+   "game": 29.5,
+   "robotPct": 14.9,
+   "show": "work",
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:02 · clear"
+   }
+  },
+  {
+   "i": 18,
+   "at": 188.3,
+   "file": "f018.jpg",
+   "frames": 142,
+   "game": 31,
+   "robotPct": 14.7,
+   "show": "work",
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:02 · clear",
+    "crew-say": "Two robots are carrying the long timber"
+   }
+  },
+  {
+   "i": 19,
+   "at": 196.7,
+   "file": "f019.jpg",
+   "frames": 149,
+   "game": 32.8,
+   "robotPct": 14.5,
+   "show": "work",
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:03 · clear"
+   }
+  },
+  {
+   "i": 20,
+   "at": 207.1,
+   "file": "f020.jpg",
+   "frames": 156,
+   "game": 34.5,
+   "robotPct": 14.3,
+   "show": "work",
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:03 · clear"
+   }
+  },
+  {
+   "i": 21,
+   "at": 215.6,
+   "file": "f021.jpg",
+   "frames": 163,
+   "game": 36.3,
+   "robotPct": 14.1,
+   "show": "work",
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:03 · clear"
+   }
+  },
+  {
+   "i": 22,
+   "at": 225.6,
+   "file": "f022.jpg",
+   "frames": 170,
+   "game": 38,
+   "robotPct": 14,
+   "show": "work",
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:03 · clear"
+   }
+  },
+  {
+   "i": 23,
+   "at": 233.8,
+   "file": "f023.jpg",
+   "frames": 177,
+   "game": 39.8,
+   "robotPct": 13.8,
+   "show": "work",
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:03 · clear"
+   }
+  },
+  {
+   "i": 24,
+   "at": 241,
+   "file": "f024.jpg",
+   "frames": 183,
+   "game": 41.3,
+   "robotPct": 13.7,
+   "show": "work",
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:03 · clear"
+   }
+  },
+  {
+   "i": 25,
+   "at": 247.4,
+   "file": "f025.jpg",
+   "frames": 190,
+   "game": 43,
+   "robotPct": 13.6,
+   "show": "work",
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:03 · clear"
+   }
+  },
+  {
+   "i": 26,
+   "at": 255.4,
+   "file": "f026.jpg",
+   "frames": 197,
+   "game": 44.8,
+   "robotPct": 13.5,
+   "show": "work",
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:04 · clear"
+   }
+  },
+  {
+   "i": 27,
+   "at": 263.9,
+   "file": "f027.jpg",
+   "frames": 204,
+   "game": 46.5,
+   "robotPct": 13.4,
+   "show": "work",
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:04 · clear"
+   }
+  },
+  {
+   "i": 28,
+   "at": 271.3,
+   "file": "f028.jpg",
+   "frames": 211,
+   "game": 48.3,
+   "robotPct": 13.4,
+   "show": "work",
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:04 · clear",
+    "crew-say": "They set the long timber on the pile"
+   }
+  },
+  {
+   "i": 29,
+   "at": 279.7,
+   "file": "f029.jpg",
+   "frames": 218,
+   "game": 50,
+   "robotPct": 13.5,
+   "show": "done",
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:04 · clear",
+    "crew-say": "Two robots are going to the long timber"
+   }
+  },
+  {
+   "i": 30,
+   "at": 288,
+   "file": "f030.jpg",
+   "frames": 225,
+   "game": 51.8,
+   "robotPct": 11.6,
+   "show": "done",
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:04 · clear"
+   }
+  },
+  {
+   "i": 31,
+   "at": 295.1,
+   "file": "f031.jpg",
+   "frames": 232,
+   "game": 53.5,
+   "robotPct": 11.3,
+   "show": "done",
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:04 · clear"
+   }
+  },
+  {
+   "i": 32,
+   "at": 301.4,
+   "file": "f032.jpg",
+   "frames": 239,
+   "game": 55.3,
+   "robotPct": 11,
+   "show": "done",
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:04 · clear"
+   }
+  },
+  {
+   "i": 33,
+   "at": 307.6,
+   "file": "f033.jpg",
+   "frames": 246,
+   "game": 57,
+   "robotPct": 10.7,
+   "show": "done",
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:05 · clear"
+   }
+  },
+  {
+   "i": 34,
+   "at": 313.9,
+   "file": "f034.jpg",
+   "frames": 253,
+   "game": 58.8,
+   "robotPct": 10.5,
+   "show": "done",
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:05 · clear"
+   }
+  },
+  {
+   "i": 35,
+   "at": 320.4,
+   "file": "f035.jpg",
+   "frames": 260,
+   "game": 60.5,
+   "robotPct": 10.4,
+   "show": "done",
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:05 · clear",
+    "crew-say": "Two robots are lifting the long timber"
+   }
+  },
+  {
+   "i": 36,
+   "at": 326.6,
+   "file": "f036.jpg",
+   "frames": 267,
+   "game": 62.3,
+   "robotPct": 10.5,
+   "show": "done",
+   "words": {
+    "gd-hint": "Open the spares crate.",
+    "gd-strip": "Day 1The dock05:05 · clear"
+   }
+  }
+ ]
+}
