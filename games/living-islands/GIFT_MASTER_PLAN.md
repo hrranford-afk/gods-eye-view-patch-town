@@ -187,3 +187,7 @@ Harry: too much of the game is looking for things. There must be a list of every
 5. Deliveries are rows too: ordered, on the boat, landed at the jetty, opened.
 6. The list reads from the same piece count the robots use (the ledger). It can never show a piece that does not exist, or miss one that does.
 7. Must work one-handed on an upright iPad: big rows, opens with one tap, never covers the bottom hint line.
+
+Added 11:20: the parts list has TWO tabs. (1) **Key parts**: the few things needed to progress (battery, crate, kits, deliveries, the next build's missing pieces). Short, always first. (2) **Washed up**: the shipwreck pieces, grouped by kind with counts. The player never scrolls through wood to find the battery. Build order: plain working skeleton first (Harry tries it on the iPad), style after, with ChatGPT.
+
+Later in the game: **scout drones** find parts for the player (an unfound row can be given to a drone to locate), and can then fetch a found part when it is needed. The drones can already carry a little; this extends them.
