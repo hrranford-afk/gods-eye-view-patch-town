@@ -232,6 +232,13 @@ function poseParts(dt) {
 /* ---------------- the robots ---------------- */
 function bind(rt, sim) {
   let waiting = 0; for (const kind of ['roller', 'family']) { const ri = sim.robots.findIndex(r => r.kind === kind); if (ri < 0) continue; const node = rt.node(ri); if (!node) { waiting++; continue; } let rb = RB[kind];
+    /* THE DEVICE FAULT OF 5 DECEMBER (found by changing the quality in the middle of the demo): on a real device the page's automatic quality step (autoQ, 3 to 10 s after the start; never under
+       a test browser) REBUILDS THE SCENE, so every robot gets a new node. The demo then lost its drawn parts, a step threw on the missing hopper every frame and the demo stood still with stone
+       in the scoop. Now, in the demo, a robot's new node takes over everything that was fitted: the model is not touched (the stone count stays), each part is drawn again on the new node. */
+    if (DEMO && !HOLD && rb && rb.node !== node) { const par = node.children[0] && /^collector/.test(node.children[0].name) ? node.children[0] : node, wheel = node.getObjectByName('wheel_big'), a = node.getObjectByName('shell_l'), b = node.getObjectByName('shell_r');
+      Object.assign(rb, { ri, node, par, wheel, wheel0: wheel ? wheel.rotation.x : 0, sh: a && b ? { a, b, za: a.rotation.z, zb: b.rotation.z } : null }); if (V.ready) seat(rb, sim); else measure(rb);
+      for (const u of U.filter(x => x.unit === kind)) { const og = u.grp, oh = u.host, n0 = U.length; let o2 = null; try { o2 = build(kind, u.mount, u.part); } catch (e) { ERR('rebuild', e); } if (U.length > n0) U.length = n0; if (o2) { u.grp = o2.grp; u.host = o2.host; u.seat = o2.seat; } try { if (og) drop(og); if (oh && oh !== (o2 && o2.host) && oh.parent) oh.parent.remove(oh); } catch (e) { /* the old scene is gone */ } }
+      V.rebound = (V.rebound || 0) + 1; V.snap = true; continue; }
     if (!rb || rb.node !== node) { if (W.units[kind] && W.units[kind].tows) { const t = TR[W.units[kind].tows]; MD.unhitch(W, kind); if (t) t.robot = null; } for (let i = U.length - 1; i >= 0; i--) if (U[i].unit === kind) { MD.unfit(W, kind, U[i].mount); U.splice(i, 1); }
       const par = node.children[0] && /^collector/.test(node.children[0].name) ? node.children[0] : node, wheel = node.getObjectByName('wheel_big'), a = node.getObjectByName('shell_l'), b = node.getObjectByName('shell_r');
       rb = RB[kind] = Object.assign(rb || { x: 0, z: 0, yaw: 0, v: 0, spin: 0, lean: 0, seated: false }, { kind, ri, node, par, k: 1, B: { x: 0, y: 0, z: 0, yaw: 0, k: 1 }, wheel, wheel0: wheel ? wheel.rotation.x : 0, sh: a && b ? { a, b, za: a.rotation.z, zb: b.rotation.z } : null }); rb.fresh = true; }
@@ -317,7 +324,7 @@ function poseBoom(dt) {
   const psi = Math.atan2(dx, dz), a1 = Math.atan2(dy, r) + Math.acos(clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1)), ex = Math.cos(a1) * L1, ey = Math.sin(a1) * L1, sc = d / Math.max(1e-6, hyp(r, dy)), b1 = Math.atan2(dy * sc - ey, r * sc - ex);
   const f = D.f, fs = f * f * (3 - 2 * f), psiF = node.rotation.y + PI, P = psi + wrap(psiF - psi) * fs, A = a1 + (.05 - a1) * fs, Bq = b1 + (PI - .1 - b1) * fs, LL = L2 + (BK.L2 - L2) * fs, hx = Math.sin(P), hz = Math.cos(P);
   const E = new T.Vector3(M.x + hx * Math.cos(A) * L1, M.y + Math.sin(A) * L1, M.z + hz * Math.cos(A) * L1), Wp = new T.Vector3(E.x + hx * Math.cos(Bq) * LL, E.y + Math.sin(Bq) * LL, E.z + hz * Math.cos(Bq) * LL);
-  D.wrist.copy(Wp); u.base.position.copy(M); u.base.rotation.y = P; span(u.l1, M, E); u.el.position.copy(E); u.el.rotation.set(0, P, 0); const dirF = Wp.clone().sub(E).normalize(); span(u.l2, E, E.clone().addScaledVector(dirF, BK.L2)); span(u.rod, E.clone().addScaledVector(dirF, BK.L2 * .5), Wp); u.wr.position.copy(Wp);
+  D.wrist.copy(Wp); D.P = P; u.base.position.copy(M); u.base.rotation.y = P; span(u.l1, M, E); u.el.position.copy(E); u.el.rotation.set(0, P, 0); const dirF = Wp.clone().sub(E).normalize(); span(u.l2, E, E.clone().addScaledVector(dirF, BK.L2)); span(u.rod, E.clone().addScaledVector(dirF, BK.L2 * .5), Wp); u.wr.position.copy(Wp);
   D.tool.visible = f < .93; D.tool.position.copy(Wp); D.tool.rotation.set(0, P, 0); D.bucket.rotation.x = D.curl; D.tool.updateMatrixWorld(true);
 }
 const handAt = (p, up) => DM.handT.set(p.x, p.y + (up || 0), p.z), handThere = () => DM.hand.distanceTo(DM.handT) < .015;
@@ -412,13 +419,13 @@ function camera(dt, camera3, cam) {
   const bot = (rb, a, b) => { const s = Math.sin(rb.yaw), c = Math.cos(rb.yaw); for (const w of [-.6, .6]) pts.push([rb.x + s * a + c * w, rb.z + c * a - s * w], [rb.x - s * b + c * w, rb.z - c * b - s * w]); }; let az = 2.2, el = .36, tall = 1.5;
   const onC = C && (D.phase === 'f' || (HOLD && Q0.get('bot') === 'collector'));
   if (onC) { bot(C, .8, .9); for (const k in TR) { const t = TR[k]; pts.push([t.pose.x - Math.sin(t.pose.yaw) * .7, t.pose.z - Math.cos(t.pose.yaw) * .7], [t.pose.x, t.pose.z]); } if (D.spare) pts.push([D.spare.position.x, D.spare.position.z]); az = -2.0; el = .56; }
-  else { const ld = !HOLD && /^c/.test(V.tag || '');   /* while it loads, the picture closes in on the pile, the boom and the hopper */
-    bot(R, ld ? .1 : U.some(u => u.unit === 'roller' && u.mount === 'nose') ? 1.9 : 1.15, 1.75); if (!HOLD && /^[bc]/.test(V.tag || '')) { pts.push([D.pile.x, D.pile.z]); if (ld) { const d = dirXZ(R, D.pile); pts.push([D.pile.x + d[0] * .7, D.pile.z + d[1] * .7]); el = .5; tall = 1.2; } } if (CH.segs.length) { for (const s of CH.segs) if (s) { pts.push([s.x, s.z]); break; } const l = CH.segs[CH.segs.length - 1]; if (l) pts.push([l.x, l.z]); } if (HOLD && TR.roller_trailer) pts.push([TR.roller_trailer.pose.x - Math.sin(TR.roller_trailer.pose.yaw) * .7, TR.roller_trailer.pose.z - Math.cos(TR.roller_trailer.pose.yaw) * .7]); }
+  else { const ld = !HOLD && /^[bc]/.test(V.tag || '');   /* while it loads, the picture closes in on the pile, the boom and the hopper */
+    bot(R, ld ? .1 : U.some(u => u.unit === 'roller' && u.mount === 'nose') ? 1.9 : 1.15, 1.75); if (!HOLD && D.pile) { pts.push([D.pile.x, D.pile.z]); const d = dirXZ(R, D.pile); pts.push([D.pile.x + d[0] * .7, D.pile.z + d[1] * .7]); if (ld) { el = .5; tall = 3.0; } else if (U.some(u => u.unit === 'roller' && u.part === 'hopper')) tall = 2.8; } if (CH.segs.length) { for (const s of CH.segs) if (s) { pts.push([s.x, s.z]); break; } const l = CH.segs[CH.segs.length - 1]; if (l) pts.push([l.x, l.z]); } if (HOLD && TR.roller_trailer) pts.push([TR.roller_trailer.pose.x - Math.sin(TR.roller_trailer.pose.yaw) * .7, TR.roller_trailer.pose.z - Math.cos(TR.roller_trailer.pose.yaw) * .7]); }
   const vw = VIEWS[V.view]; if (vw) { az = onC ? vw[0] + PI : vw[0]; el = vw[1]; }
   const base = S0.yaw + az, rx = Math.cos(base), rz = -Math.sin(base), fx0 = Math.sin(base), fz0 = Math.cos(base); let r0 = 1e9, r1 = -1e9, f0 = 1e9, f1 = -1e9;
   for (const q of pts) { const pr = q[0] * rx + q[1] * rz, pf = q[0] * fx0 + q[1] * fz0; r0 = Math.min(r0, pr); r1 = Math.max(r1, pr); f0 = Math.min(f0, pf); f1 = Math.max(f1, pf); }
-  const mr = (r0 + r1) / 2, mf = (f0 + f1) / 2, fx = mr * rx + mf * fx0, fz = mr * rz + mf * fz0, wantD = clamp(Math.max((r1 - r0 + .3) / (.9 * 2 * tv * asp), ((f1 - f0) * Math.sin(el) + tall * Math.cos(el) + .4) / (.7 * 2 * tv)), 4, 30) * (V.zoom || 1);
-  const c = D.cam || (D.cam = { x: fx, z: fz, d: wantD }), k = Math.min(1, dt * 1.2); c.x += (fx - c.x) * k; c.z += (fz - c.z) * k; c.d += (wantD - c.d) * Math.min(1, dt * .9); if (V.snap) { c.x = fx; c.z = fz; c.d = wantD; V.snap = false; }
+  const mr = (r0 + r1) / 2, mf = (f0 + f1) / 2, fx = mr * rx + mf * fx0, fz = mr * rz + mf * fz0, wantD = clamp(Math.max((r1 - r0 + .3) / ((DEMO && !HOLD ? .74 : .9) * 2 * tv * asp), ((f1 - f0) * Math.sin(el) + tall * Math.cos(el) + .4) / (.7 * 2 * tv)), 4, 30) * (V.zoom || 1);
+  const c = D.cam || (D.cam = { x: fx, z: fz, d: wantD }), k = 1 - Math.exp(-dt * 2.4); c.x += (fx - c.x) * k; c.z += (fz - c.z) * k; c.d += (wantD - c.d) * (1 - Math.exp(-dt * 2));   /* (an exponential ease: the same path at any frame rate) */ if (V.snap) { c.x = fx; c.z = fz; c.d = wantD; V.snap = false; }
   const gy = H(c.x, c.z) + .6, hrel = c.d * Math.sin(el), hd = c.d * Math.cos(el), ex = c.x + Math.sin(base) * hd, ez = c.z + Math.cos(base) * hd;
   camera3.position.set(ex, Math.max(gy + hrel, H(ex, ez) + .5), ez); camera3.lookAt(c.x, gy, c.z); camera3.updateMatrixWorld(true);
   if (cam) { const yT = 'ty' in cam ? (cam.ty = gy) : 0, f = (gy - yT) / Math.max(hrel, .01), hor = hd * (1 + f), py = gy + hrel; cam.theta = base; cam.tx = c.x - Math.sin(base) * hd * f; cam.tz = c.z - Math.cos(base) * hd * f; cam.dist = hyp(hor, py); cam.phi = Math.atan2(py, hor); }
@@ -426,9 +433,15 @@ function camera(dt, camera3, cam) {
 if (DEMO) { try { const st = document.createElement('style'); st.textContent = '#gd > *:not(#gd-right):not(#gd-fade):not(#gd-menu):not(#gs-panel),#gd-right > *:not(#gd-menu-btn):not(#gs-chip),#gd-hint,#gd-strip,#gd-phys,#gd-left,#gd-toast,#gd-compass,#gd-ledgerline,#gd-ledger-btn,#gd-notes-btn,#bd,#bd-main,#mn-goal,#mn-say,#crew-hud,.gd-stopchip{display:none !important}'; document.documentElement.appendChild(st); } catch (e) { /* no page */ } }
 
 /* ---------------- the frame (after the camp has placed the robots) ---------------- */
-function tick(dt, sim) {
+/* one step of at most 1/30 s: a long frame is cut into such steps, so the demo reaches the same states in the same demo-seconds at any frame rate */
+function tick(dt, sim) { const n = Math.max(1, Math.ceil(dt / (1 / 30) - 1e-6)); for (let i = 0; i < n; i++) tick1(dt / n, sim); }
+function tick1(dt, sim) {
   V.t += dt;
-  if (DEMO) { runScript(dt); for (const k in RB) seat(RB[k], sim); poseBoom(dt); } else for (const k in RB) measure(RB[k]);
+  /* THE DEVICE FAULT OF 5 DECEMBER: the steps read the roller's node (boom mount, hopper rim) to aim the hand. The camp's own frame runs before this one and may have put the node anywhere
+     (its sim walks the robot in real time on a device); read then, the hand was sent after a point far off and the boom stretched out of the picture. So the demo's robots are seated BEFORE the
+     steps run as well as after; how far the page had moved them is kept (V.drift) so a test can see it. */
+  if (DEMO) { for (const k in RB) { const rb = RB[k]; if (rb.seated && rb.node) { rb.node.updateMatrixWorld(true); const e = rb.par.matrixWorld.elements; V.drift = Math.max(V.drift || 0, hyp(e[12] - rb.B.x, e[14] - rb.B.z)); } seat(rb, sim); rb.seated = true; }
+    runScript(dt); for (const k in RB) seat(RB[k], sim); poseBoom(dt); } else for (const k in RB) measure(RB[k]);
   poseParts(dt); for (const k in TR) { const t = TR[k]; if (t.robot) { towFollow(t); placeTrailer(t); towFollow(t); placeTrailer(t); const g = eyeGap(t); if (g !== null) V.gapMax = Math.max(V.gapMax, g); } else placeTrailer(t); }
   if (DEMO) { chipsFrame(dt); setCount(); }
 }
@@ -443,7 +456,7 @@ function frame(dt, scene, camera3, cam) {
     for (const k in RB) RB[k].fresh = false;
     if (V.frozen) dt = 0; const full = Math.min(.1, dt); V.frames++;
     if (dt > 0) for (let n = DEMO ? Math.max(1, Math.round(RATE)) : 1; n > 0; n--) tick(DEMO && RATE < 1 ? full * RATE : full, sim); else tick(0, sim);
-    if (DEMO) camera(dt, camera3, cam);
+    V.camArg = cam; if (DEMO) camera(dt, camera3, cam);
   } catch (e) { ERR('frame', e); }
 }
 const wp = o => { o.updateWorldMatrix(true, false); const p = o.getWorldPosition(new T.Vector3()); return [p.x, p.y, p.z]; };
@@ -465,10 +478,17 @@ root.__road = {
   /* the trailer behind a robot: the pin on the robot, the eye on the drawbar, the gap between them now and the largest seen, the most the axle has ever moved sideways in one step */
   tow: kind => { const t = TR[(kind || 'family') + '_trailer']; if (!t) return null; const e = t.robot ? hitchPoint(t.robot) : null; t.G.updateMatrixWorld(true); const eye = lw(t.G, 0, TRL.eyeY, TRL.len); return { hitched: !!t.robot, pin: e ? [e.x, e.y, e.z] : null, eye: [eye.x, eye.y, eye.z], gap: e ? eye.distanceTo(e) : null, gapMax: V.gapMax, slipMax: V.slip, pose: Object.assign({}, t.pose), wheelY: wp(t.wheels[0])[1] - H(wp(t.wheels[0])[0], wp(t.wheels[0])[2]) }; },
   body: kind => { const rb = RB[kind || 'roller']; return rb ? { x: rb.B.x, y: rb.B.y, z: rb.B.z, yaw: rb.B.yaw, k: rb.k, v: rb.v, spin: rb.spin } : null; },
-  boom: () => DM.boom ? { fold: DM.f, curl: DM.curl, cov: DM.cov, hand: DM.hand.toArray() } : null,
+  boom: () => DM.boom ? { fold: DM.f, curl: DM.curl, cov: DM.cov, yaw: DM.P, aim: (() => { const m = lw(RB.roller.node, BK.MOUNT[0], BK.MOUNT[1], BK.MOUNT[2]), h = U.find(u => u.unit === 'roller' && u.part === 'hopper'), y = p => Math.atan2(p.x - m.x, p.z - m.z); return { pile: DM.pile ? y(DM.pile) : null, hopper: h ? y(lw(h.grp, 0, HOP.top, 0)) : null }; })(), shown: DM.tool.visible, wrist: DM.wrist.toArray(), handT: DM.handT.toArray(), hand: DM.hand.toArray() } : null,
   /* test and capture aids: run the demo on by a time with no drawing between (the same small steps), choose the view, fit and unfit by the model's rule, set a joint */
+  /* step the demo by a fixed dt, n times (the frame-rate test). jolt: before every step the roller's node is put where something else on the page might have left it (turned and moved),
+     as the camp's own frame does on a device; the demo must not read that pose */
+  step: (dt, n, jolt) => { const sim = root.__li.campstart.rt().sim(), R = RB.roller; for (let i = 0; i < n; i++) { if (jolt && R && R.node) { R.node.rotation.y += jolt; R.node.position.x += jolt * 4; R.node.position.z -= jolt * 3; R.node.updateMatrixWorld(true); } tick(dt, sim); if (V.cam3) camera(dt, V.cam3, V.camArg); } return V.step; },
   run: s => { const sim = root.__li.campstart.rt().sim(); for (let t = 0; t < s; t += .05) tick(.05, sim); V.snap = true; return V.step; },
-  times: () => Object.assign({}, V.times),
+  times: () => Object.assign({}, V.times), drift: () => V.drift || 0, rebound: () => V.rebound || 0,
+  /* where the bucket (when it is shown), the pile and the hopper's rim are on the screen: x and y from -1 to 1 (inside the frame), and the worst of them */
+  onscreen: () => { const cam = V.cam3; if (!cam || !DM.pile || DM.phase === 'f') return null;   /* (from step f the picture is the collector's) */ cam.updateMatrixWorld(true); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); const out = {}, pr = (n, p) => { const v = p.clone().project(cam); out[n] = [+v.x.toFixed(3), +v.y.toFixed(3)]; out.worst = Math.max(out.worst || 0, Math.abs(v.x), Math.abs(v.y), v.z > 1 ? 9 : 0); };
+    pr('pile', DM.pile.clone().setY(H(DM.pile.x, DM.pile.z) + .1)); const h = U.find(u => u.unit === 'roller' && u.part === 'hopper'); if (h) { h.grp.updateWorldMatrix(true, false); for (const [i, sx, sz] of [[0, -1, -1], [1, 1, -1], [2, -1, 1], [3, 1, 1]]) pr('rim' + i, lw(h.grp, sx * HOP.tw / 2, HOP.top, sz * HOP.td / 2)); }
+    if (DM.tool && DM.tool.visible && DM.bucket) { DM.bucket.updateWorldMatrix(true, false); pr('bucket', DM.bucket.localToWorld(new T.Vector3(0, -.24, .03))); } return out; },
   gap: () => { const a = RB.roller, b = RB.family; if (!a || !b || !a.node || !b.node) return null; const A = new T.Box3().setFromObject(a.node), B = new T.Box3().setFromObject(b.node); for (const u of U) if (u.grp && (u.unit === 'roller' || u.unit === 'family')) (u.unit === 'roller' ? A : B).expandByObject(u.grp);
     const dx = Math.max(0, A.min.x - B.max.x, B.min.x - A.max.x), dz = Math.max(0, A.min.z - B.max.z, B.min.z - A.max.z); return +hyp(dx, dz).toFixed(3); },
   scoop: () => ({ kg: MD.totals(W).scoops, held: CH.list ? CH.list.filter(c => c.st === 'held').length : 0, fall: CH.list ? CH.list.filter(c => c.st === 'fall').length : 0, curl: DM.curl }),

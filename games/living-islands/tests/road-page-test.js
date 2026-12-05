@@ -1,5 +1,5 @@
 /* ROAD WORK PARTS, TOW HITCH AND TRAILER (road.js, head/road_model.js), page test: headless chromium on software GL (swiftshader), not a device.
-   Run: NODE_PATH=$(npm root -g) node games/living-islands/tests/road-page-test.js [only=1,2,3,4,5]      (slow: allow 15 minutes; one page test at a time)
+   Run: NODE_PATH=$(npm root -g) node games/living-islands/tests/road-page-test.js [only=1,2,3,4,5,6]      (slow: allow 15 minutes; one page test at a time)
    1 the plain level link (?game=gift&level=1&q=low, 700x1000): nothing of this is fetched, zero added nodes
    2 &fit=hopper,spreader,blade,rake,hitch,trailer: each part the rule allows is on the roller at its mount, in metres, under the robot's node; the rake is refused in plain words (its mounts are
      taken); the trailer is hitched, its eye on the pin, its wheels on the ground; the blade lowers to the ground and tilts to its stop
@@ -94,5 +94,40 @@ async function demo(tag, qs, size) {
 }
 if (want(4)) await demo('4', '?game=gift&level=1&road=demo&q=low', { width: 700, height: 1000 });
 if (want(5)) await demo('5', '?game=gift&level=1&road=demo', { width: 1180, height: 820 });
+/* 6 FRAME RATE (the device fault of 5 December: on a real iPad at 60 frames a second the boom stretched out of the picture after the first dig). The demo is stepped by a fixed dt through
+     steps a to e: 1/120, 1/60, 1/10 and 1/2 s, at three screen sizes. In two of the runs the roller's node is thrown 40 m away and turned before EVERY step, as another part of the page may
+     leave it: the demo must not read that pose. Each run: three scoops land (30 kg in the hopper at the start of d), step c under 16 demo-seconds and within 10 per cent of the 1/60 run, the
+     boom never points outside the arc between pile and hopper by more than 0.35 rad, and the bucket (while shown), the pile and the hopper's rim stay inside the frame (within 0.92 of half the screen) from c to e. */
+async function rate(tag, qs, size, dt, jolt) {
+  const { p, c, errs } = await load(qs, size, true); await frames(p, 3);
+  const r = await p.evaluate(a => { const wrap = x => { while (x > Math.PI) x -= 2 * Math.PI; while (x < -Math.PI) x += 2 * Math.PI; return x; }; const drift0 = __road.drift(); __road.freeze(true); let t = 0, worst = 0, where = '', yawOff = 0, atD = null, scoops = 0, was = 0; const n = Math.max(1, Math.round(.1 / a.dt));
+    while (t < 90 && __road.tag() !== 'f1' && !__road.done()) { __road.step(a.dt, n, a.jolt); t += a.dt * n; const tg = __road.tag(), s = __road.stone().model; if (s.scoops > 0 && !was) scoops++; was = s.scoops; if (tg === 'd' && !atD) atD = s;
+      if (/^[cde]/.test(tg)) { const o = __road.onscreen(); if (o) for (const k in o) if (k !== 'worst') { const m = Math.max(Math.abs(o[k][0]), Math.abs(o[k][1])); if (m > worst) { worst = m; where = tg + ' ' + k; } } }
+      if (tg[0] === 'c') { const b = __road.boom(); if (b.shown && b.fold < .05 && b.aim.hopper !== null) yawOff = Math.max(yawOff, Math.max(0, Math.abs(wrap(b.yaw - b.aim.pile)) + Math.abs(wrap(b.yaw - b.aim.hopper)) - Math.abs(wrap(b.aim.pile - b.aim.hopper))) / 2); } }
+    return { T: __road.times(), worst, where, yawOff, atD, scoops, end: __road.stone().model, audit: __road.stone().audit, drift0, drift: __road.drift(), errs: __road.errs() }; }, { dt, jolt });
+  const cs = r.T.d - r.T.c, name = tag + ' ' + size.width + 'x' + size.height + (/q=low/.test(qs) ? ' q=low' : '') + ' dt ' + (dt < .05 ? '1/' + Math.round(1 / dt) : dt) + (jolt ? ' (node thrown ' + jolt * 5 + ' m before every step)' : '');
+  ok(r.scoops === 3 && r.atD && r.atD.hoppers === 30 && r.atD.scoops === 0 && r.atD.piles === 18, name + ': three scoops landed, 30 kg in the hopper when it drives off');
+  ok(cs > 5 && cs <= 16 && r.T.f1 !== undefined, name + ': step c takes ' + f(cs) + ' demo-seconds (limit 16) and the demo runs on to step f');
+  ok(r.yawOff <= .35, name + ': the boom stays between the pile and the hopper (' + f(r.yawOff) + ' rad outside at most)');
+  ok(r.worst <= .92, name + ': bucket, pile and hopper rim stay in the frame from c to e (worst ' + f(r.worst) + ' of the half-screen, ' + r.where + ')');
+  ok(r.end.ground === 30 && r.end.all === 48 && r.audit.length === 0 && errs.length === 0 && r.errs.length === 0, name + ': 30 kg laid, 48 kg in all, no errors');
+  if (jolt) ok(r.drift > 30, name + ': the test did throw the node (' + f(r.drift) + ' m seen)'); else console.log('INFO ' + name + ': in ' + 'the frames before the test took hold, the page had moved a seated robot by ' + f(r.drift0) + ' m at most');
+  await c.close(); return { cs, T: r.T };
+}
+if (want(6)) { const D0 = '?game=gift&level=1&road=demo', ipad = { width: 698, height: 890 };
+  const ref = await rate('6', D0, ipad, 1 / 60, 0), runs = [await rate('6', D0, ipad, 1 / 120, 8), await rate('6', D0, ipad, 1 / 60, 8), await rate('6', D0, { width: 1180, height: 820 }, .1, 0), await rate('6', D0, ipad, .5, 0)];
+  const far = runs.map(x => Math.max(Math.abs(x.cs - ref.cs) / ref.cs, Math.abs(x.T.f1 - ref.T.f1) / ref.T.f1)); ok(far.every(x => x <= .1), '6 the same demo-seconds at 1/120, 1/60, 1/10 and 1/2 s a step: step c and the start of step f differ by ' + far.map(x => (x * 100).toFixed(1) + '%').join(', ') + ' from the 1/60 run (limit 10%)');
+  await rate('6', D0 + '&q=low', { width: 700, height: 1000 }, 1 / 60, 0);
+  /* the cause found: the page's automatic quality step rebuilds the scene (new robot nodes) a few seconds in, on a real device only. Here the quality is changed by hand in the middle of a carry,
+     again while the strip is laid and again while the trailer is towed: the demo must run on to its end with every part drawn on the new nodes and no stone lost */
+  { const { p, c, errs } = await load(D0, ipad, true); await frames(p, 3); await p.evaluate(() => __road.freeze(true));
+    const go = (tag, extra) => p.evaluate(a => { let t = 0; while (t < 90 && __road.tag() !== a.tag && !__road.done()) { __road.step(1 / 60, 6); t += .1; } __road.step(1 / 60, Math.round(a.extra * 60)); return __road.tag(); }, { tag, extra });
+    const change = async q => { await p.evaluate(x => __li.setQuality(x), q); await frames(p, 4); return p.evaluate(() => ({ rebound: __road.rebound(), units: __road.units().filter(u => u.underRobot && u.visible).map(u => u.unit + ':' + u.part).sort().join(), stone: __road.stone().model, on: __road.onscreen() })); };
+    await go('c_carry', .25); const a = await change('low'); ok(a.rebound >= 1 && a.units === 'roller:hopper,roller:spreader' && a.stone.scoops === 10 && a.stone.all === 48, '6 quality changed in the middle of a carry: hopper and spreader are drawn on the roller\'s new node, 10 kg still in the scoop');
+    await go('d', 3); const b = await change('high'); ok(b.rebound > a.rebound && b.units === 'roller:hopper,roller:spreader' && b.stone.ground > 0 && b.stone.all === 48 && b.on && b.on.worst <= .92, '6 changed again while the strip is laid: still drawn, still in the frame, 48 kg in all');
+    await go('f3corner', 1); const d = await change('low'); await go('end', .5); const e = await p.evaluate(() => ({ done: __road.done(), tow: __road.tow('family'), stone: __road.stone(), errs: __road.errs(), T: __road.times() }));
+    ok(d.units.indexOf('family:tow_hitch') >= 0 && e.done && e.tow && e.tow.hitched && e.tow.gap < .04, '6 changed a third time in the corner: the hitch is on the collector\'s new node, the trailer\'s eye stays on the pin (' + (e.tow && f(e.tow.gap)) + ' m), the demo reaches its end');
+    ok(e.stone.model.ground === 30 && e.stone.model.piles === 18 && e.stone.model.all === 48 && e.stone.audit.length === 0 && e.errs.length === 0 && errs.length === 0, '6 after three scene rebuilds: 30 kg laid, 18 in the pile, nothing lost, no errors ' + e.errs.concat(errs).join(' | ')); await c.close(); } }
+
 await browser.close();
 console.log(fails ? fails + ' FAILED of ' + n : 'ALL PASS (' + n + ' checks)'); process.exit(fails ? 1 : 0);
