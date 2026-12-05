@@ -199,6 +199,8 @@ M = [
  ('back_wait_unbounded', "if (J.toolSets && r.backT > C.TOOL_WAIT) {", "if (false) {"),
  ('team_trim_not_via_mover', "no = no || teamMove(J, T, r, T.spot[key].x, T.spot[key].z); }", "r.x = T.spot[key].x; r.z = T.spot[key].z; }"),
  ('team_carry_not_via_mover', "no = no || teamMove(J, T, r, q.x, q.z);", "r.x = q.x; r.z = q.z;"),
+ ('lift_wipes_refusals', "r.took = true; p.out = false;", "r.took = true; p.tries = 0; p.out = false;"),
+ ('letlie_all_barred_not_out', "p.bar[q.id] === 1)) { markUnreach(J, p, why);", "p.bar[q.id] === 1) && false) { markUnreach(J, p, why);"),
  ('refusals_not_counted', "function countRefusal(J, p) { if (", "function countRefusal(J, p) { return; if ("),
  ('refusal_counted_every_step', "if (J.t - (p.countAt === undefined ? -1e9 : p.countAt) < C.RETRY - 1) return;", ""),
  ('end_not_checked', "  checkEnd(J);\n  return J;", "  return J;"),

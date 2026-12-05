@@ -403,7 +403,9 @@ function edgeBack(J, rid, why) { const r = robotOf(J, rid); if (!r || r.state !=
   r.edged = (r.edged || 0) + 1; J.edged = (J.edged || 0) + 1; const hb = J.heaps[r.slot.heap]; if (hb.bad.indexOf(r.slot.n) < 0) hb.bad.push(r.slot.n);   /* nothing could be set down on that slot: the piece is offered again on the next slot, not on the same one */
   setBack(J, r, why); return r.state === 'back'; }
 /* the page's tool could not close on a piece (grip ledger: gave up): the robot lets it lie, and this robot is not sent for it again; another robot may take it */
-function letLie(J, rid, why) { const r = robotOf(J, rid); if (!r || r.state !== 'pick' || !r.piece) return false; const p = pieceOf(J, r.piece); if (p.place !== 'shore') return false; (p.bar = p.bar || {})[rid] = 1; unclaim(J, r, null); say(J, 'cannot', r.id, p.id, r.id + ' leaves ' + p.id + ' where it lies: ' + why); return true; }
+function letLie(J, rid, why) { const r = robotOf(J, rid); if (!r || r.state !== 'pick' || !r.piece) return false; const p = pieceOf(J, r.piece); if (p.place !== 'shore') return false; (p.bar = p.bar || {})[rid] = 1; unclaim(J, r, null); say(J, 'cannot', r.id, p.id, r.id + ' leaves ' + p.id + ' where it lies: ' + why);
+  if (J.robots.every(q => q.role !== 'hauler' || q.leave || p.bar[q.id] === 1)) { markUnreach(J, p, why); p.tries = C.REFUSE_MAX - 1; p.countAt = -1e9; countRefusal(J, p); }   /* no robot that could take it can hold it (for good): named, out of reach at once, and the job can end without it */
+  return true; }
 /* the page's tool found no legal place for the body to reach the piece from (the one mover refused the last steps): a NAMED refusal, not a stall. The robot lets the piece be for RETRY seconds; another robot may take it. */
 function noStand(J, rid, why) { const r = robotOf(J, rid); if (!r || r.state !== 'pick' || !r.piece || r.took) return false; const p = pieceOf(J, r.piece); (p.bar = p.bar || {})[rid] = J.t + C.RETRY; unclaim(J, r, null); r.cutAt = J.t; say(J, 'cannot', r.id, p.id, r.id + ' leaves ' + p.id + ' for now: ' + why); if (p.place !== 'shore') { p.unreach = why; countRefusal(J, p); }
   if (p.place === 'shore' && J.robots.every(q => q.role !== 'hauler' || q.leave || barred(J, p, q))) markUnreach(J, p, why);   /* no robot that could take it has a place at it: the piece is named in the notes, and tried again */
@@ -418,7 +420,7 @@ function released(J, rid) { const r = robotOf(J, rid); if (!r || r.state !== 'dr
 function takeNow(J, r) {
   const p = pieceOf(J, r.piece);
   if (r.role === 'sorter') { const s = J.intake[r.slot.intake]; s.piece = null; s.res = null; r.at = { via: s.via }; } else r.at = { via: p.via };
-  p.place = 'hand:' + r.id; p.x = r.x; p.z = r.z; r.arm = 'carry'; r.took = true; p.tries = 0; p.out = false;
+  p.place = 'hand:' + r.id; p.x = r.x; p.z = r.z; r.arm = 'carry'; r.took = true; p.out = false;
   say(J, 'pick', r.id, p.id, r.id + ' lifts ' + p.id + ' (' + p.kind + ')');
 }
 function placeNow(J, r) {

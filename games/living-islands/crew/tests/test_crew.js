@@ -1085,8 +1085,29 @@ function groundScene(o) {
   check(!j.log.slice(n0).some(e => e.type === 'claim' || e.type === 'cannot') && lost.unreachAt === ua && lost.tries === tr, 'it is not tried again every 45 s for ever (last refused at ' + ua.toFixed(0) + ' s, still)');
   check(j.robots.every(r => ['idle', 'park', 'sun', 'home', 'recharge', 'aside'].indexOf(r.state) >= 0 && !r.piece), 'and every robot is free');
   ring.on = false; for (let t = 0; t < 1500 && !j.done; t += .1) { M.step(j, .1); M.audit(j); }
-  check(j.done && !j.finished && lost.place.indexOf('heap:') === 0 && lost.tries === 0 && !lost.out, 'when the ground clears the piece is looked at again (every ' + M.C.OUT_RETRY + ' s), taken, and the job is open and done: ' + M.line(j));
+  check(j.done && !j.finished && lost.place.indexOf('heap:') === 0 && !lost.out, 'when the ground clears the piece is looked at again (every ' + M.C.OUT_RETRY + ' s), taken, and the job is open and done: ' + M.line(j));
   pass('honest end: "' + 'Cleared 5 of 6. 1 out of reach.' + '", the piece stays where it lies, nothing is retried for ever');
+}
+// a piece the tool lifts every time but can never set on its heap (the arm cannot get over the slot): each lift is a refusal that is kept, so the job ends honestly (it was reset on every lift: the piece went round for ever, seen at q=low)
+{
+  const j = M.create(scene({ noLong: true, n: 3, robots: 1, noSorter: true })); j.toolSets = true; let edges = 0, fin = null;
+  for (let t = 0; t < 4000 && !fin; t += .1) { M.step(j, .1); M.audit(j);
+    for (const q of j.robots) { if (q.state === 'pick' && q.timer <= 0) M.gripped(j, q.id); if (q.state === 'drop' && q.piece && !q.placed && q.slot && q.slot.heap !== undefined) { const pp = M.pieceOf(j, q.piece); if (pp.kind === 'rope' || edges < 99) { if (M.edgeBack(j, q.id, 'it could not be brought over the heap')) edges++; } }
+      if (q.state === 'back' && q.piece) M.setDown(j, q.id, q.x, q.z, 0); if (q.state === 'back' && !q.piece) M.backDone(j, q.id); }
+    if (j.finished) fin = j.t; }
+  const out = j.pieces.filter(p => p.out);
+  check(fin && out.length === j.pieces.filter(p => p.place.indexOf('heap:') !== 0).length && out.length >= 1 && out.every(p => p.tries >= M.C.REFUSE_MAX), 'a piece lifted every time and never set on its heap is out of reach after ' + M.C.REFUSE_MAX + ' refusals (' + edges + ' set-backs, ended at ' + (fin || 0).toFixed(0) + ' s): ' + M.line(j));
+  pass('a lift does not wipe the refusals: lifting and setting back for ever ends honestly');
+}
+// the only robot's tool cannot close on a piece (letLie): nobody else can take it, so it is named, counted, and the job ends without it
+{
+  const j = M.create(scene({ noLong: true, n: 3, robots: 1, noSorter: true })); j.toolSets = true; let bad = null, fin = null;
+  for (let t = 0; t < 4000 && !fin; t += .1) { M.step(j, .1); M.audit(j);
+    for (const q of j.robots) { if (q.state === 'pick' && q.piece && q.timer <= 0) { if (!bad) bad = q.piece; if (q.piece === bad) M.letLie(j, q.id, 'the claw would not close'); else M.gripped(j, q.id); } if (q.state === 'drop' && q.timer <= 0) M.released(j, q.id); }
+    if (j.finished || j.done) fin = j.t; }
+  const p = bad && M.pieceOf(j, bad);
+  check(fin && j.finished && p && p.out && p.place === 'shore' && /claw would not close/.test(p.unreach) && /1 out of reach/.test(M.line(j)), 'a piece the one robot cannot hold is out of reach, by name, on the shore, and the job ends: ' + M.line(j));
+  pass('letLie by the only robot: the job ends honestly');
 }
 // the tide: a piece refused because the sea is over its ground is tried again soon after the sea goes down (not only after RETRY seconds)
 {
