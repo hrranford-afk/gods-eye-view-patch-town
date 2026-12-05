@@ -198,3 +198,5 @@ Harry on the first telescopic head (a straight pole with a camera lens): keep th
 1. **Roller:** its ORIGINAL head and eyes come back untouched (no lens, no camera box). The neck is arm-like, a small cousin of the loading boom: swivel base, a lean joint, a telescopic section, a wrist. It can crane forward and look right down at the floor, and fold away small. Mounted where the original head sat.
 2. **Crab:** gets TWO of the straight pop-up stalks, each with a small round eye on top, like crab or slug eye stalks. They pop up as needed and move about, each on its own.
 3. Rule for all robots: heads and eyes mimic nature a little. The robot's animal decides how it looks around.
+
+Added 12:20: **every robot has eyes as standard** (fixed, on the body or original head). The telescopic and moving parts (roller's arm-like neck, crab's two eye stalks) are **optional upgrade parts**: ordered from the catalogue, delivered by boat, fitted like the battery and solar kits (by the player now, by the Mechanic robot later). A robot without the upgrade still looks at things by turning its eyes or body a little; with it, it can peer, crane and pop up.
