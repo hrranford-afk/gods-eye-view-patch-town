@@ -1109,6 +1109,23 @@ function groundScene(o) {
   check(fin && j.finished && p && p.out && p.place === 'shore' && /claw would not close/.test(p.unreach) && /1 out of reach/.test(M.line(j)), 'a piece the one robot cannot hold is out of reach, by name, on the shore, and the job ends: ' + M.line(j));
   pass('letLie by the only robot: the job ends honestly');
 }
+// one robot is fit, the other is faulty: the long timbers wait for a second robot, the line says so and names the fix; when the second robot joins they are taken up at once (not after OUT_RETRY)
+{
+  const sc = scene({ robots: 2, noSorter: true }), late = sc.robots.splice(1, 1)[0];
+  const j = M.create(sc); j.mendHint = 'mend the roller'; let fin = null;
+  for (let t = 0; t < 6000 && !fin; t += .1) { M.step(j, .1); M.audit(j); if (j.finished) fin = j.t; }
+  check(fin && M.line(j) === 'Cleared 22 of 24. 2 long timbers need two robots: mend the roller.', 'the end line names the cause and the fix: ' + M.line(j));
+  j.mendHint = null; check(M.line(j) === 'Cleared 22 of 24. 2 long timbers need two robots.', 'without a known fix it still says why: ' + M.line(j));
+  const t0 = j.t, mid = j.pieces.filter(p => p.out).length; M.addRobot(j, late);
+  check(!j.finished && mid === 2 && j.pieces.every(p => !p.out) && j.pieces.filter(p => p.long).every(p => p.retryAt === 0), 'the second robot joins: the job is open again, nothing is out of reach, and the waiting timbers are due now');
+  let team = null; for (let t = 0; t < 120 && !team; t += .1) { M.step(j, .1); M.audit(j); team = j.teams.length ? j.t - t0 : null; }
+  check(team !== null && team < 100 && j.log.some(e => e.type === 'team'), 'a team forms at once for the waiting timber (' + (team === null ? 'never' : team.toFixed(0) + ' s') + ', not after ' + M.C.OUT_RETRY + ' s)');
+  for (let t = 0; t < 4000 && !j.done; t += .1) { M.step(j, .1); M.audit(j); }
+  check(j.done && M.line(j) === 'Cleared 24 of 24', 'and the whole job finishes: ' + M.line(j));
+  const o2 = M.create(scene({ robots: 1, noLong: true, n: 3, noSorter: true })); o2.pieces[0].out = true; o2.pieces[0].unreach = 'the sea is where a robot would have to stand'; o2.pieces[0].place = 'shore'; o2.finished = true;
+  check(M.line(o2).indexOf('Cleared') === 0 && !/two robots/.test(M.line(o2)), 'other causes keep their own short count: ' + M.line(o2));
+  pass('long timbers waiting for a second robot: plain reason and fix on the line, taken up at once when it joins');
+}
 // the tide: a piece refused because the sea is over its ground is tried again soon after the sea goes down (not only after RETRY seconds)
 {
   const sc = groundScene({ n: 4, robots: 2, noSorter: true, rocks: [] }), j = M.create(sc); sc.sea.y = 2.5;

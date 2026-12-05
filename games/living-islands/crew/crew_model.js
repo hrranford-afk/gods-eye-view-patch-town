@@ -77,7 +77,7 @@ function mkRobot(J, r) {
   J.robots.push(q); return q;
 }
 /* a robot that was busy elsewhere when the job started joins it later (the page calls this when the robot is free) */
-function addRobot(J, r) { const q = mkRobot(J, r); for (const p of J.pieces) if (p.out && !p.res) { p.out = false; p.tries = 0; } J.finished = false;   /* one more robot: what was out of reach is tried again */
+function addRobot(J, r) { const q = mkRobot(J, r); for (const p of J.pieces) { if (p.out && !p.res) { p.out = false; p.tries = 0; } if (p.place === 'shore' && !p.res && p.unreach) p.retryAt = 0; } J.finished = false; J.finishedAt = null;   /* one more robot: what was out of reach (or waiting for a second robot) is tried again at once, not after RETRY or OUT_RETRY */
   if (J.ledger) J.ledger.registerCarrier({ carrierId: q.id, tool: 'saddle', capacity: 5, maxSpeed: q.v, cause: q.id + ' joins the crew' }); J.box = boxOf(J); J._grids = null; say(J, 'join', q.id, null, q.id + ' is free now and joins the crew as a ' + q.role); return q; }
 /* SHELTER: the page says when it rains or is night. The robots take no new piece, finish or set down what they hold, and go home (see decide, update and updateTeam). */
 function setPaused(J, on, why) { on = !!on; if (on !== !!J.paused) say(J, on ? 'shelter' : 'resume', null, null, on ? 'the crew stops for ' + (why || 'shelter') + ': each robot finishes what it holds and goes home' : 'the crew may work again'); J.paused = on; J.pauseWhy = on ? (why || '') : ''; }
@@ -925,7 +925,11 @@ function notes(J) {
   return out;
 }
 function progress(J) { const c = counts(J); return { cleared: c.heap + c.used, used: c.used, waiting: c.waiting, total: c.total, shore: c.shore, carried: c.hand + c.team, intake: c.intake, cannot: c.cannot, out: c.out, finished: !!J.finished, byHeap: c.byHeap, done: J.done }; }
-function line(J) { const p = progress(J); return 'Cleared ' + p.cleared + ' of ' + p.total + (p.finished && p.out ? '. ' + p.out + ' out of reach.' : ''); }
+/* the plain reason a finished job has pieces left: long timbers that need a second robot (and the fix, when the page knows it: J.mendHint, e.g. "mend the roller"), and the rest by count */
+const twoRobots = p => p.out && p.long && /two robots/.test(p.unreach || '') && p.place === 'shore';
+function line(J) { const p = progress(J); if (!(p.finished && p.out)) return 'Cleared ' + p.cleared + ' of ' + p.total;
+  const L = J.pieces.filter(twoRobots).length, O = p.out - L;
+  return 'Cleared ' + p.cleared + ' of ' + p.total + '.' + (L ? ' ' + L + ' long timber' + (L > 1 ? 's' : '') + ' need' + (L > 1 ? '' : 's') + ' two robots' + (J.mendHint ? ': ' + J.mendHint : '') + '.' : '') + (O ? ' ' + O + ' out of reach.' : ''); }
 
 const API = { KINDS, C, create, step, run, audit, counts, progress, line, rejoin, robotOf, pieceOf, pathTo, corridor, routeClear, snapshot, restore, route, clearWay, beamWay, teamStop, addRobot, setPaused, leave, teamNeed, doing, notes, reconcile, heapView, credited, heapRoom, fetchRoom, setDown, backDone, edgeBack, heapSlotTaken, freeHeapSlot, reserveHeapSlot, letLie, setDead, moveBody, setReach, workable, reachSet, beamAim, gripped, released, noStand, heapSlotXZ, hardOf, lowPower, MV };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;

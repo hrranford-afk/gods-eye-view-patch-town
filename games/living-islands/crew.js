@@ -212,6 +212,7 @@ function driveRobots(dt) {
   const sim = simR(); if (!sim) return; const shelter = sheltered();
   MD.setPaused(J, !!shelter, shelter); J.daylight = !shelter;   /* SHELTER: the model stops the crew (no new piece, finish what is held, walk home) */
   joinLate(sim);
+  { const dj = sim.robots.slice(0, 4).find((q, i) => deadBot(q) && !S.map.some(m => m.i === i)); J.mendHint = dj ? 'mend the ' + dj.kind : null; }   /* the plain fix named on the end line when a long timber waits for a second robot */
   for (const m of S.map) {
     const sr = sim.robots[m.i], mr = MD.robotOf(J, m.id); if (!sr || !mr) continue;
     const dead = deadBot(sr), job = playerJob(m.i) || dead; MD.setDead(J, m.id, dead);   /* a dead robot is treated like one with another job: it is called away, never rejoined */
