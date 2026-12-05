@@ -23,7 +23,7 @@ M = [
  ('reserve_blind_to_pieces', "for (const p of J.pieces) if (p.place.indexOf(pre) === 0) t.add(+p.place.split(':')[2]);", ""),
  ('edge_slot_not_marked_bad', "if (hb.bad.indexOf(r.slot.n) < 0) hb.bad.push(r.slot.n);", ""),
  ('bad_slot_still_offered', "while (t.has(slot) || bad.indexOf(slot) >= 0) slot++; if (slot >= C.HEAP_MAX)", "while (t.has(slot)) slot++; if (slot >= C.HEAP_MAX)"),
- ('edge_back_when_not_dropping', "if (!r || r.state !== 'drop' || !r.piece || !J.toolSets", "if (!r || !r.piece || !J.toolSets"),
+ ('edge_back_when_not_dropping', "if (!r || r.state !== 'drop' || !r.piece || r.placed || !J.toolSets || r.slot === null", "if (!r || !r.piece || r.placed || !J.toolSets || r.slot === null"),
  ('free_slot_not_lowest', "let slot = 0; while (t.has(slot) || bad.indexOf(slot) >= 0) slot++;", "let slot = t.size; while (t.has(slot) || bad.indexOf(slot) >= 0) slot++;"),
  ('team_slot_not_reserved', "for (const T of J.teams) if (!T.done && k === 'planks' && T.slot !== undefined) t.add(T.slot);", ""),
  ('piece_set_on_wrong_heap', "else placeOnHeap(J, r, p, r.slot.heap, r.slot.n);", "else placeOnHeap(J, r, p, 'planks', r.slot.n);"),
@@ -32,7 +32,7 @@ M = [
  ('claim_does_not_reserve', "function claimPiece(J, r, p) { if (p.res) fail('piece ' + p.id + ' is already taken by ' + p.res); p.res = r.id; r.piece = p.id; }", "function claimPiece(J, r, p) { r.piece = p.id; }"),
  ('intake_slot_not_reserved', "function freeIntake(J) { return J.intake.find(s => !s.piece && !s.res) || null; }", "function freeIntake(J) { return J.intake.find(s => !s.piece) || null; }"),
  ('piece_reservation_kept', 'p.res = null; r.piece = null; r.slot = null; r.trips++; r.placed = true;', 'r.piece = null; r.slot = null; r.trips++; r.placed = true;'),
- ('sorter_takes_reserved_slot', "const cand = J.intake.filter(s => s.piece && !s.res && heapRoom(J, pieceOf(J, s.piece).kind));", "const cand = J.intake.filter(s => s.piece && heapRoom(J, pieceOf(J, s.piece).kind));"),
+ ('sorter_takes_reserved_slot', "const cand = J.intake.filter(s => s.piece && !s.res && heapRoom(", "const cand = J.intake.filter(s => s.piece && heapRoom("),
  # ---- real motion: reach, speed, separation ----
  ('lift_from_afar', "STAND: 1.15,", "STAND: 3.0,"),
  ('robot_speed_doubled', "sp = r.v * (vk || 1) * dt;", "sp = r.v * (vk || 1) * dt * 2;"),
@@ -184,7 +184,8 @@ M = [
  ('move_body_through_robots', 'Math.min(maxLen, .25), J.robots.filter(o => o !== r).map(o => ({ id: o.id, kind: J.ground ? o.kind : undefined, x: o.x, z: o.z })));', 'Math.min(maxLen, .25), []);'),
  ('gripped_twice', "if (!r || r.state !== 'pick' || !r.piece || r.took || !J.toolSets) return false; takeNow(J, r); return true; }", "if (!r || r.state !== 'pick' || !r.piece || !J.toolSets) return false; takeNow(J, r); return true; }"),
  ('gripped_without_tools', "if (!r || r.state !== 'pick' || !r.piece || r.took || !J.toolSets) return false; takeNow(J, r); return true; }", "if (!r || r.state !== 'pick' || !r.piece || r.took) return false; takeNow(J, r); return true; }"),
- ('released_twice', "if (!r || r.state !== 'drop' || !r.piece || r.placed || !J.toolSets) return false; placeNow(J, r); return true; }", "if (!r || r.state !== 'drop' || !r.piece || !J.toolSets) return false; placeNow(J, r); return true; }"),
+ ('released_twice', "if (!r || r.state !== 'drop' || !r.piece || r.placed || !J.toolSets) return false;\n  const s = r.role", "if (!r || r.state !== 'drop' || !r.piece || !J.toolSets) return false;\n  const s = r.role"),
+ ('pad_piece_not_held_while_tool_opens', "if (s) { s.res = r.id; r.holdSlot = s.i; }", ""),
  ('bad_marks_kept', 'p.credited = false; h.bad = [];', 'p.credited = false;'),
  ('standing_robot_not_gone_round', 'const alt = detour(J, r); if (alt) {', 'const alt = null; if (alt) {'),
 ]

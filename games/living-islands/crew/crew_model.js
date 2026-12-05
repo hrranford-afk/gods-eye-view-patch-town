@@ -589,7 +589,7 @@ function credited(J) { const o = {}; KINDS.forEach(k => { o[k] = 0; }); for (con
 function unit(ax, az, bx, bz) { const d = hyp(bx - ax, bz - az) || 1; return { x: (bx - ax) / d, z: (bz - az) / d }; }
 function startTeam(J, rf, p, rr) { const w0 = J.walkable, k0 = J._gk; useAll(J); try { return startTeam0(J, rf, p, rr); } finally { J.walkable = w0; J._gk = k0; } }   /* a beam's corridor and both robots' ways are judged on ground every robot of the crew may stand on */
 function startTeam0(J, rf, p, rr) {
-  const h = beamAim(p, J.heaps.planks, !!J.ground), d = unit(p.x, p.z, h.x, h.z), len = hyp(h.x - p.x, h.z - p.z), n = { x: d.z, z: -d.x };   /* n: the left of the way */
+  const h = beamAim(p, J.heaps.planks, !!J.ground && !J.ground.plain), d = unit(p.x, p.z, h.x, h.z), len = hyp(h.x - p.x, h.z - p.z), n = { x: d.z, z: -d.x };   /* n: the left of the way */
   /* BEFORE the team forms: the same corridor measure the carry is judged by, and a legal way for both robots to the grips. A beam with no way is refused here, in words, and nobody lifts it. */
   const need = J.lib.sweptWidth ? J.lib.sweptWidth({ length: C.LONG, width: .4 }, false, [1, 1]) : 1.5, wide = corridorOf(J.walkable, p, d, n, len);
   if (wide < need) { markUnreach(J, p, wide > 0 ? 'the way to the planks heap is too narrow for two robots and a long timber' : 'the way to the planks heap is blocked'); return false; }

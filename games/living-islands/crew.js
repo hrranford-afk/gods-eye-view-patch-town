@@ -61,14 +61,14 @@ const _H = new Map(), Hq = (x, z) => { const i = Math.round(x * 4), j = Math.rou
 const MOVER_ON = Q0.get('mover') === '1';
 /* without &mover=1 the SAME mover runs on the page's old ground test with bodies of no size (robots 1.3 m apart, as before): working places from the ring at the arm's distance, named refusals and the tool layer's moves all go through it */
 let _lw = null; const oldWalk = (x, z) => { if (!_lw) { const Y = rt().yard(), LCmp = root.LI_CAMP, inYard = (x, z) => { try { return LCmp.rectDist(Y, x, z) < 1.5; } catch (e) { return false; } }; _lw = (x, z) => A.H(x, z) > A.tide() + .3 && (A.free(x, z, .5) || inYard(x, z)); } return _lw(x, z); };
-function ground() { if (!GR && MV && A && !MOVER_ON) GR = MV.create({ H: (x, z) => oldWalk(x, z) ? 1 : -1, sea: () => 0, dry: 0, kinds: {}, seaName: 'ground it may not stand on' }); if (!GR && MV && A) GR = MV.create({ H: Hq, sea: () => A.tide(), solids: solidsNow, kinds: FOOT, dry: .3, scale: footScale }); return GR; }
+function ground() { if (!GR && MV && A && !MOVER_ON) GR = MV.create({ H: (x, z) => oldWalk(x, z) ? 1 : -1, sea: () => 0, dry: 0, kinds: {}, seaName: 'ground it may not stand on' }), GR.plain = true; if (!GR && MV && A) GR = MV.create({ H: Hq, sea: () => A.tide(), solids: solidsNow, kinds: FOOT, dry: .3, scale: footScale }); return GR; }
 /* how far from a thing a robot of this kind stands to work on it, and which side it works on: the tool layer's own numbers (&grip=1), else the body's front a little short of the thing */
 const reachOf = kind => { const g = GV(), q = g && g.reachOf ? g.reachOf(kind, footScale() * FOOT_K) : null; if (q) return q; const f = ground().kind(kind); return { dist: (f.along || .9) + .3, turn: 0 }; };
 const crewKinds = sim => Array.from(new Set(sim.robots.slice(0, 4).filter(q => !deadBot(q)).map(q => q.kind)));
 const panelOf = sr => sr.panel === undefined ? 1 : sr.panel;   /* THE HOOK for broken and upgraded solar panels: 1 = whole, 0 = broken, more = better. Nothing sets it yet. */
 const daylight = () => !sheltered();
 function mkWalk(r) {
-  { const G0 = ground(), sim = simR(); if (G0 && sim) { const ks = crewKinds(sim), big = ks.slice().sort((p, q) => G0.kind(q).r - G0.kind(p).r)[0], walk = (x, z) => G0.ok(big, x, z);   /* the plan lays things out on ground the WIDEST robot of the crew can drive on */ walk.inYard = () => false; return walk; } }
+  { const G0 = MOVER_ON ? ground() : null, sim = simR(); if (G0 && sim) { const ks = crewKinds(sim), big = ks.slice().sort((p, q) => G0.kind(q).r - G0.kind(p).r)[0], walk = (x, z) => G0.ok(big, x, z);   /* the plan lays things out on ground the WIDEST robot of the crew can drive on */ walk.inYard = () => false; return walk; } }
   const Y = r.yard(), LCmp = root.LI_CAMP, inYard = (x, z) => { try { return LCmp.rectDist(Y, x, z) < 1.5; } catch (e) { return false; } };   /* the yard rectangle is an exclusion for the page's pieces, but it is where the robots live: they walk through it */
   const walk = (x, z) => A.H(x, z) > A.tide() + .3 && (A.free(x, z, .5) || inYard(x, z));
   walk.inYard = inYard; return walk;
@@ -81,7 +81,7 @@ function plan(nRobots) {
   const walk = mkWalk(r), inYard = walk.inYard;
   /* ONE test of the ground for the plan and for the walking (walk, half a metre clear): a place is used only when the model's own route finder finds a legal way to it from the apron,
      and a beam only where the model's own corridor measure (the one the carry is judged by) is clear all the way to the planks heap */
-  const G0 = ground(), crewK = [], memo = {}; if (G0) for (const k of crewKinds(sim)) { const q = reachOf(k); crewK.push({ kind: k, dist: q.dist, turn: q.turn }); for (const b in (q.by || {})) crewK.push({ kind: k, dist: q.by[b].dist, turn: q.by[b].turn, square: true }); }
+  const G0 = MOVER_ON ? ground() : null, crewK = [], memo = {}; if (G0) for (const k of crewKinds(sim)) { const q = reachOf(k); crewK.push({ kind: k, dist: q.dist, turn: q.turn }); for (const b in (q.by || {})) crewK.push({ kind: k, dist: q.by[b].dist, turn: q.by[b].turn, square: true }); }
   const RJ = { t: 0, walkable: walk, box: { x0: ap.x - 60, x1: ap.x + 60, z0: ap.z - 60, z1: ap.z + 60 } }, flood = G0 ? MD.reachSet(walk, ap, RJ.box) : null, reach = (x, z) => flood ? flood(x, z) : walk(x, z) && !!MD.route(RJ, ap.x, ap.z, x, z),   /* with the map: one flood from the apron instead of a route per place */
     canWork = (x, z) => MD.workable(G0, crewK, { x, z }, ap, RJ.box, memo), clearOf = (x, z, m) => A.H(x, z) > tide + .3 && solidsNow().every(c => hyp(c.x - x, c.z - z) > c.r + m),   /* with the map: a place is used only when every kind of robot in the crew has a legal working place at it */
     roomy = (x, z) => !!G0 || [0, 1, 2, 3, 4, 5, 6, 7].every(q => walk(x + Math.sin(q * Math.PI / 4) * .35, z + Math.cos(q * Math.PI / 4) * .35));   /* a standing place has open ground all round it (not a pocket at the edge of the yard) */
