@@ -1,0 +1,80 @@
+The Gift builder guide The Gift · Builder handover
+5 December 2026 · 18 jobs · 46 drawings · 11 original references
+Extract the ZIP before opening this page. Each blue drawing name opens a full-resolution reference. Start with the real game screenshots for robot shape, then the original atlas for parts, and use the numbered notes below for movement and fit. Three superseded studies are preserved in Earlier_versions.
+First playable build
+Start with a crab, two bearers, one marked plank, two bolts and the spacer arm. Use existing pickup, inventory and save routines where available. Store the plank ID, holder or world location, both support contacts and each bolt state. Transfer ownership only when grip, seat or release succeeds. Derive animation and collision from that state. Reload at each transfer and check that the piece exists exactly once. Then add hitch and cargo, the causeway, crusher and road loop, garden jobs, ordering and exploration.
+Scale and review
+Fit pivots, reach, loads and couplers against the actual game meshes. Suggested sockets and catalogue prices are design choices. The 4 m lane is specified by Harry. Other illustrated dimensions are approximate. The single-subject studies omit some orthographic views and intermediate poses. Check swept volumes in-engine before final modelling. These drawings and checks have been reviewed as design material; no runtime build has been tested.
+01 · 02 · 03 · 04 · 05 · 06 · 07 · 08 · 09 · 10 · 11 · 12 · 13 · 14 · 15 · 16 · 17 · 18
+01 · Crew and couplers
+01-Wrist · 01-Collector
+Keep the four game meshes. Fit a round keyed SMALL collar for light wrist tools and a supported LARGE chassis receiver for heavy loads. Align, insert, turn, latch; release in reverse only after supporting the tool. Collector takes rear hopper, outlet spreader and front blade. Proposed roller and crab fittings allow light rakes on a wrist; use their chassis for a winch or tow adapter. Reject a heavy hopper on either wrist. The collector drawing points to a sensor stalk: put the socket on the articulated wrist. Use atlas sheet03 for the actual round connector.
+In-game check. Try each size at each receiver. A rejected part remains on its stand. Check tool travel against tracks, drum, legs and solar panels.
+02 · Trailers, traction and winches
+02-Hitch · 02-Powered-tracks · 02-Roller-winch · 02-Crab-spades · 02-Water-trailer · 02-Stone-trailer
+Use one axle and a common drawbar eye. Park on wheels and prop, reverse until holes align, drop captive pin through both ears, then retract prop. Taper pin tip; retain at top. Stone trailer gate goes at tail behind axle. Tank sits in saddles with straps and working outlet. Optional powered trailer has one continuous track per side and battery between them. Drawbar tension commands assist, compression commands braking in forward travel; use a separate reverse state. Stop drive on detachment. Payload capacity belongs to frame rating. Roller winch reels to a ring; crab winch mounts low on chassis, with folding foot spades. Clip to chassis eyes. Take up slack before moving a load; stop and reposition if spades slide.
+In-game check. Test a missed hitch, a tight turn, stopping downhill, a depleted battery, and a failed anchor. Gravel lost by the hopper must equal gravel laid.
+03 · Bog and causeway
+03-First-plank · 03-Unload · 03-Survey · 03-First-bearer · 03-Bed-sleeper · 03-Second-bearer · 03-Deck · 03-Cross · 03-Overview
+Roller ruts at mud. Ferry one strapped board across on the screw barge. Crab grips centre before opening both straps. Set survey line, bed transverse sleepers on firm support, pack a rocking seat, then place two longitudinal bearers and check both ends with the gauge. Fit transverse boards one by one. Follow the detailed studies for frame orientation. The knot is a mark in the timber grain; omit the interlocking joint invented in the overview.
+In-game check. Remove one board from stock. Work stops at the exact gap. Restore it, seat both bolts, then allow the roller across. Persist the same marked board through pickup, transport and use.
+04 · Screw barge
+04-Screw-barge
+Trace the original screenshot hull and solar cabin. Fit two small eye lenses and one socket of each size. Carry stone low in a restrained deck box with clearance above both screws. Give each longitudinal screw opposite handedness and opposite angular velocity for forward travel. Keep axes fixed. Blend flotation and mud support at the waterline; on shingle reduce progress as contact slips.
+In-game check. Run mud to shallow water to shingle with the same cargo. Check both screws stay attached, load stays supported and eyes remain visible.
+05 · Feed hopper
+05-Hopper-chute
+Bolt the chute feet to a firm pad and overlap the lower lip inside the hopper. Place a reachable high end near the crab. Animate stone leaving closed jaws, hitting chute, rolling down and entering storage. Grant stock on entry.
+In-game check. With hopper full, pause loading. On a miss, the stone remains a recoverable world item.
+06 · Camp crusher
+06-Crusher-parts · 06-Gravity-path
+Use the pencil Gravity-path section for elevations and the colour drawing for component appearance. Feed from upper terrace, counterrotate toothed rolls inward at the top, discharge below them through a descending chute into a lower trailer bay. Guard the drive and connect camp power. Reuse quartz-veined material on a few fragments.
+In-game check. Cut power mid-feed and resume without duplicating stone. Check the chute clears the actual trailer rim.
+07 · Stake reel
+07-Reel
+Fit spool and pawl on SMALL wrist. Loop line over first peg, pay out along blueprint edge, seat second peg, take up slack and catch ratchet. Keep thin survey cord outside future decking.
+In-game check. Line remains attached when crab lets go. Releasing pawl permits winding and reuse.
+08 · Jetty by fitting
+08-Plank-contact · 08-Push-home · 08-Bolting · 08-Set-out · 08-Spacer-arm · 08-Unfinished
+Order blueprint on ship. Clip delivered drawing to crate; set stakes and string, drive piles, seat bearers, then bring one board. Lower it across both supports with jaw clearance. Push towards previous plank. Independent small arm inserts a thin captive spacer blade. Set gap at each end, start bolts, withdraw blade, tighten both bolts flush. Square captive nuts are fixed beneath bearer before decking. Use one bolt mesh per fixing and leave a blade-thickness gap after withdrawal. Unfinished picture is timber reference; model the existing mechanical crab. Use one patched deck span sized for exactly the missing boards.
+In-game check. No piles before setting out; no board marked traversable before both bolts. Interrupt after first bolt, reload, and finish only the second. Run out of planks and keep exposed bearer ends visible.
+09 · Camp layout
+09-Camp-plan
+Block out in metres from actual machine footprints. Reserve 4 m clear between obstacles; swing-test longest trailer. Fit Small and Wide solar shed bays with a single patched panel, central yard, parts store, crusher feed and lower loading lane, trailer parking, turning court, jetty and separate landing. Preserve the existing shared shed reference.
+In-game check. Drive the loaded trailer from crusher through turning court to landing and back. Check clearance around the inside wheel and bay doors.
+10 · Roller eye neck
+10-Separate-neck
+Use Separate-neck for the two independent pivots. Fit original head mesh and eyes at the neck wrist. Swivel base, lean, telescope, pitch wrist; keep loading boom independently usable. For storage retract first, fold into cradle and latch. Keep cable slack at full extension.
+In-game check. Animate folded, half up, scanning, and ground inspection. Check boom and neck at opposite travel limits.
+11 · Crab stalks
+11-Stalks
+Optional cassette retains original eyes. Bolt two straight telescoping stalks to independent guides. Each carries one eye with its own direction. Retract tubes before folding cassette into its recess.
+In-game check. Raise one while the other stays down, glance opposite ways, then stow both without covering original sensors.
+12 · Camera eye
+12-Camera
+SMALL pole hinge folds into a flat rest. One eyeball swivels in a cup; lid moves in grooves across lens. Keep original robot eyes in place.
+In-game check. Glance and blink at both swivel limits, then fold without clipping.
+13 · Garden fittings
+13-Tiller · 13-Crate
+SMALL tiller has curved tines that enter soil and break clods. LARGE open harvest crate bears on deck pads and locks by collar. Keep opening accessible; lid pictured is optional and may be omitted.
+In-game check. Lift tiller before travel. A vegetable goes into the crate only after grip release within its opening.
+14 · Garden sequence
+14-Watering · 14-Five-steps
+Mark row, till, deposit seed, connect tank hose, then water. Keep both ends of one hose connected, allow slack at wrist. Show soil darkening under spray. Stage plant growth after sowing and watering.
+In-game check. Empty tank stops flow. Save and reload after sowing without duplicating seed.
+15 · Grips
+15-Rope · 15-Glass · 15-Steel
+For timber use 08-Plank-contact. Pad faces pinch opposite long edges near balance point. Rope sits between rounded grooves. Suction rim seals fully against flat glass clear of chips. Magnet pole sits flush against ferrous scrap. Support the object before release.
+In-game check. Reject suction over a broken edge and magnet on glass. No object follows a wrist before valid contact.
+16 · Parts panel
+16-Open · 16-Closed
+Keep portrait viewport and existing right drawer. Closed leaves only Parts tab; open shows Key parts and Washed up. Populate each row from real state with name, one-line note and status. Use parchment and teal, and current game type sizes as minimum. Mockup counts are examples.
+In-game check. Open, change tabs, close and reopen by touch. Verify stock changes update rows and closing restores play area.
+17 · Parts catalogue
+17-Catalogue
+Use the corrected soil-tiller edition. Prices proposed for playtesting: stake reel 28, soil tiller 65, camera eye 90, harvest crate 46, hopper 120, water tank 180 coins. First three SMALL; last three LARGE. Bind listings to part IDs and delivery queue. Early blueprints arrive on ordered ships; player-authored plans are later game scope.
+In-game check. An order reserves coins once, arrives on a ship and yields one physical part or plan on unloading. Check poor funds and reload during delivery.
+18 · Far end
+18-Far-end
+Block sightlines from camp across bog to wreck. Put second screw-barge hull visibly inside wreck, hard outcrop nearby and freshwater spring running towards low ground. Use the existing barge silhouette. Keep wreck for the later Great Wash.
+In-game check. From the approach, read obstacle and destination together. Verify the day-two small storm leaves its usual salvage and no wreck.

@@ -9,7 +9,7 @@ Harry wants to know how much of the game's building the town can do by itself. T
 
 ## The thing to make: the stone crusher
 
-A camp machine. Robots drop big rocks in the top; path stone comes out the bottom. It does not exist in the game or in the atlas yet, so the design is yours, inside these limits:
+A camp machine. Robots drop big rocks in the top; path stone comes out the bottom. Update, 5 December 19:15: the owner has now sent drawings of it. Follow `games/living-islands/atlas/pack_5dec/Drawings/06-Crusher-parts.jpg` (look, parts, sizes) and `06-Gravity-path.jpg` (heights), and the section "06 · Camp crusher" in `atlas/pack_5dec/GUIDE.txt`. Where the drawing and the limits below disagree, the drawing wins (for example: two toothed rolls turning inward, about 1.6 x 0.7 x 0.8 m, an electric motor with a guarded drive). Name the two rolls `crusher_roll_l` and `crusher_roll_r`. Limits:
 
 1. Look first at `games/living-islands/atlas/sheet05_path_work.jpg` and `sheet04_heavy_tools_cargo.jpg` for the family look: weathered cream and teal panels, brass or yellow fittings, rust, chunky bolted shapes.
 2. Parts it must clearly have: a feed hopper on top, a crushing drum or jaws you can see, an outlet chute low down, a frame with four feet on the ground, a drive (belt and wheel, or a crank), and one large round mount plate on the side (0.3 m across) where power connects.

@@ -22,3 +22,7 @@ handover/: five futures for the island, three routes map, dock-screenshot edits,
 - Heavy: fork carriage, beam sling (300 kg, 1.5-6 m), flatbed, crate rack, water tank 250 L, booster, roller, dozer blade, crane mast, outriggers, tow hitch, trailer.
 - Path Maker PM-1: 2.40 x 1.25 x 1.10 m, 620 kg, hopper 0.9 m3, 5-8 m/min; surfaces 1.0x / 1.3x / 1.5x / 1.6x; limits: slope over 15 deg, deep mud, water.
 - Teamwork: two-robot beam carry (even load, shared pace), carrier + crab sorter for glass, gardener + water carrier, amphibious handoff, emergency set-down.
+
+## pack_5dec/ (received 5 December 2026, 19:10)
+
+The owner's ChatGPT builder pack answering `asks/CHATGPT_BRIEF_5DEC.txt`: 43 drawings for 18 jobs in `Drawings/` (file names start with the job number), 3 superseded studies in `Earlier_versions/`, and `GUIDE.txt` (the pack's own notes per job: how each thing fits and moves, and an in-game check for each). Sizes and prices in it are proposals. Use the real game meshes for robot shape, the atlas sheets for parts, and this pack for fit and movement.
