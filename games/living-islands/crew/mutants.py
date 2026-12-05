@@ -88,7 +88,7 @@ M = [
  ('set_down_beam_jumps_back_to_its_start', "p.place = 'shore'; p.site = site; p.yaw = Math.atan2(T.d.x, T.d.z); endTeam(J, T, T.stopWhy);", "p.place = 'shore'; p.site = site; p.x = T.c0.x; p.z = T.c0.z; endTeam(J, T, T.stopWhy);"),
  ('set_down_skips_the_lowering', "T.phase = 'setdown'; T.timer = C.LOWER_T * Math.max(.2, p.lift);", "T.phase = 'setdown'; T.timer = 0; p.lift = 0;"),
  ('plan_measure_differs_from_carry', 'const d = unit(from.x, from.z, to.x, to.z); return corridorOf(', 'const d = unit(from.x, from.z, to.x, to.z); return 3 + 0 * corridorOf('),
- ('stopped_beam_never_retried', "say(J, 'team_end', T.front, p.id, 'the team lets ' + p.id + ' be for now: ' + why + ' (it lies on the ground, nothing is lost)'); markUnreach(J, p, why);", "say(J, 'team_end', T.front, p.id, 'the team lets ' + p.id + ' be for now: ' + why + ' (it lies on the ground, nothing is lost)'); markUnreach(J, p, why); p.retryAt = 1e12;"),
+ ('stopped_beam_never_retried', "say(J, 'team_end', T.front, p.id, 'the team lets ' + p.id + ' be for now: ' + why + ' (it lies on the ground, nothing is lost)'); markUnreach(J, p, why);", "say(J, 'team_end', T.front, p.id, 'the team lets ' + p.id + ' be for now: ' + why + ' (it lies on the ground, nothing is lost)'); markUnreach(J, p, why); p.retryAt = 1e12; p.sig = undefined;"),
  # ---- FINDING 4: the shelter rule ----
  ('shelter_ignored_when_idle', "if (J.paused || r.leave) { sendHome(J, r, r.leave ? 'leave' : 'shelter'); return; }", "if (r.leave) { sendHome(J, r, r.leave ? 'leave' : 'shelter'); return; }"),
  ('shelter_keeps_fetching_claimed_pieces', "if (J.paused || r.leave) { unclaim(J, r, null); break; }", "if (false) { unclaim(J, r, null); break; }"),

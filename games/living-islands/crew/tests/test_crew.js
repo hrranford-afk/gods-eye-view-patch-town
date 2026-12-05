@@ -408,6 +408,8 @@ function fullRun(sc, opt) {
   const order = j.log.filter(e => e.type === 'set').map(e => e.slot); check(J(order.slice().sort()) === J([0, 1, 2]) && j.pieces.every(p => p.place === 'heap:planks:' + order[j.log.filter(e => e.type === 'set').findIndex(e => e.piece === p.id)]), 'the planks went on slots 0, 1, 2, each on the slot it was given, each used once: ' + J(order));
   const claimed = {}; j.log.filter(e => e.type === 'claim').forEach(e => { const m = /reserves planks heap slot (\d+)/.exec(e.text); if (m) claimed[e.piece] = +m[1]; });
   check(j.log.filter(e => e.type === 'set').every(e => claimed[e.piece] === e.slot) && Object.keys(claimed).length === 3, 'each plank was set on the very slot named when its robot took it: ' + J(claimed) + ' vs ' + J(order));
+  { const jq = M.create(scene({ noSorter: true, noLong: true, robots: 3 })); jq.toolSets = true; const rq = jq.robots[0], q = jq.pieces.find(p => p.kind === 'rope'); q.place = 'hand:' + rq.id; q.res = rq.id; rq.state = 'drop'; rq.piece = q.id; rq.slot = { heap: 'rope', n: 2 }; jq.heaps.rope.pend = 1; rq.timer = 1;
+    check(M.released(jq, rq.id) === true && q.place === 'heap:rope:2', 'a piece is set on the slot its robot reserved (2), not on the heap\'s count (0): ' + q.place); }
   pass('heap order: three haulers, one heap: each piece goes to the slot it reserved (0, 1, 2, each once); nobody waits on a robot that waits on them');
 }
 // ---------------- two sorters never take one piece ----------------
