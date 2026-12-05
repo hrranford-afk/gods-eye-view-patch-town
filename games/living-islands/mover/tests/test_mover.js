@@ -105,4 +105,9 @@ const M = world();
   let c = .35, sun = false, min = 1, flips = 0; for (let t = 0; t < 4000; t++) { const st = MV.power(c, { sunning: sun }); if (st === 'low' || st === 'stop') { sun = true; flips++; } else if (st === 'work') sun = false; c = sun ? Math.min(1, c + MV.sunRate(1, true)) : Math.max(0, c - .0046); min = Math.min(min, c); }
   check(min > P.FLOOR && flips >= 3, 'a robot that only ever has its panel works, charges and works again all day and never falls to the floor (lowest ' + min.toFixed(3) + ', ' + flips + ' sun stops)');
   pass('power: low means stop and charge, then carry on; never a dead end'); }
+// the wall of low ground has the name the page gives it
+{ const g = MV.create({ H: (x, z) => x < 0 ? -1 : 1, sea: () => 0, dry: 0, seaName: 'ground it may not stand on' }), g2 = MV.create({ H: (x, z) => x < 0 ? -1 : 1, sea: () => 0, dry: 0 });
+  check(g.why(undefined, -1, 0).name === 'ground it may not stand on' && g.why(undefined, -1, 0).code === 'sea' && g2.why(undefined, -1, 0).name === 'the sea' && g.ok(undefined, 1, 0), 'a page whose low ground is not the sea names it; without a name it is the sea');
+  check(/ground it may not stand on is in the way/.test(g.spot(undefined, { x: -5, z: 0 }, 1).refuse), 'and a refused working place uses that name');
+  pass('the low-ground wall carries the page\'s own name'); }
 console.log('ALL PASS');

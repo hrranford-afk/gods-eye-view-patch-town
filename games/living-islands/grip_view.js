@@ -501,7 +501,7 @@ function stepBot(B, dt) {
     holdModel(mr); frame(B); gripPoint(B, P); const se = shuffle(B, mr, B.gp.x, B.gp.z, dt), yawErr = yawTo(B, mr, B.gp.x, B.gp.z);
     kin(B, dt);
     if (B.blockT > K.BLOCK_T) { const cp = MD.pieceOf(J, P.id), why = 'the robot cannot stand where its arm reaches: ' + (B.blockWhy || 'something') + ' is in the way'; B.blockT = 0;   /* the map refused its last steps for BLOCK_T seconds: a named refusal, the piece lies for another robot */
-      if (B.phase === 'approach') { if (cp && cp.place === 'shore' && MD.noStand(J, B.rid, why)) { V.blocked.push({ t: +V.t.toFixed(1), rid: B.rid, pid: P.id, why }); B.leaveWhy = why; return; } }   /* (the ledger's 'leave' follows at the next step, above) */
+      if (B.phase === 'approach') { if (cp && (cp.place === 'shore' || cp.place.indexOf('intake:') === 0) && MD.noStand(J, B.rid, why)) { V.blocked.push({ t: +V.t.toFixed(1), rid: B.rid, pid: P.id, why }); B.leaveWhy = why; return; } }   /* (the ledger's 'leave' follows at the next step, above) */
       else { B.refusal = why; if (failedTry(B, mr)) { B.st = 'giveup'; B.stT = V.t; return; } } }   /* the tool was already out: a failed try like any other, given up after the ledger's count */
     if (se === 0 && Math.abs(yawErr) <= GM.C.YAW_TOL - .02) { const S0 = shoulder(B, _v1), w = B.wit.reach; w.standDist = hyp(B.gp.x - S0.x, B.gp.z - S0.z); w.yawErr = yawErr; if (B.phase === 'approach') { const wu = B.wit.unfold; wu.still = !B.moved; wu.yawErr = yawErr;   /* stood still this step: the shuffle did not move it */ if (ask(B, 'unfold', wu)) { B.st = 'unfold'; B.stT = V.t; } }
       else if (B.phase === 'unfold') { B.st = 'unfold'; B.stT = V.t; }

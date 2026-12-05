@@ -359,7 +359,7 @@ function decide(J, r) {
     return;
   }
   if (r.role === 'sorter') {
-    const cand = J.intake.filter(s => s.piece && !s.res && heapRoom(J, pieceOf(J, s.piece).kind));
+    const cand = J.intake.filter(s => s.piece && !s.res && heapRoom(J, pieceOf(J, s.piece).kind) && !barred(J, pieceOf(J, s.piece), r));   /* (a pad piece this robot found no place to stand at is left for RETRY seconds) */
     if (!cand.length) { r.why = 'waiting for pieces on the intake pad'; return; }
     if (J.t - (r.cutAt === undefined ? -1e9 : r.cutAt) < C.CUT_RETRY) { r.why = 'the way to the intake pad is cut: waiting'; return; }
     const s = cand.sort((a, b) => dist(a, r) - dist(b, r) || a.i - b.i)[0], p = pieceOf(J, s.piece);
@@ -397,7 +397,9 @@ function edgeBack(J, rid, why) { const r = robotOf(J, rid); if (!r || r.state !=
 /* the page's tool could not close on a piece (grip ledger: gave up): the robot lets it lie, and this robot is not sent for it again; another robot may take it */
 function letLie(J, rid, why) { const r = robotOf(J, rid); if (!r || r.state !== 'pick' || !r.piece) return false; const p = pieceOf(J, r.piece); if (p.place !== 'shore') return false; (p.bar = p.bar || {})[rid] = 1; unclaim(J, r, null); say(J, 'cannot', r.id, p.id, r.id + ' leaves ' + p.id + ' where it lies: ' + why); return true; }
 /* the page's tool found no legal place for the body to reach the piece from (the one mover refused the last steps): a NAMED refusal, not a stall. The robot lets the piece be for RETRY seconds; another robot may take it. */
-function noStand(J, rid, why) { const r = robotOf(J, rid); if (!r || r.state !== 'pick' || !r.piece || r.took) return false; const p = pieceOf(J, r.piece); (p.bar = p.bar || {})[rid] = J.t + C.RETRY; unclaim(J, r, null); r.cutAt = J.t; say(J, 'cannot', r.id, p.id, r.id + ' leaves ' + p.id + ' for now: ' + why); return true; }
+function noStand(J, rid, why) { const r = robotOf(J, rid); if (!r || r.state !== 'pick' || !r.piece || r.took) return false; const p = pieceOf(J, r.piece); (p.bar = p.bar || {})[rid] = J.t + C.RETRY; unclaim(J, r, null); r.cutAt = J.t; say(J, 'cannot', r.id, p.id, r.id + ' leaves ' + p.id + ' for now: ' + why);
+  if (p.place === 'shore' && J.robots.every(q => q.role !== 'hauler' || q.leave || barred(J, p, q))) markUnreach(J, p, why);   /* no robot that could take it has a place at it: the piece is named in the notes, and tried again */
+  return true; }
 /* ---- THE LEDGER LEADS (J.toolSets): the page's grip ledger is the one source of truth for who holds a piece. The instant it grants 'seat' the page calls gripped() and the piece is in that robot's hand here;
    the instant it grants 'release' the page calls released() (or setDown() for a set-back) and the piece is at its place here. So the two can be compared exactly at every step (grip_view.js consistent()). */
 function gripped(J, rid) { const r = robotOf(J, rid); if (!r || r.state !== 'pick' || !r.piece || r.took || !J.toolSets) return false; takeNow(J, r); return true; }

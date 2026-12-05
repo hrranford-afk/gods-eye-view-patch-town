@@ -23,6 +23,7 @@ const DEFAULT = { across: 0, along: 0, wade: 0, body: .65 };   /* a robot with n
 function create(o) {
   o = o || {};
   const H = typeof o.H === 'function' ? o.H : () => 1e3, sea = typeof o.sea === 'function' ? o.sea : () => -1e3, solidsOf = typeof o.solids === 'function' ? o.solids : () => [];
+  const seaName = typeof o.seaName === 'string' && o.seaName ? o.seaName : 'the sea';   /* what the low-ground wall is called in a refusal (a page whose height test is not the sea says so) */
   const dry = fin(o.dry) ? o.dry : .3, scaleOf = typeof o.scale === 'function' ? o.scale : () => 1, kinds = {};
   for (const k in (o.kinds || {})) { const q = o.kinds[k]; if (!q || !fin(q.across) || !fin(q.along) || q.across < 0 || q.along < 0) throw new Error('mover: kind ' + k + ' needs across and along'); kinds[k] = { across: q.across, along: q.along, wade: fin(q.wade) ? q.wade : 0, body: fin(q.body) ? q.body : (q.across + q.along) / 2, panel: fin(q.panel) ? q.panel : 1 }; }
   const kind = name => { const q = kinds[name] || DEFAULT, s = kinds[name] ? scaleOf(name) : 1; return { across: q.across * s, along: q.along * s, r: Math.min(q.across, q.along) * s, wade: q.wade, body: q.body * s, panel: q.panel === undefined ? 1 : q.panel }; };
@@ -30,8 +31,8 @@ function create(o) {
   /* the first rule a disc of radius r at x, z breaks, or null */
   function discWhy(x, z, r, wade) {
     const floor = sea() + dry - wade;
-    if (!(H(x, z) >= floor)) return { code: 'sea', name: 'the sea' };
-    if (r > 0) for (let i = 0; i < RIM; i++) { const a = i * 2 * Math.PI / RIM; if (!(H(x + Math.sin(a) * r, z + Math.cos(a) * r) >= floor)) return { code: 'sea', name: 'the sea' }; }
+    if (!(H(x, z) >= floor)) return { code: 'sea', name: seaName };
+    if (r > 0) for (let i = 0; i < RIM; i++) { const a = i * 2 * Math.PI / RIM; if (!(H(x + Math.sin(a) * r, z + Math.cos(a) * r) >= floor)) return { code: 'sea', name: seaName }; }
     const list = solidsOf(); let lane = null;
     for (let i = 0; i < list.length; i++) { const c = list[i]; if (hyp(c.x - x, c.z - z) >= c.r + r - SLACK) continue;
       if (c.kind === 'bay') { if (lane === null) { lane = false; for (let j = 0; j < list.length; j++) if (list[j].kind === 'bay' && inLane(list[j], x, z)) { lane = true; break; } } if (lane) continue; }
