@@ -1,11 +1,12 @@
 /* JETTY BY FITTING (jetty_fit.js, jetty/fit_model.js), page test: headless chromium on software GL (swiftshader), not a device.
-   Run: NODE_PATH=$(npm root -g) node games/living-islands/tests/jetty-page-test.js [only=1,2,3,4]      (slow: allow 15 minutes; one page test at a time)
+   Run: NODE_PATH=$(npm root -g) node games/living-islands/tests/jetty-page-test.js [only=1,2,3,4,5]      (slow: allow 15 minutes; one page test at a time)
    1 the plain level link (?game=gift&level=1&q=low, 700x1000): neither jetty file is fetched, nothing of this is in the scene
    2 the demo (?game=gift&level=1&jetty=demo&q=low, 700x1000): every step runs, in order. Sampled every fifth of a second from start to end: the drawn plank is where the model says
      (in stock on the sleepers; held = within a few cm of the claw with the jaws shut; resting or seated = on both bearers at bearer-top height, at the gap the model holds), it never
      jumps, never sinks into the bearers, and is drawn exactly once. The bolts and the blade agree with the model the same way. The second sequence ends refused, unfinished.
    3 a reload mid-way: run until bolt A is tight, save with the demo's hook, reload with &jettyload=1: only "tighten B" (and folding the arm) is done; a corrupt save is refused
    4 the demo at 1180x820 without q=low runs to its end the same way
+   5 frame rate and the scene rebuild (see below)
    zero console errors in every part */
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -122,5 +123,41 @@ if (want(4)) {
   const S = await sample(p), r = await result(p); checkRun('4', S, r);
   await p.evaluate(() => __jetty.freeze(false)); await frames(p, 4); const e2 = await p.evaluate(() => __jetty.errs()); ok(errs.length === 0 && e2.length === 0, '4 zero console errors ' + errs.concat(e2).slice(0, 2).join(' | ')); await c.close();
 }
+/* 5 FRAME RATE AND THE SCENE REBUILD (the device fault of 5 December, see road.js: on a real device the page's automatic quality step rebuilds the scene a few seconds in, and every robot
+     gets a new node). The demo is stepped by a fixed dt: 1/120, 1/60, 1/10 and 1/2 s; in two runs the roller's node is thrown off and turned before EVERY step. Each run reaches "bolts tight"
+     and then "unfinished"; the marked plank is drawn once and counted once at every sample; plank, both bearers, tray and claw stay inside the frame (within 0.92 of the half-screen);
+     the demo-seconds to "bolts tight" and to the end are within 10 per cent of the 1/60 run. Then the quality is changed by hand in the middle of the carry, with the blade in, and between the
+     two bolts: boom and blade arm stand on the roller's new node, the model is untouched, the demo runs on to its end. */
+async function rate(qs, size, dt, jolt) {
+  const { p, c, errs } = await open(size); await go(p, qs, true); await frames(p, 3);
+  const r = await p.evaluate(a => { let t = 0, worst = 0, where = '', once = true, tight = null; const n = Math.max(1, Math.round(.2 / a.dt));
+    while (t < 400 && !__jetty.done() && !__jetty.halted()) { __jetty.step(a.dt, n, a.jolt); t += a.dt * n; const tg = __jetty.tag(), m = __jetty.model(), d = __jetty.drawn(); if (d.planksDrawn !== 1 || m.count !== 1 || !d.inScene || !d.visible || m.audit !== 'ok') once = false;
+      if (tg === 'tight_b' && !tight) tight = { a: m.boltA, b: m.boltB, where: m.where.state, walk: m.traversable };
+      const o = __jetty.onscreen(); if (o) for (const k in o) if (k !== 'worst') { const mx = Math.max(Math.abs(o[k][0]), Math.abs(o[k][1])); if (mx > worst) { worst = mx; where = tg + ' ' + k; } } }
+    return { T: __jetty.times(), worst, where, once, tight, done: __jetty.done(), halted: __jetty.halted(), unf: __jetty.model().unfinished, drift: __jetty.drift(), errs: __jetty.errs() }; }, { dt, jolt });
+  const name = '5 ' + size.width + 'x' + size.height + (/q=low/.test(qs) ? ' q=low' : '') + ' dt ' + (dt < .05 ? '1/' + Math.round(1 / dt) : dt) + (jolt ? ' (node thrown before every step)' : '');
+  ok(r.tight && r.tight.a === 'tight' && r.tight.b === 'tight' && r.tight.where === 'seated', name + ': reaches "bolts tight" with the plank seated (' + f(r.T.tight_b || 0) + ' demo-seconds)');
+  ok(r.done && !r.halted && r.unf && r.T.end !== undefined, name + ': then ends unfinished (' + f(r.T.end || 0) + ' demo-seconds)');
+  ok(r.once, name + ': the plank is drawn once, counted once and the audit is clean at every sample');
+  ok(r.worst <= .92, name + ': plank, bearers, tray and claw stay in the frame (worst ' + f(r.worst) + ' of the half-screen, ' + r.where + ')');
+  ok(errs.length === 0 && r.errs.length === 0, name + ': zero console errors ' + errs.concat(r.errs).slice(0, 2).join(' | '));
+  if (jolt) ok(r.drift > 5, name + ': the test did throw the node (' + f(r.drift) + ' m seen)');
+  await c.close(); return r.T;
+}
+if (want(5)) { const D0 = '?game=gift&level=1&jetty=demo', ipad = { width: 698, height: 890 };
+  const ref = await rate(D0, ipad, 1 / 60, 0), runs = [await rate(D0, ipad, 1 / 120, 2), await rate(D0, { width: 1180, height: 820 }, .1, 0), await rate(D0, ipad, .5, 2), await rate(D0 + '&q=low', { width: 700, height: 1000 }, 1 / 60, 0)];
+  const far = runs.map(x => Math.max(Math.abs(x.tight_b - ref.tight_b) / ref.tight_b, Math.abs(x.end - ref.end) / ref.end)); ok(far.every(x => x <= .1), '5 the same demo-seconds at 1/120, 1/10, 1/2 and 1/60 s a step: "bolts tight" and the end differ by ' + far.map(x => (x * 100).toFixed(1) + '%').join(', ') + ' from the 1/60 run (limit 10%)');
+  { const { p, c, errs } = await open(ipad); await go(p, D0, true); await frames(p, 3);
+    const to = (tag, extra) => p.evaluate(a => { let t = 0; while (t < 400 && __jetty.tag() !== a.tag && !__jetty.done() && !__jetty.halted()) { __jetty.step(1 / 60, 6); t += .1; } __jetty.step(1 / 60, Math.round(a.extra * 60)); return __jetty.tag(); }, { tag, extra });
+    const snap = () => p.evaluate(() => ({ m: __jetty.model(), d: __jetty.drawn(), did: __jetty.did().join(), rb: __jetty.rebound(), on: __jetty.onNode(), scr: __jetty.onscreen(), errs: __jetty.errs(), rep: __jetty.report() }));
+    const change = async q => { const a = await snap(); await p.evaluate(x => __li.setQuality(x), q); await frames(p, 4); const b = await snap(); return { a, b }; };
+    const same = (x, what) => { const a = x.a, b = x.b; ok(b.rb > a.rb && b.on.same && b.on.inScene && b.on.world && b.on.mount < .01 && b.on.shoulder < .01, '5 ' + what + ': the scene was rebuilt; boom and blade arm stand on the roller\'s new node (' + f(b.on.mount) + ' m, ' + f(b.on.shoulder) + ' m off their mounts)');
+      ok(JSON.stringify(a.m) === JSON.stringify(b.m) && a.did === b.did && b.d.planksDrawn === 1 && b.d.inScene && b.d.visible && d3(a.d.plank, b.d.plank) < .002 && d3(a.d.prev, b.d.prev) < 1e-6 && a.rep.added === b.rep.added && b.scr.worst <= .92 && b.errs.length === 0, '5 ' + what + ': the model is untouched, the plank is drawn once where it was (' + f(d3(a.d.plank, b.d.plank)) + ' m), bearers and tray stay put, all in the frame, no error'); };
+    await to('carry', .6); const x1 = await change('low'); same(x1, 'quality changed in the middle of the carry'); ok(x1.b.m.where.state === 'held' && Math.abs(x1.b.d.clawCentre[1] - x1.b.d.plank[1]) < .01 && x1.b.d.jaw > .99, '5 mid-carry: the plank is still held in the shut claw');
+    await to('blade_in', .5); const x2 = await change('high'); same(x2, 'changed again with the blade in'); ok(x2.b.m.blade === 'inserted' && x2.b.d.bladeBottom < x2.b.d.bearerTop + x2.b.d.plankT - .02, '5 blade in: the blade is still down in the gap');
+    await to('bolt_a', .4); const x3 = await change('low'); same(x3, 'changed a third time between the two bolts'); ok(x3.b.m.boltA === 'started' && x3.b.m.blade === 'inserted', '5 between the bolts: bolt A started, blade in');
+    await to('tight_b', .5); const t = await snap(); ok(t.m.boltA === 'tight' && t.m.boltB === 'tight' && t.m.where.state === 'seated' && Math.abs(t.d.gapMm - 14) < 1.5, '5 after three rebuilds it reaches "bolts tight": gap ' + f(t.d.gapMm) + ' mm');
+    await to('end', .5); const e = await p.evaluate(() => ({ done: __jetty.done(), halted: __jetty.halted(), m: __jetty.model(), d: __jetty.drawn(), errs: __jetty.errs() }));
+    ok(e.done && !e.halted && e.m.unfinished && e.m.count === 1 && e.d.planksDrawn === 1 && e.m.audit === 'ok' && e.errs.length === 0 && errs.length === 0, '5 and then "unfinished": one plank, clean audit, zero console errors ' + e.errs.concat(errs).slice(0, 2).join(' | ')); await c.close(); } }
 await browser.close();
 console.log(fails ? fails + ' FAILED of ' + n : 'ALL PASS (' + n + ' checks)'); process.exit(fails ? 1 : 0);

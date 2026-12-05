@@ -28,7 +28,7 @@ const RATE = clamp(Number(Q0.get('jettyrate') || 1), .25, 8), LOAD = !!Q0.get('j
 const PAL = { primer: 0xc9c2a4, rust: 0x8a5230, rust2: 0x6e3f24, iron: 0x3d4144, steel: 0x8f979a, yellow: 0xd9a520, cream: 0xd8cfae, blue: 0x5f7f8f, red: 0xb5442e,
   plank: 0xc9a56c, plank2: 0xb8935c, edge: 0x3a2c1c, old: 0xa39274, bearer: 0x6f5639, pile: 0x5a4630, dark: 0x1d1814, paint: 0x2f78b8, knot: 0x4a3018, string: 0xfff6d8, stake: 0xb89a66, gauge: 0xd8c27a };
 let T = null, MAT = null, SCENE = null;
-const V = { ready: false, errs: [], notes: [], t: 0, frames: 0, cap: '', count: '', step: -1, tag: '', done: false, halted: null, refusal: null, did: [], view: '', zoom: 1, loaded: false };
+const V = { times: {}, ready: false, errs: [], notes: [], t: 0, frames: 0, cap: '', count: '', step: -1, tag: '', done: false, halted: null, refusal: null, did: [], view: '', zoom: 1, loaded: false };
 let S = null;                                   /* the model state: { fit, ledger } */
 const P_ID = 'plank-knot', PREV = 'plank-prev';
 const ERR = (tag, e) => { if (V.errs.length < 30) V.errs.push(tag + ' ' + (e && e.message || e)); };
@@ -82,7 +82,9 @@ function buildPlank(id, marked, old) {
 function buildBolt(id) {
   const g = group('jetty_bolt_' + id, SC.G);
   g.add(part('jetty_bolt_steel', a => { a.cyl(.046, .046, .006, 10, 0, .003, 0, 'iron'); a.cyl(.032, .032, .022, 6, 0, .017, 0, 'steel'); a.box(.012, .004, .03, 0, .029, 0, 'red'); a.cyl(.012, .012, .12, 6, 0, -.06, 0, 'steel'); }));
-  SC.bolts[id] = { id, g }; return g;
+  /* seen from above, a TIGHT bolt differs from a started one: a bright ring shows round its head and a pale bar lies across it, in line with the plank */
+  const set = part('jetty_bolt_set', a => { a.cyl(.049, .049, .005, 12, 0, .0045, 0, 'primer'); a.box(.07, .004, .014, 0, .0305, 0, 'primer'); }); set.visible = false; g.add(set);
+  SC.bolts[id] = { id, g, set }; return g;
 }
 function buildSpan() {
   const G = SC.G, lg = (x, z) => H(lw(G, x, 0, z).x, lw(G, x, 0, z).z) - SC.base;       /* ground height in the frame */
@@ -125,6 +127,10 @@ const bladeHome = () => mOn(RB.roller.node, BA.SHOULDER[0] + .14, BA.SHOULDER[1]
 /* ---------------- the robot (the road demo's way of seating the roller) ---------------- */
 function bind(rt, sim) {
   const ri = sim.robots.findIndex(r => r.kind === 'roller'); if (ri < 0) return 0; const node = rt.node(ri); if (!node) return 1; let rb = RB.roller;
+  /* THE DEVICE FAULT OF 5 DECEMBER (see road.js): on a real device the page's automatic quality step rebuilds the scene a few seconds in, so the roller gets a NEW node. Nothing of this demo hangs
+     on the robot's node: boom, claw, blade arm, span and planks live in one group of their own (jetty_world), which is moved into the new scene, and every frame they are placed from the roller's
+     seat (kept here: x, z, yaw) and the model's state. So a new node only has to be taken over: its covers and wheel are found again, the model is not touched. */
+  if (rb && rb.node !== node) { V.rebound = (V.rebound || 0) + 1; V.snap = true; }
   if (!rb || rb.node !== node) { const a = node.getObjectByName('shell_l'), b = node.getObjectByName('shell_r'), wheel = node.getObjectByName('wheel_big');
     rb = RB.roller = Object.assign(rb || { x: 0, z: 0, yaw: 0, spin: 0 }, { ri, node, wheel, wheel0: wheel ? wheel.rotation.x : 0, sh: a && b ? { a, b, za: a.rotation.z, zb: b.rotation.z } : null }); }
   return 0;
@@ -184,7 +190,7 @@ function poseThings() {
   const sockB = lw(DM.tool, 0, -(TL.Q0 + (TL.Q1 - TL.Q0) * DM.quill), 0), sl = loc(sockB);
   for (const id in SC.bolts) { const b = F.bolts[id], d = SC.bolts[id], m = /^plank:(.+):(A|B)$/.exec(b.place);
     if (b.place === 'driver') { d.g.position.set(sl.x, sl.y - TL.SEAT, sl.z); d.g.rotation.y = DM.spin; d.at = 'driver'; }
-    else if (m) { const h = holeOf(m[1], m[2]); if (DM.proud[id] === undefined) DM.proud[id] = b.turn === 'tight' ? 0 : J.START; if (b.turn === 'tight') DM.proud[id] = 0; d.g.position.set(h[0], h[1] + DM.proud[id], h[2]); d.at = m[1] + ':' + m[2]; } }
+    else if (m) { const h = holeOf(m[1], m[2]); if (DM.proud[id] === undefined) DM.proud[id] = b.turn === 'tight' ? 0 : J.START; if (b.turn === 'tight') { DM.proud[id] = 0; d.g.rotation.y = 0; } d.set.visible = b.turn === 'tight'; d.g.position.set(h[0], h[1] + DM.proud[id], h[2]); d.at = m[1] + ':' + m[2]; } }
 }
 function bladeStop(id) { const p = S.fit.planks[id], prev = MD.slotOf(S, 'd' + (Number((p.slot || 'd2').slice(1)) - 1)), pz = prev ? SC.planks[prev].g.position.z : -PITCH, bl = loc(DM.tip); const inGap = bl.y - BA.STEM < J.BT + PT - .02; return pz + PW + (inGap ? BLADE : 0); }
 /* measured on the drawn scene (all in the span's frame, metres unless named) */
@@ -285,7 +291,7 @@ function script() {
   SEQ.push({ cap: null, fn: st => go(J.STOCK[0], SC.stockY + PT / 2 + TL.GRIP, J.STOCK[1], .3) });
   SEQ.push({ cap: null, tag: 'refused', fn: st => { if (!st.did) { st.did = true; const id = MD.nextPlank(S); let r; if (id) r = { ok: false, text: 'There is another plank in stock (' + id + '): this demo fits one.' }; else r = MD.pick(S, null, { gripOffset: 0, padGapA: 1, padGapB: 1, locked: false, battery: 1 }); V.refusal = { step: 'pick', why: r.why, text: r.text }; setCap('The stock is empty. The claw closes on nothing. "' + r.text + '"'); D.jawT = 1; } return st.t > 5; } });
   SEQ.push({ cap: null, fn: st => { D.jawT = 0; return go(J.STOCK[0], HI + TL.GRIP, J.STOCK[1], .5); } });
-  SEQ.push({ cap: 'It comes back with no plank', tag: 'back', fn: st => { D.focus = 'end'; const z = slotZ(MD.nextSlot(S) || 'd3', null); return go(0, HI + TL.GRIP - .2, z, .5) && st.t > 2; } });
+  SEQ.push({ cap: 'It comes back with no plank', tag: 'back', fn: st => { if (loc(D.hand).z > -.5) D.focus = 'end'; const z = slotZ(MD.nextSlot(S) || 'd3', null); return go(0, HI + TL.GRIP - .2, z, .5) && st.t > 2; } });
   SEQ.push({ cap: null, fn: st => fold(st) });
   SEQ.push({ cap: '', tag: 'end', fn: st => { if (!st.did) { st.did = true; const u = MD.unfinished(S); setCap('The job stops here. ' + u.text.replace(' The job stops here, unfinished.', '') + ' Nothing is pretended: the deck ends where the planks ran out'); V.unfinished = u; V.done = true; } return false; } });
   return SEQ;
@@ -293,14 +299,14 @@ function script() {
 function runScript(dt) { let guard = 0; while (!V.halted && DM.i < DM.SEQ.length && guard++ < 6) { if (DM.i < 0) DM.i = 0; const s = DM.SEQ[DM.i]; if (!s) return; s.st = s.st || { t: 0 }; s.st.dt = dt; if (!s.st.t && !s.st.on) { s.st.on = true; if (s.cap) setCap(s.cap); if (s.tag) V.tag = s.tag; } let done = false; try { done = s.fn(s.st); } catch (e) { ERR('step ' + DM.i, e); V.halted = 'error'; return; } s.st.t += dt; if (!done) return; DM.i++; V.step = DM.i; dt = 0; } }
 
 /* The demo owns the camera: from the open end of the span, a little to the far side, so the planks lie across the picture and the roller stands behind them. */
-const FOCUS = { wide: { pts: [[-1.25, -1.65], [.75, -1.65], [-1.9, .5], [.8, .9]], az: PI - .55, el: .7, tall: 1.2 }, close: { pts: [[-.85, -.42], [.75, -.42], [-.85, .42], [.75, .42]], az: PI - .35, el: .95, tall: .4 }, end: { pts: [[-.9, -.55], [.85, -.55], [-1.5, .9], [.85, 1.0]], az: .7, el: .6, tall: 1.0 } };
+const FOCUS = { wide: { pts: [[-1.25, -1.65], [.75, -1.65], [-1.9, .5], [.8, .9]], az: PI - .55, el: .7, tall: 1.7 }, close: { pts: [[-.85, -.42], [.75, -.42], [-.85, .42], [.75, .42]], az: PI - .35, el: .95, tall: .4 }, end: { pts: [[-.9, -.55], [.85, -.55], [-1.5, .9], [.85, 1.0]], az: .7, el: .6, tall: 1.9 } };
 const VIEWS = { side: [PI / 2, .25], top: [.5, 1.2], shore: [PI - .6, .45], near: [-.9, .45] };
 function camera(dt, camera3, cam) {
   if (!camera3) return; const S0 = SC.site, D = DM, F = FOCUS[D.focus] || FOCUS.wide, asp = camera3.aspect || innerWidth / Math.max(1, innerHeight), tv = Math.tan((camera3.fov || 30) * PI / 360); let az = F.az, el = F.el; const vw = VIEWS[V.view]; if (vw) { az = vw[0]; el = vw[1]; }
   const base = S0.yaw + az, rx = Math.cos(base), rz = -Math.sin(base), fx0 = Math.sin(base), fz0 = Math.cos(base); let r0 = 1e9, r1 = -1e9, f0 = 1e9, f1 = -1e9;
   for (const q0 of F.pts) { const w = lw(SC.G, q0[0], 0, q0[1]), pr = w.x * rx + w.z * rz, pf = w.x * fx0 + w.z * fz0; r0 = Math.min(r0, pr); r1 = Math.max(r1, pr); f0 = Math.min(f0, pf); f1 = Math.max(f1, pf); }
-  const mr = (r0 + r1) / 2, mf = (f0 + f1) / 2, fx = mr * rx + mf * fx0, fz = mr * rz + mf * fz0, wantD = clamp(Math.max((r1 - r0 + .2) / (.92 * 2 * tv * asp), ((f1 - f0) * Math.sin(el) + F.tall * Math.cos(el) + .3) / (.72 * 2 * tv)), 4.8, 30) * (V.zoom || 1);   /* never nearer than 4.8 m: the page's camera clips what is close to it */
-  const c = D.cam || (D.cam = { x: fx, z: fz, d: wantD, az, el }), k = Math.min(1, dt * 1.2); c.x += (fx - c.x) * k; c.z += (fz - c.z) * k; c.d += (wantD - c.d) * Math.min(1, dt * .9); c.az += (az - c.az) * k; c.el += (el - c.el) * k; if (V.snap) { c.x = fx; c.z = fz; c.d = wantD; c.az = az; c.el = el; V.snap = false; }
+  const mr = (r0 + r1) / 2, mf = (f0 + f1) / 2, fx = mr * rx + mf * fx0, fz = mr * rz + mf * fz0, wantD = clamp(Math.max((r1 - r0 + .2) / (.84 * 2 * tv * asp), ((f1 - f0) * Math.sin(el) + F.tall * Math.cos(el) + .3) / (.72 * 2 * tv)), 4.8, 30) * (V.zoom || 1);   /* never nearer than 4.8 m: the page's camera clips what is close to it */
+  const c = D.cam || (D.cam = { x: fx, z: fz, d: wantD, az, el }), k = 1 - Math.exp(-dt * 1.6); c.x += (fx - c.x) * k; c.z += (fz - c.z) * k; c.d += (wantD - c.d) * (1 - Math.exp(-dt * 1.4));   /* (an exponential ease: the same path at any frame rate) */ c.az += (az - c.az) * k; c.el += (el - c.el) * k; if (V.snap) { c.x = fx; c.z = fz; c.d = wantD; c.az = az; c.el = el; V.snap = false; }
   const b2 = S0.yaw + c.az, gy = SC.base + J.BT, hrel = c.d * Math.sin(c.el), hd = c.d * Math.cos(c.el), ex = c.x + Math.sin(b2) * hd, ez = c.z + Math.cos(b2) * hd;
   camera3.position.set(ex, Math.max(gy + hrel, H(ex, ez) + .5), ez); camera3.lookAt(c.x, gy, c.z); camera3.updateMatrixWorld(true);
   if (cam) { const yT = 'ty' in cam ? (cam.ty = gy) : 0, f = (gy - yT) / Math.max(hrel, .01), hor = hd * (1 + f), py = gy + hrel; cam.theta = b2; cam.tx = c.x - Math.sin(b2) * hd * f; cam.tz = c.z - Math.cos(b2) * hd * f; cam.dist = hyp(hor, py); cam.phi = Math.atan2(py, hor); }
@@ -308,7 +314,11 @@ function camera(dt, camera3, cam) {
 try { const st = document.createElement('style'); st.textContent = '#gd > *:not(#gd-right):not(#gd-fade):not(#gd-menu):not(#gs-panel),#gd-right > *:not(#gd-menu-btn):not(#gs-chip),#gd-hint,#gd-strip,#gd-phys,#gd-left,#gd-toast,#gd-compass,#gd-ledgerline,#gd-ledger-btn,#gd-notes-btn,#bd,#bd-main,#mn-goal,#mn-say,#crew-hud,.gd-stopchip{display:none !important}'; document.documentElement.appendChild(st); } catch (e) { /* no page */ }
 
 /* ---------------- the frame ---------------- */
-function tick(dt, sim) { V.t += dt; runScript(dt); seat(RB.roller, sim); poseBoom(dt); poseThings(); setCount(); }
+/* one step of at most 1/30 s: a long frame is cut into such steps, so the demo reaches the same states in the same demo-seconds at any frame rate. The roller is seated BEFORE the steps read
+   its node as well as after (the page's own frame may have left the node anywhere); how far it had been moved is kept (V.drift) */
+function tick(dt, sim) { const n = Math.max(1, Math.ceil(dt / (1 / 30) - 1e-6)); for (let i = 0; i < n; i++) tick1(dt / n, sim); }
+function tick1(dt, sim) { V.t += dt; const R = RB.roller; if (R.seated && R.node) { R.node.updateMatrixWorld(true); const e = R.node.matrixWorld.elements; V.drift = Math.max(V.drift || 0, hyp(e[12] - R.x, e[14] - R.z)); } seat(R, sim); R.seated = true;
+  runScript(dt); seat(R, sim); poseBoom(dt); poseThings(); setCount(); if (V.tag && V.times[V.tag] === undefined) V.times[V.tag] = V.t; }
 function frame(dt, scene, camera3, cam) {
   try {
     if (!root.__li || !root.__li.ready || !root.__li.campstart || !root.THREE) return; const rt = root.__li.campstart.rt(); if (!rt) return; const sim = rt.sim(); if (!sim) return;
@@ -318,7 +328,7 @@ function frame(dt, scene, camera3, cam) {
     if (!V.ready) { if (V.failed) return; try { demoSetup(sim, SCENE); } catch (e) { V.failed = true; ERR('setup', e); return; } V.ready = true; V.snap = true; root.LI_JETTY_FIT.on = true; }
     if (V.frozen) dt = 0; const full = Math.min(.1, dt); V.frames++;
     if (dt > 0) for (let n = Math.max(1, Math.round(RATE)); n > 0; n--) tick(RATE < 1 ? full * RATE : full, sim); else tick(0, sim);
-    camera(dt, camera3, cam);
+    V.camArg = cam; camera(dt, camera3, cam);
   } catch (e) { ERR('frame', e); }
 }
 /* driven through the page's existing LI_ROAD frame slot, so the page needs no second line for this demo (if the road demo is loaded too, both run) */
@@ -337,6 +347,13 @@ root.__jetty = {
   report: () => { const out = { added: 0, tris: 0 }; if (!SCENE) return out; SCENE.traverse(o => { if (/^jetty_/.test(o.name)) { out.added++; if (o.isMesh) { const g = o.geometry; out.tris += (g.index ? g.index.count : g.attributes.position.count) / 3; } } }); return out; },
   save: () => { const t = MD.snapshot(S); localStorage.setItem(KEY, t); return t.length; }, clearSave: () => localStorage.removeItem(KEY),
   /* test and capture aids: run the demo on with no drawing between (the same small steps), choose a view */
+  /* step the demo by a fixed dt, n times (the frame-rate test). jolt: before every step the roller's node is thrown off and turned, as the page's own frame may leave it; the demo must not read that pose */
+  step: (dt, n, jolt) => { const sim = root.__li.campstart.rt().sim(), R = RB.roller; for (let i = 0; i < n; i++) { if (jolt && R && R.node) { R.node.rotation.y += jolt; R.node.position.x += jolt * 4; R.node.position.z -= jolt * 3; R.node.updateMatrixWorld(true); } tick(dt, sim); if (V.cam3) camera(dt, V.cam3, V.camArg); } return V.step; },
+  times: () => Object.assign({}, V.times), drift: () => V.drift || 0, rebound: () => V.rebound || 0, onNode: () => { const R = RB.roller, n = root.__li.campstart.rt().node(R.ri); let inScene = false; for (let p = R.node; p; p = p.parent) if (p === SCENE) inScene = true; let w = false; for (let p = V.world; p; p = p.parent) if (p === SCENE) w = true; return { same: n === R.node, inScene, world: w, mount: lw(R.node, BK.MOUNT[0], BK.MOUNT[1], BK.MOUNT[2]).distanceTo(DM.boom.userData.base.position), shoulder: mOn(R.node, BA.SHOULDER[0], BA.SHOULDER[1], BA.SHOULDER[2]).distanceTo(SC.arm.userData.base.position), tool: DM.tool.visible }; },
+  /* where the work is on the screen: the plank's corners, both bearers' ends, the tray and the claw (while it is shown); x and y from -1 to 1 inside the frame, and the worst of them */
+  onscreen: () => { const cam = V.cam3; if (!cam || !SC.G) return null; cam.updateMatrixWorld(true); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); SC.G.updateMatrixWorld(true); const out = { worst: 0 }, pr = (n, p) => { const v = p.clone().project(cam); out[n] = [+v.x.toFixed(3), +v.y.toFixed(3)]; out.worst = Math.max(out.worst, Math.abs(v.x), Math.abs(v.y), v.z > 1 ? 9 : 0); };
+    const pp = SC.planks[P_ID].g.position; let i = 0; for (const sx of [-1, 1]) for (const sz of [-1, 1]) pr('plank' + i++, lw(SC.G, pp.x + sx * PL / 2, pp.y, pp.z + sz * PW / 2)); i = 0; for (const sx of [-1, 1]) for (const z of [J.Z0, J.Z1]) pr('bearer' + i++, lw(SC.G, sx * J.BX, J.BT, z));
+    pr('tray', lw(SC.G, J.TRAY[0], J.BT + J.TRAY_H, J.TRAY[1])); if (DM.tool.visible) pr('claw', lw(DM.tool, 0, -.1, 0)); return out; },
   run: s => { const sim = root.__li.campstart.rt().sim(); for (let t = 0; t < s; t += .05) tick(.05, sim); V.snap = true; return V.step; },
   runTo: (tag, max) => { const sim = root.__li.campstart.rt().sim(); let t = 0; for (; t < (max || 600) && V.tag !== tag && !V.done && !V.halted; t += .05) tick(.05, sim); V.snap = true; return V.tag === tag; },
   view: v => { V.view = v; V.snap = true; return !!VIEWS[v]; }, focus: f => { DM.focus = f; V.snap = true; return !!FOCUS[f]; }, freeze: on => { V.frozen = !!on; return V.frozen; }, zoom: k => { V.zoom = k; V.snap = true; return k; }
