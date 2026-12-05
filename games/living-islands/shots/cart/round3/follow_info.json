@@ -1,0 +1,384 @@
+{
+ "q": "?game=gift&level=1&cart=demo&cartrate=6",
+ "size": [
+  1180,
+  820
+ ],
+ "every": 15,
+ "note": "real time, software GL, no camera handles, no sim advance",
+ "errs": [],
+ "frames": [
+  {
+   "i": 0,
+   "at": 0,
+   "file": "f000.jpg",
+   "frames": 11,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {
+    "gd-strip": "Day 1The dock05:00 · clear"
+   }
+  },
+  {
+   "i": 1,
+   "at": 15,
+   "file": "f001.jpg",
+   "frames": 25,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {
+    "gd-strip": "Day 1The dock05:00 · clear"
+   }
+  },
+  {
+   "i": 2,
+   "at": 30,
+   "file": "f002.jpg",
+   "frames": 45,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {
+    "gd-strip": "Day 1The dock05:00 · clear"
+   }
+  },
+  {
+   "i": 3,
+   "at": 45,
+   "file": "f003.jpg",
+   "frames": 66,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {
+    "gd-strip": "Day 1The dock05:01 · clear"
+   }
+  },
+  {
+   "i": 4,
+   "at": 60,
+   "file": "f004.jpg",
+   "frames": 86,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {
+    "gd-strip": "Day 1The dock05:01 · clear"
+   }
+  },
+  {
+   "i": 5,
+   "at": 75,
+   "file": "f005.jpg",
+   "frames": 108,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {
+    "gd-strip": "Day 1The dock05:02 · clear"
+   }
+  },
+  {
+   "i": 6,
+   "at": 90,
+   "file": "f006.jpg",
+   "frames": 129,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {
+    "gd-strip": "Day 1The dock05:02 · clear"
+   }
+  },
+  {
+   "i": 7,
+   "at": 105,
+   "file": "f007.jpg",
+   "frames": 150,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {
+    "gd-strip": "Day 1The dock05:03 · clear"
+   }
+  },
+  {
+   "i": 8,
+   "at": 120,
+   "file": "f008.jpg",
+   "frames": 172,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {
+    "gd-strip": "Day 1The dock05:03 · clear"
+   }
+  },
+  {
+   "i": 9,
+   "at": 135,
+   "file": "f009.jpg",
+   "frames": 193,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {
+    "gd-strip": "Day 1The dock05:03 · clear"
+   }
+  },
+  {
+   "i": 10,
+   "at": 150,
+   "file": "f010.jpg",
+   "frames": 215,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {
+    "gd-strip": "Day 1The dock05:04 · clear"
+   }
+  },
+  {
+   "i": 11,
+   "at": 165,
+   "file": "f011.jpg",
+   "frames": 236,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {
+    "gd-strip": "Day 1The dock05:04 · clear"
+   }
+  },
+  {
+   "i": 12,
+   "at": 180,
+   "file": "f012.jpg",
+   "frames": 257,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {
+    "gd-strip": "Day 1The dock05:05 · clear"
+   }
+  },
+  {
+   "i": 13,
+   "at": 195,
+   "file": "f013.jpg",
+   "frames": 278,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {
+    "gd-strip": "Day 1The dock05:05 · clear"
+   }
+  },
+  {
+   "i": 14,
+   "at": 210,
+   "file": "f014.jpg",
+   "frames": 299,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {
+    "gd-strip": "Day 1The dock05:06 · clear"
+   }
+  },
+  {
+   "i": 15,
+   "at": 225,
+   "file": "f015.jpg",
+   "frames": 321,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {
+    "gd-strip": "Day 1The dock05:06 · clear"
+   }
+  },
+  {
+   "i": 16,
+   "at": 240,
+   "file": "f016.jpg",
+   "frames": 342,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {
+    "gd-strip": "Day 1The dock05:07 · clear"
+   }
+  },
+  {
+   "i": 17,
+   "at": 255,
+   "file": "f017.jpg",
+   "frames": 363,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {
+    "gd-strip": "Day 1The dock05:07 · clear"
+   }
+  },
+  {
+   "i": 18,
+   "at": 270,
+   "file": "f018.jpg",
+   "frames": 385,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {
+    "gd-strip": "Day 1The dock05:08 · clear"
+   }
+  },
+  {
+   "i": 19,
+   "at": 285,
+   "file": "f019.jpg",
+   "frames": 406,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {
+    "gd-strip": "Day 1The dock05:08 · clear"
+   }
+  },
+  {
+   "i": 20,
+   "at": 300,
+   "file": "f020.jpg",
+   "frames": 428,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {
+    "gd-strip": "Day 1The dock05:08 · clear"
+   }
+  },
+  {
+   "i": 21,
+   "at": 315,
+   "file": "f021.jpg",
+   "frames": 450,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {
+    "gd-strip": "Day 1The dock05:09 · clear"
+   }
+  },
+  {
+   "i": 22,
+   "at": 330,
+   "file": "f022.jpg",
+   "frames": 471,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {
+    "gd-strip": "Day 1The dock05:09 · clear"
+   }
+  },
+  {
+   "i": 23,
+   "at": 345,
+   "file": "f023.jpg",
+   "frames": 492,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {
+    "gd-strip": "Day 1The dock05:10 · clear"
+   }
+  },
+  {
+   "i": 24,
+   "at": 360,
+   "file": "f024.jpg",
+   "frames": 513,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {
+    "gd-strip": "Day 1The dock05:10 · clear"
+   }
+  },
+  {
+   "i": 25,
+   "at": 375,
+   "file": "f025.jpg",
+   "frames": 535,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {
+    "gd-strip": "Day 1The dock05:11 · clear"
+   }
+  },
+  {
+   "i": 26,
+   "at": 390,
+   "file": "f026.jpg",
+   "frames": 556,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {
+    "gd-strip": "Day 1The dock05:11 · clear"
+   }
+  },
+  {
+   "i": 27,
+   "at": 405,
+   "file": "f027.jpg",
+   "frames": 577,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {
+    "gd-strip": "Day 1The dock05:12 · clear"
+   }
+  },
+  {
+   "i": 28,
+   "at": 420,
+   "file": "f028.jpg",
+   "frames": 598,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {
+    "gd-strip": "Day 1The dock05:12 · clear"
+   }
+  },
+  {
+   "i": 29,
+   "at": 435,
+   "file": "f029.jpg",
+   "frames": 619,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {
+    "gd-strip": "Day 1The dock05:12 · clear"
+   }
+  },
+  {
+   "i": 30,
+   "at": 450,
+   "file": "f030.jpg",
+   "frames": 640,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {
+    "gd-strip": "Day 1The dock05:13 · clear"
+   }
+  }
+ ]
+}
