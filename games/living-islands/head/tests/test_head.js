@@ -44,14 +44,14 @@ const inLimits = h => h.height >= C.H_MIN - 1e-9 && h.height <= C.H_MAX + 1e-9 &
   ok(tUp !== null && tYaw !== null && tDown !== null && tUp < tYaw && tYaw < tDown, '5 peer: up at ' + (tUp || 9).toFixed(2) + ' s, swung at ' + (tYaw || 9).toFixed(2) + ' s, leaning down at ' + (tDown || 9).toFixed(2) + ' s: in that order');
   ok(tDown < 1.5, '5 the whole look takes ' + (tDown || 9).toFixed(2) + ' s (under 1.5)'); ok(h.mood === 'peer' && near(h.yaw, Math.PI / 2, .03) && h.pitch < -.6, '5 4 s later it is still peering at the piece (' + h.mood + ', yaw ' + f(h.yaw) + ', pitch ' + f(h.pitch) + ')');
   M.track(h, { x: 10, y: B.y + .1, z: -1.5 }); run(h, 2); ok(near(h.yaw, 0, .03) && h.mood === 'peer', '5 track: the point moved in front of it and the head followed without starting again (yaw ' + f(h.yaw) + ')');
-  M.rest(h); run(h, 4); ok(near(h.height, C.REST_H, .02) && near(h.yaw, 0, .02) && h.mood === 'rest', '5 rest: back down, looking forward'); }
+  M.rest(h); run(h, 2.5); ok(near(h.height, C.REST_H, .02) && near(h.yaw, 0, .02) && h.mood === 'rest', '5 rest: back down, looking forward'); }
 
 /* 6 before setting off: up, left, right, forward, and it ends by itself */
 { const h = M.create(); M.scan(h); let maxY = 0, minY = 0, tL = null, tR = null, maxH = 0, t = 0; run(h, 2.2, B, q => { t += 1 / 30; maxH = Math.max(maxH, q.height); if (q.yaw > maxY) { maxY = q.yaw; tL = t; } if (q.yaw < minY) { minY = q.yaw; tR = t; } });
   ok(maxH > .8, '6 scan: the neck goes up (' + f(maxH) + ')'); ok(maxY > 1.0 && minY < -1.0 && tL < tR, '6 a look to one side (' + f(maxY) + ' at ' + tL.toFixed(2) + ' s) and then the other (' + f(minY) + ' at ' + tR.toFixed(2) + ' s)'); run(h, 3); ok(h.mood === 'rest' && near(h.yaw, 0, .03), '6 then forward and at rest, by itself, in about 2 s'); }
 
 /* 7 the battery: low sinks and droops; charged pops up */
-{ const h = M.create(); M.lookAt(h, { x: 20, y: 4, z: -4 }, { hold: 60 }); run(h, 2); M.setCharge(h, .2); run(h, 6); ok(h.low && h.mood === 'droop' && h.height < .03 && h.pitch < -.4 && h.pitch >= -(C.DIP0 + C.DIP1 * h.height) - 1e-9, '7 low charge: the neck sinks to the bottom and the head hangs (height ' + f(h.height) + ', pitch ' + f(h.pitch) + ')');
+{ const h = M.create(); M.lookAt(h, { x: 20, y: 4, z: -4 }, { hold: 60 }); run(h, 2); M.setCharge(h, .2); run(h, 6); ok(h.low && h.mood === 'droop' && h.height < .03 && h.pitch < -.25 && h.pitch >= -(C.DIP0 + C.DIP1 * h.height) - 1e-9, '7 low charge: the neck sinks to the bottom and the head hangs (height ' + f(h.height) + ', pitch ' + f(h.pitch) + ')');
   M.lookAt(h, { x: 20, y: 2, z: -4 }); run(h, 2.2); ok(h.height < .2 && h.yaw > 1.2, '7 flat, it still turns to look but does not get up (height ' + f(h.height) + ', yaw ' + f(h.yaw) + ')'); run(h, 6); ok(h.mood === 'droop' && h.height < .03, '7 and droops again after');
   M.setCharge(h, .35); run(h, 1); ok(h.low, '7 a little charge is not enough (still low at 35 percent)');
   M.setCharge(h, .6); let peak = 0; run(h, .8, B, q => { peak = Math.max(peak, q.height); }); ok(!h.low && peak > .9, '7 charged: it pops right up (peak ' + f(peak) + ')'); run(h, 3); ok(h.mood === 'rest' && near(h.height, C.REST_H, .03), '7 then settles to rest (' + h.mood + ', ' + f(h.height) + ')'); }
@@ -62,7 +62,7 @@ const inLimits = h => h.height >= C.H_MIN - 1e-9 && h.height <= C.H_MAX + 1e-9 &
 
 /* 9 idle: calm. A slow glance now and then, never twitchy */
 { const h = M.create({ seed: 3 }); let vmax = 0, prev = 0, moving = 0, steps = 0; run(h, 120, B, q => { vmax = Math.max(vmax, Math.abs(q.yaw - prev) * 30); if (Math.abs(q.vy) > .05 || Math.abs(q.vh) > .03) moving++; steps++; prev = q.yaw; });
-  ok(h.glances >= 6 && h.glances <= 20, '9 idle for 2 minutes: ' + h.glances + ' glances (6 to 20)'); ok(vmax < 1.6, '9 the fastest idle turn is slow (' + vmax.toFixed(2) + ' rad/s, a lively one reaches ' + C.V_YAW + ')'); ok(moving / steps < .45, '9 it is still more than half the time (moving ' + Math.round(100 * moving / steps) + ' percent)');
+  ok(h.glances >= 6 && h.glances <= 15, '9 idle for 2 minutes: ' + h.glances + ' glances (6 to 15)'); ok(vmax < 1.6, '9 the fastest idle turn is slow (' + vmax.toFixed(2) + ' rad/s, a lively one reaches ' + C.V_YAW + ')'); ok(moving / steps < .35, '9 it is still more than half the time (moving ' + Math.round(100 * moving / steps) + ' percent)');
   const a = M.create({ seed: 3 }), b = M.create({ seed: 3 }); run(a, 30); run(b, 30); ok(a.yaw === b.yaw && a.glances === b.glances, '9 the same seed gives the same idle (no clock, no Math.random)'); }
 
 /* 10 the tubes share the travel in thirds */

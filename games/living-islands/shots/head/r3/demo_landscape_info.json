@@ -1,0 +1,112 @@
+{
+ "q": "?game=gift&level=1&head=demo&headrate=6",
+ "size": [
+  1180,
+  820
+ ],
+ "every": 2,
+ "note": "real time, software GL, no camera handles, no sim advance",
+ "errs": [],
+ "frames": [
+  {
+   "i": 0,
+   "at": 0,
+   "file": "f000.jpg",
+   "frames": 13,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  },
+  {
+   "i": 1,
+   "at": 11.6,
+   "file": "f001.jpg",
+   "frames": 20,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  },
+  {
+   "i": 2,
+   "at": 20.7,
+   "file": "f002.jpg",
+   "frames": 27,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  },
+  {
+   "i": 3,
+   "at": 29.6,
+   "file": "f003.jpg",
+   "frames": 34,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  },
+  {
+   "i": 4,
+   "at": 38.7,
+   "file": "f004.jpg",
+   "frames": 41,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  },
+  {
+   "i": 5,
+   "at": 47.5,
+   "file": "f005.jpg",
+   "frames": 48,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  },
+  {
+   "i": 6,
+   "at": 55.9,
+   "file": "f006.jpg",
+   "frames": 55,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  },
+  {
+   "i": 7,
+   "at": 64.5,
+   "file": "f007.jpg",
+   "frames": 62,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  },
+  {
+   "i": 8,
+   "at": 73.2,
+   "file": "f008.jpg",
+   "frames": 69,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  },
+  {
+   "i": 9,
+   "at": 81.9,
+   "file": "f009.jpg",
+   "frames": 76,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  }
+ ]
+}

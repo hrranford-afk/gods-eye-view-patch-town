@@ -25,6 +25,7 @@ if (Q0.get('game') !== 'gift' || HQ === '0') return;
 const DEMO = HQ === 'demo', RATE = clamp(Number(Q0.get('headrate') || 1), .25, 8);   /* headrate: the same small steps more often (a capture aid for a slow machine) */
 if (!(DEMO || HQ === '1' || Q0.get('level') === '1' || Q0.get('cart') === 'demo')) return;
 const MD = root.LI_HEAD_MODEL; if (!MD) return;
+const CART_RATE = Q0.get('cart') === 'demo' ? Math.max(1, Math.round(clamp(Number(Q0.get('cartrate') || 1), .25, 8))) : 1;   /* the cart demo's own capture aid runs its steps several times a frame: the head keeps time with it */
 /* sizes in the robot's own local units (the node carries the scale) */
 const K = { TRAVEL: 1.1, HEAD_S: 1.5, R: [.066, .052, .04], COLLAR: .016, LAP: .07, SEAT: .035, FLOOR: .45, NEAR: 4.5, TAP_HOLD: 2.6 };
 const PAL = { cream: 0xd8cfae, blue: 0x5f7f8f, yellow: 0xd9a520, iron: 0x33373a, glass: 0x14181c, white: 0xf3efe2 };
@@ -87,8 +88,8 @@ function sense(dt, sim) {
   } else {
     const G = root.__grip && root.__grip.peek ? root.__grip.peek('r' + V.ri) : null;
     if (G) {
-      const st = G.st, P = G.P; busy = st !== 'idle' && !(st === 'fold' && G.folded);
-      if (G.cfg && G.cfg.arm === 'boom' && busy && st !== 'approach' && st !== 'refused') floor = K.FLOOR;
+      const st = G.st, P = G.P; busy = st !== 'idle' && st !== 'approach' && !(st === 'fold' && G.folded);   /* on the walk to a piece the boom is still away: it may look left and right as it sets off */
+      if (G.cfg && G.cfg.arm === 'boom' && busy && st !== 'refused') floor = K.FLOOR;
       if (P && P.mesh) { const pp = P.mesh.position;
         if (st === 'approach') { if (hyp(pp.x - B.x, pp.z - B.z) < K.NEAR * V.k) { want = pp; key = 'p' + G.grips; } }   /* a: the look is over before the boom is granted its unfold */
         else if (WORK[st]) { want = pp; key = 'p' + G.grips; }
@@ -152,13 +153,13 @@ function demoProps(scene) {
 }
 function demoScript(dt, scene) {
   if (!D.props) demoProps(scene); { let o = D.props; while (o.parent) o = o.parent; if (o !== scene) scene.add(D.props); }
-  const piece = rel(1.9, .7, .06); D.plank.position.set(piece.x, piece.y, piece.z); D.plank.rotation.y = B.yaw + .5;
+  const piece = rel(1.55, .6, .06); D.plank.position.set(piece.x, piece.y, piece.z); D.plank.rotation.y = B.yaw + .5;
   if (!D.steps) { const tap = (lat, fwd) => () => { const p = rel(lat, fwd, .03); D.ring.position.set(p.x, p.y + .04, p.z); D.ring.visible = true; MD.lookAt(M, p, { mood: 'tap', hold: 2.6, h: .6 }); };
     D.steps = [
       ['a  Before a grip: up, round to the piece, a good look down. Then the boom goes in', 5.5, () => MD.peer(M, piece)],
       ['b  Before setting off: neck up, a look left, a look right', 4, () => MD.scan(M)],
-      ['c  A tap on the ground: the head swings to the tap', 3.4, tap(-2.6, 1.6)],
-      ['c  And to the next tap, behind it', 3.6, tap(1.8, -3)],
+      ['c  A tap on the ground: the head swings to the tap', 3.4, tap(-1.7, 1.3)],
+      ['c  And to the next tap, behind it', 3.6, tap(1.3, -2.2)],
       ['d  Low battery: the neck sinks and the head hangs', 5.5, () => { D.ring.visible = false; MD.setCharge(M, .1); }],
       ['d  Charged: it pops up', 3.2, () => MD.setCharge(M, .9)],
       ['e  A grip is refused: a tilt, then a second look', 1.6, () => MD.peer(M, piece)], ['e  A grip is refused: a tilt, then a second look', 4.2, () => MD.refused(M, piece)],
@@ -170,7 +171,7 @@ function demoScript(dt, scene) {
 /* The demo owns the camera (as the cart demo does): close on the roller from its front quarter, the whole reach of the neck and both looking sides inside the view at any shape of screen. */
 function demoCamera(dt, camera3, cam) {
   if (!camera3) return; const asp = camera3.aspect || innerWidth / Math.max(1, innerHeight), tv = Math.tan((camera3.fov || 30) * PI / 360), k = V.k, tall = (K.TRAVEL + 1.15) * k, wide = 2.5 * k;
-  const d = .66 * Math.max(tall / (.7 * 2 * tv), wide / (.8 * 2 * tv * asp)), el = .3, base = B.yaw + .62, hd = d * Math.cos(el), hrel = d * Math.sin(el), cy = B.y + tall * .52;
+  const d = Math.max(.92 * tall / (.7 * 2 * tv), .8 * wide / (.8 * 2 * tv * asp)), el = .3, base = B.yaw + .62, hd = d * Math.cos(el), hrel = d * Math.sin(el), cy = B.y + tall * .52;
   const ex = B.x + Math.sin(base) * hd, ez = B.z + Math.cos(base) * hd; camera3.position.set(ex, Math.max(cy + hrel, H(ex, ez) + 1), ez); camera3.lookAt(B.x, cy, B.z); camera3.updateMatrixWorld(true);
   if (cam) { const yT = 'ty' in cam ? (cam.ty = cy) : 0, f = (cy - yT) / hrel, hor = hd * (1 + f), py = cy + hrel; cam.theta = base; cam.tx = B.x - Math.sin(base) * hd * f; cam.tz = B.z - Math.cos(base) * hd * f; cam.dist = hyp(hor, py); cam.phi = Math.atan2(py, hor); }
 }
@@ -185,7 +186,7 @@ function frame(dt, scene, camera3, cam) {
     V.cam3 = camera3; if (DEMO) demoSeat(node, sim, scene);
     node.updateMatrixWorld(true); const e = node.matrixWorld.elements; V.k = hyp(e[0], e[1], e[2]); B.x = e[12]; B.y = e[13]; B.z = e[14]; B.yaw = node.rotation.y; B.base = V.P0.y * V.k; B.travel = K.TRAVEL * V.k;
     if (!V.ready) { V.ready = true; V.px = B.x; V.pz = B.z; }
-    if (dt > 0) { V.frames++; for (let n = DEMO ? Math.max(1, Math.round(RATE)) : 1; n > 0; n--) { const d = DEMO && RATE < 1 ? dt * RATE : dt; V.t += d; if (DEMO) demoScript(d, scene); else sense(d, sim); MD.step(M, d, B); } }
+    if (dt > 0) { V.frames++; for (let n = DEMO ? Math.max(1, Math.round(RATE)) : CART_RATE; n > 0; n--) { const d = DEMO && RATE < 1 ? dt * RATE : dt; V.t += d; if (DEMO) demoScript(d, scene); else sense(d, sim); MD.step(M, d, B); } }
     pose(); if (DEMO) demoCamera(dt, camera3, cam);
   } catch (e) { ERR('frame', e); }
 }

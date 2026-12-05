@@ -15,11 +15,11 @@ const C = {
   H_MIN: 0, H_MAX: 1, GOAL_H_MAX: .9,          /* goals stop short of the end stop so the overshoot has somewhere to go */
   YAW_MAX: 2.7, GOAL_YAW_MAX: 2.45,            /* it cannot turn right round: behind it, it looks over the nearer shoulder */
   PITCH_MIN: -1.15, PITCH_MAX: .7, GOAL_PITCH_MIN: -1.0, GOAL_PITCH_MAX: .55,
-  ROLL_MAX: .6, DIP0: .45, DIP1: 2.4,           /* how far down it may look with the neck right in, and how much more per unit of height */
+  ROLL_MAX: .6, DIP0: .3, DIP1: 2.4,           /* how far down it may look with the neck right in, and how much more per unit of height */
   V_H: 2.6, V_YAW: 7, V_PITCH: 6, V_ROLL: 5,   /* speed limits: neck travels per second, radians per second */
   REST_H: .1,
   LOW: .28, FULL: .5,                           /* droops under LOW; pops up when the charge is back over FULL */
-  IDLE_MIN: 6, IDLE_MAX: 12,                    /* seconds between idle glances */
+  IDLE_MIN: 7, IDLE_MAX: 15,                    /* seconds between idle glances */
   /* spring: [natural frequency rad/s, damping ratio] per manner */
   SPRING: { lively: [11, .32], calm: [3.2, .85], heavy: [2.2, 1.0], pop: [13, .22] }
 };
@@ -43,7 +43,7 @@ function peer(M, p) { return start(M, 'peer', p, [{ d: .32, h: .9, manner: 'live
 function scan(M) { return start(M, 'scan', null, [{ d: .3, h: .85, yaw: 0, pitch: 0, roll: 0, manner: 'lively' }, { d: .55, h: .85, yaw: 1.25, pitch: -.12, manner: 'lively' }, { d: .7, h: .85, yaw: -1.25, pitch: -.12, manner: 'lively' }, { d: .4, h: .7, yaw: 0, pitch: 0, manner: 'lively' }]); }
 /* a refused grip: pulls back and tilts (what?), then comes in closer from the other side for a second look */
 function refused(M, p) { const tg = p || M.target; return start(M, 'puzzled', tg, [{ d: .7, h: .82, look: !!tg, pitchK: .6, roll: .5, manner: 'lively' }, { d: 1.1, h: .42, look: !!tg, roll: -.34, manner: 'lively' }, { d: .5, h: .62, look: !!tg, roll: 0, manner: 'lively' }]); }
-function rest(M) { M.act = null; M.target = null; M.mood = M.low ? 'droop' : 'rest'; return M; }
+function rest(M) { M.act = null; M.target = null; M.mood = M.low ? 'droop' : 'rest'; M.idleAt = Math.max(M.idleAt, M.t + C.IDLE_MIN * .6); return M; }
 /* the battery, 0..1. Under LOW the neck sinks and the head hangs; back over FULL it pops up */
 function setCharge(M, c) {
   M.charge = c;
@@ -68,7 +68,7 @@ function sub(M, dt, B) {
   /* the act: which step, what goals */
   let manner = M.low ? 'heavy' : 'calm';
   if (M.act) {
-    M.at += dt; while (M.act && M.at >= M.act[M.ai].d) { M.at -= M.act[M.ai].d; M.ai++; if (M.ai >= M.act.length) { M.act = null; M.target = null; M.mood = M.low ? 'droop' : 'rest'; M.idleAt = M.t + C.IDLE_MIN * .6; } }
+    M.at += dt; while (M.act && M.at >= M.act[M.ai].d) { M.at -= M.act[M.ai].d; M.ai++; if (M.ai >= M.act.length) { M.act = null; M.target = null; M.mood = M.low ? 'droop' : 'rest'; M.idleAt = Math.max(M.idleAt, M.t + C.IDLE_MIN * .6); } }
   }
   if (M.act) {
     const s = M.act[M.ai]; manner = s.manner || manner;
