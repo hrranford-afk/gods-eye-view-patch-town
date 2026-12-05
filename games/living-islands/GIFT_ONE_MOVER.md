@@ -57,3 +57,61 @@ back down every time.
    so they are legal by construction. None legal: a named refusal.
 4. Who holds a piece: the grip ledger decides, the crew model follows at the same instant.
 5. Power: one rule, low means set down, then home or sun, then carry on.
+
+## What was built (5 December)
+
+- `mover/mover.js` (pure): the map and the one step. Footprint per robot kind, the sea as a
+  wall, solids, shed door lanes, other bodies, working places from a ring, the power rule.
+  Test `mover/tests/test_mover.js`, mutants `mover/mutants.py` (44 of 44 caught).
+- `crew/crew_model.js`: routes, steps, working places and separation all ask the mover. New:
+  `moveBody` (the only way the tool layer moves a body), `gripped` / `released` (the ledger
+  leads), `setReach`, `noStand`, `workable`, `reachSet`, `beamAim`, the power rule
+  (`lowPower`, `toSun`, `canTrip`), retry when the way changes. The tool-only reserve is gone.
+- `grip/grip_model.js`: `leave`, a grip ended before the tool was out, nobody barred.
+- `grip_view.js`: shuffle and walkTo go through `moveBody`; seat and release tell the crew
+  model at that instant; `consistent()` allows no window; a blocked approach is left by name.
+- `crew.js`: builds the page's map, lays the heaps' sides, the pad and the junk out on it,
+  tells the model each robot's arm distance, drives the sun charge. `holds(i)` keeps a
+  charging crew robot from being lent to an errand (physical.js).
+- `camp_start.js`: a lent robot marked `tsun` stands and charges by its panel.
+  The hook for broken or better panels is `panelOf` in crew.js (1 = whole). Nothing sets it yet.
+
+## THE WALL (hit twice, so stopped and reported)
+
+With the true footprints the yard as it is laid out cannot be worked.
+
+1. The stores stand 3 m apart and the crab is 2.9 m across with its claws. It has no legal
+   place at several heap slots. Logged, no tools: the crab sets pieces back on the shore
+   with "there is no place to stand at it", 12 of 24 at 3000 s.
+2. The pad sits 1.3 m from the lamp post, the sheds are 2 m apart, and two robots need 2.1
+   to 2.5 m between their middles, so they cannot work next-door pad slots at once. With
+   tools, the tool layer's own stances (claws square to a plank, the hover creep, the
+   over-the-slot shuffle) ask for body places the map refuses. Logged: 5 to 15 of 24 at
+   3000 s. Moving the pad to open ground 12 m away made trips longer and it got worse.
+
+In every one of those runs no body stood on forbidden ground and ledger and crew agreed at
+every step. The map is right. The yard is too small for the bodies.
+
+So the true-footprint map is asked for with `&mover=1`. Without it the SAME mover runs on
+the page's old ground test with bodies of no size (robots 1.3 m apart as before). Every
+other rule above is on either way.
+
+What the wall needs (a design job, not a patch): lay the yard out for real bodies. Stores
+about 6 m apart, a pad with 3 m clear round each slot, the lamp post off the pad, sheds
+2.6 m apart. Or draw the robots smaller.
+
+## Logged results without &mover=1 (stage=jobs, tools on)
+
+- Whole job: 24 of 24 at 1700 s. Stall scenario (test part 5): 24 of 24 at 1418 s.
+- No robot step on ground the model forbids. Ledger and crew agree at every step.
+- Lowest charge 6 percent, never 0.
+- The proven fault now reads: "r1 leaves j03 for now: the robot cannot stand where its arm
+  reaches: ground it may not stand on is in the way", and the piece is taken again later.
+
+## Not done, not proven
+
+- Without `&mover=1` robots still pass through sheds, piles and each other's drawn bodies.
+  That is the owner's main complaint and it is NOT fixed in the default game.
+- traffic.js still plans with its own radius. It was not moved onto the mover.
+- Pieces laid at the foot of a heap, and pieces on the shore, are not solid.
+- The crew mutant list (`crew/mutants.py`) was brought up to date but not run to the end.
