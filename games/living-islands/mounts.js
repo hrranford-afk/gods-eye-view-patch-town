@@ -29,7 +29,7 @@ const FLAG = MD.fromFlag(Q0.get('fit'), Q0.get('eyes')), EYES = MD.styleFlag(Q0.
 const NG = MD.PARTS.neck_arm.geo, SG = MD.PARTS.eye_stalk.geo, CRAB_HASH = 'bb1ec8a239';
 const PAL = { primer: 0xc9c2a4, rust: 0x8a5230, rust2: 0x6e3f24, iron: 0x3d4144, steel: 0x7c8487, yellow: 0xd9a520, cream: 0xd8cfae, blue: 0x5f7f8f, white: 0xf3efe2, glass: 0x14181c };   /* the cart boom's paints (cart.js), plus the eye */
 let T = null, MAT = null, MAT_SLOT = null, _v1, _v2, _q, _q2, _e, _z;
-const V = { ready: false, errs: [], t: 0, cam3: null, taps: 0, cap: '', frames: 0, lastTap: null, notes: [] };
+const V = { ready: false, errs: [], t: 0, cam3: null, taps: 0, cap: '', frames: 0, lastTap: null, notes: [], takeovers: 0 };
 const S = MD.fitState();                       /* what is fitted, by the model's rule */
 const RB = {};                                 /* the robots that have mounts: kind -> { kind, ri, node, own, units: [], B, ... } */
 const ERR = (tag, e) => { if (V.errs.length < 30) V.errs.push(tag + ' ' + (e && e.message || e)); };
@@ -165,10 +165,27 @@ function syncHead(rb) { if (rb.kind !== 'crab' || !rb.node) return; const hd = r
 function fitOn(kind, mountId, partId, style) {
   const rb = RB[kind]; if (!rb || !rb.node) return { ok: false, why: 'no_robot' }; MD.addRobot(S, kind, kind);
   const r = MD.fit(S, kind, mountId, partId, style === null ? undefined : style); if (!r.ok) return r;
-  const mount = MD.mountOf(kind, mountId), P = MD.PARTS[partId]; let u = null;
-  try { if (P.kind === 'neck' && mount.carries === 'head') u = buildNeck(rb, mount); else if (P.kind === 'camera' && mount.carries === 'head') u = buildCamera(rb, mount); else if (P.kind === 'stalk' && mount.source.base) u = buildStalk(rb, mount, r.style); else V.notes.push(P.name + ' on ' + kind + ' ' + mountId + ': allowed by the rule, not drawn yet'); } catch (e) { ERR('build', e); }
+  const u = draw(rb, mountId, partId, r.style);
   if (u) { rb.units.push(u); POSE[u.type](u); } syncHead(rb); return r;
 }
+function draw(rb, mountId, partId, style) {
+  const kind = rb.kind, mount = MD.mountOf(kind, mountId), P = MD.PARTS[partId]; let u = null;
+  try { if (P.kind === 'neck' && mount.carries === 'head') u = buildNeck(rb, mount); else if (P.kind === 'camera' && mount.carries === 'head') u = buildCamera(rb, mount); else if (P.kind === 'stalk' && mount.source.base) u = buildStalk(rb, mount, style); else V.notes.push(P.name + ' on ' + kind + ' ' + mountId + ': allowed by the rule, not drawn yet'); } catch (e) { ERR('build', e); }
+  return u;
+}
+/* THE SCENE IS REBUILT when the quality tier changes (by hand, or by the page's own automatic step on a slow device): a new THREE.Scene, a new node for every robot, and a different crew (the crab is in the crew
+   only on the high tier). A robot's NEW node takes over everything that was fitted: the model's fit state is not touched, each part is drawn again on the new node and KEEPS ITS RIG (so an act carries on where
+   it was), and the head is hidden or shown by the model's rule. A robot that has no node for now (the crew crab on the low tier, outside the demo) keeps its fitted parts waiting in PEND, undrawn. */
+const PEND = {}, FLAGGED = {}, GONE = {};   /* GONE: the robot's own record is kept and used again (the demo's steps hold on to it) */
+function retire(kind) { const rb = RB[kind]; if (!rb) return; for (const u of rb.units) { try { if (u.type === 'neck') unbuildNeck(u); else if (u.type === 'camera') unbuildCamera(u); else drop(u.grp); } catch (e) { /* gone with its scene */ } } PEND[kind] = rb.units.concat(PEND[kind] || []); rb.units = []; GONE[kind] = rb; delete RB[kind]; }
+function takeOver(kind, node, own, ri) {
+  retire(kind); const old = PEND[kind] || []; delete PEND[kind]; V.takeovers++;
+  const rb = RB[kind] = Object.assign(GONE[kind] || { B: { x: 0, y: 0, z: 0, yaw: 0, k: 1 } }, { kind, ri, node, own, units: [], px: 0, pz: 0, still: 9, key: '', ref: -1, halted: null, wasGoal: false, settle: true, gOff: undefined }); delete GONE[kind];
+  MD.addRobot(S, kind, kind); const fitted = MD.fittedOf(S, kind);
+  for (const f of fitted) { const was = old.find(u => u.mount === f.mount && u.part === f.part), u = draw(rb, f.mount, f.part, f.style); if (!u) continue; if (was) u.rig = was.rig; rb.units.push(u); POSE[u.type](u); }
+  syncHead(rb); return rb;
+}
+const rootOf = o => { while (o.parent) o = o.parent; return o; };
 function unfitOn(kind, mountId) {
   const rb = RB[kind]; if (!rb) return { ok: false, why: 'no_robot' }; const r = MD.unfit(S, kind, mountId); if (!r.ok) return r;
   const i = rb.units.findIndex(u => u.mount === mountId); if (i >= 0) { const u = rb.units[i]; rb.units.splice(i, 1); try { if (u.type === 'neck') unbuildNeck(u); else if (u.type === 'camera') unbuildCamera(u); else drop(u.grp); } catch (e) { ERR('unbuild', e); } } syncHead(rb); return r;
@@ -268,8 +285,8 @@ function demoSeat(rb, sim) {
 /* the crab is not in the low tier's crew: the demo loads the crab's own model file (the same file the camp loads on the high tier) and stands it there */
 function loadOwnCrab(scene, k) {
   if (D.ownWait) return; D.ownWait = true;
-  const done = () => { try { const b64 = root.LI_ROBOT_GLB && root.LI_ROBOT_GLB[CRAB_HASH]; if (!b64 || !T.GLTFLoader) { ERR('crab', 'the crab model file did not load'); return; } const bin = atob(b64), buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
-    new T.GLTFLoader().parse(buf.buffer, '', gl => { const g = gl.scene; g.name = 'head_demo_crab'; g.traverse(o => { if (!o.isMesh) return; o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; if (o.material && o.material.name === 'Glow') { const m = o.material.clone(); if (m.emissive) m.emissive.setRGB(0, 0, 0); m.emissiveIntensity = 0; o.material = m; } }); g.scale.setScalar(k); scene.add(g); D.own = g; V.notes.push('the crab is not in this tier\'s crew: the demo stands the crab\'s own model here'); }, e => ERR('crab', e)); } catch (e) { ERR('crab', e); } };
+  const done = () => { try { if (D.own) return; const b64 = root.LI_ROBOT_GLB && root.LI_ROBOT_GLB[CRAB_HASH]; if (!b64 || !T.GLTFLoader) { ERR('crab', 'the crab model file did not load'); return; } const bin = atob(b64), buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+    new T.GLTFLoader().parse(buf.buffer, '', gl => { const g = gl.scene; g.name = 'head_demo_crab'; g.traverse(o => { if (!o.isMesh) return; o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; if (o.material && o.material.name === 'Glow') { const m = o.material.clone(); if (m.emissive) m.emissive.setRGB(0, 0, 0); m.emissiveIntensity = 0; o.material = m; } }); g.scale.setScalar(k); (D.scene || scene).add(g); D.own = g; if (V.notes.length < 12) V.notes.push('the crab is not in this tier\'s crew: the demo stands the crab\'s own model here'); }, e => ERR('crab', e)); } catch (e) { ERR('crab', e); } };
   if (root.LI_ROBOT_GLB && root.LI_ROBOT_GLB[CRAB_HASH]) { done(); return; }
   const s = document.createElement('script'); s.src = 'assets/collector/world_robots/robot_' + CRAB_HASH + '_live.js'; s.onload = done; s.onerror = () => ERR('crab', 'the crab model file is missing'); document.head.appendChild(s);
 }
@@ -342,11 +359,18 @@ function demoCamera(camera3, cam, rb) {
 
 /* ---------------- the frame (after the camp has placed the robots and the cart demo its roller) ---------------- */
 function findRobots(rt, sim, scene) {
+  D.scene = scene;
   for (const kind of ['roller', 'crab']) {
-    let rb = RB[kind]; const ri = sim.robots.findIndex(r => r.kind === kind);
-    if (ri >= 0) { const node = rt.node(ri); if (!node) continue; if (!rb || rb.node !== node) { if (rb) { rb.units.forEach(u => { try { drop(u.grp); } catch (e) { /* gone with its node */ } }); delete S[kind]; } rb = RB[kind] = { kind, ri, node, own: false, units: [], B: { x: 0, y: 0, z: 0, yaw: 0, k: 1 }, px: 0, pz: 0, still: 9, key: '', ref: -1, halted: null, wasGoal: false, fresh: true }; } }
-    else if (DEMO && kind === BOT && kind === 'crab') { if (!D.own) { const rr = RB.roller; loadOwnCrab(scene, rr && rr.node ? rr.node.scale.x : 1.6); continue; } if (!rb) rb = RB[kind] = { kind, ri: -1, node: D.own, own: true, units: [], B: { x: 0, y: 0, z: 0, yaw: 0, k: 1 }, px: 0, pz: 0, still: 9, key: '', ref: -1, fresh: true }; }
-    if (rb && rb.fresh) { rb.fresh = false; MD.addRobot(S, kind, kind); if (!DEMO) for (const f of FLAG) if (f.kind === kind) fitOn(kind, f.mount, f.part, f.style); }
+    const rb = RB[kind], ri = sim.robots.findIndex(r => r.kind === kind), ownStar = DEMO && kind === BOT && kind === 'crab';
+    if (ri >= 0) { const node = rt.node(ri); if (!node) { if (rb && (rb.own || rootOf(rb.node) !== scene)) retire(kind); continue; }
+      if (D.own && kind === 'crab' && D.own.parent) D.own.parent.remove(D.own);            /* the crew has its own crab on this tier: the demo's display crab steps aside */
+      if (!rb || rb.node !== node || rb.own) takeOver(kind, node, false, ri); else rb.ri = ri; }
+    else if (ownStar) {
+      if (!D.own) { if (rb) retire(kind); const rr = RB.roller; loadOwnCrab(scene, rr && rr.node ? rr.node.scale.x : 1.6); continue; }
+      if (rootOf(D.own) !== scene) { scene.add(D.own); D.own.visible = true; }           /* the display crab is carried over to the new scene */
+      if (!rb || rb.node !== D.own || !rb.own) takeOver(kind, D.own, true, -1); }
+    else if (rb) retire(kind);                                                            /* no such robot on this tier: nothing of its parts is left drawn */
+    if (RB[kind] && !FLAGGED[kind]) { FLAGGED[kind] = true; if (!DEMO) for (const f of FLAG) if (f.kind === kind) fitOn(kind, f.mount, f.part, f.style); }
   }
 }
 function measure(rb) {
@@ -361,11 +385,16 @@ function frame(dt, scene, camera3, cam) {
     V.cam3 = camera3; findRobots(rt, sim, scene);
     const star = DEMO ? RB[BOT] : null; if (DEMO && !star) return;
     if (DEMO) { if (!D.site) { const rr = RB.roller, s = sim.robots[star.own ? (rr ? rr.ri : 0) : star.ri]; D.site = demoSite(sim, scene, s); } measure(star); demoSeat(star, sim); }
-    for (const k in RB) { const rb = RB[k]; measure(rb); if (!V.ready) { rb.px = rb.B.x; rb.pz = rb.B.z; } }
+    for (const k in RB) { const rb = RB[k]; measure(rb); if (!V.ready || rb.settle) { rb.settle = false; rb.px = rb.B.x; rb.pz = rb.B.z; } }
     V.ready = true;
-    if (dt > 0) { V.frames++; for (let n = DEMO ? Math.max(1, Math.round(RATE)) : 1; n > 0; n--) { const d = DEMO && RATE < 1 ? dt * RATE : dt; V.t += d; if (DEMO) demoScript(d, scene, star); else for (const k in RB) if (RB[k].units.length && !RB[k].own) sense(RB[k], d, sim); if (!(DEMO && D.frozen)) stepAll(d); } }
+    if (dt > 0 && !V.manual) { V.frames++; tick(DEMO ? dt * RATE : dt, scene, star, sim); }
     poseAll(); if (DEMO) demoCamera(camera3, cam, star); else if (V.parkCam && RB[V.parkCam]) demoCamera(camera3, cam, RB[V.parkCam]);
   } catch (e) { ERR('frame', e); }
+}
+/* one frame's time, the same at any frame rate: a long frame is cut into sub-steps of at most 1/30 s (at most 2 s is made up at once), so the demo's script and the springs keep one pace */
+function tick(dt, scene, star, sim) {
+  dt = Math.min(dt, 2); V.t += dt; if (!DEMO) { for (const k in RB) if (RB[k].units.length && !RB[k].own) sense(RB[k], dt, sim); }
+  for (let rem = dt; rem > 1e-9;) { const h = Math.min(rem, 1 / 30); rem -= h; if (DEMO) demoScript(h, scene, star); if (!(DEMO && D.frozen)) stepAll(h); }
 }
 function stepAll(d) { for (const k in RB) { const rb = RB[k]; for (const u of rb.units) MD.step(u.rig, d, bodyOf(rb, u)); } }
 function poseAll() { for (const k in RB) for (const u of RB[k].units) POSE[u.type](u); }
@@ -381,7 +410,7 @@ root.__mounts = {
       sim.robots.forEach((r, i) => { if (r.kind !== 'roller' && r.kind !== 'crab') return; const n = rt.node(i); if (!n) return; n.updateMatrixWorld(true); sc = n; while (sc.parent) sc = sc.parent; const hd = n.getObjectByName('head'); let vis = !!hd; for (let o = hd; o; o = o.parent) if (!o.visible) vis = false; let under = false; for (let o = hd; o; o = o.parent) if (o === n) under = true;
         const p = hd ? hd.getWorldPosition(new TT.Vector3()) : null, lp = p ? n.worldToLocal(p.clone()) : null, f = hd ? new TT.Vector3(0, 0, 1).transformDirection(hd.matrixWorld) : null;
         out.robots[r.kind] = { i, head: !!hd, headParent: hd && hd.parent ? hd.parent.name : null, headVisible: vis, headUnderRobot: under, headScale: hd ? +hd.scale.x.toFixed(3) : 0, headLocal: lp ? [lp.x, lp.y, lp.z] : null, headWorld: p ? [p.x, p.y, p.z] : null, face: f ? [f.x, f.y, f.z] : null, headMeshes: hd ? (() => { let c = 0; hd.traverse(o => { if (o.isMesh) c++; }); return c; })() : 0 }; });
-      if (D.own) { sc = D.own; while (sc.parent) sc = sc.parent; D.own.updateMatrixWorld(true); const hd = D.own.getObjectByName('head'); let vis = !!hd, meshes = 0, shown = 0; for (let o = hd; o; o = o.parent) if (!o.visible) vis = false; if (hd) hd.traverse(o => { if (o.isMesh) { meshes++; let v = true; for (let q = o; q; q = q.parent) if (!q.visible) v = false; if (v) shown++; } });
+      if (D.own && RB.crab && RB.crab.own) { sc = D.own; while (sc.parent) sc = sc.parent; D.own.updateMatrixWorld(true); const hd = D.own.getObjectByName('head'); let vis = !!hd, meshes = 0, shown = 0; for (let o = hd; o; o = o.parent) if (!o.visible) vis = false; if (hd) hd.traverse(o => { if (o.isMesh) { meshes++; let v = true; for (let q = o; q; q = q.parent) if (!q.visible) v = false; if (v) shown++; } });
         const p = hd ? hd.getWorldPosition(new TT.Vector3()) : null, bb = hd ? new TT.Box3().setFromObject(hd) : null;   /* the box is measured whether the head is on show or not */
         out.robots.crab = { i: -1, own: true, head: !!hd, headParent: hd && hd.parent ? hd.parent.name : null, headVisible: vis, headFlag: hd ? hd.visible : null, headMeshes: meshes, headMeshesShown: shown, headScale: hd ? +hd.scale.x.toFixed(3) : 0, headLocal: hd ? [hd.position.x, hd.position.y, hd.position.z] : null, headQuat: hd ? hd.quaternion.toArray() : null, headWorld: p ? [p.x, p.y, p.z] : null, headBox: bb ? [[bb.min.x, bb.min.y, bb.min.z], [bb.max.x, bb.max.y, bb.max.z]] : null, eyes: MD.eyesOf(S, 'crab') }; }
       if (sc) sc.traverse(o => { if (/^mount_/.test(o.name)) { out.added++; if (o.isMesh) { const g = o.geometry; out.tris += (g.index ? g.index.count : g.attributes.position.count) / 3; } } }); } catch (e) { out.err = String(e && e.message || e); }
@@ -400,6 +429,12 @@ root.__mounts = {
     for (const [dx, dz] of [[0, 0], [.4, 0], [-.4, 0], [0, .4], [0, -.4]]) { rc.set(new TT.Vector3(w.x + dx, w.y + 40, w.z + dz), new TT.Vector3(0, -1, 0)); const hits = []; sc.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !o.visible || under(o) || !o.geometry || !o.geometry.attributes.position || o.geometry.attributes.position.count > 60000) return; try { for (const h of rc.intersectObject(o, false)) if (h.point.y > w.y + .6) hits.push(h); } catch (e) { /* not a thing a ray can meet */ } }); hits.sort((a, b) => b.point.y - a.point.y); if (hits.length) { const y = hits[hits.length - 1].point.y; roofY = roofY === null ? y : Math.min(roofY, y); } }
     return { state: st, room, base: w.y, top, ownTop, allTop: all.max.y, roofY }; },
   parkCam: (kind, view) => { V.parkCam = kind || 'roller'; if (view) D.view = view; return true; },   /* a capture aid: the camera stands close on a robot where it is (in its bay), the robot is not moved */
+  manual: on => { V.manual = !!on; return V.manual; },   /* a test aid: the page's own frames stop moving time on; tickBy does it instead */
+  takeovers: () => V.takeovers, pending: () => { const o = {}; for (const k in PEND) o[k] = PEND[k].length; return o; }, quality: () => root.__li.quality ? (typeof root.__li.quality === 'function' ? root.__li.quality() : root.__li.quality) : null,
+  /* is the robot on the screen? its middle, half its height up, projected by the camera in use */
+  onScreen: kind => { const rb = RB[kind || BOT], c = V.cam3; if (!rb || !c || !rb.node) return { ok: false, why: 'no robot' }; let inScene = rootOf(rb.node).isScene === true, vis = true; for (let o = rb.node; o; o = o.parent) if (!o.visible) vis = false; measure(rb); c.updateMatrixWorld(true); const v = new T.Vector3(rb.B.x, rb.B.y + .5 * rb.B.k, rb.B.z).project(c); return { ok: inScene && vis && v.z < 1 && Math.abs(v.x) < .9 && Math.abs(v.y) < .9, inScene, vis, x: v.x, y: v.y, own: !!rb.own }; },
+  /* run the frame's time on by hand, in frames of a chosen length (a test of the pace at different frame rates) */
+  tickBy: (secs, frameDt) => { try { const rt = root.__li.campstart.rt(), sim = rt.sim(), star = DEMO ? RB[BOT] : null; if (DEMO && !star) return false; for (let t = 0; t < secs - 1e-9; t += frameDt) tick(Math.min(frameDt, secs - t), D.scene, star, sim); poseAll(); return true; } catch (e) { ERR('tickBy', e); return false; } },
   body: kind => { const rb = RB[kind || BOT]; return rb ? Object.assign({ ri: rb.ri, own: !!rb.own }, rb.B) : null; },
   /* capture and test aids: hold the demo on one step, run the model on by a fixed time (no waiting), choose the camera's view, fit and unfit by the model's rule */
   demoHold: i => { D.frozen = true; if (i >= 1) demoGoto(0); if (i > 1) { demoGoto(D.steps && D.steps[i] && D.steps[i][3] ? D.steps[i][3] : 1); const d = 1 / 60; for (let t = 0; t < 1.5; t += d) stepAll(d); } return demoGoto(i); }, demoStep: i => demoGoto(i), demoRun: () => { D.frozen = false; }, advance: s => { const d = 1 / 60; for (let t = 0; t < s; t += d) stepAll(d); poseAll(); return true; }, view: v => { D.view = v; return !!VIEWS[v]; },

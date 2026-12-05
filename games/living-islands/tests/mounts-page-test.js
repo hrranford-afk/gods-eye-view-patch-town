@@ -1,5 +1,5 @@
 /* MODULAR MOUNTS: the neck arm, the eye stalks, the camera head (mounts.js, head/mounts_model.js), page test: headless chromium on software GL (swiftshader), not a device.
-   Run: NODE_PATH=$(npm root -g) node games/living-islands/tests/mounts-page-test.js [only=1,2,3,4,5,6]      (slow: allow 15 minutes; one page test at a time)
+   Run: NODE_PATH=$(npm root -g) node games/living-islands/tests/mounts-page-test.js [only=1,2,3,4,5,6,7,8] [shot=<png> with 7]      (slow: allow 15 minutes; one page test at a time)
    1 the plain level link, nothing fitted (?game=gift&level=1&q=low, 700x1000): ZERO added nodes, no pole, the roller's own head is on its own place, visible, its own size; version 1 is not fetched;
      parked in its bay the head is under the roof
    2 &fit=neck on the plain link: the neck arm is there, the ORIGINAL head node rides on its wrist, at the head's own place while folded; parked in its bay it is stowed, has no headroom, stays stowed
@@ -10,6 +10,9 @@
      head node hidden while they are fitted, folded flat inside the outline, up at about 45 degrees from vertical (a V), looking different ways; under a roof they stay folded and nothing rises;
      one stalk off keeps the head hidden, both off puts the original head back exactly
    5 the plain link with &fit=stalks&eyes=slot (low tier: no crab in the crew, so nothing is added; the roller is untouched)
+   7 a forced quality change (the scene is rebuilt; 698x890, default quality): the crab demo at standard, with round stalks up, during slot eyes, both directions, then on to the last step;
+     the plain game with fit=stalks down to low and back; the roller head demo through one change
+   8 the same pace at 1/120, 1/60, 1/10 and 1/2 s a frame
    6 the high tier (&q=high&fit=stalks&eyes=slot): the crew's own crab, parked in its bay: head hidden, stalks folded, nothing above the shed roof whatever is asked
    zero console errors in every part */
 import { createRequire } from 'node:module';
@@ -143,6 +146,60 @@ if (want(6)) {
   ok(stow && ext < 1e-6 && top < r.park.roofY - .2 && top <= r.park.top + .03, '6 asked to scan, peer, puzzle and pop while parked, they stay folded and under the roof (highest ' + f(top) + ' m)'); ok(turned > .15, '6 but the eyes do turn where they lie (' + f(turned) + ' rad)');
   { const q = await p.evaluate(() => { __mounts.unfit('crab', 'head_l'); __mounts.unfit('crab', 'head_r'); const a = __mounts.report(); __mounts.fit('crab', 'head_l', 'eye_stalk', 'slot'); __mounts.fit('crab', 'head_r', 'eye_stalk', 'slot'); return a; }); ok(q.added === 0 && q.robots.crab.headVisible && len(sub(q.robots.crab.headLocal, C.headLocal)) < 1e-9, '6 taken off: nothing left behind, the crew crab\'s own head back on show at its own place'); }
   const e = await g(); ok(e.errs.length === 0 && errs.length === 0, '6 zero console errors ' + errs.concat(e.errs).slice(0, 2).join(' | ')); await c.close();
+}
+if (want(7)) {
+  /* THE SCENE IS REBUILT when the quality tier changes (on a slow device the page does it by itself a few seconds in): every robot gets a new node and the crew changes. iPad portrait size, default quality (high). */
+  const ipad = { width: 698, height: 890 }, crew = p => p.evaluate(() => __li.campstart.rt().sim().robots.some(r => r.kind === 'crab'));
+  const state = (p, kind) => p.evaluate(k => ({ step: __mounts.step(), cap: __mounts.caption(), steps: __mounts.steps(), units: __mounts.units(), rep: __mounts.report(), on: __mounts.onScreen(k), fitted: __mounts.fitted(), pend: __mounts.pending(), errs: __mounts.errs(), takeovers: __mounts.takeovers() }), kind);
+  const change = async (p, q, kind) => { const t0 = await p.evaluate(() => __mounts.takeovers()); await p.evaluate(q2 => __li.setQuality(q2), q); await p.waitForFunction(([t, k]) => __li.ready && __li.campstart && __li.campstart.rt() && __mounts.takeovers() > t && __mounts.onScreen(k).inScene, [t0, kind], { timeout: 900000 }); await frames(p, 4); };
+  const toStep = async (p, i, into) => { for (let n = 0; n < 400 && await p.evaluate(() => __mounts.step()) !== i; n++) await p.evaluate(() => __mounts.tickBy(.5, 1 / 30)); await p.evaluate(s2 => __mounts.tickBy(s2, 1 / 30), into || 0); return p.evaluate(() => __mounts.step()); };
+  { const { p, c, errs } = await load('?game=gift&level=1&head=demo&bot=crab', ipad); await p.waitForFunction(() => __mounts.ready() && __mounts.steps().length > 0 && __mounts.onScreen('crab').inScene, null, { timeout: 900000 });
+    await p.evaluate(() => { __mounts.demoHold(0); __mounts.demoRun(); __mounts.manual(true); }); const hi = await crew(p), a0 = await state(p, 'crab');
+    ok(hi && !a0.on.own && a0.units.length === 0 && a0.rep.robots.crab.headVisible, '7 the crab demo at default quality (high tier): the crew\'s own crab is the star, standard, its head on show');
+    /* 1: at "standard", high to low */
+    await change(p, 'low', 'crab'); const a1 = await state(p, 'crab');
+    ok(!(await crew(p)) && a1.on.own && a1.on.ok, '7 forced to low at "standard": the crew has no crab now, the demo stands its display crab on the new scene, on screen (' + f(a1.on.x) + ', ' + f(a1.on.y) + ')'); ok(a1.units.length === 0 && a1.rep.added === 0 && a1.rep.robots.crab.headVisible && a1.cap === a1.steps[a1.step], '7 still standard: nothing fitted, head on show, the caption is the step\'s (' + a1.step + ')');
+    /* 2: stalks up (round), low to high */
+    const s2 = await toStep(p, 2, 1.5), b0 = await state(p, 'crab'); ok(s2 === 2 && b0.units.length === 2 && b0.units.every(u => !u.stowed && u.style === 'round') && !b0.rep.robots.crab.headVisible, '7 the demo carried on by itself to "they pop up": two round eyed stalks up, the old head hidden');
+    await change(p, 'high', 'crab'); const b1 = await state(p, 'crab');
+    ok((await crew(p)) && !b1.on.own && b1.on.ok, '7 forced to high with the stalks up: the crew\'s crab takes over, on screen (' + f(b1.on.x) + ', ' + f(b1.on.y) + ')'); ok(b1.units.length === 2 && b1.units.every(u => u.inScene && u.visible && u.style === 'round' && u.ball && u.joints.ext > .3 && Math.abs(u.joints.splay - Math.PI / 4) < .1) && b1.rep.added >= 10, '7 its stalks and base are drawn again on the new node, still up at 45 degrees (the rigs carried over: ext ' + b1.units.map(u => f(u.joints.ext)).join(', ') + ')');
+    ok(!b1.rep.robots.crab.headVisible && b1.fitted.crab.length === 2 && b1.step >= 2 && b1.cap === b1.steps[b1.step], '7 the crew crab\'s own head is hidden, the fit state is as it was, the step and caption carry on (step ' + b1.step + ')');
+    { const orphans = await p.evaluate(() => { let n = 0, sc = __li.campstart.rt().node(0); while (sc.parent) sc = sc.parent; sc.traverse(o => { if (/^mount_eye_stalk_/.test(o.name)) n++; }); return n; }); ok(orphans === 2, '7 exactly two stalks in the scene: none left behind from the display crab (' + orphans + ')'); }
+    /* 3: during slot eyes, high to low */
+    const s3 = await toStep(p, 13, 1.0), c0 = await state(p, 'crab'); ok(s3 === 13 && c0.units.length === 2 && c0.units.every(u => u.style === 'slot' && u.slots), '7 the demo carried on to the slot eyes (step 13)');
+    await change(p, 'low', 'crab'); const c1 = await state(p, 'crab');
+    ok(c1.on.own && c1.on.ok && c1.units.length === 2 && c1.units.every(u => u.inScene && u.visible && u.style === 'slot' && u.slots) && !c1.rep.robots.crab.headVisible && c1.step >= 13, '7 forced to low during the slot eyes: the display crab is back with two slot eyed stalks, head hidden, on screen, step ' + c1.step);
+    { const st = await p.evaluate(() => { __mounts.manual(false); return __mounts.step(); }); await p.waitForFunction(a => __mounts.step() !== a, st, { timeout: 900000 }); await p.evaluate(() => __mounts.manual(true)); ok(true, '7 left to the page\'s own frames after the changes, the demo moves on by itself'); }
+    const last = await toStep(p, 16, 1.0); await frames(p, 3); const z = await state(p, 'crab');
+    ok(last === 16 && z.cap === z.steps[16] && z.units.length === 2 && z.units.every(u => u.stowed && u.room === false) && !z.rep.robots.crab.headVisible && z.on.ok, '7 the run reaches the last step (under a roof, folded down), crab on screen, two units, head hidden');
+    await toStep(p, 0, .5); await frames(p, 2); const w = await state(p, 'crab'); ok(w.units.length === 0 && w.rep.added === 0 && w.rep.robots.crab.headVisible && w.on.ok, '7 and round again to standard: nothing fitted, the head back on show');
+    ok(z.errs.length === 0 && w.errs.length === 0 && errs.length === 0, '7 crab demo through three forced changes: zero console errors ' + errs.concat(w.errs).slice(0, 2).join(' | '));
+    if (process.argv.find(x => x.startsWith('shot='))) { await p.evaluate(() => { __mounts.demoHold(2); __mounts.advance(2.5); __mounts.view('quarter'); }); await change(p, 'high', 'crab'); await change(p, 'low', 'crab'); await p.evaluate(() => __mounts.advance(0)); await frames(p, 3); await p.screenshot({ path: process.argv.find(x => x.startsWith('shot=')).slice(5) }); const q = await state(p, 'crab'); console.log('shot: after two more forced changes, units ' + q.units.length + ', up ' + q.units.every(u => !u.stowed) + ', head visible ' + q.rep.robots.crab.headVisible + ', on screen ' + q.on.ok); }
+    await c.close(); }
+  { /* the plain game, fit=stalks: high (crew crab) to low (no crab) and back */
+    const { p, c, errs } = await load('?game=gift&level=1&fit=stalks', ipad); await p.waitForFunction(() => __mounts.ready() && __mounts.units().length > 1, null, { timeout: 900000 }); await frames(p, 3);
+    const a = await state(p, 'crab'); ok(a.units.length === 2 && !a.rep.robots.crab.headVisible, '7 plain game, fit=stalks, high tier: the crew crab has its two stalks, head hidden');
+    const t0 = a.takeovers; await p.evaluate(() => __li.setQuality('low')); await p.waitForFunction(() => __li.ready && __li.campstart && __li.campstart.rt() && !__li.campstart.rt().sim().robots.some(r => r.kind === 'crab') && __mounts.units().length === 0, null, { timeout: 900000 }); await frames(p, 4);
+    const b = await state(p, 'crab'), stray = await p.evaluate(() => { let n = 0, sc = __li.campstart.rt().node(0); while (sc.parent) sc = sc.parent; sc.traverse(o => { if (/^mount_/.test(o.name)) n++; }); return n; });
+    ok(b.units.length === 0 && stray === 0 && b.rep.added === 0, '7 dropped to low (no crab in the crew): nothing of the stalks is left in the scene (' + stray + ' nodes)'); ok(b.fitted.crab.length === 2 && b.pend.crab === 2, '7 the fit state is untouched: the two stalks wait, undrawn, for the crab to come back');
+    await p.evaluate(() => __li.setQuality('high')); await p.waitForFunction(() => __li.ready && __li.campstart && __li.campstart.rt() && __mounts.units().length > 1, null, { timeout: 900000 }); await frames(p, 4); const d = await state(p, 'crab');
+    ok(d.units.length === 2 && d.units.every(u => u.inScene && u.visible && u.robot === 'crab') && !d.rep.robots.crab.headVisible && d.rep.robots.roller.headVisible && d.takeovers > t0, '7 back up to high: the crew crab has its two stalks again, head hidden; the roller keeps its head');
+    ok(d.errs.length === 0 && errs.length === 0, '7 plain game through two changes: zero console errors ' + errs.concat(d.errs).slice(0, 2).join(' | ')); await c.close(); }
+  { /* the roller head demo through one change, so it stays guarded */
+    const { p, c, errs } = await load('?game=gift&level=1&head=demo', ipad); await p.waitForFunction(() => __mounts.ready() && __mounts.steps().length > 0, null, { timeout: 900000 }); await p.evaluate(() => { __mounts.demoHold(0); __mounts.demoRun(); __mounts.manual(true); });
+    const s3 = await toStep(p, 3, 2), a = await state(p, 'roller'); ok(s3 === 3 && a.units.length === 1 && a.units[0].type === 'neck' && !a.units[0].stowed, '7 roller demo: run on to the peer, neck arm out');
+    await change(p, 'low', 'roller'); const b = await state(p, 'roller'), u = b.units[0];
+    ok(b.units.length === 1 && u.type === 'neck' && u.inScene && u.visible && u.headOnWrist && b.rep.robots.roller.headVisible && b.rep.robots.roller.headParent === 'mount_neck_turn' && !u.stowed && b.on.ok && b.step >= 3, '7 roller demo forced to low: the neck arm is drawn on the new node with the new head on its wrist, still out, roller on screen, step ' + b.step);
+    const s11 = await toStep(p, 11, 1), d = await state(p, 'roller'); ok(s11 === 11 && d.units.length === 1 && d.units[0].type === 'camera' && !d.rep.robots.roller.headVisible && d.on.ok, '7 and it carries on to the camera head');
+    ok(d.errs.length === 0 && errs.length === 0, '7 roller demo through a change: zero console errors ' + errs.concat(d.errs).slice(0, 2).join(' | ')); await c.close(); }
+}
+if (want(8)) {
+  /* the same pace at any frame rate: the same demo seconds in frames of 1/120, 1/60, 1/10 and 1/2 s */
+  const { p, c, errs } = await load('?game=gift&level=1&q=low&head=demo&bot=crab', { width: 698, height: 890 }); await p.waitForFunction(() => __mounts.ready() && __mounts.steps().length > 0 && __mounts.onScreen('crab').inScene, null, { timeout: 900000 });
+  const runAt = (secs, dt) => p.evaluate(([s2, d2]) => { __mounts.demoHold(0); __mounts.demoRun(); __mounts.tickBy(s2, d2); const o = { step: __mounts.step(), j: __mounts.units().map(u => u.joints) }; __mounts.demoHold(0); return o; }, [secs, dt]);
+  for (const secs of [9.5, 13, 61]) { const ref = await runAt(secs, 1 / 60), R = [await runAt(secs, 1 / 120), await runAt(secs, .1), await runAt(secs, .5)]; let worst = 0; for (const r of R) r.j.forEach((j, i) => { for (const k in j) worst = Math.max(worst, Math.abs(j[k] - ref.j[i][k])); });
+    ok(R.every(r => r.step === ref.step && r.j.length === ref.j.length) && worst < .12, '8 after ' + secs + ' demo seconds the demo is on the same step (' + ref.step + ') at 1/120, 1/60, 1/10 and 1/2 s a frame, joints within ' + f(worst) + ' of each other'); }
+  const e = await p.evaluate(() => __mounts.errs()); ok(e.length === 0 && errs.length === 0, '8 zero console errors ' + errs.concat(e).slice(0, 2).join(' | ')); await c.close();
 }
 await browser.close();
 console.log(fails ? 'FAILED ' + fails + ' of ' + n : 'ALL PASS (' + n + ')'); process.exit(fails ? 1 : 0);

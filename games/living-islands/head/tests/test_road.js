@@ -43,7 +43,7 @@ const refused = (r, why) => r && r.ok === false && r.why === why && typeof r.tex
   r = M.canFit(W, 'roller', 'nose', 'spreader'); ok(refused(r, 'wrong_place') && /works at the rear/.test(r.text) && /front/.test(r.text), '3 a spreader at the front: "' + r.text + '"');
   r = M.canFit(W, 'roller', 'tail', 'front_blade'); ok(refused(r, 'wrong_place') && /works at the front/.test(r.text), '3 a blade at the rear: "' + r.text + '"');
   r = M.canFit(W, 'roller', 'head', 'edging_rake'); ok(refused(r, 'wrong_place') && /heads and eyes/.test(r.text), '3 a road part on the head socket: "' + r.text + '"');
-  r = M.canFit(W, 'crab', 'shell_l', 'tow_hitch'); ok(refused(r, 'wrong_place'), '3 nor on a crab\'s shell socket');
+  r = M.canFit(W, 'crab', 'head_l', 'tow_hitch'); ok(refused(r, 'wrong_place'), '3 nor on a crab\'s head socket');
   ok(M.canFit(W, 'roller', 'nose', 'edging_rake').ok && M.canFit(W, 'roller', 'tail', 'edging_rake').ok, '3 the rake works at either end');
   r = M.fit(W, 'family', 'wrist', 'hopper'); ok(refused(r, 'wrong_size') && r.text === 'the hopper needs a large mount: Wrist tool socket is small' && M.fittedOf(W, 'family').length === 0, '3 a hopper on the collector\'s wrist socket is refused: "' + r.text + '"');
   { const W3 = world('family'); ok(M.place(W3, 'family', 'hopper').mount === 'back' && M.place(W3, 'family', 'spreader').mount === 'tail' && M.place(W3, 'family', 'front_blade').mount === 'nose' && M.place(W3, 'family', 'tow_hitch').ok && M.audit(W3).length === 0, '3 the collector carries hopper (chassis socket), spreader and blade, as the owner drew it');
