@@ -52,6 +52,8 @@ function setCharge(M, c) {
   return M;
 }
 /* the lowest the neck may go just now (the boom is out over the back: the head keeps above it) */
+/* is there clear room above? (not when parked in its bay or under a roof): with none the neck stays right down, whatever is asked; the head still turns */
+function setRoom(M, clear) { M.room = clear !== false; return M; }
 function setFloor(M, h) { M.floor = clamp(h || 0, 0, .8); return M; }
 /* where the head is in the world for a body (the neck stands straight up from its root) */
 function headAt(M, B) { return { x: B.x, y: B.y + B.base + M.height * B.travel, z: B.z }; }
@@ -83,6 +85,7 @@ function sub(M, dt, B) {
   }
   M.manner = manner;
   M.gh = clamp(Math.max(M.gh, M.floor), C.H_MIN, C.GOAL_H_MAX); M.gy = clamp(M.gy, -C.GOAL_YAW_MAX, C.GOAL_YAW_MAX); M.gp = clamp(M.gp, C.GOAL_PITCH_MIN, C.GOAL_PITCH_MAX); M.gr = clamp(M.gr, -C.ROLL_MAX, C.ROLL_MAX);
+  if (M.room === false) { M.gh = 0; M.gp = clamp(M.gp, -.35, .35); }
   const k = C.SPRING[manner] || C.SPRING.calm, w = k[0], z = k[1], slow = manner === 'heavy' ? .35 : 1; let q;
   q = spring(M.height, M.vh, M.gh, w, z, C.V_H * slow, dt); M.height = q[0]; M.vh = q[1];
   q = spring(M.yaw, M.vy, M.gy, w, z, C.V_YAW * slow, dt); M.yaw = q[0]; M.vy = q[1];
@@ -102,6 +105,6 @@ function step(M, dt, body) { if (!(dt > 0)) return M; dt = Math.min(dt, .5); con
 function tubes(M, travel) { const e = M.height * travel; return [e / 3, 2 * e / 3, e]; }
 /* is it still? (for tests and for a view that wants to skip work) */
 const settled = M => Math.abs(M.vh) < .01 && Math.abs(M.vy) < .01 && Math.abs(M.vp) < .01 && Math.abs(M.vr) < .01 && Math.abs(M.gh - M.height) < .01 && Math.abs(M.gy - M.yaw) < .01 && Math.abs(M.gp - M.pitch) < .01;
-const api = { C, create, lookAt, track, peer, scan, refused, rest, setCharge, setFloor, step, aim, headAt, tubes, settled, wrap };
+const api = { C, create, lookAt, track, peer, scan, refused, rest, setCharge, setRoom, setFloor, step, aim, headAt, tubes, settled, wrap, spring, rng };   /* spring and rng are shared with head/mounts_model.js */
 root.LI_HEAD_MODEL = api; if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

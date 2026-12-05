@@ -1,9 +1,9 @@
-/* THE ROLLER'S TELESCOPIC HEAD (head.js, head/head_model.js), page test: headless chromium on software GL (swiftshader), not a device.
+/* THE ROLLER'S TELESCOPIC HEAD, VERSION 1 (head.js, head/head_model.js; since 5 December only behind &headv=1: the default is mounts.js, tested in mounts-page-test.js), page test: headless chromium on software GL (swiftshader), not a device.
    Run: NODE_PATH=$(npm root -g) node games/living-islands/tests/head-page-test.js [only=1,2,3]      (slow: allow 15 minutes; one page test at a time)
    1 flag OFF is unchanged: the default look page keeps hash 8d962c0c and 88,790 triangles and fetches no head file, also with &head=demo in the URL (not a gift page)
    2 the demo on the low tier at a portrait tablet (&q=low&head=demo, 700x1000): the head exists (three tubes, a lens, on the rig's own head node, in the scene, a few hundred triangles), the level HUD is hidden,
      the captions go through a to f, the neck really travels, and a real tap on the ground turns the head toward that point (measured on the drawn head), zero console errors
-   3 the plain link on the low tier (?game=gift&level=1&q=low): the head exists on the roller, a tap turns its yaw toward the tapped point, the crew and the grip report no error, zero console errors */
+   3 the plain link with the switch on the low tier (?game=gift&level=1&q=low&headv=1): parked in its bay the pole is right down; the head exists on the roller, a tap turns its yaw toward the tapped point, the crew and the grip report no error, zero console errors */
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,8 +13,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let fails = 0, n = 0;
 const ok = (c, m) => { n++; console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 const onlyArg = (process.argv.find(a => a.startsWith('only=')) || '').split('=')[1], want = k => !onlyArg || onlyArg.split(',').includes(String(k));
-const NOISE = /GL Driver|GPU stall|ReadPixels/, HEADREQ = u => /head(_model)?\.js/.test(u);
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+const NOISE = /GL Driver|GPU stall|ReadPixels/, HEADREQ = u => /head(_model)?\.js|mounts(_model)?\.js/.test(u);
+const sleep = ms => new Promise(r => setTimeout(r, ms)), __roomOk = s => s.s.height <= .1;
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--enable-webgl', '--ignore-gpu-blocklist'] });
 async function load(qs, size) {
   const c = await browser.newContext({ viewport: size || { width: 1180, height: 820 } });
@@ -46,7 +46,7 @@ if (want(1)) {
   ok(r2.head === 'undefined' && !b.reqs.some(HEADREQ) && r2.hash === '8d962c0c' && r2.tris === 88790, '1 &head=demo on a look page (not a gift page) loads nothing and the look is unchanged (' + r2.hash + ', ' + r2.tris + ')'); await b.c.close();
 }
 if (want(2)) {
-  const { p, c, errs, reqs } = await load('?game=gift&level=1&q=low&head=demo&headrate=4', { width: 700, height: 1000 });
+  const { p, c, errs, reqs } = await load('?game=gift&level=1&q=low&head=demo&headrate=4&headv=1', { width: 700, height: 1000 });
   await p.waitForFunction(() => window.__head && __head.ready(), null, { timeout: 900000 });
   const s0 = await snap(p), d = s0.d;
   ok(reqs.some(HEADREQ) && !reqs.some(u => /crew\.js/.test(u)), '2 the demo fetches the head files and runs without the crew');
@@ -69,11 +69,12 @@ if (want(2)) {
   const e1 = await p.evaluate(() => __head.errs()); ok(e1.length === 0, '2 no head error ' + JSON.stringify(e1.slice(0, 2))); ok(errs.length === 0, '2 zero console errors ' + errs.slice(0, 2).join(' | ')); await c.close();
 }
 if (want(3)) {
-  const { p, c, errs } = await load('?game=gift&level=1&q=low', { width: 700, height: 1000 });
+  const { p, c, errs } = await load('?game=gift&level=1&q=low&headv=1', { width: 700, height: 1000 });
   await p.waitForFunction(() => window.__head && __head.ready(), null, { timeout: 900000 });
   const s0 = await snap(p), d = s0.d;
   ok(d && d.tubes === 3 && d.lens && d.inScene && d.rigHead, '3 the plain link on the low tier: the roller has its head (three tubes, lens, in the scene) ' + JSON.stringify(d && { tubes: d.tubes, lens: d.lens, inScene: d.inScene, tris: d.tris }));
   ok(typeof s0.s.height === 'number' && s0.s.height >= 0 && s0.s.height <= 1, '3 the model runs (height ' + s0.s.height.toFixed(2) + ', mood ' + s0.s.mood + ')');
+  { await sleep(4000); const sp = await snap(p), st = await p.evaluate(() => __li.campstart.rt().sim().robots[__head.body().ri].state); ok(st !== 'bay' || (sp.s.height < .03 && __roomOk(sp)), '3 parked in its bay the pole is right down (state ' + st + ', height ' + sp.s.height.toFixed(3) + ')'); }
   /* a tap on open ground: try a few screen points until one is ground well away from the robot and not straight ahead of it */
   let w = null; for (const [sx, sy] of [[350, 620], [200, 700], [520, 560], [350, 800]]) { const g = await p.evaluate(([x, y]) => { const g = __head.groundAt(x, y), B = __head.body(); if (!g) return null; const a = __head.MD.aim(__head.model(), B, g); return { d: Math.hypot(g.x - B.x, g.z - B.z), yaw: a.yaw }; }, [sx, sy]); if (!g || g.d < 3 || Math.abs(g.yaw) < .35) continue; w = await tapAndWatch(p, sx, sy, 90); w.want = g.yaw; if (w.mood === 'tap') break; }
   ok(w && w.mood === 'tap', '3 a tap on the ground is taken by the head (mood ' + (w && w.mood) + ')'); ok(w && w.best && w.best.err < .15, '3 the yaw turns toward the tapped point (wanted ' + (w ? w.want.toFixed(2) : '?') + ' rad from rest, off by ' + (w && w.best ? w.best.err.toFixed(3) : '?') + ')');
