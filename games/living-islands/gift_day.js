@@ -448,7 +448,7 @@ function boatPhase(gh) { const h = ((gh % 24) + 24) % 24; return h < BOAT.land -
 function boatLine(s, gh) {
   const ph = boatPhase(gh);
   if (ph === 'before') return 'Supply boat lands at ' + hhmm(BOAT.land) + '.';
-  if (ph === 'in') return 'Boat is in until ' + hhmm(BOAT.leave) + '. ' + (s.crate1 ? 'Tap Catalogue to order one thing.' : 'Carry its crate up the beach.');
+  if (ph === 'in') return s.crate1 ? 'Boat is in. Tap Catalogue to order one thing.' : 'Boat is in. Carry its crate up the beach.';   /* the tender leaves when it is unloaded, not at a clock time, so no leave time is promised */
   return (s.crate1 ? 'Order from the Catalogue. ' : '') + 'Next boat lands at ' + hhmm(BOAT.land) + ' tomorrow.';
 }
 /* LEVEL 1 (&level=1): the ONE current goal for the opening, from the game's step state. Pure: no page, no clock.

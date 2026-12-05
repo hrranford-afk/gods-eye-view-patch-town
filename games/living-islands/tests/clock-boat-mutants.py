@@ -12,7 +12,7 @@ M = [
  ('boat_leave_typed_twice', "const BOAT = { land: WIN.delivery[0], leave: WIN.delivery[1] };", "const BOAT = { land: WIN.delivery[0], leave: 13.5 };"),
  ('boat_once_only', "const h = ((gh % 24) + 24) % 24;", "const h = gh;"),
  ('hint_waits_forever', "case 'delivery': return boatLine(s, s.gh);\n    case 'yard': if", "case 'delivery': return 'A boat is coming in. Wait on the beach.';\n    case 'yard': if"),
- ('hint_no_until', "'Boat is in until ' + hhmm(BOAT.leave) + '. '", "'Boat is in. '"),
+ ('hint_false_until', "return s.crate1 ? 'Boat is in. Tap Catalogue", "return s.crate1 ? 'Boat is in until 14:00. Tap Catalogue"),
  ('hint_no_next_time', "'Next boat lands at ' + hhmm(BOAT.land) + ' tomorrow.'", "'Next boat soon.'"),
  ('wait_speed_ignored', "if (waitSpeed > 1.01) return { mode: 'wait', speed: waitSpeed };", "if (false) return { mode: 'wait', speed: waitSpeed };"),
 ]

@@ -30,12 +30,12 @@ ok(K.boatPhase(24 + L - 1) === 'before' && K.boatPhase(24 + L + 0.5) === 'in' &&
 ok(K.boatPhase(24 + 0.5) === 'before', 'just after midnight the boat is still due later that day');
 const s0 = K.newState(7); s0.letter1 = true; s0.plank = true; s0.water = true; s0.dry = 'leanto'; s0.finds = K.pickFinds(7, 2);
 ok(K.stageOf(s0) === 'delivery', 'a state with the jobs done is in the delivery stage');
+const s1 = Object.assign({}, s0, { crate1: true });
 const T = g => K.hhmm(g);
 const hl = (s, gh) => K.hintFor(Object.assign({}, s, { gh }));
 ok(hl(s0, 8) === 'Supply boat lands at ' + T(L) + '.', 'before landing the hint says when: ' + hl(s0, 8));
-ok(new RegExp('^Boat is in until ' + T(V) + '\\.').test(hl(s0, 12)), 'while in: what and until when: ' + hl(s0, 12));
+ok(/^Boat is in\. Carry its crate/.test(hl(s0, 12)) && hl(s0, 12).indexOf(':') < 0 && hl(s1, 12).indexOf(':') < 0, 'while in: what to do, and no false leave time: ' + hl(s0, 12));
 ok(/Next boat lands at /.test(hl(s0, 15)) && hl(s0, 15).indexOf(T(L)) >= 0 && /tomorrow/.test(hl(s0, 15)), 'after it leaves: when it is next due: ' + hl(s0, 15));
-const s1 = Object.assign({}, s0, { crate1: true });
 ok(/Catalogue/.test(hl(s1, 12)) && /Catalogue/.test(hl(s1, 15)), 'once the first crate is open the line points at the Catalogue');
 ok([hl(s0, 8), hl(s0, 12), hl(s0, 15), hl(s1, 12), hl(s1, 15)].every(t => t.length <= 62 && (t.match(/\./g) || []).length <= 2), 'every boat line is one short plain line');
 ok(!/boat is coming|wait on the beach/i.test(hl(s0, 12)), 'the old line that waited for ever is gone');
