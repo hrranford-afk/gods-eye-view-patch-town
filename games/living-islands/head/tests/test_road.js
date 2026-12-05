@@ -121,6 +121,7 @@ const refused = (r, why) => r && r.ok === false && r.why === why && typeof r.tex
 { const W = world('roller'); M.addPile(W, 'p', 30); M.place(W, 'roller', 'hopper'); M.place(W, 'roller', 'spreader'); M.load(W, 'roller', 'p', 30); M.spread(W, 'roller', 1); M.spread(W, 'roller', 1);
   const b = M.totals(W); let r = M.compact(W, 0); const a = M.totals(W);
   ok(r.ok && r.kg === 10 && W.ground[0].packed && !W.ground[1].packed && a.ground === b.ground && a.all === b.all && a.packed === 10, '9 rolling over a drop packs it; no count changes');
+  W.ground[1].kg += 1; const lie = M.audit(W).some(x => /not conserved/.test(x)); W.ground[1].kg -= 1; ok(lie && M.audit(W).length === 0, '9 the audit sees a kg that came from nowhere');
   ok(refused(M.compact(W, 0), 'already_packed') && refused(M.compact(W, 7), 'unknown_drop') && M.audit(W).length === 0, '9 a packed length is not packed twice; nothing there, nothing packed'); }
 
 /* ---- 10 joints ---- */
@@ -135,6 +136,7 @@ const refused = (r, why) => r && r.ok === false && r.why === why && typeof r.tex
 
 /* ---- 11 the flag ---- */
 { ok(M.fromFlag('').length === 0 && M.fromFlag(null).length === 0 && M.fromFlag('neck,stalks,camera').length === 0, '11 no flag, or only head words: nothing');
+  ok(M.fromFlag('nobody:rake').length === 0 && M.fromFlag('trailer:hopper').length === 0 && M.fromFlag('roller:laser').length === 0, '11 an unknown robot, a trailer as the robot, an unknown word: nothing');
   const a = M.fromFlag('hopper,spreader'); ok(a.length === 2 && a.every(f => f.kind === 'roller') && a[0].part === 'hopper' && a[1].part === 'spreader', '11 fit=hopper,spreader: both on the roller');
   const w = M.fromFlag('blade,rake,hitch,trailer').map(f => f.part).join(); ok(w === 'front_blade,edging_rake,tow_hitch,trailer', '11 blade, rake, hitch, trailer are the other words');
   const c = M.fromFlag('roller:hopper,roller:spreader,collector:hitch,collector:trailer, Collector:Hopper ,nobody:hopper,roller:laser,trailer:hopper,hopper');
