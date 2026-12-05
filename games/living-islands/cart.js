@@ -531,6 +531,6 @@ root.__cart = {
   model: () => L, counts: () => L && MD.counts(L), place: () => L && MD.placeOf(L, L.timbers.t1), holds: () => L && { a: MD.supportOf(L, L.timbers.t1, 'a'), b: MD.supportOf(L, L.timbers.t1, 'b') }, log: () => L ? L.log.map(e => e.cause) : [],
   tris: () => S.grp ? { cart: trisOf(S.cart.G), all: trisOf(S.grp), low: LOW } : null,
   cartPose: () => S.cart && Object.assign({}, S.cart.pose), timber: () => S.tb && { x: S.tb.onCart ? S.tb.mesh.getWorldPosition(new T.Vector3()).x : S.tb.C.x, y: S.tb.onCart ? S.tb.mesh.getWorldPosition(new T.Vector3()).y : S.tb.C.y, z: S.tb.onCart ? S.tb.mesh.getWorldPosition(new T.Vector3()).z : S.tb.C.z, onCart: S.tb.onCart },
-  roller: () => S.R && { x: S.R.x, z: S.R.z, yaw: S.R.yaw, v: S.R.v, fold: S.R.f, jaw: S.R.jaw }
+  roller: () => S.R && { x: S.R.x, z: S.R.z, yaw: S.R.yaw, v: S.R.v, fold: S.R.f, jaw: S.R.jaw, cov: S.R.cov, hand: [S.R.hand.x, S.R.hand.y, S.R.hand.z], goal: !!(S.R.goal && !S.R.goal.done) }   /* cov, hand, goal: read by the roller's head (head.js) */
 };
 })(typeof window !== 'undefined' ? window : globalThis);
