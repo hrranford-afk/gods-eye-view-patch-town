@@ -2,14 +2,18 @@
    Loaded on a gift page with &level=1, &cart=demo, &head=1, &head=demo or &fit=... (one loader line in islands_look.html); &head=0 switches it off; &headv=1 loads version 1 (the pole, head.js) instead.
    The rules and the motion live in the pure model head/mounts_model.js (mount table, parts, fit rule, joints on springs, the acts). This file is the page half:
      1  STANDARD  with nothing fitted this file adds NOTHING and moves nothing: every robot shows its own head and eyes exactly as its model has them.
-     2  FIT       what is fitted comes from a flag for now (the catalogue is a later job): &fit=neck, &fit=stalks, &fit=neck,stalks.
+     2  FIT       what is fitted comes from a flag for now (the catalogue is a later job): &fit=neck, &fit=stalks, &fit=neck,stalks. &eyes=round (the default) or &eyes=slot picks the stalks' eye style.
                   neck arm    on the roller's head socket (small mount, where its head sits). Built like the loading boom of the cart demo (same paint, chips, rust pins, steel rod; cart.js):
                               a socket collar on the post, a swivel with two lugs, a forked first link on a lean pin, an elbow pin, a sleeve with a two-stage telescope, a wrist pin and a turn puck.
                               The rig's OWN `head` node (lamp and all, its own size) is moved onto the wrist and rides there. Nothing of the head is changed.
-                  eye stalk   one on each of the crab's two shell sockets (small mounts): a collar on the shell, two sliding tubes, one round eye. Each stalk has its own rig.
+                  eye stalk   one on each of the crab's two head mounts (small): ONE BASE where the crab's head was, and from it two stalks, each on a fold hinge, 45 degrees outward when up (a V from
+                              the front), three sliding tubes, one eye on a gimbal (it turns about the robot's own up, whatever the stalk's lean). Stowed, each lies flat sideways along the front edge.
+                              While a stalk is fitted the crab's OWN head node (visor, lamp and all) is hidden; taking the stalks off shows it again, untouched (only its visible flag is changed).
+                              Eye styles: round (a white eyeball with a dark pupil) and slot (a dark ball with dark slats and bright slots across it: the crab's own visor's look).
      3  SENSE     with a part fitted, the acts are tied to what the game already does (read only, as version 1 did): the grip layer's approach and work stages (peer), a refusal (puzzled),
                   setting off after a stand (scan), a tap (look), the charge (droop, pop), nothing to do (a glance; for the neck, now and then a look down at the floor in front of the wheel).
-     4  DEMO      &head=demo: the roller close up: standard eyes, then the neck arm is fitted and runs its acts. &head=demo&bot=crab: the crab, then two stalks. The demo owns the camera.
+     4  DEMO      &head=demo: the roller close up: standard eyes, then the neck arm is fitted and runs its acts. &head=demo&bot=crab: the crab, then two stalks with round eyes, then with slot eyes
+                  (&eyes=slot shows the slot eyes first). The demo owns the camera.
                   The crab is in the crew only on the high tier (three bays); on the low tier the demo loads the crab's own model file and stands it there (a display robot, not a crew member).
    HONEST: nothing here is checked against the scenery or the tool boom (no collision test). The fit is a flag, not an order. A stalk or neck on any other mount is allowed by the rule but not drawn. */
 (function (root) {
@@ -21,10 +25,10 @@ const Q0 = new URLSearchParams(location.search), HQ = Q0.get('head');
 if (Q0.get('game') !== 'gift' || HQ === '0' || Q0.get('headv') === '1') return;
 const DEMO = HQ === 'demo', BOT = Q0.get('bot') === 'crab' ? 'crab' : 'roller', RATE = clamp(Number(Q0.get('headrate') || 1), .25, 8);
 const MD = root.LI_MOUNTS_MODEL; if (!MD) return;
-const FLAG = MD.fromFlag(Q0.get('fit'));
+const FLAG = MD.fromFlag(Q0.get('fit'), Q0.get('eyes')), EYES = MD.styleFlag(Q0.get('eyes'));
 const NG = MD.PARTS.neck_arm.geo, SG = MD.PARTS.eye_stalk.geo, CRAB_HASH = 'bb1ec8a239';
 const PAL = { primer: 0xc9c2a4, rust: 0x8a5230, rust2: 0x6e3f24, iron: 0x3d4144, steel: 0x7c8487, yellow: 0xd9a520, cream: 0xd8cfae, blue: 0x5f7f8f, white: 0xf3efe2, glass: 0x14181c };   /* the cart boom's paints (cart.js), plus the eye */
-let T = null, MAT = null, _v1, _v2, _q;
+let T = null, MAT = null, MAT_SLOT = null, _v1, _v2, _q, _q2, _e, _z;
 const V = { ready: false, errs: [], t: 0, cam3: null, taps: 0, cap: '', frames: 0, lastTap: null, notes: [] };
 const S = MD.fitState();                       /* what is fitted, by the model's rule */
 const RB = {};                                 /* the robots that have mounts: kind -> { kind, ri, node, own, units: [], B, ... } */
@@ -123,37 +127,51 @@ function poseCamera(u) {
 function unbuildCamera(u) { u.hd.visible = true; if (u.post) { u.post.mesh.geometry = u.post.g0; u.post.g1.dispose(); } drop(u.grp); }
 function drop(g) { g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); if (g.parent) g.parent.remove(g); }
 
-/* ---------------- an eye stalk on a shell socket ---------------- */
-function buildStalk(rb, mount) {
-  const node = rb.node, sh = node.getObjectByName(mount.source.node); if (!sh || !sh.parent) { V.notes.push('this ' + rb.kind + ' has no ' + mount.source.node + ': the eye stalk is not drawn'); return null; }
-  const par = sh.parent, top = mount.source.top, side = top[0] > 0 ? 1 : -1; node.updateMatrixWorld(true);
-  /* the socket stands on the shell's top surface: a ray straight down the robot's own up axis finds it */
-  let seat = null; try { const o = par.localToWorld(new T.Vector3(top[0], 3, top[1])), d = new T.Vector3(0, -1, 0).transformDirection(par.matrixWorld), hit = new T.Raycaster(o, d, 0, 50).intersectObject(sh, false); if (hit.length) seat = sh.worldToLocal(hit[0].point.clone()); } catch (e) { ERR('seat', e); }
-  if (!seat) { let y = sh.position.y + .1; if (sh.geometry) { if (!sh.geometry.boundingBox) sh.geometry.computeBoundingBox(); y = sh.position.y + sh.geometry.boundingBox.max.y; } seat = sh.worldToLocal(par.localToWorld(new T.Vector3(top[0], y, top[1]))); V.notes.push('no surface found under ' + mount.id + ': the stalk stands at the top of the shell\'s box'); }
-  const u = { type: 'stalk', part: 'eye_stalk', mount: mount.id, side, rig: MD.createStalk({ side }), sh, par };
-  const g = u.grp = group('mount_eye_stalk_' + (side > 0 ? 'l' : 'r'), sh); g.position.copy(seat);
-  g.add(part('mount_stalk_socket', a => { a.cyl(.036, .042, .012, 10, 0, .004, 0, 'blue'); a.cyl(.027, .03, .02, 10, 0, .016, 0, 'iron'); }));
-  const tr = u.tr = group('mount_stalk_turn', g);
-  u.t1 = part('mount_stalk_tube1', a => { a.cyl(.017, .017, .17, 8, 0, -.085, 0, ['cream', .2]); a.cyl(.021, .021, .014, 8, 0, -.007, 0, 'iron'); }); tr.add(u.t1);
-  u.t2 = part('mount_stalk_tube2', a => { a.cyl(.011, .011, .18, 8, 0, -.09, 0, 'yellow'); }); tr.add(u.t2);
-  const eye = u.eye = group('mount_stalk_eye', tr);
-  eye.add(part('mount_stalk_eyeball', a => { a.cyl(.014, .017, .012, 8, 0, -.03, 0, 'iron'); a.ball(.034, 0, 0, 0, 'white'); a.cyl(.019, .019, .008, 10, 0, 0, .0315, 'glass', 'z'); a.box(.008, .008, .004, .007, .008, .0355, 'white'); }));
-  par.updateMatrixWorld(true); const w = g.getWorldPosition(new T.Vector3()); par.worldToLocal(w); u.m = [w.x, w.y, w.z];
+/* ---------------- an eye stalk on the crab's head base ---------------- */
+function buildStalk(rb, mount, style) {
+  const node = rb.node, src = mount.source, hd = node.getObjectByName(src.node); if (!hd || !hd.parent) { V.notes.push('this ' + rb.kind + ' has no ' + src.node + ' node: the eye stalk is not drawn'); return null; }
+  const par = hd.parent, side = src.side > 0 ? 1 : -1, b = src.base, st = MD.styleFlag(style), cream = ['cream', .2];
+  const u = { type: 'stalk', part: 'eye_stalk', mount: mount.id, side, style: st, rig: MD.createStalk({ side, style: st }), hd, par };
+  u.m = [hd.position.x + b[0], hd.position.y + b[1], hd.position.z + b[2]];   /* the hinge: against the head node's own place, in the robot's units */
+  const g = u.grp = group('mount_eye_stalk_' + (side > 0 ? 'l' : 'r'), par); g.position.set(u.m[0], u.m[1], u.m[2]);
+  /* this stalk's half of the ONE base: a block on the body's front ledge from the middle line outward, two lugs and a hinge pin (the two halves meet on the middle line) */
+  g.add(part('mount_stalk_base', a => { a.box(.066, .03, .074, 0, -.029, 0, ['blue', .25]); a.box(.07, .008, .08, 0, -.047, 0, 'iron'); for (const z of [-.024, .024]) a.box(.032, .034, .01, 0, -.004, z, 'iron'); a.cyl(.009, .009, .066, 8, 0, 0, 0, 'rust', 'z'); a.box(.012, .008, .012, side * .02, -.011, .03, 'steel'); a.box(.012, .008, .012, side * .02, -.011, -.03, 'steel'); }));
+  const fd = u.fd = group('mount_stalk_fold', g);
+  fd.add(part('mount_stalk_tube1', a => { a.box(.03, .03, .036, 0, .006, 0, cream); a.cyl(.016, .016, .15, 8, 0, .09, 0, cream); a.cyl(.02, .02, .012, 8, 0, .159, 0, 'iron'); }));
+  u.t2 = part('mount_stalk_tube2', a => { a.cyl(.012, .012, .15, 8, 0, -.075, 0, 'yellow'); a.cyl(.015, .015, .008, 8, 0, -.004, 0, 'iron'); }); fd.add(u.t2);
+  u.t3 = part('mount_stalk_tube3', a => { a.cyl(.0085, .0085, .15, 8, 0, -.075, 0, 'steel'); a.cyl(.015, .018, .014, 8, 0, .004, 0, 'iron'); }); fd.add(u.t3);
+  const eye = u.eye = group('mount_stalk_eye', fd);
+  if (st === 'slot') {   /* the crab's own visor in small: a dark ball, wider than it is tall, dark slats standing proud of it, and clean bright slots between them across the front */
+    const sc = (x, y) => new T.Matrix4().makeScale(1.15, 1, 1).setPosition(x || 0, y || 0, 0), R0 = .041, rAt = y => Math.sqrt(R0 * R0 - y * y);
+    eye.add(part('mount_stalk_slotball', a => { a.add(new T.SphereGeometry(R0, 10, 6), sc(), 'glass'); for (const y of [.027, -.027]) a.add(new T.CylinderGeometry(rAt(y) + .006, rAt(y) + .006, .008, 6, 1, false, -1.2, 2.4), sc(0, y), 'glass'); }));   /* the ball, and a dark bar over and under the slots (front only) */
+    if (!MAT_SLOT) MAT_SLOT = new T.MeshBasicMaterial({ color: 0xffc23d });
+    const geos = []; for (const y of [.011, -.011]) { const r = rAt(y) + .002, gq = new T.CylinderGeometry(r, r, .011, 6, 1, true, -.9, 1.8); gq.applyMatrix4(sc(0, y)); geos.push(gq.toNonIndexed()); gq.dispose(); }   /* two bright slots across the front; the dark ball shows between them */
+    const P = []; for (const gq of geos) { P.push.apply(P, gq.attributes.position.array); gq.dispose(); } const G = new T.BufferGeometry(); G.setAttribute('position', new T.Float32BufferAttribute(P, 3));
+    const sl = new T.Mesh(G, MAT_SLOT); sl.name = 'mount_stalk_slots'; sl.frustumCulled = false; eye.add(sl);
+  } else eye.add(part('mount_stalk_eyeball', a => { a.ball(.036, 0, 0, 0, 'white'); a.cyl(.02, .02, .008, 10, 0, 0, .0335, 'glass', 'z'); a.box(.008, .008, .004, .007, .008, .0377, 'white'); }));
   return u;
 }
-function poseStalk(u) { const j = u.rig.j, e = j.ext.x * SG.TRAVEL; u.tr.rotation.y = j.sw.x; u.t1.position.y = .026 + e * .5; u.t2.position.y = SG.SEAT - .028 + e; u.eye.position.y = SG.SEAT + e; u.eye.rotation.x = -j.tilt.x; }
+function poseStalk(u) {
+  const j = u.rig.j, e = j.ext.x * SG.TRAVEL, a = j.splay.x;
+  u.fd.rotation.z = -u.side * a;                                             /* the fold hinge: flat sideways at rest, 45 degrees outward when up */
+  u.t2.position.y = .16 + e * .5; u.t3.position.y = SG.SEAT - .03 + e; u.eye.position.y = SG.SEAT + e;
+  /* the eye is on a gimbal: it turns about the ROBOT's up and nods, whatever the stalk's lean (so the model's swivel and nod are the eye's true yaw and pitch) */
+  _q2.setFromAxisAngle(_z, u.side * a); _e.set(-j.tilt.x, j.sw.x, 0, 'YXZ'); _q.setFromEuler(_e); u.eye.quaternion.copy(_q2).multiply(_q);
+}
+/* the crab's own head is off while a part that takes its place is fitted (the model's rule), and back, untouched, when it is not */
+function syncHead(rb) { if (rb.kind !== 'crab' || !rb.node) return; const hd = rb.node.getObjectByName('head'); if (hd) hd.visible = MD.ownHeadShown(S, rb.kind); }
 
 /* ---------------- fitting (the model decides; this builds what it allows) ---------------- */
-function fitOn(kind, mountId, partId) {
+function fitOn(kind, mountId, partId, style) {
   const rb = RB[kind]; if (!rb || !rb.node) return { ok: false, why: 'no_robot' }; MD.addRobot(S, kind, kind);
-  const r = MD.fit(S, kind, mountId, partId); if (!r.ok) return r;
+  const r = MD.fit(S, kind, mountId, partId, style === null ? undefined : style); if (!r.ok) return r;
   const mount = MD.mountOf(kind, mountId), P = MD.PARTS[partId]; let u = null;
-  try { if (P.kind === 'neck' && mount.carries === 'head') u = buildNeck(rb, mount); else if (P.kind === 'camera' && mount.carries === 'head') u = buildCamera(rb, mount); else if (P.kind === 'stalk' && mount.source.top) u = buildStalk(rb, mount); else V.notes.push(P.name + ' on ' + kind + ' ' + mountId + ': allowed by the rule, not drawn yet'); } catch (e) { ERR('build', e); }
-  if (u) { rb.units.push(u); POSE[u.type](u); } return r;
+  try { if (P.kind === 'neck' && mount.carries === 'head') u = buildNeck(rb, mount); else if (P.kind === 'camera' && mount.carries === 'head') u = buildCamera(rb, mount); else if (P.kind === 'stalk' && mount.source.base) u = buildStalk(rb, mount, r.style); else V.notes.push(P.name + ' on ' + kind + ' ' + mountId + ': allowed by the rule, not drawn yet'); } catch (e) { ERR('build', e); }
+  if (u) { rb.units.push(u); POSE[u.type](u); } syncHead(rb); return r;
 }
 function unfitOn(kind, mountId) {
   const rb = RB[kind]; if (!rb) return { ok: false, why: 'no_robot' }; const r = MD.unfit(S, kind, mountId); if (!r.ok) return r;
-  const i = rb.units.findIndex(u => u.mount === mountId); if (i >= 0) { const u = rb.units[i]; rb.units.splice(i, 1); try { if (u.type === 'neck') unbuildNeck(u); else if (u.type === 'camera') unbuildCamera(u); else drop(u.grp); } catch (e) { ERR('unbuild', e); } } return r;
+  const i = rb.units.findIndex(u => u.mount === mountId); if (i >= 0) { const u = rb.units[i]; rb.units.splice(i, 1); try { if (u.type === 'neck') unbuildNeck(u); else if (u.type === 'camera') unbuildCamera(u); else drop(u.grp); } catch (e) { ERR('unbuild', e); } } syncHead(rb); return r;
 }
 const POSE = { neck: poseNeck, stalk: poseStalk, camera: poseCamera };
 function unfitAll(kind) { for (const f of MD.fittedOf(S, kind)) unfitOn(kind, f.mount); }
@@ -281,18 +299,27 @@ function demoSteps(rb) {
     ['Camera head: the eye gets to the piece first, then the box turns to it', 5, () => tell(rb, 'peer', piece())],
     ['Camera head: a grip is refused. A squint and a second look', 4.4, () => tell(rb, 'refused', piece())],
     ['Camera head: nothing to do. The pole goes down; the eye keeps looking about and blinks', 6, () => tell(rb, 'rest')]];
+  const STY = EYES === 'slot' ? ['slot', 'round'] : ['round', 'slot'], NAME = { round: 'round eyes', slot: 'slot eyes, like the crab\'s own visor' }, both = st => () => { D.ring.visible = false; unfitAll('crab'); fitOn('crab', 'head_l', 'eye_stalk', st); fitOn('crab', 'head_r', 'eye_stalk', st); };
+  const up = () => { rb.units.forEach(u => MD.stalkLookAt(u.rig, rel(B, 0, 4, .4), { hold: 9, h: .85 })); }, tap = () => { const p = tapAt(-1.8, -.8); if (R()) MD.stalkLookAt(R().rig, p, { mood: 'tap', hold: 4 }); }, cap = STY[1] === 'slot' ? 'Slot eyes' : 'Round eyes';
+  /* a fourth entry = the step that fits what this step shows (the capture and test aid demoHold runs that one first) */
   return [
     ['Standard: the crab\'s own head and eyes. Nothing is fitted', 4.5, () => { D.ring.visible = false; unfitAll('crab'); }],
-    ['Upgrade parts fitted: two eye stalks, one on each shell socket. Down, they sit like buttons', 4, () => { fitOn('crab', 'shell_l', 'eye_stalk'); fitOn('crab', 'shell_r', 'eye_stalk'); }],
-    ['They pop up when needed', 3, () => { rb.units.forEach(u => MD.stalkLookAt(u.rig, rel(B, 0, 4, .4), { hold: 9, h: .85 })); }],
+    ['Upgrade parts fitted: two eye stalks on one base where the head was (' + NAME[STY[0]] + '). The old head is off. Folded down', 4, both(STY[0])],
+    ['They pop up when needed: a V, 45 degrees each way', 3, up],
     ['Before setting off: each one looks its own way', 4.2, () => tell(rb, 'scan')],
     ['Both on one thing: a piece close by', 4.5, () => tell(rb, 'peer', piece())],
-    ['One keeps watch on the piece. The other turns to a tap', 4.5, () => { const p = tapAt(-1.8, -.8); if (R()) MD.stalkLookAt(R().rig, p, { mood: 'tap', hold: 4 }); }],
+    ['One keeps watch on the piece. The other turns to a tap', 4.5, tap],
     ['A grip is refused: one ducks, the other cranes, then they swap', 4.2, () => { D.ring.visible = false; tell(rb, 'refused', piece()); }],
     ['Low battery: they sink, eyes down', 4.5, () => tell(rb, 'charge', .1)],
     ['Charged: up they pop', 3, () => tell(rb, 'charge', .9)],
-    ['Under a roof (parked in its bay) they stay down: only the eyes turn in their sockets', 4.5, () => { roomAll(rb, false); tell(rb, 'scan'); }],
-    ['Nothing to do: down in their sockets. Now and then one peeks out', 9, () => { roomAll(rb, true); tell(rb, 'retract'); const a = L(), b = R(); if (a) a.rig.idleAt = a.rig.t + 2.2; if (b) b.rig.idleAt = b.rig.t + 5; }]];
+    ['Under a roof (parked in its bay) they stay folded down: only the eyes turn where they lie', 4.5, () => { roomAll(rb, false); tell(rb, 'scan'); }],
+    ['Nothing to do: folded down along the front edge. Now and then one peeks out', 9, () => { roomAll(rb, true); tell(rb, 'retract'); const a = L(), b = R(); if (a) a.rig.idleAt = a.rig.t + 2.2; if (b) b.rig.idleAt = b.rig.t + 5; }],
+    ['The other eye style: ' + NAME[STY[1]] + '. Folded down', 4, both(STY[1])],
+    [cap + ': they pop up', 3, up, 11],
+    [cap + ': each one looks its own way', 4.2, () => tell(rb, 'scan'), 11],
+    [cap + ': both on a piece close by', 4.5, () => tell(rb, 'peer', piece()), 11],
+    [cap + ': one keeps watch on the piece, the other turns to a tap', 4.5, tap, 11],
+    [cap + ': under a roof they stay folded down', 4.5, () => { roomAll(rb, false); tell(rb, 'scan'); }, 11]];
 }
 function roomAll(rb, clear) { rb.room = clear; rb.units.forEach(u => MD.setHeadroom(u.rig, clear)); }
 function demoScript(dt, scene, rb) {
@@ -304,7 +331,7 @@ function demoScript(dt, scene, rb) {
 }
 function demoGoto(i) { if (!D.steps) return false; D.i = i; if (i === 0) D.loops++; const s = D.steps[i]; if (RB[BOT]) roomAll(RB[BOT], true); D.t = s[1]; setCap(s[0]); try { s[2](); } catch (e) { ERR('demo', e); } return true; }
 /* The demo owns the camera: close on the robot. Views: quarter (the default: front quarter), side, front, back, close (the head and the part), top. */
-const VIEWS = { yard: [.35, .1, 1.5], yardside: [1.25, .06, 1.5], quarter: [.62, .3, 1], side: [PI / 2, .12, 1], front: [0, .15, 1], back: [PI * .82, .3, 1], close: [.5, .16, .62], top: [.3, .95, 1] };
+const VIEWS = { yard: [.35, .1, 1.5], yardside: [1.25, .06, 1.5], quarter: [.62, .3, 1], side: [PI / 2, .12, 1], front: [0, .15, 1], back: [PI * .82, .3, 1], close: [.5, .16, .62], top: [.3, .95, 1], face: [.12, .14, .5], topclose: [.0, 1.15, .7] };
 function demoCamera(camera3, cam, rb) {
   if (!camera3) return; const B = rb.B, asp = camera3.aspect || innerWidth / Math.max(1, innerHeight), tv = Math.tan((camera3.fov || 30) * PI / 360), k = B.k, vw = VIEWS[D.view] || VIEWS.quarter, crab = rb.kind === 'crab';
   const tall = (crab ? 1.25 : 2.0) * k * vw[2], wide = (crab ? 2.2 : 2.3) * k * vw[2], cy0 = B.y + (crab ? .5 : .78) * k + (vw[2] < 1 ? (crab ? .1 : .16) * k : 0);
@@ -319,7 +346,7 @@ function findRobots(rt, sim, scene) {
     let rb = RB[kind]; const ri = sim.robots.findIndex(r => r.kind === kind);
     if (ri >= 0) { const node = rt.node(ri); if (!node) continue; if (!rb || rb.node !== node) { if (rb) { rb.units.forEach(u => { try { drop(u.grp); } catch (e) { /* gone with its node */ } }); delete S[kind]; } rb = RB[kind] = { kind, ri, node, own: false, units: [], B: { x: 0, y: 0, z: 0, yaw: 0, k: 1 }, px: 0, pz: 0, still: 9, key: '', ref: -1, halted: null, wasGoal: false, fresh: true }; } }
     else if (DEMO && kind === BOT && kind === 'crab') { if (!D.own) { const rr = RB.roller; loadOwnCrab(scene, rr && rr.node ? rr.node.scale.x : 1.6); continue; } if (!rb) rb = RB[kind] = { kind, ri: -1, node: D.own, own: true, units: [], B: { x: 0, y: 0, z: 0, yaw: 0, k: 1 }, px: 0, pz: 0, still: 9, key: '', ref: -1, fresh: true }; }
-    if (rb && rb.fresh) { rb.fresh = false; MD.addRobot(S, kind, kind); if (!DEMO) for (const f of FLAG) if (f.kind === kind) fitOn(kind, f.mount, f.part); }
+    if (rb && rb.fresh) { rb.fresh = false; MD.addRobot(S, kind, kind); if (!DEMO) for (const f of FLAG) if (f.kind === kind) fitOn(kind, f.mount, f.part, f.style); }
   }
 }
 function measure(rb) {
@@ -330,7 +357,7 @@ function frame(dt, scene, camera3, cam) {
   try {
     if (!DEMO && !FLAG.length) return;                                        /* nothing fitted: nothing is done, every robot keeps its own head and eyes */
     if (!root.__li || !root.__li.ready || !root.__li.campstart || !root.THREE) return; const rt = root.__li.campstart.rt(); if (!rt) return; const sim = rt.sim(); if (!sim) return;
-    if (!T) { T = root.THREE; _v1 = new T.Vector3(); _v2 = new T.Vector3(); _q = new T.Quaternion(); MAT = new T.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .88, metalness: .06 }); wire(); }
+    if (!T) { T = root.THREE; _v1 = new T.Vector3(); _v2 = new T.Vector3(); _q = new T.Quaternion(); _q2 = new T.Quaternion(); _e = new T.Euler(); _z = new T.Vector3(0, 0, 1); MAT = new T.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .88, metalness: .06 }); wire(); }
     V.cam3 = camera3; findRobots(rt, sim, scene);
     const star = DEMO ? RB[BOT] : null; if (DEMO && !star) return;
     if (DEMO) { if (!D.site) { const rr = RB.roller, s = sim.robots[star.own ? (rr ? rr.ri : 0) : star.ri]; D.site = demoSite(sim, scene, s); } measure(star); demoSeat(star, sim); }
@@ -354,13 +381,16 @@ root.__mounts = {
       sim.robots.forEach((r, i) => { if (r.kind !== 'roller' && r.kind !== 'crab') return; const n = rt.node(i); if (!n) return; n.updateMatrixWorld(true); sc = n; while (sc.parent) sc = sc.parent; const hd = n.getObjectByName('head'); let vis = !!hd; for (let o = hd; o; o = o.parent) if (!o.visible) vis = false; let under = false; for (let o = hd; o; o = o.parent) if (o === n) under = true;
         const p = hd ? hd.getWorldPosition(new TT.Vector3()) : null, lp = p ? n.worldToLocal(p.clone()) : null, f = hd ? new TT.Vector3(0, 0, 1).transformDirection(hd.matrixWorld) : null;
         out.robots[r.kind] = { i, head: !!hd, headParent: hd && hd.parent ? hd.parent.name : null, headVisible: vis, headUnderRobot: under, headScale: hd ? +hd.scale.x.toFixed(3) : 0, headLocal: lp ? [lp.x, lp.y, lp.z] : null, headWorld: p ? [p.x, p.y, p.z] : null, face: f ? [f.x, f.y, f.z] : null, headMeshes: hd ? (() => { let c = 0; hd.traverse(o => { if (o.isMesh) c++; }); return c; })() : 0 }; });
-      if (D.own) { sc = D.own; while (sc.parent) sc = sc.parent; const hd = D.own.getObjectByName('head'); out.robots.crab = { i: -1, own: true, head: !!hd, headParent: hd && hd.parent ? hd.parent.name : null, headVisible: !!hd, headScale: hd ? +hd.scale.x.toFixed(3) : 0 }; }
+      if (D.own) { sc = D.own; while (sc.parent) sc = sc.parent; D.own.updateMatrixWorld(true); const hd = D.own.getObjectByName('head'); let vis = !!hd, meshes = 0, shown = 0; for (let o = hd; o; o = o.parent) if (!o.visible) vis = false; if (hd) hd.traverse(o => { if (o.isMesh) { meshes++; let v = true; for (let q = o; q; q = q.parent) if (!q.visible) v = false; if (v) shown++; } });
+        const p = hd ? hd.getWorldPosition(new TT.Vector3()) : null, bb = hd ? new TT.Box3().setFromObject(hd) : null;   /* the box is measured whether the head is on show or not */
+        out.robots.crab = { i: -1, own: true, head: !!hd, headParent: hd && hd.parent ? hd.parent.name : null, headVisible: vis, headFlag: hd ? hd.visible : null, headMeshes: meshes, headMeshesShown: shown, headScale: hd ? +hd.scale.x.toFixed(3) : 0, headLocal: hd ? [hd.position.x, hd.position.y, hd.position.z] : null, headQuat: hd ? hd.quaternion.toArray() : null, headWorld: p ? [p.x, p.y, p.z] : null, headBox: bb ? [[bb.min.x, bb.min.y, bb.min.z], [bb.max.x, bb.max.y, bb.max.z]] : null, eyes: MD.eyesOf(S, 'crab') }; }
       if (sc) sc.traverse(o => { if (/^mount_/.test(o.name)) { out.added++; if (o.isMesh) { const g = o.geometry; out.tris += (g.index ? g.index.count : g.attributes.position.count) / 3; } } }); } catch (e) { out.err = String(e && e.message || e); }
     return out; },
   units: () => { const out = []; for (const k in RB) { const rb = RB[k]; rb.node.updateMatrixWorld(true); for (const u of rb.units) { const R = u.rig, o = { robot: k, type: u.type, mount: u.mount, mood: R.mood, low: R.low, room: R.room, stowed: MD.stowed(R), acts: R.acts, joints: MD.joints(R), log: R.log.slice(), inScene: (() => { let o2 = u.grp; while (o2.parent) o2 = o2.parent; return !!o2.isScene; })(), visible: u.grp.visible && rb.node.visible, base: wpos(u.grp), tris: trisOf(u.grp) };
       if (u.type === 'neck') { const g = MD.neckGaze(R); o.gaze = { yaw: g.yaw, pitch: g.pitch }; o.head = wpos(u.hd); o.face = wdir(u.hd); o.wrist = wpos(u.wr); o.elbow = wpos(u.l2); o.headOnWrist = u.hd.parent === u.tn; o.modelHead = MD.neckHeadAt(R, bodyOf(rb, u)); }
       else if (u.type === 'camera') { o.gaze = MD.camGaze(R); o.head = wpos(u.box); o.face = wdir(u.box); o.pupil = [u.pupil.position.x, u.pupil.position.y]; o.lidY = u.lid.position.y; o.ownHeadVisible = u.hd.visible; o.blinks = R.blinks; o.saccades = R.saccades; }
-      else { o.gaze = MD.stalkGaze(R); o.eye = wpos(u.eye); o.face = wdir(u.eye); o.side = u.side; o.modelEye = MD.stalkEyeAt(R, bodyOf(rb, u)); }
+      else { o.gaze = MD.stalkGaze(R); o.eye = wpos(u.eye); o.face = wdir(u.eye); o.side = u.side; o.modelEye = MD.stalkEyeAt(R, bodyOf(rb, u)); o.style = u.style; o.slots = !!u.eye.getObjectByName('mount_stalk_slots'); o.ball = !!u.eye.getObjectByName('mount_stalk_eyeball');
+        const ax = new T.Vector3(0, 1, 0).transformDirection(u.fd.matrixWorld), rt = new T.Vector3(1, 0, 0).transformDirection(rb.node.matrixWorld), fw = new T.Vector3(0, 0, 1).transformDirection(rb.node.matrixWorld), bx = new T.Box3().setFromObject(u.grp); o.axis = [ax.x, ax.y, ax.z]; o.axisOut = ax.dot(rt); o.axisFwd = ax.dot(fw); o.top = bx.max.y; o.box = [[bx.min.x, bx.min.y, bx.min.z], [bx.max.x, bx.max.y, bx.max.z]]; }
       o.target = R.target ? [R.target.x, R.target.y, R.target.z] : null; out.push(o); } } return out; },
   /* the parked view: is there room, how high the robot's own head and everything fitted reach, and how high the roof over it is (a ray straight down onto the robot, the robot itself left out) */
   parked: kind => { const rb = RB[kind || 'roller'], TT = root.THREE; let node = rb ? rb.node : null, st = null, room = null; try { const rt = root.__li.campstart.rt(), sim = rt.sim(), ri = sim.robots.findIndex(r => r.kind === (kind || 'roller')); if (ri < 0) return null; node = node || rt.node(ri); st = sim.robots[ri].state; if (rb) { measure(rb); room = roomOf(rb, sim); } } catch (e) { return null; }
@@ -372,8 +402,8 @@ root.__mounts = {
   parkCam: (kind, view) => { V.parkCam = kind || 'roller'; if (view) D.view = view; return true; },   /* a capture aid: the camera stands close on a robot where it is (in its bay), the robot is not moved */
   body: kind => { const rb = RB[kind || BOT]; return rb ? Object.assign({ ri: rb.ri, own: !!rb.own }, rb.B) : null; },
   /* capture and test aids: hold the demo on one step, run the model on by a fixed time (no waiting), choose the camera's view, fit and unfit by the model's rule */
-  demoHold: i => { D.frozen = true; if (i >= 1) demoGoto(0); if (i > 1) { demoGoto(1); const d = 1 / 60; for (let t = 0; t < 1.5; t += d) stepAll(d); } return demoGoto(i); }, demoStep: i => demoGoto(i), demoRun: () => { D.frozen = false; }, advance: s => { const d = 1 / 60; for (let t = 0; t < s; t += d) stepAll(d); poseAll(); return true; }, view: v => { D.view = v; return !!VIEWS[v]; },
-  fit: (kind, mount, partId) => fitOn(kind, mount, partId), unfit: (kind, mount) => unfitOn(kind, mount), tell: (kind, what, p, o) => { const rb = RB[kind]; if (rb) tell(rb, what, p, o); return !!rb; },
+  demoHold: i => { D.frozen = true; if (i >= 1) demoGoto(0); if (i > 1) { demoGoto(D.steps && D.steps[i] && D.steps[i][3] ? D.steps[i][3] : 1); const d = 1 / 60; for (let t = 0; t < 1.5; t += d) stepAll(d); } return demoGoto(i); }, demoStep: i => demoGoto(i), demoRun: () => { D.frozen = false; }, advance: s => { const d = 1 / 60; for (let t = 0; t < s; t += d) stepAll(d); poseAll(); return true; }, view: v => { D.view = v; return !!VIEWS[v]; },
+  eyes: EYES, fit: (kind, mount, partId, style) => fitOn(kind, mount, partId, style), unfit: (kind, mount) => unfitOn(kind, mount), tell: (kind, what, p, o) => { const rb = RB[kind]; if (rb) tell(rb, what, p, o); return !!rb; },
   screenOf: (x, y, z) => { const c = V.cam3; if (!c) return null; const v = new T.Vector3(x, y, z).project(c), el = document.querySelector('canvas'), r = el.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height, front: v.z < 1 }; },
   groundAt: (cx, cy) => groundAt(cx, cy), site: () => D.site, H: (x, z) => H(x, z)
 };

@@ -1,12 +1,15 @@
 /* MODULAR MOUNTS: the neck arm, the eye stalks, the camera head (mounts.js, head/mounts_model.js), page test: headless chromium on software GL (swiftshader), not a device.
-   Run: NODE_PATH=$(npm root -g) node games/living-islands/tests/mounts-page-test.js [only=1,2,3,4]      (slow: allow 15 minutes; one page test at a time)
+   Run: NODE_PATH=$(npm root -g) node games/living-islands/tests/mounts-page-test.js [only=1,2,3,4,5]      (slow: allow 15 minutes; one page test at a time)
    1 the plain level link, nothing fitted (?game=gift&level=1&q=low, 700x1000): ZERO added nodes, no pole, the roller's own head is on its own place, visible, its own size; version 1 is not fetched;
      parked in its bay the head is under the roof
    2 &fit=neck on the plain link: the neck arm is there, the ORIGINAL head node rides on its wrist, at the head's own place while folded; parked in its bay it is stowed, has no headroom, stays stowed
      when asked to look round, and its highest point is under the shed roof and no higher than the standard robot's
    3 the roller demo (&head=demo, 700x1000, low): standard first (zero added nodes), then the neck: look-down points the drawn face below the horizon out past the wheel, peer points at the piece,
      the drawn head is where the model says; under a roof it stays folded; the camera head takes the socket, its pupil moves while the box is still, it blinks; taking parts off puts the head back
-   4 the crab demo (&head=demo&bot=crab, 1180x820, low): standard first, then two stalks that stand on the shell, come up, and look different ways; under a roof they stay down
+   4 the crab demo (&head=demo&bot=crab, 1180x820, low): standard first; then, for round eyes and again for slot eyes: two stalks on one base within a few cm of the old head's place, the crab's own
+     head node hidden while they are fitted, folded flat inside the outline, up at about 45 degrees from vertical (a V), looking different ways; under a roof they stay folded and nothing rises;
+     one stalk off keeps the head hidden, both off puts the original head back exactly
+   5 the plain link with &fit=stalks&eyes=slot (low tier: no crab in the crew, so nothing is added; the roller is untouched)
    zero console errors in every part */
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -86,18 +89,46 @@ if (want(3)) {
 }
 if (want(4)) {
   const { p, c, errs } = await load('?game=gift&level=1&q=low&head=demo&bot=crab', { width: 1180, height: 820 }); await p.waitForFunction(() => __mounts.ready() && __mounts.steps().length > 0, null, { timeout: 900000 });
-  const hold = (i, s) => p.evaluate(([i2, s2]) => { __mounts.demoHold(i2); __mounts.advance(s2); return { rep: __mounts.report(), units: __mounts.units(), body: __mounts.body('crab'), notes: __mounts.notes(), fitted: __mounts.fitted() }; }, [i, s]);
-  const s0 = await hold(0, .5); ok(s0.rep.added === 0 && s0.units.length === 0 && s0.rep.robots.crab && s0.rep.robots.crab.head && s0.rep.robots.crab.headVisible, '4 first the standard crab: zero added nodes, its own head' + (s0.body.own ? ' (low tier: the crab\'s own model stood there by the demo)' : ' (the crew\'s crab)'));
-  const s1 = await hold(1, 1), U = s1.units; ok(U.length === 2 && U.every(u => u.type === 'stalk' && u.inScene && u.visible && u.stowed) && U[0].side === -U[1].side && s1.fitted.crab.length === 2, '4 fit: two eye stalks, one on each shell socket, down');
-  ok(s1.rep.added >= 10 && s1.rep.tris <= 900, '4 they are cheap: ' + s1.rep.tris + ' triangles'); const k = s1.body.k, apart = len(sub(U[0].base, U[1].base)); ok(apart > .3 * k && apart < .5 * k && Math.abs(U[0].base[1] - U[1].base[1]) < .05 * k && U[0].base[1] - s1.body.y > .4 * k, '4 the sockets stand on the shell, a mirrored pair (' + f(apart / k) + ' apart, ' + f((U[0].base[1] - s1.body.y) / k) + ' up, in the crab\'s units)');
-  ok(s1.rep.robots.crab.headVisible, '4 the crab keeps its own head and eyes with the stalks fitted');
-  const s2 = await hold(2, 2.5); ok(s2.units.every(u => !u.stowed && u.eye[1] - u.base[1] > .2 * k), '4 they pop up (' + s2.units.map(u => f((u.eye[1] - u.base[1]) / k)).join(', ') + ' over their sockets)'); ok(s2.units.every(u => len(sub(u.eye, [u.modelEye.x, u.modelEye.y, u.modelEye.z])) < .06 * k), '4 the drawn eyes are where the model says (off by ' + s2.units.map(u => f(len(sub(u.eye, [u.modelEye.x, u.modelEye.y, u.modelEye.z])))).join(', ') + ' m)');
-  const s3 = await hold(3, .9), a = s3.units[0], b = s3.units[1]; ok(Math.abs(a.joints.sw - b.joints.sw) > 1.2 && dot(a.face, b.face) < .5, '4 scan: the two stalks look different ways (swivels ' + f(a.joints.sw) + ' and ' + f(b.joints.sw) + ', drawn faces\' cosine ' + f(dot(a.face, b.face)) + ')');
-  const s3b = await hold(3, .25); ok(Math.abs(s3b.units[0].joints.ext - s3b.units[1].joints.ext) > .05, '4 and they do not rise in step (' + s3b.units.map(u => f(u.joints.ext)).join(', ') + ' after 0.25 s)');
-  const s4 = await hold(4, 3); ok(s4.units.every(u => { const d = sub(u.target, u.eye); return dot(u.face, d) / len(d) > .97; }), '4 peer: both drawn eyes point at the piece');
-  const s9 = await hold(9, 1.2); ok(s9.units.every(u => u.room === false && u.stowed && u.joints.ext < 1e-6) && Math.abs(s9.units[0].joints.sw - s9.units[1].joints.sw) > .5, '4 under a roof: asked to look round they stay down; the eyes still turn in their sockets');
-  const sb = await hold(0, .3); ok(sb.rep.added === 0, '4 taken off: zero added nodes again');
+  const hold = (i, s) => p.evaluate(([i2, s2]) => { __mounts.demoHold(i2); __mounts.advance(s2); return { rep: __mounts.report(), units: __mounts.units(), body: __mounts.body('crab'), notes: __mounts.notes(), fitted: __mounts.fitted(), cap: __mounts.caption() }; }, [i, s]);
+  const deg = a => a * 180 / Math.PI, O = await p.evaluate(() => ({ o: __mounts.MD.OUTLINE.crab, r: __mounts.MD.PARTS.eye_stalk.geo.EYE_R, eyes: __mounts.eyes }));
+  const steps = await p.evaluate(() => __mounts.steps()); ok(steps.length === 17 && /round eyes/.test(steps[1]) && /slot eyes/.test(steps[11]) && steps.slice(12).every(t => /^Slot eyes/.test(t)) && O.eyes === 'round', '4 the crab demo has ' + steps.length + ' steps: standard, the stalks with round eyes first, then with slot eyes');
+  const s0 = await hold(0, .5), C0 = s0.rep.robots.crab; ok(s0.rep.added === 0 && s0.units.length === 0 && C0 && C0.head && C0.headVisible && C0.headMeshes >= 3 && C0.headMeshesShown === C0.headMeshes && C0.eyes.own, '4 first the standard crab: zero added nodes, its own head on show, all ' + (C0 && C0.headMeshes) + ' of its meshes' + (s0.body.own ? ' (low tier: the crab\'s own model stood there by the demo)' : ' (the crew\'s crab)'));
+  const k = s0.body.k, lat = (u, B) => ((u.eye[0] - B.x) * Math.cos(B.yaw) - (u.eye[2] - B.z) * Math.sin(B.yaw)) / B.k, headTop = C0.headBox[1][1];
+  for (const [st, a] of [['round', 0], ['slot', 10]]) {
+    const s1 = await hold(1 + a, 1), U = s1.units, C1 = s1.rep.robots.crab; ok(U.length === 2 && U.every(u => u.type === 'stalk' && u.inScene && u.visible && u.stowed && u.style === st) && U[0].side === -U[1].side && s1.fitted.crab.length === 2 && s1.fitted.crab.every(x => x.part === 'eye_stalk' && x.style === st), '4 ' + st + ': two eye stalks fitted (part eye_stalk, style ' + st + '), one on each head mount, folded down');
+    ok(st === 'slot' ? U.every(u => u.slots && !u.ball) : U.every(u => u.ball && !u.slots), '4 ' + st + ': the drawn eyes are the ' + (st === 'slot' ? 'dark ball with bright slots' : 'round white eyeball') + ', not the other kind');
+    ok(C1.head && !C1.headVisible && C1.headFlag === false && C1.headMeshesShown === 0 && !C1.eyes.own && C1.eyes.parts === 2, '4 ' + st + ': with the stalks fitted the crab\'s own head node is hidden (0 of its ' + C1.headMeshes + ' meshes on show) and its own eyes are not counted: 2 stalk eyes only');
+    ok(s1.rep.added >= 10 && s1.rep.tris <= 1100, '4 ' + st + ': they are cheap: ' + s1.rep.tris + ' triangles');
+    { const mid = [0, 1, 2].map(i => (U[0].base[i] + U[1].base[i]) / 2), d = len(sub(mid, C0.headWorld)), apart = len(sub(U[0].base, U[1].base)), bx = C0.headBox, inside = [0, 1, 2].every(i => mid[i] > bx[0][i] - .02 * k && mid[i] < bx[1][i] + .02 * k);
+      ok(d < .06 * k && inside, '4 ' + st + ': the stalk base is where the head was: ' + f(d * 100) + ' cm from the old head node\'s place (limit ' + f(.06 * k * 100) + ' cm) and inside the space the old head filled'); ok(apart < .09 * k && Math.abs(U[0].base[1] - U[1].base[1]) < .01 * k, '4 ' + st + ': the two hinges are one common base (' + f(apart * 100) + ' cm apart, level)'); }
+    ok(U.every(u => Math.abs(lat(u, s1.body)) + O.r <= O.o.halfWidth && Math.abs(u.axis[1]) < .05 && u.axisOut * u.side > .95), '4 ' + st + ': folded down each lies flat, sideways to its own side, inside the body\'s outline (eyes\' far edges ' + U.map(u => f(Math.abs(lat(u, s1.body)) + O.r)).join(', ') + ' of a half width of ' + O.o.halfWidth + ')');
+    ok(U.every(u => u.top <= headTop + .001), '4 ' + st + ': folded down nothing stands higher than the old head did (' + U.map(u => f(u.top - s1.body.y)).join(', ') + ' m against ' + f(headTop - s1.body.y) + ' m)');
+    const s2 = await hold(2 + a, 2.5), V2 = s2.units; ok(V2.every(u => !u.stowed && u.eye[1] - u.base[1] > .2 * k), '4 ' + st + ': they pop up (' + V2.map(u => f((u.eye[1] - u.base[1]) / k)).join(', ') + ' over the base)');
+    { const ang = V2.map(u => deg(Math.acos(u.axis[1]))), vee = deg(Math.acos(dot(V2[0].axis, V2[1].axis))); ok(ang.every(x => Math.abs(x - 45) < 4) && V2.every(u => u.axisOut * u.side > .6 && Math.abs(u.axisFwd) < .05), '4 ' + st + ': up, each DRAWN stalk leans ' + ang.map(f).join(' and ') + ' degrees from vertical, outward to its own side, not fore or aft'); ok(Math.abs(vee - 90) < 8 && len(sub(V2[0].eye, V2[1].eye)) > .4 * k, '4 ' + st + ': a V from the front: ' + f(vee) + ' degrees between them, eyes ' + f(len(sub(V2[0].eye, V2[1].eye)) / k) + ' apart from hinges ' + f(len(sub(V2[0].base, V2[1].base)) / k) + ' apart'); }
+    ok(V2.every(u => len(sub(u.eye, [u.modelEye.x, u.modelEye.y, u.modelEye.z])) < .03 * k), '4 ' + st + ': the drawn eyes are where the model says (off by ' + V2.map(u => f(len(sub(u.eye, [u.modelEye.x, u.modelEye.y, u.modelEye.z])))).join(', ') + ' m)');
+    ok(!s2.rep.robots.crab.headVisible, '4 ' + st + ': the old head stays off while they are up');
+    const s3 = await hold(3 + a, .9), x = s3.units[0], y = s3.units[1]; ok(Math.abs(x.joints.sw - y.joints.sw) > 1.2 && dot(x.face, y.face) < .5, '4 ' + st + ': scan: the two eyes look different ways, each on its own swivel (' + f(x.joints.sw) + ' and ' + f(y.joints.sw) + ', drawn faces\' cosine ' + f(dot(x.face, y.face)) + ')');
+    if (!a) { const s3b = await hold(3, .25); ok(Math.abs(s3b.units[0].joints.ext - s3b.units[1].joints.ext) > .02 || Math.abs(s3b.units[0].joints.splay - s3b.units[1].joints.splay) > .05, '4 and they do not rise in step (splay ' + s3b.units.map(u => f(u.joints.splay)).join(', ') + ' after 0.25 s)'); }
+    const s4 = await hold(4 + a, 3); ok(s4.units.every(u => { const d = sub(u.target, u.eye); return dot(u.face, d) / len(d) > .97; }), '4 ' + st + ': peer: both drawn eyes point at the piece, whatever the stalks\' lean');
+    const s9 = await hold(a ? 16 : 9, 1.2), W = s9.units; ok(W.every(u => u.room === false && u.stowed && u.joints.ext < 1e-6 && Math.abs(u.joints.splay - Math.PI / 2) < 1e-6) && Math.abs(W[0].joints.sw - W[1].joints.sw) > .5, '4 ' + st + ': under a roof, asked to look round, they stay folded down; the eyes still turn where they lie');
+    ok(W.every((u, i) => u.top <= U[i].top + .012 * k && u.top <= headTop + .001), '4 ' + st + ': under a roof nothing rises: no higher than folded (but for the turned eye's own corner, 1.2 cm at most), and no higher than the standard crab\'s own head (' + W.map(u => f(u.top - s9.body.y)).join(', ') + ' m against ' + f(headTop - s9.body.y) + ' m)');
+  }
+  { /* one stalk off: the head stays off. Both off: it is back */
+    await hold(1, .5); const q = await p.evaluate(() => { const a = __mounts.unfit('crab', 'head_l'), one = __mounts.report().robots.crab, b = __mounts.unfit('crab', 'head_r'), none = __mounts.report(); return { a, b, one, none }; });
+    ok(q.a.ok && !q.one.headVisible && q.one.eyes.parts === 1, '4 one stalk taken off, one still on: the head stays hidden'); ok(q.b.ok && q.none.robots.crab.headVisible && q.none.added === 0, '4 the second taken off: the head is on show again and nothing is left behind'); }
+  const sb = await hold(0, .3), Cb = sb.rep.robots.crab; ok(sb.rep.added === 0, '4 taken off: zero added nodes again');
+  ok(Cb.headVisible && Cb.headFlag === true && Cb.headMeshesShown === C0.headMeshes && Cb.eyes.own && len(sub(Cb.headLocal, C0.headLocal)) === 0 && Cb.headQuat.every((v, i) => v === C0.headQuat[i]) && Cb.headScale === C0.headScale && len(sub(Cb.headWorld, C0.headWorld)) < 1e-9 && Cb.headParent === C0.headParent, '4 taken off: the original head is back exactly: same node, same place, turn and size, every mesh on show');
   const e = await p.evaluate(() => __mounts.errs()); ok(e.length === 0 && errs.length === 0, '4 zero console errors ' + errs.concat(e).slice(0, 2).join(' | ')); await c.close();
+}
+if (want(5)) {
+  /* the flags on the plain level link. On the low tier the crew has no crab, so nothing is fitted and nothing is added; the roller is untouched by a stalk flag */
+  const { p, c, errs } = await load('?game=gift&level=1&q=low&fit=stalks&eyes=slot'); await frames(p, 4);
+  const r = await p.evaluate(() => ({ rep: __mounts.report(), units: __mounts.units(), flag: __mounts.flag, eyes: __mounts.eyes, errs: __mounts.errs(), kinds: __li.campstart.rt().sim().robots.map(x => x.kind) })), hasCrab = r.kinds.indexOf('crab') >= 0;
+  ok(r.eyes === 'slot' && r.flag.length === 2 && r.flag.every(x => x.kind === 'crab' && x.part === 'eye_stalk' && x.style === 'slot'), '5 fit=stalks&eyes=slot: the flag asks for two slot eyed stalks on the crab');
+  if (hasCrab) { const C = r.rep.robots.crab; ok(r.units.length === 2 && r.units.every(u => u.style === 'slot' && u.slots) && C && !C.headVisible, '5 the crew\'s crab has them, slot eyed, and its own head is off'); }
+  else ok(r.units.length === 0 && r.rep.added === 0, '5 this tier\'s crew has no crab (' + r.kinds.join(', ') + '): nothing is fitted, zero added nodes');
+  ok(r.rep.robots.roller && r.rep.robots.roller.headVisible && r.rep.robots.roller.headParent === 'collector_1', '5 the roller keeps its own head: the stalk flag does not touch it');
+  ok(r.errs.length === 0 && errs.length === 0, '5 zero console errors ' + errs.concat(r.errs).slice(0, 2).join(' | ')); await c.close();
 }
 await browser.close();
 console.log(fails ? 'FAILED ' + fails + ' of ' + n : 'ALL PASS (' + n + ')'); process.exit(fails ? 1 : 0);

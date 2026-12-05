@@ -7,7 +7,10 @@
      PARTS    the catalogue entries (id, name, mount size, joints with limits, PROPOSAL price, one line of catalogue text). Exported for a later job; nothing here orders or pays.
      FIT      fit(state, robot, mount, part): the size must match and the mount must be free. unfit() frees it. fromFlag('neck,stalks') is the page's stand-in for the catalogue.
      NECK ARM (roller, small mount where the head sits): base swivel, lean joint, elbow, telescopic section, wrist (nod, turn, tilt). The robot's own head rides on the wrist.
-     EYE STALK (crab, one per small shell mount): a straight pop-up stalk with one round eye: extend, swivel, nod. Each stalk is its own rig with its own springs, delays and idle clock.
+     EYE STALK (crab, one per small head mount): the two stalks grow from ONE BASE where the crab's head was, each splayed 45 degrees outward (a V from the front), one eye on each:
+               splay (the fold hinge), extend, swivel, nod. Each stalk is its own rig with its own springs, delays and idle clock. Stowed, a stalk lies folded down sideways along the front edge.
+               While a stalk is fitted the crab's OWN head and eyes are taken off (ownHeadShown, eyesOf): the stalk eyes are its only eyes. Taking the stalks off puts the head back.
+               Two eye STYLES for the one part (id eye_stalk): round (a white eyeball with a pupil) and slot (a dark ball with bright slots, the look of the crab's own visor).
    MOTION   the spring and the acts are version 1's (head/head_model.js: spring(), rng(), the manners lively / calm / heavy / pop). A rig is a set of named joints; each joint is a damped spring toward
             its goal with a hard limit and a speed limit, and its own quickness, so the joints do not arrive together: the base swings, the lean follows, the wrist is quickest (like the boom).
             An ACT is a list of timed steps of joint goals. The neck's wrist is solved every step so the FACE keeps its line while the arm moves under it.
@@ -30,13 +33,17 @@ const SIZES = ['small', 'large'];
    carries: what already sits there on the standard robot and rides on a fitted part (the roller's own head). The large mounts are where the tool boom stands (grip_view.js); no part here uses them yet. */
 const MOUNTS = {
   roller: [
-    { id: 'head', size: 'small', name: 'Head socket', source: { node: 'head', offset: [0, -.03, 0], socket: { node: 'chassis', at: [0, .672, -.052], pivot: .048, clearAbove: .75 } }, carries: 'head' },
+    { id: 'head', size: 'small', name: 'Head socket', source: { node: 'head', offset: [0, -.03, 0], socket: { node: 'chassis', at: [0, .672, -.052], pivot: .048, clearAbove: .75 } }, carries: 'head', takesHead: ['camera'] },
     { id: 'deck', size: 'large', name: 'Tool deck', source: { node: 'arm_base', offset: [0, 0, 0] } }],
   crab: [
-    { id: 'shell_l', size: 'small', name: 'Left shell socket', source: { node: 'shell_l', top: [.2, .1] } },
-    { id: 'shell_r', size: 'small', name: 'Right shell socket', source: { node: 'shell_r', top: [-.2, .1] } },
+    { id: 'head_l', size: 'small', name: 'Left head socket', source: { node: 'head', base: [.03, -.014, .04], side: 1, at: [.03, .51, .25] }, takesHead: ['stalk'] },
+    { id: 'head_r', size: 'small', name: 'Right head socket', source: { node: 'head', base: [-.03, -.014, .04], side: -1, at: [-.03, .51, .25] }, takesHead: ['stalk'] },
     { id: 'deck', size: 'large', name: 'Tool deck', source: { node: 'arm_base', offset: [0, 0, 0] } }]
 };
+/* the crab's two small mounts are ONE BASE where its head was (base: the hinge against the head node's own place; at: the same in the robot's units, head node at 0, 0.524, 0.21 on model bb1ec8a239).
+   takesHead: the kinds of part that take the robot's own head off while they are fitted on this mount (a stalk on the crab's head base, the camera head on the roller's socket; the neck arm carries the head instead).
+   OUTLINE: the body's plan outline in the robot's units (half width, front edge): a stowed part must lie inside it. */
+const OUTLINE = { crab: { halfWidth: .351, front: .283 } };
 const mountsOf = kind => (MOUNTS[kind] || []).slice();
 const mountOf = (kind, id) => (MOUNTS[kind] || []).find(m => m.id === id) || null;
 
@@ -54,7 +61,8 @@ const NECK_J = {
 const STALK_J = {
   ext:  [0, 1, 0, .92, 3.2, 1, 0],                   /* the stalk, 0 = down in its socket */
   sw:   [-2.9, 2.9, -2.7, 2.7, 7, 1.1, 0],           /* the stalk turns */
-  tilt: [-.8, .8, -.7, .7, 6, 1.5, 0]                /* the eye nods (negative = down) */
+  tilt: [-.8, .8, -.7, .7, 6, 1.5, 0],               /* the eye nods (negative = down) */
+  splay: [.5, 1.65, PI / 4, PI / 2, 6, 1.2, PI / 2] /* the fold hinge at the base: the stalk's angle from straight up, outward. At rest it lies flat sideways (a quarter turn); up, it stands at 45 degrees */
 };
 /* the camera head (version 1's pole, kept as one more optional part): a telescopic pole, a camera box that turns, nods and tilts, and ONE EYE in its lens:
    the pupil glances about on its own (ex, ey: -1..1 across the lens) and a shutter lid blinks (lid: 0 open, 1 shut). */
@@ -70,34 +78,43 @@ const CAM_J = {
 const PARTS = {
   neck_arm: { id: 'neck_arm', name: 'Neck arm', size: 'small', kind: 'neck', price: 160, proposal: true, text: 'A folding neck. The head can peer, crane and look down.', joints: NECK_J,
     geo: { L1: .22, L2: .24, TRAVEL: .36, SEAT: .08, REST_HEAD: [0, .165, .062] } },   /* REST_HEAD: the head's middle against the first joint when folded = the roller's own head place against its socket */   /* link lengths, telescopic travel and the head's seat over the wrist pin, in the robot's own units */
-  eye_stalk: { id: 'eye_stalk', name: 'Eye stalk', size: 'small', kind: 'stalk', price: 60, proposal: true, text: 'A pop-up stalk with one round eye. Fit two.', joints: STALK_J,
-    geo: { TRAVEL: .3, SEAT: .035 } },
+  eye_stalk: { id: 'eye_stalk', name: 'Eye stalk', size: 'small', kind: 'stalk', price: 60, proposal: true, text: 'A pop-up stalk with one eye, round or slot. Fit two.', joints: STALK_J,
+    style: 'round', styles: { round: { id: 'round', name: 'Round eye', text: 'A pop-up stalk with a round white eye. Fit two.' }, slot: { id: 'slot', name: 'Slot eye', text: 'A pop-up stalk with a dark slot eye. Fit two.' } },
+    geo: { TRAVEL: .26, SEAT: .2, SPLAY: PI / 4, EYE_R: .048, GATE: 1.2 } },   /* SEAT: the eye's middle from the hinge, stalk in. SPLAY: the angle from straight up when it is up. GATE: flatter than this the telescope stays in */
   camera_head: { id: 'camera_head', name: 'Camera head', size: 'small', kind: 'camera', price: 120, proposal: true, text: 'A pop-up pole with a camera eye that glances about.', joints: CAM_J,
     geo: { TRAVEL: .55, SEAT: .11, EYE_YAW: .5, EYE_PITCH: .4 }, replaces: 'head' }   /* SEAT: the box's middle over the mount, pole down. EYE_*: how far off the box's line the pupil can look. On a head mount it takes the head's place */
 };
-const partsList = () => Object.keys(PARTS).map(k => { const p = PARTS[k]; return { id: p.id, name: p.name, size: p.size, price: p.price, proposal: true, text: p.text, joints: Object.keys(p.joints).map(j => ({ id: j, min: p.joints[j][0], max: p.joints[j][1] })) }; });
+const partsList = () => Object.keys(PARTS).map(k => { const p = PARTS[k]; return { id: p.id, name: p.name, size: p.size, price: p.price, proposal: true, text: p.text, joints: Object.keys(p.joints).map(j => ({ id: j, min: p.joints[j][0], max: p.joints[j][1] })), style: p.style || null, styles: p.styles ? Object.keys(p.styles).map(k => ({ id: k, name: p.styles[k].name, text: p.styles[k].text, price: p.price, proposal: true })) : [] }; });
 
 /* ---------------- the fit rule ---------------- */
-/* state: { [robotId]: { kind, fitted: { [mountId]: partId } } } . Returns { ok: true } or { ok: false, why } and changes the state only on ok. */
+/* state: { [robotId]: { kind, fitted: { [mountId]: partId }, style: { [mountId]: styleId } } } . Returns { ok: true } or { ok: false, why } and changes the state only on ok.
+   style: a part with styles takes one of them (its default if none is asked); an unknown style, or a style asked of a part that has none, is refused. */
 function fitState() { return {}; }
-function addRobot(S, id, kind) { if (!S[id]) S[id] = { kind, fitted: {} }; return S; }
-function canFit(S, id, mountId, partId) {
+function addRobot(S, id, kind) { if (!S[id]) S[id] = { kind, fitted: {}, style: {} }; return S; }
+function canFit(S, id, mountId, partId, style) {
   const r = S[id]; if (!r) return { ok: false, why: 'unknown_robot' };
   const m = mountOf(r.kind, mountId); if (!m) return { ok: false, why: 'unknown_mount' };
   const p = PARTS[partId]; if (!p) return { ok: false, why: 'unknown_part' };
   if (SIZES.indexOf(m.size) < 0 || p.size !== m.size) return { ok: false, why: 'wrong_size' };
   if (r.fitted[mountId]) return { ok: false, why: 'mount_taken' };
-  return { ok: true };
+  if (style !== undefined && style !== null && !(p.styles && p.styles[style])) return { ok: false, why: 'unknown_style' };
+  return { ok: true, style: p.styles ? (style || p.style) : null };
 }
-function fit(S, id, mountId, partId) { const c = canFit(S, id, mountId, partId); if (c.ok) S[id].fitted[mountId] = partId; return c; }
-function unfit(S, id, mountId) { const r = S[id]; if (!r || !r.fitted[mountId]) return { ok: false, why: 'nothing_fitted' }; const part = r.fitted[mountId]; delete r.fitted[mountId]; return { ok: true, part }; }
-const fittedOf = (S, id) => S[id] ? Object.keys(S[id].fitted).map(m => ({ mount: m, part: S[id].fitted[m] })) : [];
+function fit(S, id, mountId, partId, style) { const c = canFit(S, id, mountId, partId, style); if (c.ok) { S[id].fitted[mountId] = partId; if (c.style) S[id].style[mountId] = c.style; } return c; }
+function unfit(S, id, mountId) { const r = S[id]; if (!r || !r.fitted[mountId]) return { ok: false, why: 'nothing_fitted' }; const part = r.fitted[mountId]; delete r.fitted[mountId]; delete r.style[mountId]; return { ok: true, part }; }
+const fittedOf = (S, id) => S[id] ? Object.keys(S[id].fitted).map(m => ({ mount: m, part: S[id].fitted[m], style: S[id].style[m] || null })) : [];
+/* is the robot's OWN head (and its own eyes) on show? Not while a part that takes the head off is fitted on a mount that says so. Nothing fitted: always yes. */
+function ownHeadShown(S, id) { const r = S[id]; if (!r) return true; for (const m in r.fitted) { const mt = mountOf(r.kind, m), p = PARTS[r.fitted[m]]; if (mt && p && mt.takesHead && mt.takesHead.indexOf(p.kind) >= 0) return false; } return true; }
+/* the eyes a robot has to see with: its own (only while its head is on show) and one for each fitted stalk or camera head */
+function eyesOf(S, id) { const own = ownHeadShown(S, id), parts = fittedOf(S, id).filter(f => PARTS[f.part].kind === 'stalk' || PARTS[f.part].kind === 'camera').length; return { own, parts, any: own || parts > 0 }; }
+/* the page's eye flag (&eyes=round, the default, or &eyes=slot); anything else is the default */
+const styleFlag = e => PARTS.eye_stalk.styles[String(e || '')] ? String(e) : PARTS.eye_stalk.style;
 /* the page's flag (&fit=neck,stalks) as a list of fits by robot kind; unknown words are ignored; nothing = nothing fitted */
-function fromFlag(s) {
+function fromFlag(s, eyes) {
   const w = String(s || '').split(',').map(x => x.trim()).filter(Boolean), out = [];
   if (w.indexOf('neck') >= 0) out.push({ kind: 'roller', mount: 'head', part: 'neck_arm' });
   if (w.indexOf('camera') >= 0) out.push({ kind: 'roller', mount: 'head', part: 'camera_head' });   /* with neck as well, the fit rule refuses this one: the socket is taken */
-  if (w.indexOf('stalks') >= 0) { out.push({ kind: 'crab', mount: 'shell_l', part: 'eye_stalk' }); out.push({ kind: 'crab', mount: 'shell_r', part: 'eye_stalk' }); }
+  if (w.indexOf('stalks') >= 0) { const style = styleFlag(eyes); out.push({ kind: 'crab', mount: 'head_l', part: 'eye_stalk', style }); out.push({ kind: 'crab', mount: 'head_r', part: 'eye_stalk', style }); }
   return out;
 }
 
@@ -112,7 +129,7 @@ function rigOf(kind, table, o) {
 const createNeck = o => rigOf('neck', NECK_J, o);
 const createCamera = o => { const R = rigOf('camera', CAM_J, o); R.eyeT = .4; R.blinkT = 1.5; R.blink = 0; R.ex0 = 0; R.ey0 = 0; R.blinks = 0; R.saccades = 0; return R; };
 /* a stalk: side -1 = the robot's right, +1 = its left (it decides which way it looks first). Its own seed and a small delay make two stalks move differently on the same order. */
-const createStalk = o => { o = o || {}; const side = o.side || 1; return rigOf('stalk', STALK_J, { side, seed: o.seed || (side > 0 ? 23 : 41), delay: o.delay === undefined ? (side > 0 ? 0 : .18) : o.delay }); };
+const createStalk = o => { o = o || {}; const side = o.side || 1, R = rigOf('stalk', STALK_J, { side, seed: o.seed || (side > 0 ? 23 : 41), delay: o.delay === undefined ? (side > 0 ? 0 : .18) : o.delay }); R.style = styleFlag(o.style); R.wE = 0; return R; };
 const pt = p => p ? { x: +p.x, y: +p.y || 0, z: +p.z } : null;
 function start(R, mood, target, steps) {
   if (R.low && mood !== 'droop' && mood !== 'pop') steps = steps.map(s => Object.assign({}, s, R.kind === 'neck' ? { lean: -.9, elbow: 2.6, ext: 0 } : R.kind === 'camera' ? { h: Math.min(s.h === undefined ? 1 : s.h, .12) } : { ext: Math.min(s.ext === undefined ? 1 : s.ext, .2) }, { manner: 'heavy' }));   /* flat battery: it still turns to look, but it does not get up */
@@ -122,7 +139,7 @@ function start(R, mood, target, steps) {
 function rest(R) { R.act = null; R.target = null; R.mood = R.low ? 'droop' : 'rest'; R.idleAt = Math.max(R.idleAt, R.t + C.IDLE_MIN * .6); return R; }
 /* is there clear room above the robot? (the page says: not when parked in its bay or under a roof) */
 function setHeadroom(R, clear) { R.room = !!clear; return R; }
-const STOW = { neck: ['sw', 'lean', 'elbow', 'ext'], stalk: ['ext'], camera: ['h'] }, NO_ROOM_PITCH = .35;
+const STOW = { neck: ['sw', 'lean', 'elbow', 'ext'], stalk: ['ext', 'splay'], camera: ['h'] }, NO_ROOM_PITCH = .35;
 const stowed = R => STOW[R.kind].every(k => Math.abs(R.j[k].x - R.table[k][6]) < .02);
 function track(R, p) { if (R.target && p) { R.target.x = +p.x; R.target.y = +p.y || 0; R.target.z = +p.z; } return R; }
 
@@ -156,10 +173,15 @@ function neckFloor(R, p) { return start(R, 'floor', p, [{ d: .4, sw: 0, lean: -.
 /* a refused grip: pulls right back and tilts (what?), then comes in close from the other side for a second look */
 function neckRefused(R, p) { const tg = p || R.target; return start(R, 'puzzled', tg, [{ d: .7, lean: -.9, elbow: 1.5, ext: 0, look: !!tg, pitchK: .6, roll: .45, manner: 'lively' }, { d: 1.1, lean: .7, elbow: .9, ext: .8, look: !!tg, roll: -.34, manner: 'lively' }, { d: .5, lean: OVER.lean, elbow: OVER.elbow, ext: .4, look: !!tg, roll: 0, manner: 'lively' }]); }
 const NECK_DROOP = { sw: 0, lean: .7, elbow: 1.3, ext: 0, yaw: 0, pitch: -1.1, roll: .16 };   /* sagged forward, the head hanging just clear of the wheel */
-const STALK_DROOP = { ext: .12, sw: 0, tilt: -.6 };
+const STALK_DROOP = { ext: .12, sw: 0, tilt: -.6, splay: 1.15 };   /* sagged outward, barely out */
 
 /* ---------------- the eye stalk: the acts ---------------- */
-function stalkEyeAt(R, B) { B = B || BODY0; return toWorld(B, B.mount, [0, SG.SEAT + R.j.ext.x * SG.TRAVEL, 0]); }
+/* the stalk's line from its hinge, in the robot's frame: splayed outward to ITS side (side +1 = the robot's left, +x), never fore or aft */
+function stalkAxis(R) { const a = R.j.splay.x, s = R.side > 0 ? 1 : -1; return [s * Math.sin(a), Math.cos(a), 0]; }
+const stalkLen = R => SG.SEAT + R.j.ext.x * SG.TRAVEL;
+function stalkEyeAt(R, B) { B = B || BODY0; const a = stalkAxis(R), L = stalkLen(R); return toWorld(B, B.mount, [a[0] * L, a[1] * L, 0]); }
+/* how far out sideways from the robot's middle line the eye reaches (its far edge), and how high over the hinge its top is, in the robot's units; m = the mount (hinge) in the robot's units */
+function stalkReach(R, m) { const a = stalkAxis(R), L = stalkLen(R); return { out: Math.abs(m[0] + a[0] * L) + SG.EYE_R, up: a[1] * L + SG.EYE_R, z: m[2] }; }
 function stalkGaze(R) { return { yaw: R.j.sw.x, pitch: R.j.tilt.x }; }
 function stalkPop(R) { return start(R, 'pop', null, [{ d: .5, ext: .9, sw: 0, tilt: .2, manner: 'pop' }, { d: .6, ext: .7, tilt: 0, manner: 'lively' }]); }
 function stalkLookAt(R, p, o) { o = o || {}; return start(R, o.mood || 'look', p, [{ d: .25, ext: o.h === undefined ? .75 : o.h, manner: 'pop' }, { d: o.hold === undefined ? 2.6 : o.hold, look: true, manner: 'lively' }]); }
@@ -218,7 +240,7 @@ function sub(R, dt, B) {
   if (!R.act && !R.low && R.t >= R.idleAt) idle(R);
   if (R.act) s = R.act[R.ai]; else s = R.low ? DROOP[R.kind] : { rest: true };
   manner = s.manner || manner;
-  if (s.rest) { for (const k in T) j[k].g = T[k][6]; R.gY = 0; R.gP = 0; }
+  if (s.rest) { for (const k in T) j[k].g = T[k][6]; R.gY = 0; R.gP = 0; R.wE = 0; }
   if (R.kind === 'neck') {
     for (const k of ['sw', 'lean', 'elbow', 'ext', 'roll']) if (s[k] !== undefined) j[k].g = s[k];
     if (s.yaw !== undefined) R.gY = s.yaw; if (s.pitch !== undefined) R.gP = s.pitch;
@@ -235,12 +257,16 @@ function sub(R, dt, B) {
     if (!R.room) { j.h.g = 0; j.pitch.g = clamp(j.pitch.g, -NO_ROOM_PITCH, NO_ROOM_PITCH); }   /* no headroom: the pole stays down */
     camEye(R, B, dt);
   } else {
-    for (const k of ['ext', 'sw', 'tilt']) if (s[k] !== undefined) j[k].g = s[k];
+    for (const k of ['sw', 'tilt']) if (s[k] !== undefined) j[k].g = s[k]; if (s.ext !== undefined) R.wE = s.ext;   /* wE: how far out the act wants the telescope (kept, because the hinge may hold it back for a moment) */
     if (s.look && R.target) { const a = aimAt(R, B, R.target); j.sw.g = a.yaw; j.tilt.g = a.pitch; }
-    if (!R.room) { j.ext.g = 0; j.tilt.g = clamp(j.tilt.g, -NO_ROOM_PITCH, NO_ROOM_PITCH); }   /* no headroom: the stalk stays down; the eye still turns in its socket */
+    let e = R.wE, sp = s.splay !== undefined ? s.splay : e > .01 ? SG.SPLAY : STALK_J.splay[6];   /* out at all means up at 45 degrees; in means folded flat */
+    if (!R.room) { e = 0; sp = STALK_J.splay[6]; j.tilt.g = clamp(j.tilt.g, -NO_ROOM_PITCH, NO_ROOM_PITCH); }   /* no headroom: the stalk stays folded down; the eye still turns where it lies */
+    if (sp > SG.GATE && j.ext.x > .1) sp = SG.GATE;            /* it does not fold flat until the telescope is in */
+    if (j.splay.x > SG.GATE + .08) e = 0;                       /* and the telescope does not come out while it lies flat (it would poke out past the body) */
+    j.ext.g = e; j.splay.g = sp;
   }
   R.manner = manner; const m = SPRING[manner] || SPRING.calm, slow = manner === 'heavy' ? .35 : 1;
-  for (const k in T) { const q = j[k], d = T[k]; q.g = clamp(q.g, d[2], d[3]); const eye = R.kind === 'camera' && (k === 'ex' || k === 'ey' || k === 'lid'), r = eye ? spring(q.x, q.v, q.g, 14 * d[5], .75, d[4], dt) : spring(q.x, q.v, q.g, m[0] * d[5], m[1], d[4] * slow, dt);   /* the eye keeps its own quick time whatever the body's manner */ q.x = r[0]; q.v = r[1];
+  for (const k in T) { const q = j[k], d = T[k]; q.g = clamp(q.g, d[2], d[3]); const eye = R.kind === 'camera' && (k === 'ex' || k === 'ey' || k === 'lid'), hinge = R.kind === 'stalk' && k === 'splay', r = eye ? spring(q.x, q.v, q.g, 14 * d[5], .75, d[4], dt) : spring(q.x, q.v, q.g, m[0] * d[5], hinge ? Math.max(m[1], .7) : m[1], d[4] * slow, dt);   /* the fold hinge is firm: it does not swing past its 45 degrees */   /* the eye keeps its own quick time whatever the body's manner */ q.x = r[0]; q.v = r[1];
     if (q.x < d[0]) { q.x = d[0]; if (q.v < 0) q.v = 0; } if (q.x > d[1]) { q.x = d[1]; if (q.v > 0) q.v = 0; } }   /* the end stops */
 }
 /* one frame: small fixed steps inside, so a slow page moves the same way as a fast one */
@@ -252,6 +278,6 @@ const joints = R => { const o = {}; for (const k in R.j) o[k] = R.j[k].x; return
 const api = { SIZES, MOUNTS, PARTS, C, mountsOf, mountOf, partsList, fitState, addRobot, canFit, fit, unfit, fittedOf, fromFlag,
   createNeck, createStalk, createCamera, camHeadAt, camGaze, camLookAt, camPeer, camScan, camRefused, rest, track, setCharge, setHeadroom, stowed, step, settled, inLimits, joints, wrap,
   neckChain, neckHeadAt, neckGaze, floorAhead, neckLookAt, neckPeer, neckScan, neckFloor, neckRefused,
-  stalkEyeAt, stalkGaze, stalkPop, stalkLookAt, stalkPeer, stalkScan, stalkRefused, stalkRetract };
+  OUTLINE, ownHeadShown, eyesOf, styleFlag, stalkAxis, stalkReach, stalkEyeAt, stalkGaze, stalkPop, stalkLookAt, stalkPeer, stalkScan, stalkRefused, stalkRetract };
 root.LI_MOUNTS_MODEL = api; if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
