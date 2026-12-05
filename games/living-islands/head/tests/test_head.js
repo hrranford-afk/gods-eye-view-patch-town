@@ -71,5 +71,5 @@ const inLimits = h => h.height >= C.H_MIN - 1e-9 && h.height <= C.H_MAX + 1e-9 &
 /* no headroom (parked in its bay, under a roof): the neck never comes up, whatever is asked; the head still turns */
 { const h = M.create(); M.setRoom(h, false); let up = 0, turned = 0; const acts = [x => M.scan(x), x => M.peer(x, { x: 12, y: 2, z: -3 }), x => M.refused(x, { x: 9, y: 2, z: -5 }), x => M.lookAt(x, { x: 0, y: 30, z: 0 }), x => M.setCharge(x, .05), x => M.setCharge(x, .9)];
   for (let i = 0; i < 30; i++) { acts[(i * 5) % acts.length](h); run(h, .4 + (i % 3) * .5, B, x => { up = Math.max(up, x.height); turned = Math.max(turned, Math.abs(x.yaw)); }); } ok(up <= C.REST_H + 1e-9 && h.height < .02 && turned > .6, 'no headroom: through every act the neck never rises above its rest (' + f(up) + ') and ends right down; the head still turns');
-  M.setRoom(h, true); M.scan(h); run(h, .6); ok(h.height > .5, 'room again: it comes up'); }
+  M.setRoom(h, true); M.setCharge(h, .9); M.scan(h); run(h, .6); ok(h.height > .5, 'room again: it comes up'); }
 console.log(fails ? 'FAILED ' + fails + ' of ' + n : 'ALL PASS (' + n + ')'); process.exit(fails ? 1 : 0);
