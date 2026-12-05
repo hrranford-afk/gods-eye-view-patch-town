@@ -9,10 +9,10 @@ const OUT = arg('out', path.join(ROOT, 'shots/head/m1')), BOT = arg('bot', 'roll
 /* [name, demo step, seconds run on, view] */
 const SHOTS = BOT === 'crab' ? [
   ['crab_standard', 0, 1, 'quarter'], ['crab_stalks_down', 1, 2, 'quarter'], ['crab_stalks_up', 2, 2.5, 'quarter'], ['crab_stalks_up_close', 2, 2.5, 'close'], ['crab_stalks_scan', 3, 1.0, 'front'],
-  ['crab_stalks_two_ways', 5, 2.5, 'quarter'], ['crab_stalks_refused', 6, .8, 'front'], ['crab_stalks_side', 2, 2.5, 'side'], ['crab_stalks_low', 7, 4, 'quarter'], ['crab_stalks_roof', 9, 1, 'quarter'], ['crab_stalks_peek', 10, 4.2, 'quarter']
+  ['crab_stalks_two_ways', 5, 2.5, 'quarter', 4, 2], ['crab_stalks_refused', 6, .8, 'front'], ['crab_stalks_side', 2, 2.5, 'side'], ['crab_stalks_low', 7, 4, 'quarter'], ['crab_stalks_roof', 9, 1, 'quarter'], ['crab_stalks_peek', 10, 6.5, 'quarter']
 ] : [
   ['roller_standard', 0, 1, 'quarter'], ['roller_standard_close', 0, 1, 'close'], ['roller_standard_side', 0, 1, 'side'], ['neck_rest', 1, 2, 'quarter'], ['neck_rest_close', 1, 2, 'close'], ['neck_rest_side', 1, 2, 'side'], ['neck_rest_back', 1, 2, 'back'],
-  ['neck_scan_left', 2, .85, 'front'], ['neck_peer', 3, 3, 'quarter'], ['neck_peer_mid', 3, .55, 'quarter'], ['neck_refused', 4, .6, 'quarter'], ['neck_floor', 5, 2.2, 'side'], ['neck_floor_quarter', 5, 2.2, 'quarter'], ['neck_floor_mid', 5, .7, 'side'], ['neck_droop', 7, 4, 'side'], ['neck_pop', 8, .45, 'side', 7, 4], ['neck_roof_stays_folded', 10, 1.0, 'quarter'],
+  ['neck_scan_left', 2, .85, 'front'], ['neck_peer', 3, 3, 'quarter'], ['neck_peer_close', 3, 3, 'close'], ['neck_peer_top', 3, 3, 'top'], ['neck_peer_mid', 3, .55, 'quarter'], ['neck_refused', 4, .6, 'quarter'], ['neck_floor', 5, 2.2, 'side'], ['neck_floor_quarter', 5, 2.2, 'quarter'], ['neck_floor_mid', 5, .7, 'side'], ['neck_droop', 7, 4, 'side'], ['neck_pop', 8, .45, 'side', 7, 4], ['neck_roof_stays_folded', 10, 1.0, 'quarter'],
   ['camera_stowed', 11, 1.2, 'quarter'], ['camera_stowed_close', 11, 2.1, 'close'], ['camera_scan', 12, .8, 'quarter', 11, 1], ['camera_peer', 13, 1.5, 'quarter', 11, 1], ['camera_peer_close', 13, .5, 'close', 11, 1], ['camera_refused_close', 14, .5, 'close', 11, 1], ['camera_side', 13, 3, 'side', 11, 1]
 ];
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--enable-webgl', '--ignore-gpu-blocklist'] });
