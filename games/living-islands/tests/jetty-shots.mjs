@@ -9,8 +9,8 @@ const OUT = path.resolve(arg('out', path.join(ROOT, 'shots/jetty/f1'))), ONLY = 
 const D = '?game=gift&level=1&jetty=demo&q=low';
 const STEPS = [['01_set_out', '__jetty.run(1)'], ['02_gripped', '__jetty.runTo("held"); __jetty.run(1)'], ['03_carried', '__jetty.runTo("carry"); __jetty.run(2.2)'], ['04_lowered_on_both_bearers', '__jetty.runTo("lowered"); __jetty.run(1)'],
   ['05_pushed_home', '__jetty.runTo("pushed"); __jetty.run(1)'], ['06_blade_in', '__jetty.runTo("blade_in"); __jetty.run(.5)'], ['07_bolt_a_going_in', '__jetty.runTo("bolt_a"); __jetty.run(.2)'], ['08_bolts_started', '__jetty.runTo("bolt_b"); __jetty.run(1)'],
-  ['09_blade_out_gap', '__jetty.runTo("blade_out"); __jetty.run(3)'], ['10_tightening_a', '__jetty.runTo("tight_a"); __jetty.run(.3)'], ['11_bolts_tight', '__jetty.runTo("tight_b"); __jetty.run(3)'], ['12_fixed_arm_folded', '__jetty.runTo("fixed"); __jetty.run(2)'],
-  ['13_stock_empty', '__jetty.runTo("refused"); __jetty.run(2)'], ['14_back_with_nothing', '__jetty.runTo("back"); __jetty.run(5)'], ['15_unfinished', '__jetty.runTo("end"); __jetty.run(2)']];
+  ['09_blade_out_gap', '__jetty.runTo("blade_out"); __jetty.run(.6)'], ['10_tightening_a', '__jetty.runTo("tight_a"); __jetty.run(.3)'], ['11_bolts_tight', '__jetty.runTo("tight_b"); __jetty.run(3)'], ['12_fixed_arm_folded', '__jetty.runTo("fixed"); __jetty.run(2)'],
+  ['13_stock_empty', '__jetty.runTo("refused"); __jetty.run(2)'], ['14_back_with_nothing', '__jetty.runTo("back"); __jetty.run(2.6)'], ['15_unfinished', '__jetty.runTo("end"); __jetty.run(2)']];
 const SETS = {
   demo: { size: [700, 1000], pages: [[D, STEPS]] },
   wide: { size: [1180, 820], pages: [[D.replace('&q=low', ''), [STEPS[1], STEPS[3], STEPS[7], STEPS[10], STEPS[14]].map(s => ['wide_' + s[0], s[1]])]] }

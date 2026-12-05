@@ -26,7 +26,7 @@ const PI = Math.PI, hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b
 const wrap = a => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; }, toward = (v, g, m) => Math.abs(g - v) <= m ? g : v + Math.sign(g - v) * m;
 const RATE = clamp(Number(Q0.get('jettyrate') || 1), .25, 8), LOAD = !!Q0.get('jettyload'), KEY = 'li_jetty_fit_demo_v1';
 const PAL = { primer: 0xc9c2a4, rust: 0x8a5230, rust2: 0x6e3f24, iron: 0x3d4144, steel: 0x8f979a, yellow: 0xd9a520, cream: 0xd8cfae, blue: 0x5f7f8f, red: 0xb5442e,
-  plank: 0xc9a56c, plank2: 0xb8935c, old: 0xa39274, bearer: 0x6f5639, pile: 0x5a4630, dark: 0x1d1814, paint: 0x2f78b8, knot: 0x4a3018, string: 0xfff6d8, stake: 0xb89a66, gauge: 0xd8c27a };
+  plank: 0xc9a56c, plank2: 0xb8935c, edge: 0x3a2c1c, old: 0xa39274, bearer: 0x6f5639, pile: 0x5a4630, dark: 0x1d1814, paint: 0x2f78b8, knot: 0x4a3018, string: 0xfff6d8, stake: 0xb89a66, gauge: 0xd8c27a };
 let T = null, MAT = null, SCENE = null;
 const V = { ready: false, errs: [], notes: [], t: 0, frames: 0, cap: '', count: '', step: -1, tag: '', done: false, halted: null, refusal: null, did: [], view: '', zoom: 1, loaded: false };
 let S = null;                                   /* the model state: { fit, ledger } */
@@ -60,7 +60,7 @@ const lw = (o, x, y, z) => o.localToWorld(new T.Vector3(x, y, z));
 const PW = MD.SHAPE.wid, PL = MD.SHAPE.len, PT = MD.SHAPE.th, BLADE = MD.C.BLADE_MM / 1000, PITCH = PW + BLADE;
 const J = { BT: .46, BW: .14, BH: .16, BX: .45, Z0: -.5, Z1: .9, POCKET: .03, STOCK: [-.5, -1.42], TRAY: [-.45, -.3], TRAY_H: .1, START: .04, STRING_X: .532, STAKE_Z: [-.9, 1.25] };
 const TL = { GRIP: .16, OPEN: .04, JAW_T: .02, JAW_TOP: .09, JAW_TIP: .22, Q0: .11, Q1: .30, SEAT: .006 };   /* the head: plank centre below the wrist when gripped; jaw travel; quill socket bottom below the wrist, in and out */
-const BA = { L: .46, SHOULDER: [.36, .5, -.3], STEM: .22, DOWN: 0, UP: .16 };
+const BA = { L: .46, SHOULDER: [.4, .62, -.35], STEM: .22, DOWN: 0, UP: .16 };   /* SHOULDER in metres from the roller's origin (its model is drawn at a scale; see mOn) */
 const slotZ = (slot, gapMm) => (Number(slot.slice(1)) - 1) * PITCH + ((gapMm === null || gapMm === undefined ? MD.C.BLADE_MM : gapMm) - MD.C.BLADE_MM) / 1000;   /* a plank's centre along the jetty from its place and its gap */
 const SC = { G: null, base: 0, site: null, planks: {}, bolts: {}, stockY: 0, tray: [], blade: null, arm: null, stakes: 0, strings: 0 };
 const RB = {};
@@ -70,6 +70,7 @@ function buildPlank(id, marked, old) {
   const g = group('jetty_plank_' + id, SC.G), c = old ? 'old' : 'plank', lo = PT - J.POCKET;
   g.add(part('jetty_plank_wood', a => {
     a.box(PL, lo, PW, 0, -PT / 2 + lo / 2, 0, c);                                                    /* the lower layer, whole */
+    for (const sz of [-1, 1]) a.box(PL - .004, PT - .004, .003, 0, 0, sz * (PW / 2 - .001), 'edge');                                 /* the sawn long edges are darker: a gap between two planks reads as a dark line */
     const y = PT / 2 - J.POCKET / 2, px = J.BX, ph = .05;                                              /* the top layer, cut round two square pockets for the bolt heads */
     a.box(PL / 2 - px - ph, J.POCKET, PW, -(PL / 2 + px + ph) / 2, y, 0, c); a.box(PL / 2 - px - ph, J.POCKET, PW, (PL / 2 + px + ph) / 2, y, 0, c); a.box(2 * (px - ph), J.POCKET, PW, 0, y, 0, c);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) a.box(2 * ph, J.POCKET, PW / 2 - ph, sx * px, y, sz * (PW / 2 + ph) / 2, old ? 'old' : 'plank2');
@@ -80,7 +81,7 @@ function buildPlank(id, marked, old) {
 }
 function buildBolt(id) {
   const g = group('jetty_bolt_' + id, SC.G);
-  g.add(part('jetty_bolt_steel', a => { a.cyl(.046, .046, .006, 10, 0, .003, 0, 'steel'); a.cyl(.032, .032, .022, 6, 0, .017, 0, 'iron'); a.box(.014, .004, .014, .017, .029, 0, 'yellow'); a.cyl(.012, .012, .12, 6, 0, -.06, 0, 'steel'); }));
+  g.add(part('jetty_bolt_steel', a => { a.cyl(.046, .046, .006, 10, 0, .003, 0, 'iron'); a.cyl(.032, .032, .022, 6, 0, .017, 0, 'steel'); a.box(.012, .004, .03, 0, .029, 0, 'red'); a.cyl(.012, .012, .12, 6, 0, -.06, 0, 'steel'); }));
   SC.bolts[id] = { id, g }; return g;
 }
 function buildSpan() {
@@ -98,7 +99,7 @@ function buildSpan() {
   }));
   /* the stock: two sleepers on the ground */
   const sx0 = J.STOCK[0], sz0 = J.STOCK[1], sg = Math.max(lg(sx0 - .4, sz0), lg(sx0 + .4, sz0)); SC.stockY = sg + .1;
-  G.add(part('jetty_stock', a => { for (const sx of [-1, 1]) a.box(.1, .5, .42, sx0 + sx * .4, SC.stockY - .25, sz0, 'pile'); }));
+  G.add(part('jetty_stock', a => { for (const sx of [-1, 1]) a.box(.1, .5, .5, sx0 + sx * .4, SC.stockY - .25, sz0, 'bearer'); }));
   /* the bolt tray: a drilled block on the shore end of the near bearer */
   G.add(part('jetty_tray', a => { a.box(.2, J.TRAY_H, .22, J.TRAY[0], J.BT + J.TRAY_H / 2, J.TRAY[1], 'red'); a.box(.21, .014, .23, J.TRAY[0], J.BT + .01, J.TRAY[1], 'iron'); for (const dz of [-.05, .05]) a.cyl(.02, .02, .003, 8, J.TRAY[0], J.BT + J.TRAY_H + .0015, J.TRAY[1] + dz, 'dark'); }));
   SC.tray = [[J.TRAY[0], J.BT + J.TRAY_H, J.TRAY[1] - .05], [J.TRAY[0], J.BT + J.TRAY_H, J.TRAY[1] + .05]];
@@ -118,7 +119,8 @@ function syncDrawn() {
 }
 const holeOf = (plankId, end) => { const g = SC.planks[plankId].g; return [g.position.x + (end === 'A' ? -1 : 1) * J.BX, g.position.y + PT / 2 - J.POCKET, g.position.z]; };   /* the seat of a bolt: the pocket floor */
 const bladeTip = up => lw(SC.G, -PL / 2 + .04, J.BT + .01 + BA.STEM + up, PW / 2 + BLADE / 2);
-const bladeHome = () => { const R = RB.roller; return lw(R.node, BA.SHOULDER[0] + .1, BA.SHOULDER[1] - .02, BA.SHOULDER[2] + .12); };
+const mOn = (node, x, y, z) => { const k = new T.Vector3().setFromMatrixScale(node.matrixWorld).x || 1; return lw(node, x / k, y / k, z / k); };   /* a point given in metres on the robot */
+const bladeHome = () => mOn(RB.roller.node, BA.SHOULDER[0] + .14, BA.SHOULDER[1] - .04, BA.SHOULDER[2] + .16);
 
 /* ---------------- the robot (the road demo's way of seating the roller) ---------------- */
 function bind(rt, sim) {
@@ -141,7 +143,7 @@ function buildBoom() {
   u.base = mk(a => { a.cyl(.1, .13, .1, 10, 0, -.06, 0, 'iron'); a.cyl(.085, .085, .09, 10, 0, .01, 0, 'rust'); }); u.l1 = mk(a => { a.box(.12, .11, 1, 0, 0, .5, ['cream', .22]); a.box(.128, .118, .14, 0, 0, .3, 'blue'); }); u.el = mk(a => { a.cyl(.07, .07, .14, 10, 0, 0, 0, 'rust', 'x'); });
   u.l2 = mk(a => { a.box(.1, .095, 1, 0, 0, .5, ['cream', .22]); a.box(.108, .103, .1, 0, 0, .93, 'yellow'); }); u.rod = mk(a => { a.box(.06, .058, 1, 0, 0, .5, 'steel'); }); u.wr = mk(a => { a.cyl(.05, .05, .07, 8, 0, .02, 0, 'iron'); });
   const t = DM.tool = group('jetty_claw', V.world);
-  t.add(part('jetty_claw_head', a => { a.cyl(.05, .055, .05, 8, 0, -.025, 0, 'rust'); a.cyl(.06, .06, .014, 8, 0, -.045, 0, 'yellow'); a.box(.11, .05, .44, 0, -.075, 0, ['cream', .25]); a.box(.114, .02, .1, 0, -.075, 0, 'blue'); }));
+  t.add(part('jetty_claw_head', a => { a.cyl(.05, .055, .05, 8, 0, -.025, 0, 'rust'); a.cyl(.06, .06, .014, 8, 0, -.045, 0, 'yellow'); a.box(.11, .05, .44, 0, -.075, 0, 'iron'); a.box(.114, .054, .1, 0, -.075, 0, 'yellow'); }));
   t.userData.jaws = [-1, 1].map(sz => { const j = part('jetty_claw_jaw', a => { a.box(.26, TL.JAW_TIP - TL.JAW_TOP, TL.JAW_T, 0, -(TL.JAW_TOP + TL.JAW_TIP) / 2, sz * TL.JAW_T / 2, 'iron'); a.box(.264, .016, TL.JAW_T + .004, 0, -TL.JAW_TOP - .008, sz * TL.JAW_T / 2, 'yellow'); a.box(.06, .03, TL.JAW_T + .006, 0, -TL.JAW_TOP + .008, sz * TL.JAW_T / 2, 'iron'); for (const sx of [-1, 1]) a.box(.03, .05, .006, sx * .09, -TL.JAW_TIP + .04, -sz * .002, 'yellow'); }); j.userData.sz = sz; t.add(j); return j; });
   const q = t.userData.quill = group('jetty_driver', t); t.userData.shaft = part('jetty_driver_shaft', a => { a.cyl(.02, .02, 1, 8, 0, -.5, 0, 'steel'); }); q.add(t.userData.shaft);
   const sk = t.userData.sock = group('jetty_driver_socket', q); sk.add(part('jetty_driver_sock', a => { a.cyl(.043, .043, .05, 8, 0, .025, 0, 'iron'); a.cyl(.046, .046, .012, 8, 0, .044, 0, 'yellow'); a.box(.012, .05, .012, .043, .025, 0, 'yellow'); }));
@@ -167,7 +169,7 @@ function poseBoom(dt) {
   const sb = TL.Q0 + (TL.Q1 - TL.Q0) * D.quill; tu.sock.position.y = -sb; tu.sock.rotation.y = D.spin; tu.shaft.scale.y = Math.max(.01, sb - .1); tu.shaft.position.y = -.05; t.updateMatrixWorld(true);
   /* the small arm: shoulder on the roller, its tip carries the blade, always hanging plumb */
   const dt2 = D.tipT.clone().sub(D.tip), l2 = dt2.length(), s2 = .3 * dt; if (l2 <= s2) D.tip.copy(D.tipT); else D.tip.addScaledVector(dt2, s2 / l2);
-  const Sh = lw(node, BA.SHOULDER[0], BA.SHOULDER[1], BA.SHOULDER[2]), au = SC.arm.userData, ddx = D.tip.x - Sh.x, ddz = D.tip.z - Sh.z, rr = hyp(ddx, ddz), ddy = D.tip.y - Sh.y, dd = clamp(hyp(rr, ddy), .05, 2 * BA.L - .005), ps = Math.atan2(ddx, ddz);
+  const Sh = mOn(node, BA.SHOULDER[0], BA.SHOULDER[1], BA.SHOULDER[2]), au = SC.arm.userData, ddx = D.tip.x - Sh.x, ddz = D.tip.z - Sh.z, rr = hyp(ddx, ddz), ddy = D.tip.y - Sh.y, dd = clamp(hyp(rr, ddy), .05, 2 * BA.L - .005), ps = Math.atan2(ddx, ddz);
   const aa = Math.atan2(ddy, rr) + Math.acos(clamp(dd / (2 * BA.L), -1, 1)), El = new T.Vector3(Sh.x + Math.sin(ps) * Math.cos(aa) * BA.L, Sh.y + Math.sin(aa) * BA.L, Sh.z + Math.cos(ps) * Math.cos(aa) * BA.L);
   au.base.position.copy(Sh); au.base.rotation.y = node.rotation.y; span(au.l1, Sh, El); au.el.position.copy(El); au.el.rotation.set(0, ps, 0); span(au.l2, El, D.tip); SC.blade.position.copy(D.tip); SC.blade.rotation.set(0, SC.site.yaw, 0);
 }
@@ -291,13 +293,13 @@ function script() {
 function runScript(dt) { let guard = 0; while (!V.halted && DM.i < DM.SEQ.length && guard++ < 6) { if (DM.i < 0) DM.i = 0; const s = DM.SEQ[DM.i]; if (!s) return; s.st = s.st || { t: 0 }; s.st.dt = dt; if (!s.st.t && !s.st.on) { s.st.on = true; if (s.cap) setCap(s.cap); if (s.tag) V.tag = s.tag; } let done = false; try { done = s.fn(s.st); } catch (e) { ERR('step ' + DM.i, e); V.halted = 'error'; return; } s.st.t += dt; if (!done) return; DM.i++; V.step = DM.i; dt = 0; } }
 
 /* The demo owns the camera: from the open end of the span, a little to the far side, so the planks lie across the picture and the roller stands behind them. */
-const FOCUS = { wide: { pts: [[-1.2, -1.6], [.3, -1.6], [-1.9, .2], [.85, .95]], az: .5, el: .62, tall: 1.3 }, close: { pts: [[-.85, -.42], [.75, -.42], [-.85, .42], [.75, .42]], az: .3, el: .9, tall: .5 }, end: { pts: [[-.9, -.55], [.85, -.55], [-1.5, .9], [.85, 1.0]], az: .7, el: .6, tall: 1.0 } };
+const FOCUS = { wide: { pts: [[-1.25, -1.65], [.75, -1.65], [-1.9, .5], [.8, .9]], az: PI - .55, el: .7, tall: 1.2 }, close: { pts: [[-.85, -.42], [.75, -.42], [-.85, .42], [.75, .42]], az: PI - .35, el: .95, tall: .4 }, end: { pts: [[-.9, -.55], [.85, -.55], [-1.5, .9], [.85, 1.0]], az: .7, el: .6, tall: 1.0 } };
 const VIEWS = { side: [PI / 2, .25], top: [.5, 1.2], shore: [PI - .6, .45], near: [-.9, .45] };
 function camera(dt, camera3, cam) {
   if (!camera3) return; const S0 = SC.site, D = DM, F = FOCUS[D.focus] || FOCUS.wide, asp = camera3.aspect || innerWidth / Math.max(1, innerHeight), tv = Math.tan((camera3.fov || 30) * PI / 360); let az = F.az, el = F.el; const vw = VIEWS[V.view]; if (vw) { az = vw[0]; el = vw[1]; }
   const base = S0.yaw + az, rx = Math.cos(base), rz = -Math.sin(base), fx0 = Math.sin(base), fz0 = Math.cos(base); let r0 = 1e9, r1 = -1e9, f0 = 1e9, f1 = -1e9;
   for (const q0 of F.pts) { const w = lw(SC.G, q0[0], 0, q0[1]), pr = w.x * rx + w.z * rz, pf = w.x * fx0 + w.z * fz0; r0 = Math.min(r0, pr); r1 = Math.max(r1, pr); f0 = Math.min(f0, pf); f1 = Math.max(f1, pf); }
-  const mr = (r0 + r1) / 2, mf = (f0 + f1) / 2, fx = mr * rx + mf * fx0, fz = mr * rz + mf * fz0, wantD = clamp(Math.max((r1 - r0 + .2) / (.92 * 2 * tv * asp), ((f1 - f0) * Math.sin(el) + F.tall * Math.cos(el) + .3) / (.72 * 2 * tv)), 2.2, 30) * (V.zoom || 1);
+  const mr = (r0 + r1) / 2, mf = (f0 + f1) / 2, fx = mr * rx + mf * fx0, fz = mr * rz + mf * fz0, wantD = clamp(Math.max((r1 - r0 + .2) / (.92 * 2 * tv * asp), ((f1 - f0) * Math.sin(el) + F.tall * Math.cos(el) + .3) / (.72 * 2 * tv)), 4.8, 30) * (V.zoom || 1);   /* never nearer than 4.8 m: the page's camera clips what is close to it */
   const c = D.cam || (D.cam = { x: fx, z: fz, d: wantD, az, el }), k = Math.min(1, dt * 1.2); c.x += (fx - c.x) * k; c.z += (fz - c.z) * k; c.d += (wantD - c.d) * Math.min(1, dt * .9); c.az += (az - c.az) * k; c.el += (el - c.el) * k; if (V.snap) { c.x = fx; c.z = fz; c.d = wantD; c.az = az; c.el = el; V.snap = false; }
   const b2 = S0.yaw + c.az, gy = SC.base + J.BT, hrel = c.d * Math.sin(c.el), hd = c.d * Math.cos(c.el), ex = c.x + Math.sin(b2) * hd, ez = c.z + Math.cos(b2) * hd;
   camera3.position.set(ex, Math.max(gy + hrel, H(ex, ez) + .5), ez); camera3.lookAt(c.x, gy, c.z); camera3.updateMatrixWorld(true);
