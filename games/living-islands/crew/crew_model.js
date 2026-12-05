@@ -111,7 +111,9 @@ function boxOf(J) {
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; const add = (x, z) => { if (num(x) && num(z)) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } };
   add(J.apron.x, J.apron.z); for (const p of J.pieces || []) add(p.x, p.z); for (const k of KINDS) if (J.heaps && J.heaps[k]) { add(J.heaps[k].x, J.heaps[k].z); add(J.heaps[k].stand.x, J.heaps[k].stand.z); }
   for (const q of J.intake || []) { add(q.x, q.z); add(q.stand.x, q.stand.z); } for (const r of J.robots || []) { add(r.x, r.z); if (r.bay) { add(r.bay.x, r.bay.z); add(r.bay.fx, r.bay.fz); } }
-  return { x0: x0 - C.ROUTE_PAD, x1: x1 + C.ROUTE_PAD, z0: z0 - C.ROUTE_PAD, z1: z1 + C.ROUTE_PAD };
+  /* the cell lattice is anchored at the apron, where the page's plan (crew.js) anchors its own: a neck of ground only just wide enough is then open in the model's routes if it was open when the pieces were laid out (found on the page at q=low: the same neck was open on one lattice and shut on the other, and all 24 pieces were 'out of reach') */
+  const ax = J.apron.x, az = J.apron.z, cs = C.CELL, lo = (v, a) => a + Math.floor((v - a) / cs) * cs, hi = (v, a) => a + Math.ceil((v - a) / cs) * cs;
+  return { x0: lo(x0 - C.ROUTE_PAD, ax), x1: hi(x1 + C.ROUTE_PAD, ax), z0: lo(z0 - C.ROUTE_PAD, az), z1: hi(z1 + C.ROUTE_PAD, az) };
 }
 /* is the line between two neighbouring cell centres legal ground? sampled every CELL/4 (12.5 cm); a quarter of the cell is the thinnest wall this finds (a thinner strip is crossed by a step, see walk()) */
 function edgeOk(J, ax, az, bx, bz) { for (let q = 1; q < 4; q++) if (!J.walkable(ax + (bx - ax) * q / 4, az + (bz - az) * q / 4)) return false; return true; }
@@ -446,7 +448,7 @@ function teamMove(J, T, r, tx, tz) {
   if (!J.ground && why && why.code !== 'robot') why = { code: 'ground', name: 'ground it may not stand on' };
   return why || { code: 'ground', name: 'ground it may not stand on' };
 }
-const teamNo = why => why.code === 'robot' ? 'a robot stands where the timber must go' : why.code === 'sea' ? 'the sea is where a robot would have to stand' : 'there is no legal ground for the robots at the timber';
+const teamNo = why => why.code === 'robot' ? 'a robot stands where the timber must go' : why.name === 'the sea' ? 'there is no legal ground for the robots at the timber: the sea is over the way' : 'there is no legal ground for the robots at the timber';
 /* the page tells how far from a thing this robot stands to work on it and which side it works on; `by` (optional) gives another stance for some kinds of piece (the crab takes timber and rope in its own claws, close in front) */
 function setReach(J, rid, dist, turn, by) { const r = robotOf(J, rid); if (!r || !(dist > 0)) return false; r.reach = { dist, turn: turn || 0 }; if (by) { r.reach.by = {}; for (const k in by) if (by[k] && by[k].dist > 0) r.reach.by[k] = { dist: by[k].dist, turn: by[k].turn || 0 }; } return true; }
 function reachFor(J, r, loc) { const isPiece = !!(loc && loc.id && loc.kind && loc.place), pid = isPiece ? null : (r.piece || (loc && loc.piece) || null), k = isPiece ? loc.kind : pid ? pieceOf(J, pid).kind : null; return (k && r.reach.by && r.reach.by[k]) || r.reach; }

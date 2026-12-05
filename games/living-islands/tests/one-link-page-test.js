@@ -1,8 +1,8 @@
 /* THE ONE LINK, page test: headless chromium on software GL (swiftshader), not a device. Slow: allow 15 minutes.
    Run: NODE_PATH=/opt/node22/lib/node_modules node tests/one-link-page-test.js
    ?game=gift&level=1 on its own is the whole current game: it loads the same script files as the long link
-   ?game=gift&level=1&traffic=1&crew=1&moods=1&water=1&dress=1 (the stock line comes with level=1), with zero console errors.
-   Each part is still switched off with =0 (checked with &crew=0). The grip (&grip=1) is NOT implied.
+   ?game=gift&level=1&traffic=1&crew=1&moods=1&water=1&dress=1&grip=1 (the stock line comes with level=1), with zero console errors.
+   Each part is still switched off with =0 (checked with &crew=0). The grip layer (arms and claws) IS implied since 5 December; &grip=0 switches it off.
    Players see no developer panel: the crew panel is hidden without &dev=1 and shown with it. */
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -33,17 +33,19 @@ async function look(qs) {
   }));
   await p.close(); await c2.close(); return Object.assign(r, { errs });
 }
-const LONG = '?game=gift&level=1&traffic=1&crew=1&moods=1&water=1&dress=1', BARE = '?game=gift&level=1';
+const LONG = '?game=gift&level=1&traffic=1&crew=1&moods=1&water=1&dress=1&grip=1', BARE = '?game=gift&level=1';
 const a = await look(BARE), b = await look(LONG);
 ok(a.errs.length === 0 && a.gerr.length === 0, 'the bare link ' + BARE + ': zero console errors, no gift error' + (a.errs[0] ? ' ' + a.errs[0] : ''));
 ok(b.errs.length === 0 && b.gerr.length === 0, 'the long link: zero console errors, no gift error' + (b.errs[0] ? ' ' + b.errs[0] : ''));
 ok(JSON.stringify(a.scripts) === JSON.stringify(b.scripts) && a.scripts.length > 20, 'the bare link loads the same ' + a.scripts.length + ' script files as the long link' + (JSON.stringify(a.scripts) === JSON.stringify(b.scripts) ? '' : ': only bare [' + a.scripts.filter(x => !b.scripts.includes(x)) + '] only long [' + b.scripts.filter(x => !a.scripts.includes(x)) + ']'));
 ok(a.crew === 'object' && a.traffic && a.moods && a.water && a.dress && a.stock, 'the bare link has the crew, traffic, the moods, the water robot, the dressing and the stock line (crew ' + a.crew + ', traffic ' + a.traffic + ', moods ' + a.moods + ', water ' + a.water + ', dress ' + a.dress + ', stock line ' + a.stock + ')');
 ok(a.started, 'on the bare link the crew starts by itself');
-ok(a.grip === 'undefined' && !a.scripts.some(s => /grip/.test(s)), 'the grip is not implied (no grip file is fetched)');
+ok(a.grip === 'object' && a.scripts.some(s => /grip_view/.test(s)) && a.scripts.some(s => /grip_model/.test(s)), 'the grip layer is implied by the bare link (grip ' + a.grip + ', its two files are fetched)');
 ok(a.panel === false && a.say && a.gripCap, 'players see no developer panel: the crew panel is hidden, the one plain line exists, the grip caption is hidden');
 const c = await look(BARE + '&crew=0');
 ok(c.crew === 'undefined' && !c.scripts.some(s => /crew/.test(s)) && c.errs.length === 0 && c.moods && c.dress, '&crew=0 still switches the crew off (no crew file fetched, zero console errors, the rest stays on)' + (c.errs[0] ? ' ' + c.errs[0] : ''));
+const g0 = await look(BARE + '&grip=0');
+ok(g0.grip === 'undefined' && !g0.scripts.some(s => /grip/.test(s)) && g0.crew === 'object' && g0.errs.length === 0, '&grip=0 switches the grip layer off (no grip file fetched, the crew stays on, zero console errors)' + (g0.errs[0] ? ' ' + g0.errs[0] : ''));
 const d = await look(BARE + '&dev=1');
 ok(d.panel === true && d.errs.length === 0, '&dev=1 shows the crew panel (a developer tool)');
 console.log((fails ? 'FAILED ' : 'OK ') + (n - fails) + ' of ' + n);

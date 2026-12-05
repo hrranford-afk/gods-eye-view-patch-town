@@ -9,7 +9,7 @@
        beam     the two-robot beam rises, travels and comes down without a step larger than its rates allow, and ends lying still on its stack
        ledger   every grip in the log runs approach, unfold, reach, seat, lift, carry, lower, release, done in order; the ledger audit passes; ledger and crew agree; every tool head made at least one grip; every robot kind gripped
    3 the same with &polish=1 (the robots are drawn 1.25 times larger): same checks, capped in model time (cap=, default 420 s)
-   6 level one (&level=1&crew=1&grip=1) to the end, three runs and one with &traffic=1: 24 of 24 or every uncleared piece named; ledger and crew agree on every heap slot (only=6)
+   7 THE PLAIN LINK (&level=1 and nothing else: the grip is on by itself, high and low tier). 6 level one (&level=1&crew=1&grip=1) to the end, three runs and one with &traffic=1: 24 of 24 or every uncleared piece named; ledger and crew agree on every heap slot (only=6)
    4 the camera and the page: &gripcam=1 follows a robot (feet, hand and caption on screen), the caption names the phase, Island view returns the camera, a tap picks a robot;
      a tier change (setQuality low, then high) keeps the grip group in the live scene and the job goes on; a stretch on the page's own frames (no test stepping) gives no jump and no error */
 import { createRequire } from 'node:module';
@@ -239,6 +239,46 @@ if (want(6)) {
     ok(r.audit === 'ok' && r.cons.length === 0 && r.dup.length === 0 && r.mism.length === 0, tag + ': ledger audit ' + r.audit + ', ledger and crew agree on every heap slot (' + (r.cons.concat(r.mism)[0] || 'no difference') + '), no two pieces in one slot');
     ok(r.edged.length === 0 || r.done, tag + ': ' + r.edged.length + ' piece(s) set down at a heap edge' + (r.edged.length ? ' (' + r.edged.map(e => e.pid + ' ' + e.place).join(', ') + ')' : '') + ', all cleared in the end');
     ok(r.errs.length === 0 && r.cerr.length === 0 && errs.length === 0 && r.fb === 0, tag + ': no layer error, no console error, no fallback to the crew\'s old carry' + (errs[0] ? ' ' + errs[0] : ''));
+    await p.close();
+  }
+}
+/* ================= 7. THE PLAIN LINK (5 December): ?game=gift&level=1 with NO grip flag. The grip layer is live by itself (&grip=0 is the only way off, see one-link-page-test.js); the whole job finishes 24 of 24
+   (or ends honestly with the rest named), the ledger and the crew agree at every step, no robot sits at 0 charge for more than 30 game seconds, no hauler idles over 120 s while a reachable piece lies on the shore.
+   Run on the high tier and on the low tier (the owner's iPad: q=low draws the roller at scale 1.6 and gift_day.js holds an unstarted roller in its bay each frame): arms still reach and no grip is refused. ================= */
+if (want(7)) {
+  for (const [run, qs] of [[1, '?game=gift&q=high&device=desktop&giftsave=1&glide=0&level=1'], [2, '?game=gift&q=low&device=desktop&giftsave=1&glide=0&level=1']]) {
+    const tag = 'plain link ' + (run === 1 ? 'q=high' : 'q=low');
+    const { p, errs, reqs } = await open(qs);
+    const live = await S(p, () => ({ grip: typeof window.__grip, search: location.search, on: !!(window.LI_GRIP_VIEW && LI_GRIP_VIEW.on) }));
+    ok(live.grip === 'object' && live.on && /grip=1/.test(live.search) && reqs.some(GRIPREQ), tag + ': the grip layer is live with no grip flag in the link (grip ' + live.grip + ', files ' + (reqs.some(GRIPREQ) ? 'fetched' : 'NOT fetched') + ')');
+    await S(p, () => { __crew.start(); window.__mt = { zero: {}, zmax: 0, minCh: 1, idle: {}, imax: 0, ifirst: null, cons: [], steps: 0, off: 0 }; });
+    let last = null, t = 0;
+    while (t < 7200) {
+      last = await S(p, () => { const M = __crew.model(), G = __grip, T = window.__mt, CM = window.LI_CREW_MODEL, GRD = __crew.ground && __crew.ground(); let n = 0;
+        while (n++ < 3000 && !__crew.done() && !M.finished) { __crew.advance(.1); T.steps++;
+          if (T.steps % 5 === 0) { const c = G.consistent(); if (c.length && T.cons.length < 3) T.cons.push('t=' + M.t.toFixed(1) + ' ' + c[0]); }
+          const lying = M.pieces.some(q => q.place === 'shore' && !q.long && !q.unreach && !q.res && CM.fetchRoom(M, q.kind));
+          for (const r of M.robots) { if ((r.state === 'recharge' || r.state === 'home') && r.parked) { T.zero[r.id] = 0; } else { T.minCh = Math.min(T.minCh, r.charge); if (r.charge <= .005) { T.zero[r.id] = (T.zero[r.id] || 0) + .1; T.zmax = Math.max(T.zmax, T.zero[r.id]); } else T.zero[r.id] = 0; }
+            if (r.role === 'hauler' && r.state === 'idle' && lying && !r.leave && !M.paused) { T.idle[r.id] = (T.idle[r.id] || 0) + .1; if (T.idle[r.id] > T.imax) { T.imax = T.idle[r.id]; T.ifirst = r.id + ' at t=' + M.t.toFixed(0) + ' ' + r.why; } } else T.idle[r.id] = 0;
+            if (!(r.at && r.at.bay) && !(GRD ? GRD.ok(r.kind, r.x, r.z) : M.walkable(r.x, r.z))) T.off++; } }
+        return { done: __crew.done(), fin: !!M.finished, t: M.t }; });
+      t = last.t; if (last.done || last.fin) break;
+    }
+    const r = await S(p, () => {
+      const J = __crew.model(), L = __grip.ledger(), T = window.__mt; let audit = 'ok'; try { window.LI_GRIP_MODEL.audit(L); } catch (e) { audit = e.message; }
+      const un = J.pieces.filter(q => q.place.indexOf('heap:') !== 0 && q.place !== 'used').map(q => q.id + ' (' + q.kind + ', ' + q.place + (q.unreach ? ', ' + q.unreach : '') + ')');
+      const lp = id => L.pieces[id] && L.pieces[id].place, mism = J.pieces.filter(q => !q.long && q.place.indexOf('heap:') === 0 && lp(q.id) !== 'rest:' + q.place).map(q => q.id + ' crew ' + q.place + ' ledger ' + lp(q.id));
+      const lifts = L.log.filter(e => e.phase === 'done').length, tools = {}; L.log.forEach(e => { if (e.phase === 'done' && e.tool) tools[e.tool] = (tools[e.tool] || 0) + 1; });
+      const pg = window.LI_CREW_MODEL.progress(J); return { line: __crew.line(), done: __crew.done(), fin: !!J.finished, t: J.t, un, named: pg.cleared + pg.cannot + pg.waiting >= pg.total, waiting: pg.waiting, mism, audit, cons: T.cons, zmax: T.zmax, minCh: T.minCh, imax: T.imax, ifirst: T.ifirst, off: T.off, steps: T.steps, lifts, tools, fb: __grip.fallbacks(), gave: __grip.gaveUp().length, errs: __grip.errs(), cerr: __crew.errs(), jumps: __grip.jumps(), loose: __grip.loose(), say: (document.getElementById('crew-say') || {}).textContent };
+    });
+    console.log('     ' + tag + ': ' + r.line + ' at ' + r.t.toFixed(0) + ' model seconds; ' + r.lifts + ' grips finished ' + JSON.stringify(r.tools) + '; gave up ' + r.gave + '; lowest charge ' + Math.round(r.minCh * 100) + ' percent; longest idle ' + r.imax.toFixed(0) + ' s');
+    ok(r.done || (r.fin && /out of reach/.test(r.line)) || r.named, tag + ': the job finishes 24 of 24, or ends honestly, or what is left is each named (a reason, or a full heap: ' + r.waiting + ' wait for room): "' + r.line + '"' + (r.un.length ? ' not on a heap: ' + r.un.join('; ') : ''));
+    ok(r.done ? r.lifts >= 20 : r.lifts >= 10, tag + ': the robots lifted with their tools (' + r.lifts + ' finished grips)');
+    ok(r.audit === 'ok' && r.cons.length === 0 && r.mism.length === 0, tag + ': ledger audit ' + r.audit + ', ledger and crew agree at every checked step (' + (r.cons.concat(r.mism)[0] || 'no difference') + ')');
+    ok(r.zmax <= 30, tag + ': no robot sat at 0 charge for more than 30 s (longest ' + r.zmax.toFixed(1) + ' s)');
+    ok(r.imax <= 120, tag + ': no hauler idle over 120 s while a reachable piece lay on the shore (longest ' + r.imax.toFixed(0) + ' s' + (r.ifirst ? ', ' + r.ifirst : '') + ')');
+    ok(r.off === 0, tag + ': no robot the crew drives stood on ground the model forbids (' + r.off + ' robot-steps)');
+    ok(r.fb === 0 && r.errs.length === 0 && r.cerr.length === 0 && errs.length === 0, tag + ': no grip refused whole (fallbacks ' + r.fb + '), no layer error, no console error' + (errs[0] ? ' ' + errs[0] : '') + (r.errs[0] ? ' ' + JSON.stringify(r.errs[0]).slice(0, 200) : ''));
     await p.close();
   }
 }

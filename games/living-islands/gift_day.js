@@ -467,7 +467,7 @@ const USER_WEATHER = Q0.has('weather') ? Q0.get('weather') : null;
 const GIFT_WORLD = Q0.get('giftworld') || '9001';
 if (GIFT) {
   const need = { world: GIFT_WORLD, start: 'camp', repair: '1', clock: '1', weather: 'auto', cd: '121', ch: String(START_HOUR), cspeed: '0.2', cm: '9', clat: '46', boatkit: '1' };
-  if (LEVEL_ON) Object.assign(need, { crew: '1', traffic: '1', moods: '1', water: '1' });   /* THE ONE LINK: ?game=gift&level=1 is the whole current game (the clearing crew, robots that go round buildings, the sky moods, the water robot; the dressing and the stock line already come with level=1). Each is still switched off with =0, e.g. &crew=0. The grip (&grip=1) is NOT implied yet. */
+  if (LEVEL_ON) Object.assign(need, { crew: '1', traffic: '1', moods: '1', water: '1', grip: '1' });   /* THE ONE LINK: ?game=gift&level=1 is the whole current game (the clearing crew, robots that go round buildings, the sky moods, the water robot; the dressing and the stock line already come with level=1). Each is still switched off with =0, e.g. &crew=0. The grip layer (arms and claws, &grip=1) is implied too since 5 December: &grip=0 switches it off. */
   if (Q0.get('physical') !== '0') need.boat = '1';   /* the physical opening: the rowing boat is there from the first minute (boat_drive.js FORCE_BOAT) */   /* boatkit: the kit dinghy is the boat you drive (boat_drive.js); &boatkit=0 keeps the old hulls */
   let changed = false; for (const k in need) if (!Q0.has(k)) { Q0.set(k, need[k]); changed = true; }
   if (changed) { try { history.replaceState(null, '', location.pathname + '?' + Q0.toString() + location.hash); } catch (e) { /* the page still works on its own switches */ } }
