@@ -265,7 +265,7 @@ function State(o) {
   s.boat = o.boat && typeof o.boat === 'object' ? boatOf(o.boat) : null;   /* the boat's part of the save (boat_drive.js sanitises it; absent = no boat yet) */
   s.storm = o.storm && typeof o.storm === 'object' ? (root.LI_STORM && root.LI_STORM.sanitize ? root.LI_STORM.sanitize(o.storm) : null) : null;   /* the storm and the haul's part of the save (storm.js sanitises it; absent = no storm yet) */
   { const SG = root.LI_STORY_GLUE, sy = SG && SG.sanitize && o.story ? SG.sanitize(o.story) : null; if (sy) s.story = sy; }   /* &story=1 only (story_glue.js): the story engine's part of the save; flag off, the glue is not on the page and the key never exists */
-  s.opening = bool(o.opening); s.dockDone = bool(o.dockDone); if (bool(o.plankGot)) s.plankGot = true;   /* level 1: the first plank is picked up (only ever written under &level=1) */
+  s.opening = bool(o.opening); s.dockDone = bool(o.dockDone); if (bool(o.plankGot)) s.plankGot = true; if (Array.isArray(o.found)) { const f = o.found.filter(x => typeof x === 'string' && /^[\w:.-]{1,40}$/.test(x)).slice(0, 200); if (f.length) s.found = f; }   /* the parts list (parts.js): ids of the washed-up pieces the player has seen; only exists once there is one */   /* level 1: the first plank is picked up (only ever written under &level=1) */
   s.boards = BOARDS_STATES.includes(o.boards) ? o.boards : null; s.boardsGh = num(o.boardsGh, 0, 0, 24 * 1500); s.declinedGift = bool(o.declinedGift) && (s.boards === 'declined' || s.boards === 'tender');   /* the soft flag only exists after a decline */
   s.easy = bool(o.easy); s.spares = { open: !!(o.spares && o.spares.open === true) && s.easy }; s.sp = { battery: Math.round(num(o.sp && o.sp.battery, 0, 0, 9)), track: Math.round(num(o.sp && o.sp.track, 0, 0, 9)), lamp: Math.round(num(o.sp && o.sp.lamp, 0, 0, 9)) };
   s.fault = Array.isArray(o.fault) ? o.fault.slice(0, 4).map(f => (FAULTS[f] ? f : null)) : []; s.fixed = Array.isArray(o.fixed) ? o.fixed.slice(0, 4).map(f => (f && typeof f.what === 'string' ? { what: f.what.slice(0, 40), why: String(f.why || '').slice(0, 120), used: String(f.used || '').slice(0, 40) } : null)) : [];
@@ -1181,7 +1181,7 @@ function focusTick(dt) {
 /* ---------------- LEVEL 1 (&level=1): one goal, the camera on it, the shore before the boat ---------------- */
 const LV = { gt: 0, cur: null, age: 0, userT: -1e9, userSince: false, recentred: false, firstIn: null, plankI: -1, tries: 0, ready: false, q: null, ptrDown: false, flush: false, g: null, css: false };
 const lvLog = (m) => { (LV.log = LV.log || []).push(Math.round(performance.now() / 100) / 10 + ' ' + m); if (LV.log.length > 24) LV.log.shift(); };
-function levelUser() { lvLog('user'); LV.ptrDown = true; LV.userT = LV.gt * 1000; LV.userSince = true; G.focusT = null; if (LV.show && !LV.show.done) { if (LV.show.step === 'work' || LV.show.step === 'both') LV.backNow = true; LV.show.done = true; } }   /* a touch while the camera is away with the robots: the show is over, and unless it is a drag the goal comes back at once */
+function levelUser() { lvLog('user'); LV.partsUntil = 0; LV.ptrDown = true; LV.userT = LV.gt * 1000; LV.userSince = true; G.focusT = null; if (LV.show && !LV.show.done) { if (LV.show.step === 'work' || LV.show.step === 'both') LV.backNow = true; LV.show.done = true; } }   /* a touch while the camera is away with the robots: the show is over, and unless it is a drag the goal comes back at once */
 /* A DRAG, A PINCH OR THE WHEEL gives the player the camera for good (a plain tap does not: taps are how the goals are done). Only a tap on the goal hint hands it back. */
 function levelOwn(why) { if (!LV.own) lvLog('own ' + why); LV.own = true; }
 function levelHintTap() { if (!LEVEL) return; lvLog('hint'); if (LV.show) LV.show.done = true; LV.backNow = false; LV.own = false; LV.userT = -1e9; LV.userSince = false; LV.recentred = false; const g = LV.g; if (g && g.target) { const cam = C.cam, d = cam.dist > 45 ? 30 : cam.dist < 12 ? 16 : cam.dist; LV.glideT = LV.gt * 1000; lvLog('glide hint'); focus(g.target.x, g.target.z, d); G.focusT.rate = 4.5; } }
@@ -1288,6 +1288,7 @@ function levelInView(t) {
   return sc.x > r.left + r.width * .08 && sc.x < r.left + r.width * .92 && sc.y > r.top + r.height * .12 && sc.y < r.top + r.height * .78;
 }
 function levelInfo() { const g = LV.g; return { goal: g ? { id: g.id, text: g.text, target: g.target } : null, age: LV.age, firstIn: LV.firstIn, queued: LV.q && LV.q.t, ready: LV.ready, plankI: LV.plankI, plankGot: levelPlankGot(), inView: !!(g && g.target && levelInView(g.target)), recentred: LV.recentred, own: !!LV.own, show: LV.show ? { step: LV.show.step, done: LV.show.done, t: LV.show.t, swings: LV.show.swings || 0, blocked: !!(g && g.target && levelWork(g.target) && showBlocked(levelWork(g.target), C.cam.theta, C.cam.phi)) } : null, work: (g && g.target && levelWork(g.target)) || null, robotFrac: robotFrac(), robotH: robotH(), userSince: LV.userSince, userAgoMs: LV.gt * 1000 - LV.userT, gt: LV.gt, glide: !!G.focusT, card: !!G.cardOpen, hand: !!(G.hand && G.hand.down), cam: { tx: C.cam.tx, tz: C.cam.tz, dist: C.cam.dist, phi: C.cam.phi }, log: LV.log, ft: G.focusT ? { t: G.focusT.t, tx: G.focusT.tx, tz: G.focusT.tz } : null }; }
+const now0 = () => LV.gt * 1000;
 function levelTick(dt) {
   if (!G.ready || !C.cam) return;
   LV.gt += dt;
@@ -1299,6 +1300,7 @@ function levelTick(dt) {
   if (!g || !g.target) { LV.cur = null; LV.age = 0; return; }   /* no target to show yet: the goal has not appeared for the player */
   let boatOut = false; try { boatOut = g.id === 'row' && BDP().state().mode !== 'idle'; } catch (e) { boatOut = false; }
   if (boatOut || G.cardOpen) return;   /* a driven boat has its own follow camera; a card has its own focus */
+  if (now0() < (LV.partsUntil || 0)) return;   /* the parts list sent the camera somewhere: the goal camera waits a few seconds (a touch on the island ends the wait, levelUser) */
   const now = LV.gt * 1000, cam = C.cam;   /* GAME time in ms (the sum of the frame steps): no camera rule reads the wall clock, so a slow machine behaves like a fast one */
   const glide = () => { LV.glideT = now; lvLog('glide ' + g.id + ' ' + (G.focusT ? 'over ' + (G.focusT.slow ? 'slow' : 'ft') : '')); const d = cam.dist > 45 ? 30 : cam.dist < 12 ? 16 : cam.dist; focus(g.target.x, g.target.z, d); G.focusT.rate = 4.5; };   /* a glide, a little quicker than the page's own: the goal is in view inside a second or two */
   const busy = LV.ptrDown || (G.hand && G.hand.down);   /* a finger on the screen or a hold in progress: the camera does not move from under it */
@@ -1314,6 +1316,29 @@ function levelTick(dt) {
   if (!levelInView(g.target) && now - (LV.glideT || 0) > 1200) { if (LV.userSince) { if (LV.recentred) return; LV.recentred = true; LV.userSince = false; } glide(); }
 }
 
+/* ==== PARTS LIST HOOK (&level=1 only, parts.js, parts/parts_model.js; &parts=0 switches it off): read-only views of the game's own records, the level camera and the ground. It keeps no list of parts itself. ==== */
+if (LEVEL && Q0.get('parts') !== '0') root.LI_GIFT.partsHook = {
+  ready: () => !!(G.ready && G.s && G.ui.root && C && C.cam && G.spots),
+  root: () => G.ui.root, layer: () => G.ui.layer, THREE: () => THREE, group: () => G.root, camera: () => C.camera, cam: () => C.cam, canvas: () => C.renderer.domElement, screenOf, groundY,
+  game: () => { const s = G.s, pk = o => ({ id: o.id, item: o.item, due: o.due, delays: o.delays, delivered: !!o.delivered, taken: !!o.taken });
+    return { easy: !!s.easy, spares: { open: !!(s.spares && s.spares.open) }, sp: Object.assign({}, s.sp), fault: (s.fault || []).slice(), robots: (s.robots || []).slice(), kits: Object.assign({}, s.kits), orders: (s.orders || []).map(pk),
+      crates: (G.crates || []).map(c => ({ n: c.n, item: c.item || null, opened: !!c.opened, x: c.pos && c.pos.x, z: c.pos && c.pos.z })), stock: Object.assign({}, s.stock), build: s.build || null, gh: s.gh, found: (s.found || []).slice() }; },
+  boatIn: () => !!G.dlv || !!(G.arrivals && G.arrivals.length),
+  catalogue: () => { const o = {}; CATALOGUE.concat(KITS).forEach(c => { o[c.id] = { name: c.name, kit: !!c.kit }; }); return o; },
+  needs: () => { const o = {}, nm = {}; BUILDS.forEach(b => { o[b.id] = Object.assign({}, needsOf(G.s, b.id)); nm[b.id] = b.name.replace(' (finish the repair)', ''); }); return { needs: o, names: nm }; },
+  nextBuild: () => (G.s.build ? null : 'cistern'),
+  kindNames: () => { const o = {}; STOCKS.forEach(k => { o[k.id] = k.short; }); return o; },
+  pos: () => { const P = {}, S = G.spots; try { if (G.spares) P.spares = { x: G.spares.pos.x, z: G.spares.pos.z }; const fi = faultIdx(G.s), b = fi >= 0 ? robotState(fi) : null; if (b) P.robot = { x: b.x, z: b.z }; if (G.objs.post) P.post = { x: G.objs.post.position.x, z: G.objs.post.position.z };
+      if (S.tender && S.tender.drop) P.landing = { x: S.tender.drop.x, z: S.tender.drop.z }; if (S.S && S.S.yard) P.yard = { x: S.S.yard.x, z: S.S.yard.z }; } catch (e) { /* the row has no place to go */ } return P; },
+  world: () => { const S = G.spots, pl = [], add = (name, q, x, z) => { if (q && Number.isFinite(x) && Number.isFinite(z)) pl.push({ name, x, z }); };
+    try { const j = S.S && S.S.jetty; add('the jetty', j, j && j.ox, j && j.oz); const f = S.S && S.S.f; add('the camp', f, f && f.x, f && f.z); add('the wreck', S.wreck, S.wreck && S.wreck.x, S.wreck && S.wreck.z); add('the hut', S.hut, S.hut && S.hut.x, S.hut && S.hut.z);
+      const y = S.S && S.S.yard; add('the yard', y, y && y.x, y && y.z); add('the landing', S.tender && S.tender.drop, S.tender && S.tender.drop && S.tender.drop.x, S.tender && S.tender.drop && S.tender.drop.z); add('the old stump', S.stump, S.stump && S.stump.x, S.stump && S.stump.z); } catch (e) { /* fewer names */ }
+    return { centre: { x: 0, z: 0 }, places: pl }; },
+  /* the camera: the level's own path. A look sets the focus glide and holds the goal camera off for a few seconds; a touch or a drag on the island ends it (levelUser, levelOwn) and the player's camera wins. */
+  look: (x, z, dist, theta) => { if (LV.show) LV.show.done = true; LV.backNow = false; LV.partsUntil = now0() + 8000; LV.userSince = true; LV.recentred = true; const c = C.cam; focus(x, z, dist || Math.max(12, Math.min(c.dist, 22)), theta); G.focusT.rate = 3; },
+  setFound: ids => { const have = G.s.found || [], add = ids.filter(i => have.indexOf(i) < 0); if (!add.length) return false; setS({ found: have.concat(add).slice(0, 200) }); save(); return true; },
+  toast: (t, ms) => toast(t, ms)
+};
 /* ---------------- actions: the beats ---------------- */
 function setS(patch) { G.s = Object.assign({}, G.s, patch); }
 function ledgerLine(text, cash, credit) { G.s.ledger = Object.assign({}, G.s.ledger, { entries: G.s.ledger.entries.concat([{ h: G.s.gh, text, cash: cash || 0, credit: credit || 0 }]) }); }
@@ -1487,7 +1512,8 @@ function deliveryCrate(n) {
     if (it && it.kit) { const o = s.orders.find(q => q.delivered && q.item === it.id && !q.taken), done = cr.opened || !o;
       const c = card('cn', '<h2>Kit crate: ' + it.name + '</h2><p>' + (done ? 'Empty now. The kit is in the yard.' : it.use) + '</p><p><small>' + (done ? 'Open a carrier\'s card to fit it.' : 'Take it out, then fit it at the charging post: hold there while the old part comes out and the new one goes in.') + '</small></p>'); c.appendChild(xbtn());
       c.appendChild(row(...(done ? [] : [btn('Take the kit', () => { cr.opened = true; o.taken = true; const kits = Object.assign({}, G.s.kits); kits[it.id] = (kits[it.id] || 0) + 1; setS({ kits }); closeCard(); toast(it.name + ' kit taken. Open a carrier\'s card to fit it.', 5200); afterChange(); }, 'pri')]), btn('Close', closeCard)));
-    } else { const c = card('cn', '<h2>Crate number ' + n + '</h2><p>' + (it ? it.name + '. ' + it.use : 'A parcel.') + '</p>'); c.appendChild(xbtn()); c.appendChild(row(btn('Close', closeCard, 'pri'))); }
+    } else { cr.opened = true; { const o2 = s.orders.find(q => q.delivered && q.item === cr.item && !q.taken); if (o2) o2.taken = true; }   /* the parts list reads this: a plain crate is opened once its card has been looked at */
+      const c = card('cn', '<h2>Crate number ' + n + '</h2><p>' + (it ? it.name + '. ' + it.use : 'A parcel.') + '</p>'); c.appendChild(xbtn()); c.appendChild(row(btn('Close', closeCard, 'pri'))); }
   }
 }
 function catalogueCard() {
