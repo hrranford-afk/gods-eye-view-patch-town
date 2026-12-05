@@ -313,7 +313,7 @@ function poseBoom(dt) {
   /* the hand goes to its target at a steady speed */
   const dh = R.handT.clone().sub(R.hand), dl = dh.length(), stepv = (R.handV || K.WRIST_V) * dt; if (dl <= stepv) R.hand.copy(R.handT); else R.hand.addScaledVector(dh, stepv / dl);
   R.jaw = toward(R.jaw, R.jawT, dt * 1.8);
-  const M = lw(node, K.MOUNT[0], K.MOUNT[1], K.MOUNT[2]), L1 = K.L1 * k, L2a = K.L2 * k, L2b = K.L2X * k, dx = R.hand.x - M.x, dz = R.hand.z - M.z, r = hyp(dx, dz), dy = R.hand.y - M.y; let d = hyp(r, dy);
+  const M = lw(node, K.MOUNT[0], K.MOUNT[1], K.MOUNT[2]), kb = 2.08 /* the boom is one real length on every tier: the low tier draws a smaller roller (1.6), and a boom scaled with it cannot reach the bunks */, L1 = K.L1 * kb, L2a = K.L2 * kb, L2b = K.L2X * kb, dx = R.hand.x - M.x, dz = R.hand.z - M.z, r = hyp(dx, dz), dy = R.hand.y - M.y; let d = hyp(r, dy);
   let L2 = clamp(Math.max(L2a, d - .5 * L1), L2a, L2b); if (d > L1 + L2 - .01) { d = L1 + L2 - .01; if (R.f < .01) V.reachMiss++; }
   const psi = Math.atan2(dx, dz), a1 = Math.atan2(dy, r) + Math.acos(clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1)), ex = Math.cos(a1) * L1, ey = Math.sin(a1) * L1, sc = d / Math.max(1e-6, hyp(r, dy)), b1 = Math.atan2(dy * sc - ey, r * sc - ex);
   /* folded: both links lie flat along the back, the second on the first, under the shell */
