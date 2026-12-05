@@ -3,7 +3,8 @@
    Drawings: atlas/sheet05_path_work.jpg (hopper, spreader, front blade, edging rake), atlas/sheet04_heavy_tools_cargo.jpg (tow hitch, small trailer, compatibility table).
    It sits beside head/mounts_model.js (heads and eyes) and follows its scheme: mounts of two sizes, a part of a size fits a mount of that size, the mount must be free.
    WHAT IS ADDED
-     FRAMES   every robot kind has a mass, a safe payload, a tip limit and a tow limit (all PROPOSALS; the roller hauler's 250 kg and the small frame's 25 kg safe are the atlas's numbers).
+     FRAMES   every robot kind has a mass, a safe payload, a tip limit and a tow limit (all PROPOSALS; the roller hauler's 250 kg and the small frame's 25 kg safe are the atlas's numbers; the small frame is the crab.
+              After the owner's drawing 01-Collector the collector has a LARGE chassis socket at the back and carries hopper, spreader and blade; a hopper on a small WRIST socket is refused).
      MOUNTS   every robot kind gets its mounts: the head and deck mounts of mounts_model.js (read from there, one table) plus the road mounts: nose (front), tail and tow (rear), and on the
               roller a second large mount behind the deck (the tool boom stands on the deck as standard, so the deck is not free). Each mount says where it is (top, front, rear) and how high.
      PARTS    hopper (large, counted stone), spreader (small, rear), front blade (small, front), edging rake (small), tow hitch (small, rear). Mass in kg, joints with limits, PROPOSAL price,
@@ -27,8 +28,8 @@ const SIZES = ['small', 'large'];
 /* mass kg, carry = safe payload kg (everything fitted, hoppers counted full), tip = the most (kg x m of mount height) it stands, tow = the most it pulls, kg */
 const FRAMES = {
   roller:  { name: 'roller', mass: 620, carry: 250, tip: 260, tow: 500 },
-  family:  { name: 'collector', mass: 60, carry: 25, tip: 14, tow: 250 },
-  crab:    { name: 'crab', mass: 40, carry: 60, tip: 12, tow: 200 },
+  family:  { name: 'collector', mass: 180, carry: 230, tip: 150, tow: 250 },
+  crab:    { name: 'crab', mass: 40, carry: 25, tip: 12, tow: 200 },
   barge:   { name: 'screw barge', mass: 150, carry: 200, tip: 75, tow: 300 },
   trailer: { name: 'trailer', mass: 40, carry: 500, tip: 300, tow: 0, towed: true, hitchLen: 1.5, price: 120, proposal: true, text: 'A small two-wheel trailer. One large mount on its bed.' }
 };
@@ -42,16 +43,20 @@ const kindOf = w => FRAMES[w] ? w : ALIAS[w] || null;
 const HEADS = { roller: { head: 1.3, deck: .7 }, crab: { shell_l: .5, shell_r: .5, deck: .45 } };
 const ROAD_MOUNTS = {
   roller: [
+    { id: 'wrist', size: 'small', name: 'Wrist tool socket', at: 'top', h: .6 },
     { id: 'back', size: 'large', name: 'Back deck', at: 'top', h: .85, seat: [0, .56, -.84] },
     { id: 'nose', size: 'small', name: 'Nose arms', at: 'front', h: .5, seat: [0, .34, .30] },
     { id: 'tail', size: 'small', name: 'Tail bracket', at: 'rear', h: .35, seat: [0, .25, -.85] },
     { id: 'tow', size: 'small', name: 'Tow point', at: 'rear', h: .25, seat: [0, .13, -.85] }],
   family: [
+    { id: 'back', size: 'large', name: 'Chassis socket', at: 'top', h: .6, seat: [0, .556, -.6] },
+    { id: 'wrist', size: 'small', name: 'Wrist tool socket', at: 'top', h: .6 },
     { id: 'deck', size: 'large', name: 'Tool deck', at: 'top', h: .55, standard: 'tool boom' },
     { id: 'nose', size: 'small', name: 'Nose bracket', at: 'front', h: .3, seat: [0, .2, .39] },
     { id: 'tail', size: 'small', name: 'Tail bracket', at: 'rear', h: .45, seat: [0, .3, -.6] },
     { id: 'tow', size: 'small', name: 'Tow point', at: 'rear', h: .25, seat: [0, .135, -.6] }],
   crab: [
+    { id: 'wrist', size: 'small', name: 'Wrist tool socket', at: 'top', h: .6 },
     { id: 'nose', size: 'small', name: 'Nose bracket', at: 'front', h: .3 },
     { id: 'tail', size: 'small', name: 'Tail bracket', at: 'rear', h: .3 },
     { id: 'tow', size: 'small', name: 'Tow point', at: 'rear', h: .2 }],

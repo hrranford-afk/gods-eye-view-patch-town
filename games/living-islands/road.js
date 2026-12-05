@@ -201,7 +201,11 @@ function build(unitId, mountId, partId) {
     const rb = RB[u.kind], m = MD.mountOf(u.kind, mountId), x = (SEATX[u.kind] || {})[mountId] || {}; if (!rb || !rb.node || !m || !m.seat) { V.notes.push(MD.PARTS[partId].name + ' on the ' + MD.FRAMES[u.kind].name + ' (' + mountId + '): allowed by the rule, not drawn'); return null; }
     const host = group('road_seat_' + mountId, rb.par); host.position.set(m.seat[0], m.seat[1], m.seat[2]); host.scale.setScalar(1 / rb.k); o.seat = m.seat; o.host = host;   /* the seat: at the mount, in the robot's own units; inside it everything is in metres */
     const s = { seatH: m.seat[1] * rb.k, half: x.half || .2, reach: x.reach || .3, dir: m.at === 'rear' ? -1 : 1 };
-    if (partId === 'hopper') grp = buildHopper(host, true); else if (partId === 'spreader') grp = buildSpreader(host, s.seatH); else if (partId === 'front_blade') grp = buildBlade(host, s); else if (partId === 'edging_rake') grp = buildRake(host, s); else if (partId === 'tow_hitch') grp = buildHitch(host);
+    if (partId === 'hopper') { grp = buildHopper(host, true);
+      if (u.kind === 'family') grp.add(part('road_hopper_bracket', a => {   /* the collector (owner's drawing 01-Collector): a rear bracket takes the hopper's weight down to the chassis socket */
+        for (const sx of [-1, 1]) { for (const sz of [-1, 1]) a.box(.05, .56, .05, sx * .25, -.27, sz * .2, 'iron'); a.span([sx * .25, .02, -.2], [sx * .25, -.5, .5], .06, .05, 'yellow'); a.span([sx * .25, .02, .2], [sx * .25, -.5, .5], .05, .04, 'rust'); a.box(.03, .16, .2, sx * .27, -.5, .5, 'yellow'); bolts(a, [[sx * .29, -.46, .44], [sx * .29, -.46, .56], [sx * .29, -.54, .44], [sx * .29, -.54, .56]], .024); }
+        a.box(.56, .04, .05, 0, -.5, -.2, 'iron'); a.box(.56, .04, .05, 0, -.5, .2, 'iron'); })); }
+    else if (partId === 'spreader') grp = buildSpreader(host, s.seatH); else if (partId === 'front_blade') grp = buildBlade(host, s); else if (partId === 'edging_rake') grp = buildRake(host, s); else if (partId === 'tow_hitch') grp = buildHitch(host);
   }
   if (!grp) return null; o.grp = grp; U.push(o); return o;
 }
@@ -215,8 +219,8 @@ function applyFlag(list) {
   const order = list.filter(f => f.part === 'tow_hitch').concat(list.filter(f => f.part === 'trailer'), list.filter(f => f.part !== 'tow_hitch' && f.part !== 'trailer'));
   for (const f of order) { if (!RB[f.kind]) { V.results.push({ kind: f.kind, part: f.part, ok: false, why: 'no_robot', text: 'there is no ' + MD.FRAMES[f.kind].name + ' on this page' }); continue; } MD.addRobot(W, f.kind, f.kind); let r;
     if (f.part === 'trailer') { r = MD.canHitch(W, f.kind, (MD.addTrailer(W, f.kind + '_trailer'), f.kind + '_trailer')); if (r.ok) { r = hitchOn(f.kind); r = Object.assign({ on: f.kind + '_trailer', mount: 'towed' }, r); } else delete W.units[f.kind + '_trailer']; }
-    else { r = { ok: false }; let best = null; for (const m of MD.mountsFor(f.kind, f.part)) { const c = MD.canFit(W, f.kind, m, f.part); if (c.ok) { fitOn(f.kind, m, f.part); r = { ok: true, on: f.kind, mount: m }; break; } if (!best || c.why === 'too_heavy' || (c.why === 'would_tip' && best.why !== 'too_heavy')) best = best && best.why === 'too_heavy' ? best : c; }
-      if (!r.ok) { r = best || r; const tid = W.units[f.kind].tows; if (MD.PARTS[f.part].towable && tid && MD.canFit(W, tid, 'bed', f.part).ok) { fitOn(tid, 'bed', f.part); r = { ok: true, on: tid, mount: 'bed', refusedOnRobot: r.text }; } } }
+    else { r = { ok: false }; for (const m of MD.mountsFor(f.kind, f.part)) if (MD.canFit(W, f.kind, m, f.part).ok) { fitOn(f.kind, m, f.part); r = { ok: true, on: f.kind, mount: m }; break; }
+      if (!r.ok) { r = MD.place(W, f.kind, f.part);   /* refused on every mount: the model gives its plainest reason (and changes nothing) */ const tid = W.units[f.kind].tows; if (MD.PARTS[f.part].towable && tid && MD.canFit(W, tid, 'bed', f.part).ok) { fitOn(tid, 'bed', f.part); r = { ok: true, on: tid, mount: 'bed', refusedOnRobot: r.text }; } } }
     V.results.push(Object.assign({ kind: f.kind, part: f.part }, r)); }
 }
 function poseParts(dt) {
@@ -227,11 +231,12 @@ function poseParts(dt) {
 
 /* ---------------- the robots ---------------- */
 function bind(rt, sim) {
-  for (const kind of ['roller', 'family']) { const ri = sim.robots.findIndex(r => r.kind === kind); if (ri < 0) continue; const node = rt.node(ri); if (!node) continue; let rb = RB[kind];
+  let waiting = 0; for (const kind of ['roller', 'family']) { const ri = sim.robots.findIndex(r => r.kind === kind); if (ri < 0) continue; const node = rt.node(ri); if (!node) { waiting++; continue; } let rb = RB[kind];
     if (!rb || rb.node !== node) { if (W.units[kind] && W.units[kind].tows) { const t = TR[W.units[kind].tows]; MD.unhitch(W, kind); if (t) t.robot = null; } for (let i = U.length - 1; i >= 0; i--) if (U[i].unit === kind) { MD.unfit(W, kind, U[i].mount); U.splice(i, 1); }
       const par = node.children[0] && /^collector/.test(node.children[0].name) ? node.children[0] : node, wheel = node.getObjectByName('wheel_big'), a = node.getObjectByName('shell_l'), b = node.getObjectByName('shell_r');
       rb = RB[kind] = Object.assign(rb || { x: 0, z: 0, yaw: 0, v: 0, spin: 0, lean: 0, seated: false }, { kind, ri, node, par, k: 1, B: { x: 0, y: 0, z: 0, yaw: 0, k: 1 }, wheel, wheel0: wheel ? wheel.rotation.x : 0, sh: a && b ? { a, b, za: a.rotation.z, zb: b.rotation.z } : null }); rb.fresh = true; }
     measure(rb); MD.addRobot(W, kind, kind); }
+  return waiting;   /* robots of the level whose model is not drawn yet */
 }
 function measure(rb) { rb.node.updateMatrixWorld(true); const e = rb.par.matrixWorld.elements, B = rb.B; B.k = rb.k = hyp(e[0], e[1], e[2]); B.x = e[12]; B.y = e[13]; B.z = e[14]; B.yaw = rb.node.rotation.y; }
 /* the demo seats a robot itself, after the camp has drawn it: on the ground at (x, z), tilted to the slope along its length, its drum turned by the distance it has rolled */
@@ -257,7 +262,7 @@ function buildChips(n) {
   for (let i = 0; i < n; i++) { const r = k => hash3(i, k, 77), c = { i, st: 'pile', p: new T.Vector3(), rot: [r(1) * 6, r(2) * 6, r(3) * 6], sc: [.075 + r(4) * .04, .05 + r(5) * .025, .065 + r(6) * .035], vy: 0, slot: 0, host: null, drop: -1, flat: 0 }; CH.list.push(c); me.setColorAt(i, _m.c.setHex(cols[i % cols.length]).convertSRGBToLinear()); }
   /* the strip's bed of fines under the chips: one thin slab for each drop */
   const rb = CH.ribbon = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshStandardMaterial({ color: 0xffffff, flatShading: true, roughness: 1, metalness: 0 }), 80); rb.name = 'road_strip'; rb.receiveShadow = true; rb.frustumCulled = false; V.world.add(rb);
-  for (let i = 0; i < 80; i++) rb.setColorAt(i, _m.c.setHex(0xa39d8e).convertSRGBToLinear()); rb.count = 0;   /* colours first: this three sizes the colour buffer by the count */
+  for (let i = 0; i < 80; i++) rb.setColorAt(i, _m.c.setHex(0xb0a48c).convertSRGBToLinear()); rb.count = 0;   /* colours first: this three sizes the colour buffer by the count */
 }
 /* the pile: a low mound, laid from the bottom layer up */
 function pileSlots(n, cx, cz) {
@@ -285,7 +290,7 @@ function chipsFrame(dt) {
   CH.dirty = false; CH.mesh.instanceMatrix.needsUpdate = true;
   for (const s of CH.segs) if (s.packed && s.flat < 1) { s.flat = Math.min(1, s.flat + dt * 6); segMatrix(s); }
 }
-function segMatrix(s) { const f = s.flat; _m.e.set(0, s.yaw, 0); _m.q.setFromEuler(_m.e); _m.s.set(STRIP_W * (1 + .12 * f), .035 * (1 - .6 * f), s.len); CH.ribbon.setMatrixAt(s.i, _m.m.compose(_m.p.set(s.x, s.y + .017 * (1 - .6 * f), s.z), _m.q, _m.s)); CH.ribbon.setColorAt(s.i, _m.c.setHex(f > .5 ? 0x8a8478 : 0xa39d8e).convertSRGBToLinear()); CH.ribbon.instanceMatrix.needsUpdate = true; if (CH.ribbon.instanceColor) CH.ribbon.instanceColor.needsUpdate = true; }
+function segMatrix(s) { const f = s.flat; _m.e.set(0, s.yaw, 0); _m.q.setFromEuler(_m.e); _m.s.set(STRIP_W * (1 + .12 * f), .035 * (1 - .6 * f), s.len); CH.ribbon.setMatrixAt(s.i, _m.m.compose(_m.p.set(s.x, s.y + .017 * (1 - .6 * f), s.z), _m.q, _m.s)); CH.ribbon.setColorAt(s.i, _m.c.setHex(f > .5 ? 0x978c78 : 0xb0a48c).convertSRGBToLinear()); CH.ribbon.instanceMatrix.needsUpdate = true; if (CH.ribbon.instanceColor) CH.ribbon.instanceColor.needsUpdate = true; }
 const chipCount = () => { const o = { pile: 0, held: 0, fall: 0, hopper: 0, drop: 0, loose: 0, packed: 0 }; for (const c of CH.list) o[c.st]++; return o; };
 
 /* ---------------- the demo: the boom and its clam bucket (the cart demo's boom, cart.js) ---------------- */
@@ -371,15 +376,15 @@ function script(sim) {
     return !R.rem; }, 'e');
   add(null, wait(4), 'e_done');
   if (C) {
-    /* the collector: refused the hopper, then a hitch and a trailer */
-    add(null, st => { if (!st.did) { st.did = true; const t = trailerFor('family'), p = at(-3.4, 2.2 + .6 * C.k + .19 + TRL.len); t.pose.x = p.x; t.pose.z = p.z; t.pose.yaw = C.yaw; t.placed = true; placeTrailer(t);
+    /* the collector (after the owner's drawings 01-Collector and 01-Wrist): a hopper offered to its small wrist socket is refused and stays on its stand; then it takes a hitch and tows the stone trailer */
+    add(null, st => { if (!st.did) { st.did = true; const t = trailerFor('family'), p = at(-3.4, 2.2 + .6 * C.k + .19 + TRL.len); t.pose.x = p.x; t.pose.z = p.z; t.pose.yaw = C.yaw; t.placed = true; placeTrailer(t); fitOn('family_trailer', 'bed', 'hopper');
       const g = D.spare = group('road_demo_spare', V.world), q = at(-5.0, 3.6); g.position.copy(q); g.rotation.y = C.yaw; buildHopper(g, false); D.phase = 'f'; } return true; });
-    add('', st => { if (!st.did) { st.did = true; const r = MD.place(W, 'family', 'hopper'); V.refusal = r.ok ? null : r.text; setCap('The collector asks for the hopper. Refused: "' + (r.ok ? 'it fits' : r.text) + '"'); } return st.t >= 6; }, 'f1');
-    add('So it takes a tow hitch (any robot can) and a trailer. The hopper rides on the trailer\'s own large mount', st => { if (!st.did) { st.did = true; fitOn('family', 'tow', 'tow_hitch'); const r = hitchOn('family'); if (!r.ok) V.refusal = r.text; if (D.spare) { drop(D.spare); D.spare = null; } const r2 = fitOn('family_trailer', 'bed', 'hopper'); if (!r2.ok) V.refusal = r2.text; } return st.t >= 5; }, 'f2');
+    add('', st => { if (!st.did) { st.did = true; const r = MD.fit(W, 'family', 'wrist', 'hopper'); V.refusal = r.ok ? null : r.text; setCap('A hopper is offered to the collector\'s wrist socket. Refused: "' + (r.ok ? 'it fits' : r.text) + '". It stays on its stand'); } return st.t >= 6; }, 'f1');
+    add('So the collector takes a tow hitch (any robot can): the pin drops through the drawbar eye of the stone trailer', st => { if (!st.did) { st.did = true; fitOn('family', 'tow', 'tow_hitch'); const r = hitchOn('family'); if (!r.ok) V.refusal = r.text; } return st.t >= 5; }, 'f2');
     const legs = [[2.2, 0], [PI * 1.9 / 2, 1 / 1.9], [1.6, 0]];
     legs.forEach((lg, i) => add(i ? null : 'It tows the trailer round a corner. The trailer is pulled by its eye on the hitch pin: it follows, it does not slide', st => { if (!st.did) { st.did = true; C.rem = lg[0]; C.curv = lg[1]; } drive(C, st.dt, .45, .3); seat(C, sim); return !C.rem; }, i ? (i === 1 ? 'f3corner' : null) : 'f3'));
   }
-  add('End of the demo: road work parts on mounts, and a trailer for the robot that cannot carry one', st => { V.done = true; return false; }, 'end');
+  add('End of the demo: road work parts on mounts, a refusal in plain words, and a trailer any robot can tow', st => { V.done = true; return false; }, 'end');
   return SEQ;
 }
 /* stone has left the hopper: its chips come off the top of the heap and fall from under the spreader's drum; a slab of fines marks the drop */
@@ -402,7 +407,7 @@ function camera(dt, camera3, cam) {
   const vw = VIEWS[V.view]; if (vw) { az = onC ? vw[0] + PI : vw[0]; el = vw[1]; }
   const base = S0.yaw + az, rx = Math.cos(base), rz = -Math.sin(base), fx0 = Math.sin(base), fz0 = Math.cos(base); let r0 = 1e9, r1 = -1e9, f0 = 1e9, f1 = -1e9;
   for (const q of pts) { const pr = q[0] * rx + q[1] * rz, pf = q[0] * fx0 + q[1] * fz0; r0 = Math.min(r0, pr); r1 = Math.max(r1, pr); f0 = Math.min(f0, pf); f1 = Math.max(f1, pf); }
-  const mr = (r0 + r1) / 2, mf = (f0 + f1) / 2, fx = mr * rx + mf * fx0, fz = mr * rz + mf * fz0, wantD = clamp(Math.max((r1 - r0 + .3) / (.9 * 2 * tv * asp), ((f1 - f0) * Math.sin(el) + tall * Math.cos(el) + .4) / (.7 * 2 * tv)), 4, 30);
+  const mr = (r0 + r1) / 2, mf = (f0 + f1) / 2, fx = mr * rx + mf * fx0, fz = mr * rz + mf * fz0, wantD = clamp(Math.max((r1 - r0 + .3) / (.9 * 2 * tv * asp), ((f1 - f0) * Math.sin(el) + tall * Math.cos(el) + .4) / (.7 * 2 * tv)), 4, 30) * (V.zoom || 1);
   const c = D.cam || (D.cam = { x: fx, z: fz, d: wantD }), k = Math.min(1, dt * 1.2); c.x += (fx - c.x) * k; c.z += (fz - c.z) * k; c.d += (wantD - c.d) * Math.min(1, dt * .9); if (V.snap) { c.x = fx; c.z = fz; c.d = wantD; V.snap = false; }
   const gy = H(c.x, c.z) + .6, hrel = c.d * Math.sin(el), hd = c.d * Math.cos(el), ex = c.x + Math.sin(base) * hd, ez = c.z + Math.cos(base) * hd;
   camera3.position.set(ex, Math.max(gy + hrel, H(ex, ez) + .5), ez); camera3.lookAt(c.x, gy, c.z); camera3.updateMatrixWorld(true);
@@ -422,7 +427,7 @@ function frame(dt, scene, camera3, cam) {
     if (!root.__li || !root.__li.ready || !root.__li.campstart || !root.THREE) return; const rt = root.__li.campstart.rt(); if (!rt) return; const sim = rt.sim(); if (!sim) return;
     if (!T) { T = root.THREE; MAT = new T.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .88, metalness: .06 }); }
     SCENE = scene || SCENE; V.cam3 = camera3 || V.cam3; if (!V.world) V.world = group('road_world', null); if (SCENE) { let o = V.world; while (o.parent) o = o.parent; if (o !== SCENE) SCENE.add(V.world); }
-    bind(rt, sim); if (DEMO && !RB.roller) return; if (!Object.keys(RB).length) return;
+    const waiting = bind(rt, sim); if (!V.ready && waiting) return; if (DEMO && !RB.roller) return; if (!Object.keys(RB).length) return;
     if (!V.ready) { if (V.failed) return; try { if (DEMO) demoSetup(sim, SCENE); else applyFlag(FLAG); } catch (e) { V.failed = true; ERR('setup', e); return; } V.ready = true; V.snap = true; root.LI_ROAD.on = true; }
     else if (!DEMO) for (const k in RB) if (RB[k].fresh) { RB[k].fresh = false; applyFlag(FLAG.filter(f => f.kind === k && !U.some(u => u.unit === k && u.part === f.part))); }
     for (const k in RB) RB[k].fresh = false;
@@ -454,7 +459,7 @@ root.__road = {
   /* test and capture aids: run the demo on by a time with no drawing between (the same small steps), choose the view, fit and unfit by the model's rule, set a joint */
   run: s => { const sim = root.__li.campstart.rt().sim(); for (let t = 0; t < s; t += .05) tick(.05, sim); V.snap = true; return V.step; },
   runTo: (tag, max) => { const sim = root.__li.campstart.rt().sim(); let t = 0; for (; t < (max || 400) && V.tag !== tag && !V.done; t += .05) tick(.05, sim); V.snap = true; return V.tag === tag; },
-  view: v => { V.view = v; V.snap = true; return !!VIEWS[v]; }, freeze: on => { V.frozen = !!on; return V.frozen; }, fit: (unit, mount, partId) => fitOn(unit, mount, partId), unfit: (unit, mount) => unfitOn(unit, mount), hitch: kind => hitchOn(kind),
+  view: v => { V.view = v; V.snap = true; return !!VIEWS[v]; }, freeze: on => { V.frozen = !!on; return V.frozen; }, zoom: k => { V.zoom = k; V.snap = true; return k; }, fit: (unit, mount, partId) => fitOn(unit, mount, partId), unfit: (unit, mount) => unfitOn(unit, mount), hitch: kind => hitchOn(kind),
   joint: (unit, partId, j, g) => MD.setJoint(W, unit, partId, j, g), H: (x, z) => H(x, z)
 };
 })(typeof window !== 'undefined' ? window : globalThis);

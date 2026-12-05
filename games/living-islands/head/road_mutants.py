@@ -12,9 +12,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 M = [
  # ---- the tables ----
  ('roller_payload_changed', "roller:  { name: 'roller', mass: 620, carry: 250,", "roller:  { name: 'roller', mass: 620, carry: 350,"),
- ('collector_payload_changed', "family:  { name: 'collector', mass: 60, carry: 25,", "family:  { name: 'collector', mass: 60, carry: 35,"),
- ('collector_strong_enough', "family:  { name: 'collector', mass: 60, carry: 25, tip: 14,", "family:  { name: 'collector', mass: 60, carry: 250, tip: 140,"),
- ('crab_never_tips', "crab:    { name: 'crab', mass: 40, carry: 60, tip: 12,", "crab:    { name: 'crab', mass: 40, carry: 60, tip: 120,"),
+ ('crab_payload_changed', "crab:    { name: 'crab', mass: 40, carry: 25,", "crab:    { name: 'crab', mass: 40, carry: 35,"),
+ ('collector_too_weak', "mass: 180, carry: 230,", "mass: 180, carry: 190,"),
+ ('collector_no_chassis_socket', "{ id: 'back', size: 'large', name: 'Chassis socket',", "{ id: 'back', size: 'small', name: 'Chassis socket',"),
+ ('wrist_is_large', "seat: [0, .556, -.6] },\n    { id: 'wrist', size: 'small'", "seat: [0, .556, -.6] },\n    { id: 'wrist', size: 'large'"),
+ ('collector_never_tips', "carry: 230, tip: 150,", "carry: 230, tip: 1500,"),
  ('collector_loses_alias', "const ALIAS = { collector: 'family',", "const ALIAS = { gatherer: 'family',"),
  ('roller_back_small', "{ id: 'back', size: 'large', name: 'Back deck'", "{ id: 'back', size: 'small', name: 'Back deck'"),
  ('roller_no_tow_point', "    { id: 'tow', size: 'small', name: 'Tow point', at: 'rear', h: .25, seat: [0, .13, -.85] }],", "    ],"),

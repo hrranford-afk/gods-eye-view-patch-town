@@ -10,7 +10,7 @@ const refused = (r, why) => r && r.ok === false && r.why === why && typeof r.tex
 
 /* ---- 1 frames and mounts ---- */
 { ok(M.ROBOT_KINDS.join() === 'roller,family,crab,barge', '1 four robot kinds have mounts: roller, collector (family), crab, screw barge');
-  ok(M.FRAMES.roller.carry === 250 && M.FRAMES.family.carry === 25, '1 the atlas numbers: the roller hauler carries 250 kg, the small frame 25 kg safe');
+  ok(M.FRAMES.roller.carry === 250 && M.FRAMES.crab.carry === 25 && M.FRAMES.family.carry === 230, '1 the atlas numbers: the roller hauler carries 250 kg, the small frame 25 kg safe');
   ok(M.FRAMES.family.name === 'collector' && M.kindOf('collector') === 'family' && M.kindOf('roller') === 'roller' && M.kindOf('nobody') === null, '1 the collector is the family robot by its plain name');
   for (const k of M.ROBOT_KINDS) { const ms = M.mountsOf(k); ok(ms.some(m => m.id === 'tow' && m.size === 'small' && m.at === 'rear') && ms.some(m => m.at === 'front' && m.size === 'small') && ms.some(m => m.id === 'tail' && m.at === 'rear') && ms.some(m => m.size === 'large'), '1 the ' + k + ' has a tow point, a front and a rear small mount and a large mount (' + ms.map(m => m.id).join(', ') + ')'); }
   const all = M.ROBOT_KINDS.concat(['trailer']).reduce((a, k) => a.concat(M.mountsOf(k)), []);
@@ -45,12 +45,14 @@ const refused = (r, why) => r && r.ok === false && r.why === why && typeof r.tex
   r = M.canFit(W, 'roller', 'head', 'edging_rake'); ok(refused(r, 'wrong_place') && /heads and eyes/.test(r.text), '3 a road part on the head socket: "' + r.text + '"');
   r = M.canFit(W, 'crab', 'shell_l', 'tow_hitch'); ok(refused(r, 'wrong_place'), '3 nor on a crab\'s shell socket');
   ok(M.canFit(W, 'roller', 'nose', 'edging_rake').ok && M.canFit(W, 'roller', 'tail', 'edging_rake').ok, '3 the rake works at either end');
-  r = M.fit(W, 'family', 'deck', 'hopper'); ok(refused(r, 'too_heavy') && r.text === 'too heavy for the collector: tow it on a trailer' && M.fittedOf(W, 'family').length === 0, '3 the collector is refused the hopper: "' + r.text + '"');
-  r = M.place(W, 'family', 'front_blade'); ok(refused(r, 'too_heavy') && r.text === 'too heavy for the collector', '3 and the blade, which no trailer can carry for it: "' + r.text + '"');
-  r = M.place(W, 'crab', 'front_blade'); ok(refused(r, 'would_tip') && /tip the crab over/.test(r.text), '3 the crab could carry the blade but would tip: "' + r.text + '"');
+  r = M.fit(W, 'family', 'wrist', 'hopper'); ok(refused(r, 'wrong_size') && r.text === 'the hopper needs a large mount: Wrist tool socket is small' && M.fittedOf(W, 'family').length === 0, '3 a hopper on the collector\'s wrist socket is refused: "' + r.text + '"');
+  { const W3 = world('family'); ok(M.place(W3, 'family', 'hopper').mount === 'back' && M.place(W3, 'family', 'spreader').mount === 'tail' && M.place(W3, 'family', 'front_blade').mount === 'nose' && M.place(W3, 'family', 'tow_hitch').ok && M.audit(W3).length === 0, '3 the collector carries hopper (chassis socket), spreader and blade, as the owner drew it');
+    const W4 = world('family'), tip = M.FRAMES.family.tip; M.FRAMES.family.tip = tip - 59; M.place(W4, 'family', 'hopper'); const r4 = M.place(W4, 'family', 'spreader'); M.FRAMES.family.tip = tip; ok(refused(r4, 'would_tip') && /tip the collector over/.test(r4.text), '3 with a lower tip limit the same spreader would tip it: "' + r4.text + '"'); }
+  r = M.place(W, 'crab', 'front_blade'); ok(refused(r, 'too_heavy') && r.text === 'too heavy for the crab', '3 the blade is too heavy for the crab, and no trailer can carry it: "' + r.text + '"');
+
   r = M.place(W, 'crab', 'hopper'); ok(refused(r, 'too_heavy') && /crab: tow it on a trailer/.test(r.text), '3 the crab is refused the hopper: "' + r.text + '"');
-  ok(M.place(W, 'family', 'spreader').ok && M.place(W, 'family', 'tow_hitch').ok, '3 the collector takes a spreader (18 kg) and a hitch (4 kg)');
-  r = M.place(W, 'family', 'edging_rake'); ok(refused(r, 'too_heavy') && M.loadOf(W.units.family) === 22, '3 then a rake (9 kg) would pass its 25 kg: refused (it carries ' + M.loadOf(W.units.family) + ' kg)');
+  ok(M.place(W, 'crab', 'spreader').ok && M.place(W, 'crab', 'tow_hitch').ok, '3 the crab takes a spreader (18 kg) and a hitch (4 kg)');
+  r = M.place(W, 'crab', 'edging_rake'); ok(refused(r, 'too_heavy') && M.loadOf(W.units.crab) === 22, '3 then a rake (9 kg) would pass its 25 kg: refused (it carries ' + M.loadOf(W.units.crab) + ' kg)');
   ok(refused(M.canFit(W, 'nobody', 'tail', 'spreader'), 'unknown_robot') && refused(M.canFit(W, 'roller', 'wing', 'spreader'), 'unknown_mount') && refused(M.canFit(W, 'roller', 'tail', 'laser'), 'unknown_part'), '3 an unknown robot, mount or part is refused');
   ok(M.place(W, 'roller', 'spreader').mount === 'tail' && M.place(W, 'roller', 'tow_hitch').mount === 'tow' && M.place(W, 'roller', 'front_blade').mount === 'nose', '3 by itself the spreader goes on the tail, the hitch on the tow point, the blade on the nose');
   ok(M.loadOf(W.units.roller) === 150 + 18 + 4 + 45 && M.loadOf(W.units.roller) <= 250, '3 the roller carries all four: ' + M.loadOf(W.units.roller) + ' kg of its 250');
@@ -62,13 +64,13 @@ const refused = (r, why) => r && r.ok === false && r.why === why && typeof r.tex
 /* ---- 4 the compatibility table ---- */
 { const C = M.compat(), cell = (p, k) => C.find(r => r.part === p).cells[k];
   ok(C.map(r => r.part).join() === 'hopper,spreader,front_blade,edging_rake,tow_hitch,trailer' && C.every(r => Object.keys(r.cells).join() === M.ROBOT_KINDS.join()), '4 one row per part and the trailer, one cell per robot');
-  ok(cell('hopper', 'roller').ok && cell('hopper', 'barge').ok && !cell('hopper', 'family').ok && !cell('hopper', 'crab').ok, '4 hopper: roller and barge yes, collector and crab no');
-  ok(cell('hopper', 'family').trailer === true && cell('hopper', 'crab').trailer === true && cell('hopper', 'family').text === 'too heavy for the collector: tow it on a trailer', '4 but both can tow it on a trailer, and the table says so');
+  ok(cell('hopper', 'roller').ok && cell('hopper', 'barge').ok && cell('hopper', 'family').ok && cell('hopper', 'family').mount === 'back' && !cell('hopper', 'crab').ok, '4 hopper: roller, collector (chassis socket) and barge yes, crab no');
+  ok(cell('hopper', 'crab').trailer === true && cell('hopper', 'crab').text === 'too heavy for the crab: tow it on a trailer', '4 but the crab can tow it on a trailer, and the table says so');
   ok(M.ROBOT_KINDS.every(k => cell('tow_hitch', k).ok && cell('tow_hitch', k).mount === 'tow' && cell('trailer', k).ok), '4 every robot takes the tow hitch and the trailer');
-  ok(cell('front_blade', 'roller').ok && cell('front_blade', 'barge').ok && cell('front_blade', 'family').why === 'too_heavy' && cell('front_blade', 'crab').why === 'would_tip' && !cell('front_blade', 'family').trailer, '4 blade: roller and barge yes; too heavy for the collector; it would tip the crab; no trailer helps');
+  ok(cell('front_blade', 'roller').ok && cell('front_blade', 'barge').ok && cell('front_blade', 'family').ok && cell('front_blade', 'crab').why === 'too_heavy' && !cell('front_blade', 'crab').trailer, '4 blade: roller, collector and barge yes; too heavy for the crab; no trailer helps');
   ok(M.ROBOT_KINDS.every(k => cell('spreader', k).ok && cell('edging_rake', k).ok), '4 every robot takes the spreader and the rake');
   ok(C.some(r => M.ROBOT_KINDS.some(k => !r.cells[k].ok)) && C.every(r => M.ROBOT_KINDS.every(k => r.cells[k].ok || r.cells[k].text)), '4 not every robot fits every part, and every refusal has its words');
-  const t = M.compatText().split('\n'); ok(t.length === 7 && /collector/.test(t[0]) && /Hopper\s+yes\s+on a trailer\s+on a trailer\s+yes/.test(t[1]), '4 the table prints as text'); console.log(M.compatText()); }
+  const t = M.compatText().split('\n'); ok(t.length === 7 && /collector/.test(t[0]) && /Hopper\s+yes\s+yes\s+on a trailer\s+yes/.test(t[1]), '4 the table prints as text'); console.log(M.compatText()); }
 
 /* ---- 5 hitch and trailer ---- */
 { const W = world('family', 'roller'); M.addTrailer(W, 't1'); M.addTrailer(W, 't2');
@@ -76,7 +78,7 @@ const refused = (r, why) => r && r.ok === false && r.why === why && typeof r.tex
   M.place(W, 'family', 'tow_hitch'); ok(M.hitchTrailer(W, 'family', 't1').ok && W.units.family.tows === 't1' && W.units.t1.towedBy === 'family', '5 with the hitch fitted the collector takes the trailer');
   ok(refused(M.hitchTrailer(W, 'family', 't2'), 'already_towing') && refused(M.hitchTrailer(W, 'roller', 't1'), 'no_hitch'), '5 one trailer at a time');
   M.place(W, 'roller', 'tow_hitch'); ok(refused(M.hitchTrailer(W, 'roller', 't1'), 'trailer_taken') && refused(M.hitchTrailer(W, 'roller', 'nope'), 'unknown_trailer') && refused(M.hitchTrailer(W, 'roller', 'family'), 'unknown_trailer'), '5 a hitched trailer cannot be hitched again; a robot is not a trailer');
-  r = M.place(W, 't1', 'hopper'); ok(r.ok && r.mount === 'bed' && M.instOf(W, 't1', 'hopper').kg === 0, '5 the hopper the collector was refused rides on its trailer\'s bed');
+  r = M.place(W, 't1', 'hopper'); ok(r.ok && r.mount === 'bed' && M.instOf(W, 't1', 'hopper').kg === 0, '5 a hopper rides on its trailer\'s bed');
   ok(refused(M.place(W, 't1', 'hopper'), 'mount_taken') && refused(M.canFit(W, 't1', 'bed', 'spreader'), 'wrong_size'), '5 the trailer has room for one large part only');
   ok(refused(M.unfit(W, 'family', 'tow'), 'still_towing') && M.unhitch(W, 'family').trailer === 't1' && !W.units.t1.towedBy && M.unfit(W, 'family', 'tow').ok && refused(M.unhitch(W, 'family'), 'not_towing'), '5 the hitch cannot come off while it tows; unhitched, it can');
   { const W2 = world('crab'); M.addTrailer(W2, 't'); M.place(W2, 'crab', 'tow_hitch'); M.FRAMES.crab.tow = 150; const a = M.hitchTrailer(W2, 'crab', 't'), c = M.place(W2, 't', 'hopper'); M.FRAMES.crab.tow = 200; ok(a.ok && refused(c, 'too_heavy_to_tow') && /crab to tow/.test(c.text), '5 what goes on a hitched trailer counts against the tow limit: "' + c.text + '"'); }
@@ -141,10 +143,10 @@ const refused = (r, why) => r && r.ok === false && r.why === why && typeof r.tex
   const w = M.fromFlag('blade,rake,hitch,trailer').map(f => f.part).join(); ok(w === 'front_blade,edging_rake,tow_hitch,trailer', '11 blade, rake, hitch, trailer are the other words');
   const c = M.fromFlag('roller:hopper,roller:spreader,collector:hitch,collector:trailer, Collector:Hopper ,nobody:hopper,roller:laser,trailer:hopper,hopper');
   ok(c.length === 5 && c.filter(f => f.kind === 'family').map(f => f.part).join() === 'tow_hitch,trailer,hopper' && c.filter(f => f.kind === 'roller').length === 2, '11 a robot prefix names the robot; unknown robots and words are ignored; a repeat counts once');
-  const W = M.create(), res = M.applyFlag(W, M.fromFlag('collector:hopper,collector:trailer,collector:hitch,roller:hopper,roller:spreader')), by = (k, p) => res.find(r => r.kind === k && r.part === p);
-  ok(res.every(r => r.ok) && by('family', 'tow_hitch').mount === 'tow' && by('family', 'trailer').on === 'family_trailer' && by('roller', 'hopper').mount === 'back' && by('roller', 'spreader').mount === 'tail', '11 applied by the rules: hitch first, then the trailer, then the rest');
-  ok(by('family', 'hopper').on === 'family_trailer' && by('family', 'hopper').mount === 'bed' && by('family', 'hopper').refusedOnRobot === 'too heavy for the collector: tow it on a trailer', '11 the collector\'s hopper goes on its trailer, and the refusal on the robot is kept');
-  const W2 = M.create(), r2 = M.applyFlag(W2, M.fromFlag('collector:hopper,collector:trailer')); ok(r2.every(r => !r.ok) && r2.find(r => r.part === 'trailer').why === 'no_hitch' && r2.find(r => r.part === 'hopper').why === 'too_heavy' && !W2.units.family_trailer && M.fittedOf(W2, 'family').length === 0, '11 a trailer without a hitch is refused, and then so is the hopper');
+  const W = M.create(), res = M.applyFlag(W, M.fromFlag('crab:hopper,crab:trailer,crab:hitch,roller:hopper,roller:spreader')), by = (k, p) => res.find(r => r.kind === k && r.part === p);
+  ok(res.every(r => r.ok) && by('crab', 'tow_hitch').mount === 'tow' && by('crab', 'trailer').on === 'crab_trailer' && by('roller', 'hopper').mount === 'back' && by('roller', 'spreader').mount === 'tail', '11 applied by the rules: hitch first, then the trailer, then the rest');
+  ok(by('crab', 'hopper').on === 'crab_trailer' && by('crab', 'hopper').mount === 'bed' && by('crab', 'hopper').refusedOnRobot === 'too heavy for the crab: tow it on a trailer', '11 the crab\'s hopper goes on its trailer, and the refusal on the robot is kept');
+  const W2 = M.create(), r2 = M.applyFlag(W2, M.fromFlag('crab:hopper,crab:trailer')); ok(r2.every(r => !r.ok) && r2.find(r => r.part === 'trailer').why === 'no_hitch' && r2.find(r => r.part === 'hopper').why === 'too_heavy' && !W2.units.crab_trailer && M.fittedOf(W2, 'crab').length === 0, '11 a trailer without a hitch is refused, and then so is the hopper');
   ok(M.audit(W).length === 0 && M.audit(W2).length === 0, '11 both worlds are sound'); }
 
 /* ---- 12 a long mixed run: the stone is conserved whatever is asked ---- */
