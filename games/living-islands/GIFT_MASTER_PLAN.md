@@ -160,3 +160,8 @@ Owner decisions, 4 December, 19:00:
 Harry chose a bigger camp over smaller robots. Lanes of about 4 m between stores, sheds and pads, so the widest robot (the crab, 2.9 m across) passes with room. When the lanes are real, true footprints (`&mover=1`) become the default and robots no longer pass through sheds or each other.
 
 Also: credits are being spent too fast. One builder at a time. Each job goes to the cheapest model that can do it: Haiku for look-ups, Sonnet for test-backed work and checking, the strongest model only where the result is judged by eye.
+
+## Owner decisions, 5 December, 10:00
+
+1. **One shared robot shed, bays side by side** (small and wide) under one roof, open front, charging box on the back wall, pad on the ground, a colour stripe per robot. Solar on the shed roof; one panel starts patched and broken. Reference: Harry's ChatGPT sheet "Front view / From the yard".
+2. **The roller gets a telescopic head.** It rises, drops and turns on a long neck without the body moving, like the arm does. Exaggerated, funny and cute. It is also the robot's eyes: it looks at a piece before it grips it, looks along the way before it sets off, and looks at where the player tapped. Counted rule stays the base; the head is how the player sees the robot notice things.
