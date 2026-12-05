@@ -213,3 +213,12 @@ Added 12:30: **two mount sizes at the start** (small and large, matching the two
 4. **Stone in two stages** (proposal): early, small stones and shingle picked from the beach, with a cap so the shore is not stripped; later, a crusher at camp fed with big rocks, needing power. "The things to feed the bits" (owner's words): feeders that load the hopper.
 5. **The screw barge is one of the crew.** It is a little robot in its own right, with eyes and mounts like the others, and it takes jobs. Its land screws suit soft ground, mud and shingle, so it can carry stone where wheels bog down.
 6. **Jobs board.** Jobs are posted by name (owner's example: "highway maintenance"). Robots apply if they want to, or if they have the parts for it. This joins the job roles note of 10:50.
+
+## Owner decision, 5 December, 15:05: paths next, attachments for road work and gardening
+
+1. **Paths come next**, before the bigger camp. Goal: the mechanism by which robots start making their own paths.
+2. **Stuck spots.** Some places on the map stop a robot (soft ground, a gully, wet ground). At the start only the screw barge can cross them. The crew must build a small special crossing (for example a plank causeway or a short boardwalk) to let the others over.
+3. **Two attachment sets to build**, fitted on the mounts (small and large):
+   - Road work (proposal): hopper (large), spreader chute (small), rake or blade (small), tamper (small) for where the roller cannot reach, stake and string reel (small) for marking the line.
+   - Gardening (proposal): seed drill (small), watering tank (large) with a spray bar (small), tiller (small), harvest basket (large), pruning snips (small).
+4. Order of work: heads and mounts land first (the mount system is being built there), then the attachments on those mounts, then one short path laid for real, then a stuck spot with its crossing.
