@@ -82,7 +82,7 @@ if (want(3)) {
   ok(/Gift: cash/.test(lt) && /Gift: delivery credit/.test(lt), 'recent entries are plain lines');
   await G(p, 'closeCard');
   /* the clock holds and drifts; the hint is a sentence, not a list */
-  ok(['catch', 'drift', 'hold'].includes(await G(p, 'clockMode')), 'the sky clock is under the gift (' + await G(p, 'clockMode') + ')');
+  ok(['catch', 'drift', 'run'].includes(await G(p, 'clockMode')), 'the sky clock is under the gift (' + await G(p, 'clockMode') + ')');
   /* (3) jobs, in an order the player likes: hut, finds, water, shelter, plank */
   await cam(p, sp.hut.x, sp.hut.z, 17, .7, .5);
   ok(await tap(p, 'hut'), 'the hut can be tapped'); ok(await clickText(p, 'Try the brass key'), 'the brass key fits the hut door'); ok((await G(p, 'state')).hutOpen, 'the hut door is open');

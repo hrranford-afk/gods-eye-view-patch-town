@@ -309,7 +309,7 @@ function hintFor(s) {
       if (!s.dry) t.push('get dry'); if (!s.water) t.push('find water'); if (s.finds.length < 2) t.push('look along the shore'); if (!s.plank) t.push('fit a plank on the old jetty');
       return 'When you like: ' + t.join(', ') + '. The notebook has the details.';
     }
-    case 'delivery': return s.crate1 ? 'The catalogue is open. Order something small.' : 'A boat is coming in. Wait on the beach.';
+    case 'delivery': return boatLine(s, s.gh);
     case 'yard': if (s.robots.some(Boolean)) return 'Tap the robot and give it an order: what should it gather?'; return s.parts > 0 ? 'Three old carriers sit in the yard. One of them might start with a part.' : 'Three old carriers sit in the yard. A part might be in the crate, or in the old hull.';
     case 'evening': if (s.letter2 && !s.build && !BUILDS.some(b => !Object.keys(missing(s.stock, b.needs)).length)) return 'The build menu shows what each thing needs. The robots are bringing stock from the shore.'; return s.letter2 ? 'Open the build menu and choose one thing for the year ahead.' : 'A second crate came with the evening boat. It holds a letter.';
     case 'night': return 'The light on the headland is lit. Something washed up on the beach.';
@@ -430,6 +430,27 @@ const PROPS = [
   { id: 'speaker', name: 'An old speaker', tris: 56, use: 'An old speaker on a short post by the flat rock. The cone is dusty and it makes no sound yet.', note: 'Look' }
 ];
 const PROP_TRIS_MAX = 160, propInfo = id => PROPS.find(p => 'prop_' + p.id === id) || null;
+/* THE DAY CLOCK (pure): each stage has a window [start, end] in game hours. Before the start the clock hurries, inside it drifts slowly, and after the end it RUNS ON at the quiet pace. Nothing freezes the day waiting for the player. */
+const WIN = { dock: [5.0, 5.7], arrive: [5.0, 5.7], jobs: [6.0, 10.5], delivery: [11.6, 14.0], yard: [14.2, 17.4], evening: [18.1, 19.3], night: [21.6, 26.0], done: [23.4, 31.0] };
+const DRIFT_PACE = 0.07, QUIET_PACE = 0.3, BOAT_EPS = 0.04;
+function clockPlan(st, gh, waitSpeed, jobsN, plank) {
+  if (waitSpeed > 1.01) return { mode: 'wait', speed: waitSpeed };
+  const w = WIN[st] || WIN.done; let lo = w[0];
+  if (st === 'jobs') lo = Math.min(w[1] - 0.2, w[0] + 1.15 * (jobsN || 0) + (plank ? 0.6 : 0));
+  if (Math.floor(gh / 24) >= 1 && st !== 'done') return { mode: 'run', speed: QUIET_PACE };   /* windows are for day 1; later days just run at the quiet pace */
+  if (gh < lo - BOAT_EPS) return { mode: 'catch', speed: st === 'night' || st === 'evening' ? 3.5 : 3.0 };
+  if (gh < w[1]) return { mode: 'drift', speed: DRIFT_PACE };
+  return { mode: 'run', speed: QUIET_PACE };
+}
+/* THE SUPPLY BOAT, by the clock: it lands when the delivery window opens and leaves when it closes, every day (the same two numbers as WIN.delivery) */
+const BOAT = { land: WIN.delivery[0], leave: WIN.delivery[1] };
+function boatPhase(gh) { const h = ((gh % 24) + 24) % 24; return h < BOAT.land - BOAT_EPS ? 'before' : h < BOAT.leave ? 'in' : 'after'; }
+function boatLine(s, gh) {
+  const ph = boatPhase(gh);
+  if (ph === 'before') return 'Supply boat lands at ' + hhmm(BOAT.land) + '.';
+  if (ph === 'in') return s.crate1 ? 'Boat is in. Tap Catalogue to order one thing.' : 'Boat is in. Carry its crate up the beach.';   /* the tender leaves when it is unloaded, not at a clock time, so no leave time is promised */
+  return (s.crate1 ? 'Order from the Catalogue. ' : '') + 'Next boat lands at ' + hhmm(BOAT.land) + ' tomorrow.';
+}
 /* LEVEL 1 (&level=1): the ONE current goal for the opening, from the game's step state. Pure: no page, no clock.
    st = { stage, easy, sparesOpen, faultIdx, partName, fitting, plankOk, plankGot, dockDone, mk, pos: { spares, robot, post, plank, glow } }
    Returns { id, text, target } or null (not in the opening: the game's own hints speak). Order: crate, battery (tap, then hold), first plank on the beach, and only then the boat. */
@@ -450,7 +471,7 @@ function levelFault(s, n) {
   const j = n - 1, robots = (s.robots || []).slice(), jobs = (s.jobs || []).slice(); fault[j] = fault[fi]; fault[fi] = null; robots[j] = false; jobs[j] = null;
   return { fault: fault.slice(0, Math.max(n, 1)).concat(fault.slice(n)), robots, jobs };
 }
-const CORE = { levelFault, levelGoal, menuSections, PROPS, PROP_TRIS_MAX, propInfo, BOARDS_TAKE, BOARDS_WET, BOARDS_AFTER_H, BOARDS_STATES, boardsDue, boardsText, boardsStep, boardsLater, KEY_USES, keyOf, CAL_MONTHS, CAL_SEASONS, CAL_YEAR, CAL_MONTH, calOf, LETTER_DAYS, letterOk, STOP_ICONS, arrowDeg, PLACES, AMBIENT, ambientStep, STARTER, missingText, WAIT, waitStep, KITS, FIT_S, CAMP_CAP, modsOf, partsText, batteryLine, fitKit, ROBOT_RATE, HAND_UNIT_S, LITTER_UNITS, litterStock, rateText, handRate, handStep, STOCKS, BUILD_NEEDS, UNITS_PER_TRIP, STOCK_CAP, emptyStock, missing, needText, addHaul, setJob, START_CASH, START_CREDIT, START_HOUR, BASE_YEARLY, CATALOGUE, BUILDS, BOTTLES, FINDS, SHELTERS, LETTER1, LETTER2, STAGES, STAGE_LABEL, WEATHER_DELAY, SAVE_KEY, SAVE_VERSION,
+const CORE = { WIN, BOAT, clockPlan, boatPhase, boatLine, hhmm, levelFault, levelGoal, menuSections, PROPS, PROP_TRIS_MAX, propInfo, BOARDS_TAKE, BOARDS_WET, BOARDS_AFTER_H, BOARDS_STATES, boardsDue, boardsText, boardsStep, boardsLater, KEY_USES, keyOf, CAL_MONTHS, CAL_SEASONS, CAL_YEAR, CAL_MONTH, calOf, LETTER_DAYS, letterOk, STOP_ICONS, arrowDeg, PLACES, AMBIENT, ambientStep, STARTER, missingText, WAIT, waitStep, KITS, FIT_S, CAMP_CAP, modsOf, partsText, batteryLine, fitKit, ROBOT_RATE, HAND_UNIT_S, LITTER_UNITS, litterStock, rateText, handRate, handStep, STOCKS, BUILD_NEEDS, UNITS_PER_TRIP, STOCK_CAP, emptyStock, missing, needText, addHaul, setJob, START_CASH, START_CREDIT, START_HOUR, BASE_YEARLY, CATALOGUE, BUILDS, BOTTLES, FINDS, SHELTERS, LETTER1, LETTER2, STAGES, STAGE_LABEL, WEATHER_DELAY, SAVE_KEY, SAVE_VERSION,
   pound, signed, newLedger, spend, recent, entryLine, creditYears, creditNote, itemById, etaFor, placeOrder, resolveDelivery, etaText, bottleIndex, bottleMessage, pickFinds,
   newState, EASY, FAULTS, needsOf, applyEasyNeeds, sparesText, openSpares, fixRobot, easyHint, stageOf, progress, jobsDone, serialize, deserialize, validState, canned, hintFor, canBuild, doBuild, hashStr, mulberry };
 if (typeof module !== 'undefined' && module.exports) module.exports = CORE;
@@ -624,7 +645,7 @@ function row(...bs) { const r = h('div', 'gd-row'); bs.forEach(b => r.appendChil
 function xbtn() { const b = btn('Close', closeCard, 'gd-x'); b.innerHTML = '&times;'; b.setAttribute('aria-label', 'Close'); b.classList.add('gd-x'); return b; }
 
 /* ---------------- clock and weather ---------------- */
-const WIN = { dock: [5.0, 5.7], arrive: [5.0, 5.7], jobs: [6.0, 10.5], delivery: [11.6, 14.0], yard: [14.2, 17.4], evening: [18.1, 19.3], night: [21.6, 26.0], done: [23.4, 31.0] };
+/* WIN, the day clock plan and the boat times live in the pure part (above CORE): one set of numbers */
 function ck() { return C && C.li && C.li().clock; }
 function gameHour() { return G.s.gh; }
 /* page clock hours = moon age days * 24 + local solar hour - 12 (the page's own rule); game hours are local solar hours since midnight of day 1 */
@@ -633,14 +654,7 @@ function clockTick(dt) {
   const c = ck(), s = G.s; if (!c) { s.gh += dt * 0.05; return; }
   if (G.clk0 === undefined) G.clk0 = clk0();
   s.gh = c.hours() - G.clk0;
-  if (G.waitSpeed > 1.01) { c.freeze(false); c.setSpeed(G.waitSpeed); G.clockMode = 'wait'; return; }   /* Job 6b: wait for dawn */
-  const st = stageOf(s), w = WIN[st] || WIN.done; let lo = w[0];
-  if (st === 'jobs') lo = Math.min(w[1] - 0.2, w[0] + 1.15 * jobsDone(s) + (s.plank ? 0.6 : 0));
-  const dayOff = Math.floor(s.gh / 24) * 24;                         /* windows are for day 1; later days just run at the quiet pace */
-  if (dayOff >= 24 && st !== 'done') { c.freeze(false); c.setSpeed(0.3); return; }
-  if (s.gh < lo - 0.04) { c.freeze(false); c.setSpeed(st === 'night' || st === 'evening' ? 3.5 : 3.0); G.clockMode = 'catch'; }
-  else if (s.gh < w[1]) { c.freeze(false); c.setSpeed(0.07); G.clockMode = 'drift'; }
-  else { c.freeze(true); G.clockMode = 'hold'; }
+  const pl = clockPlan(stageOf(s), s.gh, G.waitSpeed, jobsDone(s), s.plank); c.freeze(false); c.setSpeed(pl.speed); G.clockMode = pl.mode;   /* never frozen by the story: the day runs on */
 }
 function weatherWant() {
   const s = G.s, st = stageOf(s), gh = s.gh;
@@ -1305,7 +1319,7 @@ function ledgerLine(text, cash, credit) { G.s.ledger = Object.assign({}, G.s.led
 function afterChange() { const was = G.s.stage, now = stageOf(G.s); G.s.stage = now; if (now !== was) onStage(now, was); renderUi(); save(); }
 function onStage(now) {
   G.idle = 0; clockTick(0);
-  if (now === 'delivery' && !G.s.shipSeen) startDelivery();
+  if (now === 'delivery') maybeBoat();
   if (now === 'evening') startEvening();
   if (now === 'night') startNight();
   if (now === 'done') { toast('The first day is done. Your place is saved.', 7000); G.s.saved = save() || G.s.saved; }
@@ -1423,6 +1437,8 @@ function wreckCard() {
   const bs = []; if (s.partFrom !== 'wreck') bs.push(btn('Take the track link', () => { closeCard(); setS({ parts: s.parts + 1, partFrom: s.partFrom || 'wreck' }); G.wreckTaken = true; toast('A track link, stiff but whole. A part for an old carrier.', 5000); afterChange(); }, 'pri')); bs.push(btn('Close', closeCard)); c.appendChild(row(...bs));
 }
 /* (4) the first delivery */
+/* the boat lands by the clock: in the delivery stage, once the supply boat's time has come and it has not yet come in. If the day's boat is missed, tomorrow's lands at the same hour. */
+function maybeBoat() { const s = G.s; if (s && G.spots && G.objs.ship && stageOf(s) === 'delivery' && !s.shipSeen && !G.dlv && boatPhase(s.gh) === 'in') startDelivery(); }
 function startDelivery() {
   G.s.shipSeen = true; const O = G.objs, S = G.spots; O.ship.visible = true; O.ship.userData.fade = 0; O.ship.position.set(S.ship.x, -.4, S.ship.z);
   const to = [S.tender.wp.x - S.ship.x, S.tender.wp.z - S.ship.z]; O.ship.rotation.y = Math.atan2(-to[1], to[0]); O.ship.scale.setScalar(0.1);
@@ -1743,7 +1759,7 @@ function shortHint(s) {
     case 'dock': return 'Row to the glow.';
     case 'arrive': return 'Tap the crate.';
     case 'jobs': if (!s.dry) return 'Get dry.'; if (!s.water) return 'Find water.'; if (s.finds.length < 2) return 'Look along the shore.'; return 'Fit a jetty plank.';
-    case 'delivery': return s.crate1 ? 'Order something small.' : 'Wait for the boat.';
+    case 'delivery': return boatLine(s, s.gh);
     case 'yard': return s.robots.some(Boolean) ? 'Give the robot an order.' : s.parts > 0 ? 'Fit a part to a carrier.' : 'Find a track link.';
     case 'evening': return s.letter2 ? 'Choose one thing to build.' : 'Open the new crate.';
     case 'night': return 'Tap the bottle.';
@@ -1777,7 +1793,7 @@ function skipTo(v) {
   else st = canned(v, G.s.seed);
   G.s = st; applyWorldToState();
   const f = G.spots; focus(f.shore.x - 4, f.shore.z, 40);
-  if (stageOf(st) === 'delivery' && !st.shipSeen) startDelivery();
+  if (stageOf(st) === 'delivery') maybeBoat();
   if (stageOf(st) === 'evening' && !G.crates.some(c => c.letter2)) startEvening();
   renderUi(); save();
 }
@@ -1787,7 +1803,7 @@ function tick(dt) {
   if (!G.ready || !G.root) return;
   const s = G.s; G.idle += dt; try { inspectTick(dt); } catch (e) { if (G.err.length < 20) G.err.push('inspect ' + e.message); }
   if (G.root.parent !== C.scene) C.scene.add(G.root);
-  waitTick(dt); ambientTick(dt); clockTick(dt); weatherTick(); try { if (SHP()) SHP().tick(dt * (G.fast || 1)); } catch (e) { if (G.err.length < 20) G.err.push('storm ' + e.message); } holdRobots(); chargePost(); try { if (STY()) STY().tick(dt); } catch (e) { if (G.err.length < 20) G.err.push('story ' + e.message); } try { storageBays(); } catch (e) { if (G.err.length < 20) G.err.push('bays ' + e.message); } try { boardsTick(); } catch (e) { if (G.err.length < 20) G.err.push('boards ' + e.message); } handTick(dt);  plankWatch(); try { if (PHYS()) PHYS().tick(dt * (G.fast || 1)); } catch (e) { if (G.err.length < 20) G.err.push('phys ' + e.message); } deliveriesTick(); deliveryTick(dt); nightTick(dt); focusTick(dt);
+  waitTick(dt); ambientTick(dt); clockTick(dt); maybeBoat(); weatherTick(); try { if (SHP()) SHP().tick(dt * (G.fast || 1)); } catch (e) { if (G.err.length < 20) G.err.push('storm ' + e.message); } holdRobots(); chargePost(); try { if (STY()) STY().tick(dt); } catch (e) { if (G.err.length < 20) G.err.push('story ' + e.message); } try { storageBays(); } catch (e) { if (G.err.length < 20) G.err.push('bays ' + e.message); } try { boardsTick(); } catch (e) { if (G.err.length < 20) G.err.push('boards ' + e.message); } handTick(dt);  plankWatch(); try { if (PHYS()) PHYS().tick(dt * (G.fast || 1)); } catch (e) { if (G.err.length < 20) G.err.push('phys ' + e.message); } deliveriesTick(); deliveryTick(dt); nightTick(dt); focusTick(dt);
   try { const bd = BDP(); if (bd && bd.tick) { bd.tick(dt); if (!G.boatRev && s.ordered) { G.boatRev = true; if (bd.reveal) bd.reveal(); } } } catch (e) { if (G.err.length < 20) G.err.push('boat ' + e.message); }
   try { if (SPT()) SPT().tick(dt); } catch (e) { if (G.err.length < 20) G.err.push('spotter ' + e.message); }
   try { if (CRW()) CRW().tick(dt); } catch (e) { if (G.err.length < 20) G.err.push('crew ' + e.message); }   /* CREW HOOK */
@@ -1960,7 +1976,7 @@ function start() {
   else if (!qs && !loaded) { /* BOLD-1 dawn glide: the view starts out over the water and settles on the crate (switch off: &glide=0) */ Object.assign(C.cam, { tx: sp.shore.x + (sp.shore.x - sp.crate.x) * 1.2, tz: sp.shore.z + (sp.shore.z - sp.crate.z) * 1.2, dist: 85, phi: .95, theta: th }); focus(sp.crate.x, sp.crate.z, 30, th, .5 + portPhi); G.focusT.slow = true; } else focus(sp.crate.x, sp.crate.z, 36, th, .55 + portPhi);
   if (G.s.stage === 'night' && !G.s.bottle) startNight();
   if (G.s.stage === 'evening' && !G.crates.some(c => c.letter2)) startEvening();
-  if (G.s.stage === 'delivery' && !G.s.shipSeen) { setTimeout(() => { if (G.s.stage === 'delivery' && !G.s.shipSeen) startDelivery(); }, 600); }
+  if (G.s.stage === 'delivery') setTimeout(maybeBoat, 600);
   if (G.s.letter1) pulse('ledger');
   renderUi(); toast(loaded ? 'Welcome back. Your place was saved.' : 'Dawn. A small beach, a rusted hut, an old jetty.', 6000);
   let last = performance.now(); const loop = () => { const n = performance.now(), dt = Math.min(.25, (n - last) / 1000); last = n; try { tick(dt); } catch (e) { if (G.err.length < 20) G.err.push('tick ' + e.message); } requestAnimationFrame(loop); }; requestAnimationFrame(loop);
