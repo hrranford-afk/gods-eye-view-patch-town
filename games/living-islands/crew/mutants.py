@@ -185,6 +185,8 @@ M = [
  ('gripped_twice', "if (!r || r.state !== 'pick' || !r.piece || r.took || !J.toolSets) return false; takeNow(J, r); return true; }", "if (!r || r.state !== 'pick' || !r.piece || !J.toolSets) return false; takeNow(J, r); return true; }"),
  ('gripped_without_tools', "if (!r || r.state !== 'pick' || !r.piece || r.took || !J.toolSets) return false; takeNow(J, r); return true; }", "if (!r || r.state !== 'pick' || !r.piece || r.took) return false; takeNow(J, r); return true; }"),
  ('released_twice', "if (!r || r.state !== 'drop' || !r.piece || r.placed || !J.toolSets) return false;\n  const s = r.role", "if (!r || r.state !== 'drop' || !r.piece || !J.toolSets) return false;\n  const s = r.role"),
+ ('model_takes_on_its_own_clock', "if (!r.took && J.toolSets && !r.byHand) { r.timer = 0; break; }", ""),
+ ('model_sets_on_its_own_clock', "if (!r.placed && J.toolSets && !r.byHand) { r.timer = 0; break; }", ""),
  ('pad_piece_not_held_while_tool_opens', "if (s) { s.res = r.id; r.holdSlot = s.i; }", ""),
  ('bad_marks_kept', 'p.credited = false; h.bad = [];', 'p.credited = false;'),
  ('standing_robot_not_gone_round', 'const alt = detour(J, r); if (alt) {', 'const alt = null; if (alt) {'),

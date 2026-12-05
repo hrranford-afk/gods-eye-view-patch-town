@@ -735,10 +735,12 @@ function bookOk(j, g, tag) {
 {
   // a robot with a piece in hand and no way on, with a tool: it STANDS in 'back', the piece is still in its hand; only setDown writes it to the shore, where the tool let go; only backDone frees the robot
   let shut = false; const band = (x, z) => shut && z > 12 && z < 13.5;
+  /* the page's tool, played by the test: the ledger's seat and release are what take and set a piece when J.toolSets is on (the model never does it on its own clock) */
+  const playTool = j => { for (const q of j.robots) { if (q.state === 'pick' && q.timer <= 0) M.gripped(j, q.id); if (q.state === 'drop' && q.timer <= 0) M.released(j, q.id); } };
   const j = M.create(scene({ noLong: true, walkable: (x, z) => !band(x, z) })); j.toolSets = true; let r = null;
   for (let t = 0; t < 900 && !r; t += .1) {
     if (!shut && j.robots.some(q => q.state === 'to_drop' && q.z > 15) && j.robots.every(q => q.z < 11.5 || q.z > 14)) shut = true;
-    M.step(j, .1); M.audit(j); r = j.robots.find(q => q.state === 'back') || null;
+    M.step(j, .1); playTool(j); M.audit(j); r = j.robots.find(q => q.state === 'back') || null;
   }
   check(r && r.piece, 'with a tool a robot that has no way on stands in state back with the piece still in its hand');
   const p = M.pieceOf(j, r.piece), at0 = [r.x, r.z], nBack0 = j.log.filter(e => e.type === 'back').length;
@@ -758,11 +760,19 @@ function bookOk(j, g, tag) {
   M.audit(j);
   check(M.backDone(j, r.id) === true && r.state === 'idle' && r.backWhy === null && r.why === 'ready', 'backDone frees the robot: idle, ready');
   check(M.backDone(j, r.id) === false, 'backDone on a robot that is already free is refused');
-  shut = false; for (let t = 0; t < 3000 && !j.done; t += .1) { M.step(j, .1); M.audit(j); for (const q of j.robots) if (q.state === 'back') { if (q.piece) M.setDown(j, q.id, q.x, q.z, 0); else M.backDone(j, q.id); } }   // the page's tool, as it does
+  shut = false; for (let t = 0; t < 3000 && !j.done; t += .1) { M.step(j, .1); playTool(j); M.audit(j); for (const q of j.robots) if (q.state === 'back') { if (q.piece) M.setDown(j, q.id, q.x, q.z, 0); else M.backDone(j, q.id); } }   // the page's tool, as it does
   check(j.done && j.robots.every(q => q.state !== 'back') && M.counts(j).heap === 24, 'afterwards the job runs to the end, every piece cleared, no robot stuck in back');
+  { /* THE LEDGER LEADS: with the page's tools on and no tool answering (a tier change rebuilds the robots), the model takes nothing and sets nothing on its own clock */
+    const j4 = M.create(scene({ noLong: true })); j4.toolSets = true; let hand = 0; for (let t = 0; t < 200; t += .1) { M.step(j4, .1); hand += j4.pieces.filter(q => q.place.indexOf('hand:') === 0).length; }
+    check(hand === 0 && j4.robots.some(q => q.state === 'pick'), 'with the tools on and no tool answering, no piece is ever in a hand: the model waits in pick for the ledger');
+    const rp = j4.robots.find(q => q.state === 'pick'); for (let t = 0; t < 60 && rp.state === 'pick'; t += .1) { M.step(j4, .1); if (rp.state === 'pick' && rp.timer <= 0) M.gripped(j4, rp.id); } let set = 0; for (let t = 0; t < 200 && rp.state !== 'drop'; t += .1) M.step(j4, .1);
+    const pid = rp.piece; for (let t = 0; t < 30; t += .1) { M.step(j4, .1); if (M.pieceOf(j4, pid).place.indexOf('hand:') !== 0) set++; }
+    check(rp.state === 'drop' && set === 0, 'and a carried piece is not set down until the ledger says released: the model waits in drop (' + rp.state + ')');
+    check(M.released(j4, rp.id) === true && M.pieceOf(j4, pid).place.indexOf('hand:') !== 0, 'released sets it at its place');
+  }
   { // setDown with no usable yaw leaves the piece's own yaw alone (the tool did not say how it lies)
     let sh2 = false; const band2 = (x, z) => sh2 && z > 12 && z < 13.5; const j2 = M.create(scene({ noLong: true, walkable: (x, z) => !band2(x, z) })); j2.toolSets = true; let r2 = null;
-    for (let t = 0; t < 900 && !r2; t += .1) { if (!sh2 && j2.robots.some(q => q.state === 'to_drop' && q.z > 15) && j2.robots.every(q => q.z < 11.5 || q.z > 14)) sh2 = true; M.step(j2, .1); r2 = j2.robots.find(q => q.state === 'back') || null; }
+    for (let t = 0; t < 900 && !r2; t += .1) { if (!sh2 && j2.robots.some(q => q.state === 'to_drop' && q.z > 15) && j2.robots.every(q => q.z < 11.5 || q.z > 14)) sh2 = true; M.step(j2, .1); playTool(j2); r2 = j2.robots.find(q => q.state === 'back') || null; }
     const p2 = M.pieceOf(j2, r2.piece); p2.yaw = .7; check(M.setDown(j2, r2.id, r2.x + .2, r2.z, undefined) === true && p2.yaw === .7 && p2.place === 'shore', 'setDown with no yaw keeps the yaw the piece had (it is not set to undefined)');
   }
   // without a tool (J.toolSets false) a robot in back sets the piece down itself and goes on (a page reloaded without the grip layer)

@@ -490,6 +490,7 @@ function stepBot(B, dt) {
     return kin(B, dt);
   }
   if (B.st === 'refused') {                                                               /* the ledger said no to the whole job: the crew's old carry takes it (counted: the page test wants none) */
+    mr.byHand = !(mr.state === 'idle' || mr.piece !== P.id);   /* the model may take and set this one piece on its own clock (the counted fallback) */
     const cp = MD.pieceOf(J, P.id); if (cp && cp.place.indexOf('hand:') === 0) P.mesh.position.set(mr.x + Math.sin(mr.yaw) * .42, gy(mr.x, mr.z) + .95, mr.z + Math.cos(mr.yaw) * .42);
     if (mr.state === 'idle' || mr.piece !== P.id) { B.st = 'idle'; B.P = null; } return kin(B, dt);
   }

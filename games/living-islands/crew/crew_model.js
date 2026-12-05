@@ -495,6 +495,7 @@ function update(J, r, dt) {
       r.charge = Math.max(0, r.charge - C.DRAIN_WORK * dt); r.working = true; r.timer -= dt;
       const p = pieceOf(J, r.piece); if (r.sortingNow && r.timer <= C.PICK_T) { r.sortingNow = false; r.why = 'reaching for ' + p.id; }
       if (r.timer <= 0) {
+        if (!r.took && J.toolSets && !r.byHand) { r.timer = 0; break; }   /* THE LEDGER LEADS: with the page's tools the model never takes a piece on its own clock. It waits until the ledger's 'seat' says so (gripped), however long the tool is away (a tier change rebuilds the robots) */
         if (!r.took) takeNow(J, r);   /* (with the page's tools the ledger's 'seat' already put it in the hand: gripped()) */
         r.took = false; r.state = 'to_drop';
         const way = pathTo(J, r, dropLoc(J, r), C.STAND); r.path = way || []; r.why = 'carrying ' + p.id;
@@ -516,6 +517,7 @@ function update(J, r, dt) {
       r.charge = Math.max(0, r.charge - C.DRAIN_WORK * dt); r.working = true;
       r.timer -= dt;
       if (r.timer <= 0) {
+        if (!r.placed && J.toolSets && !r.byHand) { r.timer = 0; break; }   /* the same for setting down: only the ledger's 'release' (released) puts the piece at its place */
         if (!r.placed) placeNow(J, r);   /* (with the page's tools the ledger's 'release' already set it at its place: released()) */
         if (r.holdSlot !== undefined && r.holdSlot !== null) { const s = J.intake[r.holdSlot]; if (s && s.res === r.id) s.res = null; r.holdSlot = null; }
         r.placed = false; r.state = 'idle'; r.arm = 'rest'; r.at = { via: [] }; r.why = 'ready';
