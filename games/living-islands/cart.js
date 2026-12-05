@@ -25,7 +25,7 @@ const toward = (v, g, m) => Math.abs(g - v) <= m ? g : v + Math.sign(g - v) * m;
 const LOW = Q0.get('q') === 'low' || Q0.get('cartlod') === 'low';
 const FAULT = Q0.get('cartfault') || '', CAM = Q0.get('cartcam') || 'follow', RATE = clamp(Number(Q0.get('cartrate') || 1), .25, 8);
 let T = null, L = null;
-try { const st = document.createElement('style'); st.textContent = '#gd-hint,#bd,#bd-main,#gd-left{display:none !important}'; document.documentElement.appendChild(st); } catch (e) { /* no page */ }
+try { const st = document.createElement('style'); st.textContent = '#gd > *:not(#gd-right):not(#gd-fade):not(#gd-menu):not(#gs-panel),#gd-right > *:not(#gd-menu-btn):not(#gs-chip),#gd-hint,#gd-strip,#gd-phys,#gd-left,#gd-toast,#gd-compass,#gd-ledgerline,#gd-ledger-btn,#gd-notes-btn,#bd,#bd-main,#mn-goal,#mn-say,#crew-hud{display:none !important}';   /* the demo keeps Menu and Sound; the level's strip, cards, pointers, ledger and notebook have nothing to do with it */ document.documentElement.appendChild(st); } catch (e) { /* no page */ }
 const V = { ready: false, errs: [], t: 0, frames: 0, refusals: [], halted: null, done: false, step: 0, cap: '', log: [], maxStep: 0, unheld: 0, reachMiss: 0 };
 const ERR = (tag, e) => { if (V.errs.length < 30) V.errs.push(tag + ' ' + (e && e.message || e)); };
 /* the site: the cart's axle at the start, its heading, and how far it is towed. findSite() looks for open, dry, gentle ground near the planks heap; this is only the fallback. */
@@ -45,7 +45,7 @@ function findSite(scene) {
       const P = (lat, al) => [X + lat * LS * c + al * s, Z - lat * LS * s + al * c]; let ok = true, hmin = 1e9, hmax = -1e9;
       for (const [lat, al] of [[0, 0], [0, tow], [1, -3], [1, 3.4], [3.4, -3], [3.4, 3.4], [-1.9, 0], [-1.9, tow + 5], [0, tow + 5.4], [1.15, tow], [3.4, tow + 3.4], [3.4, tow - 3], [-1.9, tow - 3]]) { const p = P(lat, al), h = root.__li.H(p[0], p[1]); if (h < 1.1) { ok = false; break; } hmin = Math.min(hmin, h); hmax = Math.max(hmax, h); }
       if (!ok) continue; let cam = 0;
-      for (const o of obs) { const dx = o.x - X, dz = o.z - Z, al = dx * s + dz * c, lat = (dx * c - dz * s) * LS; if (al > -5.6 - o.r && al < tow + 6.9 + o.r && lat > -3.0 - o.r && lat < 4.5 + o.r) { ok = false; break; } if (al > -6 && al < tow + 15 && lat <= -3.0 - o.r && lat > -16) cam++; }
+      for (const o of obs) { const dx = o.x - X, dz = o.z - Z, al = dx * s + dz * c, lat = (dx * c - dz * s) * LS; if (al > -5.6 - o.r && al < tow + 6.9 + o.r && lat > -3.0 - o.r && lat < 4.5 + o.r) { ok = false; break; } for (const a0 of [1, tow + 1]) { const ca = camAng(), qx = -Math.cos(ca) * 16, qz = Math.sin(ca) * 16, ux = lat, uz = al - a0, tt = clamp((ux * qx + uz * qz) / 256, 0, 1), dd = hyp(ux - qx * tt, uz - qz * tt); if (dd < 1.8 + o.r) cam++; } }
       if (!ok) continue; const h0 = root.__li.H(X, Z), along = Math.abs(root.__li.H(X + s * tow, Z + c * tow) - h0) / tow, cross = Math.abs(root.__li.H(X + c * 1.5, Z - s * 1.5) - root.__li.H(X - c * 1.5, Z + s * 1.5)) / 3;
       const score = along * 14 + cross * 10 + (hmax - hmin) * .6 + cam * 4 + hyp(X - home.x, Z - home.z) * .03; if (!best || score < best.score) best = { x: X, z: Z, yaw, LS, tow, score, along, cross, cam, obs: obs.length }; } }
   return best;
@@ -276,7 +276,15 @@ const bunkTop = which => cartPt(0, C.BUNK_H, which === 'rear' ? C.REAR : C.FRONT
 function inCart(p) { return S.cart.body.worldToLocal(p.clone()); }
 
 /* ---------------- the roller: driving, the boom, the tool ---------------- */
-function bindRoller() { const rt = root.__li.campstart.rt(), R = S.R, node = rt.node(R.i); if (!node) return false; if (node !== R.node) { R.node = node; const a = node.getObjectByName('shell_l'), b = node.getObjectByName('shell_r'); R.sh = a && b ? { a, b, za: a.rotation.z, zb: b.rotation.z } : null; } node.updateMatrixWorld(true); R.k = new T.Vector3().setFromMatrixColumn(node.matrixWorld, 0).length(); return true; }
+function bindRoller() { const rt = root.__li.campstart.rt(), R = S.R, node = rt.node(R.i); if (!node) return false; if (node !== R.node) { R.node = node; const a = node.getObjectByName('shell_l'), b = node.getObjectByName('shell_r'); R.sh = a && b ? { a, b, za: a.rotation.z, zb: b.rotation.z } : null; } node.updateMatrixWorld(true); R.k = new T.Vector3().setFromMatrixColumn(node.matrixWorld, 0).length();
+  /* The game holds a robot that the player has not started yet in its bay, every frame (gift_day.js holdRobots), and the camp then draws it there. On the low tier (two robots) the roller is that robot. When the lent state did not survive the frame, the demo seats the body itself, the way the camp's own place() does. */
+  if (R.gOff === undefined) { const w = new T.Vector3().setFromMatrixPosition(node.matrixWorld); R.gOff = w.y - H(w.x, w.z) + .02; }
+  if (R.wrote) R.own = rt.sim().robots[R.i].state !== 'task'; R.rx0 = node.rotation.x; seatRoller(); return true; }
+function seatRoller() {
+  const R = S.R, n = R.node; if (!R.own || !n) return; const x = R.x, z = R.z, fx = Math.sin(R.yaw), fz = Math.cos(R.yaw), hf = H(x + fx * .9, z + fz * .9), hb = H(x - fx * .9, z - fz * .9), hc = H(x, z);
+  const p = new T.Vector3(x, Math.max(hc, (hf + hb) / 2) - .02 + clamp(R.gOff, -.1, .4), z); if (n.parent) { n.parent.updateMatrixWorld(true); n.parent.worldToLocal(p); }
+  n.rotation.order = 'YXZ'; n.position.copy(p); n.rotation.set(-Math.atan2(hf - hb, 1.8), R.yaw, 0); R.rx0 = n.rotation.x; n.visible = true; n.updateMatrixWorld(true);
+}
 function driveRoller(dt) {
   const R = S.R, g = R.goal, sr = root.__li.campstart.rt().sim().robots[R.i]; let acc = 0;
   if (g && !g.done) {
@@ -296,11 +304,11 @@ function driveRoller(dt) {
   } else R.v = 0;
   /* leaning into the pull: the nose dips while it speeds up with the cart behind, and lifts as it brakes */
   R.lean += ((g && g.cart && !g.done ? clamp(acc / C.ACC, -1, 1) * .075 : 0) - R.lean) * Math.min(1, dt * 5);
-  sr.state = 'task'; sr.x = R.x; sr.z = R.z; sr.yaw = R.yaw; sr.tmove = Math.abs(R.v) > .03; sr.twork = false; sr.charge = Math.max(sr.charge, .6);
+  R.wrote = true; sr.state = 'task'; sr.x = R.x; sr.z = R.z; sr.yaw = R.yaw; sr.tmove = Math.abs(R.v) > .03; sr.twork = false; sr.charge = Math.max(sr.charge, .6);
 }
 const toolPoint = () => new T.Vector3(S.R.wrist.x, S.R.wrist.y - K.DROP, S.R.wrist.z);   /* where the closed jaws hold */
 function poseBoom(dt) {
-  const R = S.R, node = R.node, k = R.k, u = S.boom.userData; if (R.lean) { node.rotation.x += R.lean; node.updateMatrixWorld(true); }
+  const R = S.R, node = R.node, k = R.k, u = S.boom.userData; node.rotation.x = (R.rx0 || 0) + R.lean; node.updateMatrixWorld(true);
   if (R.sh) { R.sh.a.rotation.z = R.sh.za + R.cov; R.sh.b.rotation.z = R.sh.zb - R.cov; }
   /* the hand goes to its target at a steady speed */
   const dh = R.handT.clone().sub(R.hand), dl = dh.length(), stepv = (R.handV || K.WRIST_V) * dt; if (dl <= stepv) R.hand.copy(R.handT); else R.hand.addScaledVector(dh, stepv / dl);
@@ -478,25 +486,27 @@ function runScript(dt) {
 }
 
 /* ---------------- words, camera ---------------- */
-function ui() { const e = document.createElement('div'); e.id = 'cart-cap'; e.style.cssText = 'position:fixed;left:50%;top:66px;transform:translateX(-50%);z-index:9;max-width:min(680px,calc(100vw - 40px));padding:9px 16px;border-radius:12px;background:rgba(244,238,222,.94);color:#2b2620;font:700 16px/1.3 Georgia,serif;text-align:center;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.25)';    /* the level's goal line, the boat button and the stock panel have nothing to do with the demo */ document.body.appendChild(e); S.capEl = e; }
+function ui() { const e = document.createElement('div'); e.id = 'cart-cap'; e.style.cssText = 'position:fixed;left:14px;top:14px;z-index:9;max-width:min(640px,calc(100vw - 190px));padding:9px 16px;border-radius:12px;background:rgba(244,238,222,.94);color:#2b2620;font:700 16px/1.3 Georgia,serif;text-align:left;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.25)';    /* the level's goal line, the boat button and the stock panel have nothing to do with the demo */ document.body.appendChild(e); S.capEl = e; }
 function setCap(t) { if (!t || t === V.cap) return; V.cap = t; if (S.capEl) S.capEl.textContent = t; }
-function camera(dt, cam) {
-  if (!cam || CAM === 'free') return;
-  /* level 1 has a goal camera that glides back to its goal whenever the goal leaves the view. The demo takes the camera the way a player does, with a (zero) wheel turn, which the level reads as "the camera is the player's". Stage 2 gives the level camera a proper follow. */
-  if (!S.camT || V.t - S.camT > 1.5) { S.camT = V.t || 1e-3; try { for (const cv of root.document.querySelectorAll('canvas')) cv.dispatchEvent(new root.WheelEvent('wheel', { deltaY: 0, bubbles: true, cancelable: true })); } catch (e) { /* no wheel events here: the demo still runs */ } }
-  /* one steady view: the roller, the whole timber and the whole cart inside the middle of the screen. The eye stands on the side the roller never works from, a little ahead, so nothing comes between it and the load. */
-  const R = S.R, tb = S.tb, side = CAM === 'side', cy = Math.cos(SITE.yaw), sy = Math.sin(SITE.yaw), ang = side ? 0 : .55, base = Math.atan2(-cy * SITE.LS * Math.cos(ang) + sy * Math.sin(ang), sy * SITE.LS * Math.cos(ang) + cy * Math.sin(ang));
+/* The demo owns the camera: after the page has placed its own, the demo places the real camera itself, every frame, so no goal glide of the level can pull the view away.
+   One steady view at any shape of screen: the roller, the whole timber and the whole cart inside the middle of it. On a wide screen the eye stands on the side the roller never works from, a little ahead; on a tall screen it stands behind and looks along the cart, so the length of the work runs up the screen. */
+const camAng = () => CAM === 'side' ? 0 : (root.innerWidth < root.innerHeight ? -1.15 : .55);
+function camera(dt, cam, camera3) {
+  if (CAM === 'free' || !camera3) return;
+  const R = S.R, tb = S.tb, side = CAM === 'side', asp = camera3.aspect || root.innerWidth / Math.max(1, root.innerHeight), tall = asp < 1, cy = Math.cos(SITE.yaw), sy = Math.sin(SITE.yaw), ang = camAng(), el = side ? .13 : tall ? .62 : .46;
+  const base = Math.atan2(-cy * SITE.LS * Math.cos(ang) + sy * Math.sin(ang), sy * SITE.LS * Math.cos(ang) + cy * Math.sin(ang));
   const rx = Math.cos(base), rz = -Math.sin(base), fx0 = Math.sin(base), fz0 = Math.cos(base), tc = tb.onCart ? tb.mesh.getWorldPosition(new T.Vector3()) : tb.C, td = tb.onCart ? new T.Vector3(0, 0, 1).transformDirection(tb.mesh.matrixWorld) : tb.d;
-  const pts = [[R.x, R.z], [R.x + Math.sin(R.yaw) * .9, R.z + Math.cos(R.yaw) * .9], [R.x - Math.sin(R.yaw) * 1.6, R.z - Math.cos(R.yaw) * 1.6], [R.wrist.x, R.wrist.z], [tc.x + td.x * 1.5, tc.z + td.z * 1.5], [tc.x - td.x * 1.5, tc.z - td.z * 1.5]];
+  const pts = [[R.x, R.z], [R.x + Math.sin(R.yaw) * .9, R.z + Math.cos(R.yaw) * .9], [R.x - Math.sin(R.yaw) * 1.6, R.z - Math.cos(R.yaw) * 1.6], [tc.x + td.x * 1.5, tc.z + td.z * 1.5], [tc.x - td.x * 1.5, tc.z - td.z * 1.5]];
+  if (R.f < .9) pts.push([R.wrist.x, R.wrist.z]);
   { const a = cartXZ(0, -.8), b = cartXZ(0, 2.05); pts.push([a.x, a.z], [b.x, b.z]); }
   let r0 = 1e9, r1 = -1e9, f0 = 1e9, f1 = -1e9; for (const q of pts) { const pr = q[0] * rx + q[1] * rz, pf = q[0] * fx0 + q[1] * fz0; r0 = Math.min(r0, pr); r1 = Math.max(r1, pr); f0 = Math.min(f0, pf); f1 = Math.max(f1, pf); }
-  const asp = root.innerWidth / Math.max(1, root.innerHeight), mr = (r0 + r1) / 2, mf = (f0 + f1) / 2, fx = mr * rx + mf * fx0, fz = mr * rz + mf * fz0;
-  const wantD = clamp(Math.max((r1 - r0 + .3) / (.74 * .536 * asp), ((f1 - f0) * (side ? .2 : .5) + 2.2) / (.62 * .536)), 9, 17);
-  const first = !S.cam, c = S.cam || (S.cam = { x: fx, z: fz, d: wantD }), k = Math.min(1, dt * .7); c.x += (fx - c.x) * k; c.z += (fz - c.z) * k; c.d += (wantD - c.d) * Math.min(1, dt * .5);
-  /* the page's camera stands at an absolute height and looks at a point at sea level (or at cam.ty when it has one): work back from the eye we want (c.d from the work, el above it) to the page's numbers */
-  const gy = H(c.x, c.z) + .45, el = side ? .13 : .46, hrel = c.d * Math.sin(el), hd = c.d * Math.cos(el), yT = 'ty' in cam ? (cam.ty = gy) : 0, f = (gy - yT) / hrel, hor = hd * (1 + f), py = gy + hrel;
-  cam.theta = base; cam.tx = c.x - Math.sin(base) * hd * f; cam.tz = c.z - Math.cos(base) * hd * f; cam.dist = hyp(hor, py); cam.phi = Math.atan2(py, hor);
-  if (first) { try { root.__li.setView({ theta: cam.theta, tx: cam.tx, tz: cam.tz, dist: cam.dist, phi: cam.phi }); } catch (e) { /* the page glides there instead */ } }
+  const tv = Math.tan((camera3.fov || 30) * PI / 360), mr = (r0 + r1) / 2, mf = (f0 + f1) / 2, fx = mr * rx + mf * fx0, fz = mr * rz + mf * fz0;
+  const wantD = clamp(Math.max((r1 - r0 + .5) / (.72 * 2 * tv * asp), ((f1 - f0) * Math.sin(el) + 2.0 * Math.cos(el) + .5) / (.64 * 2 * tv)), 9, 30);
+  const c = S.cam || (S.cam = { x: fx, z: fz, d: wantD }), k = Math.min(1, dt * .7); c.x += (fx - c.x) * k; c.z += (fz - c.z) * k; c.d += (wantD - c.d) * Math.min(1, dt * .5);
+  const gy = H(c.x, c.z) + .55, hrel = c.d * Math.sin(el), hd = c.d * Math.cos(el), ex = c.x + Math.sin(base) * hd, ez = c.z + Math.cos(base) * hd;
+  camera3.position.set(ex, Math.max(gy + hrel, H(ex, ez) + 1.2), ez); camera3.lookAt(c.x, gy, c.z); camera3.updateMatrixWorld(true);
+  /* the page's own camera numbers are kept near the same view (its distance rules for detail read them): it stands at an absolute height and looks at a point at sea level, or at cam.ty when it has one */
+  if (cam) { const yT = 'ty' in cam ? (cam.ty = gy) : 0, f = (gy - yT) / hrel, hor = hd * (1 + f), py = gy + hrel; cam.theta = base; cam.tx = c.x - Math.sin(base) * hd * f; cam.tz = c.z - Math.cos(base) * hd * f; cam.dist = hyp(hor, py); cam.phi = Math.atan2(py, hor); }
 }
 
 /* ---------------- the frame ---------------- */
@@ -508,11 +518,11 @@ function frame(dt, scene, camera3, cam) {
     if (!bindRoller()) return; const full = Math.min(.1, dt);
     /* cartrate runs the same small steps more often (a test aid): the motion itself is never coarser than a tenth of a second */
     for (let n = dt > 0 ? Math.max(1, Math.round(RATE)) : 1; n > 0; n--) { dt = RATE < 1 ? full * RATE : full; V.frames++;
-    if (dt > 0) { V.t += dt; runScript(dt); driveRoller(dt); }
+    if (dt > 0) { V.t += dt; runScript(dt); driveRoller(dt); seatRoller(); }
     if (S.cart.pose.hitched) towFollow(); placeCart(dt); poseBoom(dt); poseTimber(); carried(); drawTimber();
     /* the audit: the ledger must be sound and each end of the timber must be held by something */
     if (dt > 0 && V.frames % 6 === 0) { const a = MD.audit(L); if (a.length && V.log.length < 20) V.log.push({ t: V.t, audit: a }); for (const e of MD.ENDS) if (!MD.supportOf(L, L.timbers.t1, e)) V.unheld++; }
-    camera(dt, cam); }
+    camera(dt, cam, camera3); }
   } catch (e) { ERR('frame', e); }
 }
 root.LI_CART.frame = frame;

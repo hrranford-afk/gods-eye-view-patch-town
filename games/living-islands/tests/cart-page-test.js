@@ -3,7 +3,7 @@
    1 flag OFF is unchanged: no cart script or global, zero console errors, the default look page keeps hash 8d962c0c and 88,790 triangles; &cart=demo on a look page (no gift) loads nothing
    2 flag ON: the whole sequence runs to the end with no refusal, no error, a clean audit at every check, and at no check was an end of the timber held by nothing; the arm never missed its reach;
      the timber ends on the bearers at the heap, the counts balance, the cart was towed, the ledger holds every kind of step; the triangle budget (about 6,000) is kept
-   3 the light cart (&q=low) keeps to about 800 triangles for the cart itself and runs the opening steps without error (KNOWN FAILING 4 Dec: at q=low the first grip is refused, the drawn roller does not follow its driven position; not yet diagnosed)
+   3 the light cart (&q=low) keeps to about 800 triangles for the cart itself and runs the opening steps without error; on the low tier the game holds the unstarted roller in its bay, so the demo seats the body itself: the whole sequence must still end clean, at a portrait tablet size
    4 the beginner faults: &cartfault=strap: the ledger refuses to move off with a strap forgotten (named), the robot goes back and the job still ends clean;
      &cartfault=lopsided: a skew timber is refused (named), re-seated, and the job still ends clean */
 import { createRequire } from 'node:module';
@@ -17,8 +17,8 @@ const ok = (c, m) => { n++; console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fa
 const onlyArg = (process.argv.find(a => a.startsWith('only=')) || '').split('=')[1], want = k => !onlyArg || onlyArg.split(',').includes(String(k));
 const NOISE = /GL Driver|GPU stall|ReadPixels/;
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--enable-webgl', '--ignore-gpu-blocklist'] });
-async function load(qs) {
-  const c = await browser.newContext({ viewport: { width: 1180, height: 820 } });
+async function load(qs, size) {
+  const c = await browser.newContext({ viewport: size || { width: 1180, height: 820 } });
   if (require('node:fs').existsSync('/tmp/three.js')) await c.route('**/three.min.js', r => r.fulfill({ path: '/tmp/three.js', contentType: 'application/javascript' }));
   const p = await c.newPage(); p.setDefaultTimeout(900000); const errs = [], reqs = [];
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !NOISE.test(m.text())) errs.push(m.text()); }); p.on('request', r => reqs.push(r.url()));
@@ -67,11 +67,16 @@ if (want(2)) {
   await c.close();
 }
 if (want(3)) {
-  const { p, c, errs } = await load('?game=gift&level=1&cart=demo&q=low&cartrate=6&cartcam=free');
-  await p.waitForFunction(() => window.__cart && __cart.ready() && __cart.step() > 6, null, { timeout: 900000 });
-  const s = await state(p);
+  const { p, c, errs } = await load('?game=gift&level=1&cart=demo&q=low&cartrate=6', { width: 700, height: 1000 });
+  await p.waitForFunction(() => window.__cart && __cart.ready(), null, { timeout: 900000 });
+  const s = await runToEnd(p, 1500);
   ok(s.tris && s.tris.low && s.tris.cart <= 850, '3 the light cart is about 800 triangles (' + JSON.stringify(s.tris) + ')');
-  ok(s.errs.length === 0 && errs.length === 0 && !s.halted && s.unheld === 0, '3 the light cart runs its opening steps clean ' + JSON.stringify([s.errs, errs, s.halted, s.unheld]).slice(0, 400));
+  endChecks('3 low tier, portrait:', s);
+  ok(s.refusals.length === 0, '3 low tier: no refusal ' + JSON.stringify(s.refusals.slice(0, 2)));
+  const hud = await p.evaluate(() => [...document.querySelectorAll('#gd-strip,#gd-phys,#gd-left,#gd-hint,#gd-compass,#gd-ledgerline,#gd-ledger-btn,#gd-notes-btn,#bd-main')].filter(e => getComputedStyle(e).display !== 'none').map(e => e.id));
+  ok(hud.length === 0, '3 the level HUD is hidden in the demo ' + JSON.stringify(hud));
+  ok(await p.evaluate(() => ['gd-menu-btn', 'gs-chip'].every(id => { const e = document.getElementById(id); return e && getComputedStyle(e).display !== 'none'; })), '3 Menu and Sound stay');
+  ok(errs.length === 0, '3 zero console errors ' + errs.slice(0, 2).join(' | '));
   await c.close();
 }
 if (want(4)) {
