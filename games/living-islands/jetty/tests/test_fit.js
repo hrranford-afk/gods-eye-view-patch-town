@@ -30,7 +30,7 @@ const exactlyOnce = S => Object.keys(S.fit.planks).every(id => M.count(S, id) ==
   ok(M.where(S, P).state === 'stock' && M.where(S, PREV).state === 'seated' && M.where(S, PREV).slot === 'd1' && M.traversable(S, PREV), '1 at the start the marked plank is in stock and the previous plank is fixed at d1, walkable');
   ok(S.fit.planks[P].mark === 'knot' && S.fit.blade.state === 'holder' && M.boltState(S, P, 'A') === 'tray' && M.boltState(S, P, 'B') === 'tray' && M.trayBolts(S).length === 2, '1 the plank has its mark; the blade is in its holder; two bolts in the tray');
   ok(M.remaining(S).join() === M.ORDER.join() && !M.traversable(S, P) && !M.finished(S), '1 every step remains; the plank is not walkable');
-  ok(M.audit(S) === true && exactlyOnce(S), '1 the start state passes its audit; each plank is recorded once');
+  ok(M.audit(S) === true && exactlyOnce(S) && M.count(S, 'plank-none') === 0, '1 the start state passes its audit; each plank is recorded once (and a plank nobody has is recorded nowhere)');
   ok(M.SHAPE === GM.SHAPES.planks && M.C.GRIP_OFF === CU.ANCHOR_TOL && M.C.PAD_GAP === GM.C.CONTACT && M.TOOL === 'grapple' && CU.TOOLS_FOR.plank.indexOf(M.TOOL) >= 0 && S.ledger.robots()[0].capacity === GM.TOOLS.grapple.maxMass, '1 the plank, the grip numbers and the tool are the custody and grip ledgers\' own, not a second table');
   ok(M.line(S) === 'Plank: in stock. Blade: in its holder. Bolts: A in the tray, B in the tray.', '1 the one-line readout: "' + M.line(S) + '"'); }
 
@@ -85,7 +85,7 @@ const exactlyOnce = S => Object.keys(S.fit.planks).every(id => M.count(S, id) ==
   ok(refused(M.carry(S, { clear: .02, battery: 1 }), 'not_clear') && refused(M.carry(S, { battery: 1 }), 'not_measured') && M.where(S, P).state === 'held', '4 not carried before it is lifted clear');
   M.carry(S, W.carry); const h = snap(S);
   for (const [d, why] of [[{ contactA: .05 }, 'not_on_both'], [{ contactB: .05 }, 'not_on_both'], [{ gapMm: 20 }, 'no_jaw_clearance'], [{ jawsOpen: false }, 'jaws_closed'], [{ contactA: undefined }, 'not_measured']]) { const r = M.lower(S, Object.assign({}, W.lower, d)); ok(refused(r, why) && snap(S) === h && M.where(S, P).state === 'held', '4 a failed landing (' + why + '): the claw keeps the plank: "' + (r && r.text) + '"'); }
-  ok(M.lower(S, W.lower).ok && M.where(S, P).state === 'resting' && S.ledger.where(P) === 'site:jetty:d2' && S.fit.planks[P].gapMm === 60, '4 custody leaves the robot only when the plank rests on both bearers with the jaws open');
+  ok(M.lower(S, W.lower).ok && M.where(S, P).state === 'resting' && S.ledger.where(P) === 'site:jetty:d2' && S.fit.planks[P].gapMm === 60 && M.line(S) === 'Plank: resting on both bearers, gap 60 mm. Blade: in its holder. Bolts: A in the tray, B in the tray.', '4 custody leaves the robot only when the plank rests on both bearers with the jaws open');
   ok(refused(M.pushHome(S, { gapMm: 45 }), 'not_near') && refused(M.pushHome(S, { gapMm: 5 }), 'too_tight') && refused(M.pushHome(S, {}), 'not_measured') && !S.fit.planks[P].home, '4 pushed home means near, and still open enough for the blade');
   M.pushHome(S, W.push_home);
   ok(refused(M.insertBlade(S, { gapMm: 20, depthMm: 60 }), 'gap_not_set') && refused(M.insertBlade(S, { gapMm: B, depthMm: 5 }), 'blade_high') && refused(M.insertBlade(S, { gapMm: B }), 'not_measured') && S.fit.blade.state === 'holder', '4 the blade counts only when it is down and the plank is against it');
@@ -113,7 +113,7 @@ const exactlyOnce = S => Object.keys(S.fit.planks).every(id => M.count(S, id) ==
   { const A = upTo('insert_blade'); M.takeBolt(A, 'A'); const R = M.restore(M.snapshot(A)); ok(R.fit.driver === A.fit.driver && M.boltState(R, P, 'A') === 'driver' && M.trayBolts(R).length === 1 && M.startBolt(R, 'A', W.start).ok, '5 reloaded with a bolt in the driver, the bolt is still in the driver (one bolt, one place)'); } }
 
 /* ---- 6 a corrupt save is rejected ---- */
-{ const good = () => JSON.parse(M.snapshot(upTo('tighten_A'))), rej = (name, f, base) => { const o = base ? base() : good(); f(o); let threw = false, msg = ''; try { M.restore(JSON.stringify(o)); } catch (e) { threw = true; msg = e.message; } ok(threw, '6 rejected: ' + name + (threw ? ' ("' + msg.slice(0, 70) + '")' : '')); };
+{ const good = () => JSON.parse(M.snapshot(upTo('tighten_A'))), rej = (name, f, base) => { const o = base ? base() : good(); f(o); let threw = false, msg = ''; try { M.restore(JSON.stringify(o)); } catch (e) { threw = true; msg = e.message; } ok(threw && /^jetty fit: /.test(msg), '6 rejected in words, not by a crash: ' + name + (threw ? ' ("' + msg.slice(0, 70) + '")' : '')); };
   for (const t of ['', 'not json', '{}', 'null', '[1,2]', '{"v":1,"kind":"jetty_fit"}']) { let threw = false; try { M.restore(t); } catch (e) { threw = true; } ok(threw, '6 rejected: the text ' + JSON.stringify(t)); }
   let threw = false; try { M.restore({ v: 1 }); } catch (e) { threw = true; } ok(threw, '6 rejected: something that is not text');
   rej('wrong version', o => { o.v = 2; }); rej('wrong kind', o => { o.kind = 'road'; });
@@ -121,6 +121,7 @@ const exactlyOnce = S => Object.keys(S.fit.planks).every(id => M.count(S, id) ==
   rej('the plank gone from the ledger', o => { o.custody.items = o.custody.items.filter(it => it.id !== P); });
   rej('the plank moved back to stock in the ledger only', o => { o.custody.items.find(it => it.id === P).place = 'yard_bay'; });
   rej('the plank marked installed with one bolt tight', o => { o.custody.items.find(it => it.id === P).place = 'installed:jetty:d2'; });
+  rej('a plank only the ledger knows', o => { o.custody.items.push({ id: 'plank-x', kind: 'plank', mass: 13.4, place: 'yard_bay' }); });
   rej('a plank only this file knows', o => { o.fit.planks.ghost = { mark: 'plain', slot: null, contactA: false, contactB: false, gapMm: null, home: false, carried: false }; });
   rej('the plank at another place than the ledger says', o => { o.fit.planks[P].slot = 'd3'; });
   rej('a support contact missing', o => { o.fit.planks[P].contactB = false; });
@@ -134,11 +135,11 @@ const exactlyOnce = S => Object.keys(S.fit.planks).every(id => M.count(S, id) ==
   rej('a bolt in a plank still in stock', o => { o.fit.bolts['bolt-1'].place = 'plank:plank-knot:A'; }, () => JSON.parse(M.snapshot(upTo('bearers'))));
   rej('the blade in with a tight bolt', o => { o.fit.blade = { state: 'inserted', at: P }; });
   rej('the blade nowhere', o => { o.fit.blade.state = 'lost'; });
-  rej('the blade out but pointing at a plank', o => { o.fit.blade.at = P; });
+  rej('the blade out but pointing at a plank', o => { o.fit.blade.at = P; }, () => JSON.parse(M.snapshot(upTo('bearers'))));
   rej('the blade in a gap that is not its thickness', o => { o.fit.planks[P].gapMm = 30; }, () => JSON.parse(M.snapshot(upTo('insert_blade'))));
   rej('one bolt started, no blade', o => { o.fit.blade = { state: 'holder', at: null }; }, () => JSON.parse(M.snapshot(upTo('start_A'))));
   rej('bearers without setting out', o => { o.fit.setOut = false; });
-  rej('a log with a gap', o => { o.fit.log.splice(2, 1); });
+  rej('a log with a line missing', o => { o.fit.log.splice(2, 1); }); rej('a log with a gap in its numbers', o => { o.fit.log[2].n = 9; });
   rej('a log shorter than its counter', o => { o.fit.seq += 1; });
   rej('no job for a plank being fitted', o => { o.fit.job = null; });
   rej('a job that is not in the ledger', o => { o.fit.job = 'fit-99-x'; });
@@ -148,10 +149,14 @@ const exactlyOnce = S => Object.keys(S.fit.planks).every(id => M.count(S, id) ==
   rej('seated with the wrong gap', o => { o.fit.planks[P].gapMm = 40; }, () => JSON.parse(M.snapshot(upTo('tighten_B'))));
   rej('seated in the ledger, bolt B only started here', o => { o.fit.bolts['bolt-2'].turn = 'started'; }, () => JSON.parse(M.snapshot(upTo('tighten_B'))));
   rej('the deck places changed', o => { o.fit.slots = ['d1', 'd2']; });
-  rej('another robot', o => { o.fit.robot = 'Q'; });
+  rej('another robot', o => { o.fit.robot = 'Q'; }); rej('another robot, before any job', o => { o.fit.robot = 'Q'; }, () => JSON.parse(M.snapshot(upTo('bearers'))));
+  rej('two tight bolts but recorded only resting', o => { o.custody.items.find(it => it.id === P).place = 'site:jetty:d2'; }, () => JSON.parse(M.snapshot(upTo('tighten_B'))));
+  rej('the driver says another bolt than the one in it', o => { o.fit.driver = 'bolt-2'; }, () => { const A = upTo('insert_blade'); M.takeBolt(A, 'A'); return JSON.parse(M.snapshot(A)); });
+  rej('a gap that is not a number', o => { o.fit.planks[P].gapMm = 'wide'; });
   rej('the custody ledger damaged', o => { o.custody.items[0].mass = -1; });
   rej('a bad plank record', o => { o.fit.planks[P].home = 'yes'; });
   rej('the driver flag with no bolt in it', o => { o.fit.driver = 'bolt-2'; o.fit.driverFor = P + ':B'; });
+  { const A = upTo('tighten_A'); A.fit.planks[P].slot = 'd3'; let t2 = false; try { M.snapshot(A); } catch (e) { t2 = /^jetty fit: /.test(e.message); } ok(t2, '6 a state that fails its audit cannot be saved at all'); }
   { const o = good(); let fine = true; try { M.restore(JSON.stringify(o)); } catch (e) { fine = false; } ok(fine, '6 (the untouched save is accepted)'); } }
 
 /* ---- 7 out of planks: the job is plainly unfinished ---- */

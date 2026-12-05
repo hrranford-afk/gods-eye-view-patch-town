@@ -321,7 +321,7 @@ function restore(text) {
   let o; try { o = typeof text === 'string' ? JSON.parse(text) : null; } catch (e) { o = null; }
   if (!o || o.v !== 1 || o.kind !== 'jetty_fit' || !o.fit || !o.custody) bad('not a saved fitting job');
   let L; try { L = CU.restoreLedger(o.custody); } catch (e) { bad('the custody ledger in the save is bad: ' + (e && e.message)); }
-  const S = { fit: cp(o.fit), ledger: L }; audit(S); return S;
+  const S = { fit: o.fit, ledger: L }; audit(S); return S;
 }
 
 const API = { ORDER, C, SHAPE, TOOL, create, where, count, stockList, nextPlank, nextSlot, openSlots, slotOf, current, boltState, boltIn, trayBolts, traversable, remaining, finished, unfinished, line,
