@@ -1,0 +1,96 @@
+/* ROAD WORK PARTS, TOW HITCH AND TRAILER (road.js, head/road_model.js), page test: headless chromium on software GL (swiftshader), not a device.
+   Run: NODE_PATH=$(npm root -g) node games/living-islands/tests/road-page-test.js [only=1,2,3,4,5]      (slow: allow 15 minutes; one page test at a time)
+   1 the plain level link (?game=gift&level=1&q=low, 700x1000): nothing of this is fetched, zero added nodes
+   2 &fit=hopper,spreader,blade,rake,hitch,trailer: each part the rule allows is on the roller at its mount, in metres, under the robot's node; the rake is refused in plain words (its mounts are
+     taken); the trailer is hitched, its eye on the pin, its wheels on the ground; the blade lowers to the ground and tilts to its stop
+   3 &fit=collector:hitch,collector:trailer,collector:hopper,roller:hopper,roller:spreader: the collector takes the hopper on its large chassis socket; it also tows a trailer
+   4 the demo (?game=gift&level=1&road=demo&q=low, 700x1000): every step runs; pile + hopper + ground is 48 kg at every sample and the chips drawn agree with the count (3 a kg); the hopper
+     fills by the claw, empties by the spreader at 10 kg a metre, the strip is rolled flat without a count changing; the refusal is shown; through the corner the trailer's eye stays on the pin
+     and its axle never moves sideways
+   5 the demo at 1180x820 without q=low runs to its end with the same counts
+   zero console errors in every part */
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+let fails = 0, n = 0;
+const ok = (c, m) => { n++; console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
+const onlyArg = (process.argv.find(a => a.startsWith('only=')) || '').split('=')[1], want = k => !onlyArg || onlyArg.split(',').includes(String(k));
+const NOISE = /GL Driver|GPU stall|ReadPixels/, f = v => (+v).toFixed(3);
+const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--enable-webgl', '--ignore-gpu-blocklist'] });
+async function load(qs, size, road) {
+  const c = await browser.newContext({ viewport: size || { width: 700, height: 1000 } });
+  if (require('node:fs').existsSync('/tmp/three.js')) await c.route('**/three.min.js', r => r.fulfill({ path: '/tmp/three.js', contentType: 'application/javascript' }));
+  const p = await c.newPage(); p.setDefaultTimeout(900000); const errs = [], reqs = [];
+  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !NOISE.test(m.text())) errs.push(m.text()); }); p.on('request', r => reqs.push(r.url()));
+  await p.goto('file://' + ROOT + '/islands_look.html' + qs);
+  await p.waitForFunction(() => window.__li && window.__li.ready && window.__liFrames > 2 && __li.campstart && __li.campstart.rt() && __li.campstart.rt().sim().robots.every((r, i) => __li.campstart.rt().node(i)), null, { timeout: 900000 });
+  if (road) await p.waitForFunction(() => window.__road && __road.ready(), null, { timeout: 900000 });
+  return { p, c, errs, reqs };
+}
+const frames = async (p, k) => { const f0 = await p.evaluate(() => window.__liFrames); await p.waitForFunction(a => window.__liFrames >= a, f0 + k, { timeout: 900000 }); };
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const sound = s => s.audit.length === 0 && s.model.all === s.model.origin && (!s.chips || (s.chips.pile + s.chips.held === s.perKg * s.model.piles && s.chips.hopper + s.chips.fall === s.perKg * s.model.hoppers && s.chips.drop + s.chips.loose + s.chips.packed === s.perKg * s.model.ground));
+
+if (want(1)) {
+  const { p, c, errs, reqs } = await load('?game=gift&level=1&q=low'); await frames(p, 3);
+  const r = await p.evaluate(() => { let n = 0, sc = __li.campstart.rt().node(0); while (sc.parent) sc = sc.parent; sc.traverse(o => { if (/^road_/.test(o.name)) n++; }); return { n, road: typeof window.__road, model: typeof window.LI_ROAD_MODEL, hook: typeof window.LI_ROAD }; });
+  ok(r.n === 0, '1 nothing fitted: zero added nodes (' + r.n + ')'); ok(r.road === 'undefined' && r.model === 'undefined' && r.hook === 'undefined' && !reqs.some(u => /road(_model)?\.js/.test(u)), '1 neither road file is fetched on the plain link');
+  ok(errs.length === 0, '1 zero console errors ' + errs.slice(0, 2).join(' | ')); await c.close();
+}
+if (want(2)) {
+  const { p, c, errs } = await load('?game=gift&level=1&q=low&fit=hopper,spreader,blade,rake,hitch,trailer', null, true); await frames(p, 3);
+  const g = () => p.evaluate(() => ({ rep: __road.report(), units: __road.units(), fitted: __road.fitted(), res: __road.results(), tow: __road.tow('roller'), errs: __road.errs(), notes: __road.notes(), body: __road.body('roller'), mounts: __mounts.report().added }));
+  const r = await g(), by = part => r.units.find(u => u.part === part && u.unit === 'roller');
+  for (const [part, mount] of [['hopper', 'back'], ['spreader', 'tail'], ['front_blade', 'nose'], ['tow_hitch', 'tow']]) { const u = by(part);
+    ok(u && u.mount === mount && u.underRobot && u.inScene && u.visible && u.tris > 20 && dist(u.base, u.mountWorld) < .002 && Math.abs(u.scale - 1) < .01, '2 the ' + part + ' is on the roller\'s ' + mount + ' mount: under its node, at the mount (off by ' + (u ? f(dist(u.base, u.mountWorld)) : '?') + ' m), drawn in metres, ' + (u && u.tris) + ' triangles'); }
+  const rk = r.res.find(x => x.part === 'edging_rake'); ok(rk && rk.ok === false && rk.why === 'mount_taken' && /taken by/.test(rk.text) && !by('edging_rake'), '2 the rake is refused, in words, and not drawn: "' + (rk && rk.text) + '"');
+  ok(r.res.filter(x => x.ok).length === 5 && r.fitted.roller.length === 4 && r.fitted.roller_trailer.length === 0, '2 five of the six words are fitted or hitched');
+  ok(r.tow && r.tow.hitched && r.tow.gap < .04 && Math.abs(r.tow.wheelY - .22) < .08, '2 the trailer is hitched: its eye is on the hitch pin (' + (r.tow && f(r.tow.gap)) + ' m off), its wheels are on the ground (axle ' + (r.tow && f(r.tow.wheelY)) + ' m up)');
+  ok(r.rep.added >= 20 && r.rep.tris > 800 && r.rep.tris < 9000, '2 ' + r.rep.added + ' nodes, ' + r.rep.tris + ' triangles in all (limit 9000)'); ok(r.mounts === 0, '2 the head parts\' layer has added nothing');
+  /* the blade: lowered, its edge is at the ground under the robot; tilted past its stop, it stays at 15 degrees; raised again it is clear */
+  const bl = await p.evaluate(() => { const out = {}; const B = __road.body('roller'), u = () => __road.units().find(x => x.part === 'front_blade'); out.rest = u().edge[1] - B.y; __road.joint('roller', 'front_blade', 'lift', 0); __road.joint('roller', 'front_blade', 'tilt', 9); __road.run(3); const a = u(); out.down = a.edge[1] - B.y; out.tilt = a.joints.tilt; out.lift = a.joints.lift; __road.joint('roller', 'front_blade', 'lift', 9); __road.joint('roller', 'front_blade', 'tilt', 0); __road.run(3); const b = u(); out.up = b.edge[1] - B.y; out.liftUp = b.joints.lift; return out; });
+  ok(bl.rest > .15 && Math.abs(bl.down) < .07 && bl.lift === 0, '2 the blade is raised when fitted (edge ' + f(bl.rest) + ' m up) and lowers to the ground (' + f(bl.down) + ' m)'); ok(Math.abs(bl.tilt - .26) < 1e-6 && Math.abs(bl.liftUp - .6) < 1e-6 && bl.up > bl.rest, '2 it tilts to its stop (' + f(bl.tilt) + ' rad) and lifts to its stop (edge ' + f(bl.up) + ' m up)');
+  /* taken off, a part leaves nothing behind */
+  const off = await p.evaluate(() => { const a = __road.report().added, r = __road.unfit('roller', 'nose'), b = __road.report(), names = Object.keys(b.names).filter(k => /blade/.test(k)).length; const r2 = __road.fit('roller', 'nose', 'edging_rake'); return { a, ok: r.ok, b: b.added, names, r2: r2.ok, rake: __road.units().some(u => u.part === 'edging_rake' && u.mount === 'nose') }; });
+  ok(off.ok && off.b < off.a && off.names === 0, '2 the blade taken off: nothing of it is left (' + off.a + ' nodes, then ' + off.b + ')'); ok(off.r2 && off.rake, '2 and the rake now fits the free nose mount');
+  await frames(p, 3); const e = await g(); ok(e.errs.length === 0 && errs.length === 0, '2 zero console errors ' + errs.concat(e.errs).slice(0, 2).join(' | ')); await c.close();
+}
+if (want(3)) {
+  const { p, c, errs } = await load('?game=gift&level=1&q=low&fit=collector:hitch,collector:trailer,collector:hopper,roller:hopper,roller:spreader', null, true); await frames(p, 3);
+  const r = await p.evaluate(() => ({ units: __road.units(), fitted: __road.fitted(), res: __road.results(), tow: __road.tow('family'), errs: __road.errs(), rep: __road.report() }));
+  const h = r.units.find(u => u.unit === 'family' && u.part === 'tow_hitch'), th = r.units.find(u => u.unit === 'family' && u.part === 'hopper'), rh = r.units.find(u => u.unit === 'roller' && u.part === 'hopper'), res = r.res.find(x => x.kind === 'family' && x.part === 'hopper');
+  ok(h && h.mount === 'tow' && h.underRobot && dist(h.base, h.mountWorld) < .002, '3 the collector has the tow hitch on its tow point'); ok(r.tow && r.tow.hitched && r.tow.gap < .04, '3 its trailer is hitched, eye on pin (' + (r.tow && f(r.tow.gap)) + ' m off)');
+  ok(res && res.ok && res.on === 'family' && res.mount === 'back' && !res.refusedOnRobot, '3 the collector takes the hopper on its large chassis socket (owner\'s drawing 01-Collector)');
+  ok(th && th.underRobot && !th.underTrailer && th.visible && th.tris > 100 && dist(th.base, th.mountWorld) < .002 && r.fitted.family.some(x => x.part === 'hopper' && x.mount === 'back'), '3 that hopper is drawn on the robot, at the chassis socket'); ok(rh && rh.mount === 'back' && rh.underRobot && r.units.some(u => u.unit === 'roller' && u.part === 'spreader' && u.mount === 'tail'), '3 the roller named in the same flag has its hopper and spreader');
+  ok(r.errs.length === 0 && errs.length === 0, '3 zero console errors ' + errs.concat(r.errs).slice(0, 2).join(' | ')); await c.close();
+}
+async function demo(tag, qs, size) {
+  const { p, c, errs } = await load(qs, size, true); await frames(p, 3);
+  const st = () => p.evaluate(() => ({ s: __road.stone(), cap: __road.caption(), count: __road.countLine(), tag: __road.tag(), fitted: __road.fitted(), body: __road.body('roller'), errs: __road.errs(), ref: __road.refusal() }));
+  /* run on to a tag in half-second pieces; every piece the stone must be sound */
+  const to = async (t, max) => p.evaluate(a => { const sound = s => s.audit.length === 0 && s.model.all === s.model.origin && s.chips.pile + s.chips.held === s.perKg * s.model.piles && s.chips.hopper + s.chips.fall === s.perKg * s.model.hoppers && s.chips.drop + s.chips.loose + s.chips.packed === s.perKg * s.model.ground;
+    let bad = 0, k = 0, maxHop = 0, maxHeld = 0, caps = {}; for (; k < a.max * 2 && __road.tag() !== a.t && !__road.done(); k++) { __road.run(.5); const s = __road.stone(); if (!sound(s) || s.model.all !== 48) bad++; maxHop = Math.max(maxHop, s.model.hoppers); maxHeld = Math.max(maxHeld, s.chips.held); caps[__road.caption()] = 1; } return { bad, secs: k / 2, there: __road.tag() === a.t, maxHop, maxHeld, caps: Object.keys(caps).length }; }, { t, max: max || 300 });
+  let s = await st(); ok(s.tag === 'a' && /Standard/.test(s.cap) && Object.keys(s.fitted).every(k => s.fitted[k].length === 0) && s.s.model.piles === 48 && s.s.chips.pile === 144 && sound(s.s), tag + ' (a) the roller as it is: nothing fitted; a pile of 48 kg, 144 chips');
+  let r = await to('b'); s = await st(); ok(r.there && s.fitted.roller.map(x => x.mount + ':' + x.part).sort().join() === 'back:hopper,tail:spreader' && /large mount/.test(s.cap), tag + ' (b) hopper on the back deck, spreader on the tail');
+  r = await to('d'); s = await st(); ok(r.there && r.bad === 0 && s.s.model.piles === 16 && s.s.model.hoppers >= 31 && r.maxHeld === 24 && r.maxHop === 32, tag + ' (c) the claw loaded 32 kg in four grabs of 8 (24 chips in the bucket at a time); the pile went down to 16 kg; sound at ' + (r.secs * 2) + ' samples');
+  const x0 = s.body, spin0 = s.body.spin; r = await to('e'); s = await st(); const moved = Math.hypot(s.body.x - x0.x, s.body.z - x0.z);
+  ok(r.there && r.bad === 0 && s.s.model.ground === 30 && s.s.model.hoppers === 2 && s.s.model.piles === 16 && s.s.model.packed === 0, tag + ' (d) it drove ' + f(moved) + ' m: 30 kg on the ground, 2 kg left in the hopper (down by the same 30), pile untouched'); ok(Math.abs(moved - 3.02) < .12 && s.s.segs === 30 && s.s.chips.loose + s.s.chips.drop === 90 && s.body.spin > spin0 + 3, tag + ' (d) 10 kg a metre in 30 drops; 90 chips lie loose; the drum turned ' + f(s.body.spin - spin0) + ' rad');
+  const loose = s.s.chipY.loose, spin1 = s.body.spin; r = await to('e_done'); s = await st();
+  ok(r.there && r.bad === 0 && s.s.model.packed === 30 && s.s.model.ground === 30 && s.s.segsPacked === 30 && s.s.chips.packed === 90, tag + ' (e) rolled back over the strip: all 30 kg packed, no count changed'); await p.evaluate(() => __road.run(1)); s = await st(); ok(s.s.chipY.packed < loose * .6 && s.body.spin < spin1 - 3, tag + ' (e) the stones are visibly flatter (' + f(s.s.chipY.packed) + ' m high against ' + f(loose) + ' m loose); the drum turned back ' + f(spin1 - s.body.spin) + ' rad');
+  r = await to('f1'); await p.evaluate(() => __road.run(1)); s = await st(); ok(r.there && s.ref === 'the hopper needs a large mount: Wrist tool socket is small' && s.cap.indexOf(s.ref) > 0 && !(s.fitted.family || []).length, tag + ' (f) a hopper on the collector\'s small wrist socket is refused, the caption says why, and nothing is fitted: ' + s.cap);
+  r = await to('f3'); s = await st(); const t0 = await p.evaluate(() => ({ tow: __road.tow('family'), B: __road.body('family'), units: __road.units().filter(u => /family/.test(u.unit)).map(u => u.unit + ':' + u.mount + ':' + u.part).sort().join() }));
+  ok(r.there && t0.units === 'family:tow:tow_hitch,family_trailer:bed:hopper' && t0.tow.hitched && t0.tow.gap < .04, tag + ' (f) it has the hitch; the trailer is hitched (' + f(t0.tow.gap) + ' m off the pin) with the hopper on its bed');
+  /* the corner: the eye stays on the pin, the axle is never moved sideways, and the trailer lags the robot's turn (it is pulled, not fixed to it) */
+  const cor = await p.evaluate(() => { const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)); let gap = 0, lag = 0, k = 0; const y0 = __road.body('family').yaw, p0 = __road.tow('family').pose; for (; k < 400 && !__road.done(); k++) { __road.run(.25); const t = __road.tow('family'), B = __road.body('family'); gap = Math.max(gap, t.gap); lag = Math.max(lag, Math.abs(wrap(B.yaw - t.pose.yaw))); } const t = __road.tow('family'), B = __road.body('family'); return { gap, lag, k, gapMax: t.gapMax, slip: t.slipMax, turned: Math.abs(wrap(B.yaw - y0)), trailerTurned: Math.abs(wrap(t.pose.yaw - p0.yaw)), went: Math.hypot(t.pose.x - p0.x, t.pose.z - p0.z), wheelY: t.wheelY, done: __road.done() }; });
+  ok(cor.done && Math.abs(cor.turned - Math.PI / 2) < .05 && cor.trailerTurned > 1.0 && cor.went > 3, tag + ' (f) it towed the trailer round a corner: the robot turned ' + f(cor.turned) + ' rad, the trailer ' + f(cor.trailerTurned) + ' rad, and went ' + f(cor.went) + ' m');
+  ok(cor.gap < .05 && cor.gapMax < .05, tag + ' (f) the trailer\'s eye stayed on the hitch pin all the way (most ' + f(cor.gapMax) + ' m off, limit 0.05)'); ok(cor.slip < .004, tag + ' (f) its axle never moved sideways (most ' + cor.slip.toExponential(1) + ' m in a step)'); ok(cor.lag > .25 && cor.lag < 1.2, tag + ' (f) it lagged the robot\'s turn by up to ' + f(cor.lag) + ' rad: pulled, not fixed'); ok(Math.abs(cor.wheelY - .22) < .08, tag + ' (f) its wheels stayed on the ground');
+  await frames(p, 4); s = await st(); ok(sound(s.s) && s.s.model.all === 48 && /End of the demo/.test(s.cap) && /In all 48 kg/.test(s.count), tag + ' the end: ' + s.count);
+  ok(s.errs.length === 0 && errs.length === 0, tag + ' zero console errors ' + errs.concat(s.errs).slice(0, 2).join(' | ')); await c.close();
+}
+if (want(4)) await demo('4', '?game=gift&level=1&road=demo&q=low', { width: 700, height: 1000 });
+if (want(5)) await demo('5', '?game=gift&level=1&road=demo', { width: 1180, height: 820 });
+await browser.close();
+console.log(fails ? fails + ' FAILED of ' + n : 'ALL PASS (' + n + ' checks)'); process.exit(fails ? 1 : 0);
