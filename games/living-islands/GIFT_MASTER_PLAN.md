@@ -191,3 +191,10 @@ Harry: too much of the game is looking for things. There must be a list of every
 Added 11:20: the parts list has TWO tabs. (1) **Key parts**: the few things needed to progress (battery, crate, kits, deliveries, the next build's missing pieces). Short, always first. (2) **Washed up**: the shipwreck pieces, grouped by kind with counts. The player never scrolls through wood to find the battery. Build order: plain working skeleton first (Harry tries it on the iPad), style after, with ChatGPT.
 
 Later in the game: **scout drones** find parts for the player (an unfound row can be given to a drone to locate), and can then fetch a found part when it is needed. The drones can already carry a little; this extends them.
+
+## Owner decision, 5 December, 12:20: heads and eyes follow nature
+
+Harry on the first telescopic head (a straight pole with a camera lens): keep the idea, wrong robot and wrong face.
+1. **Roller:** its ORIGINAL head and eyes come back untouched (no lens, no camera box). The neck is arm-like, a small cousin of the loading boom: swivel base, a lean joint, a telescopic section, a wrist. It can crane forward and look right down at the floor, and fold away small. Mounted where the original head sat.
+2. **Crab:** gets TWO of the straight pop-up stalks, each with a small round eye on top, like crab or slug eye stalks. They pop up as needed and move about, each on its own.
+3. Rule for all robots: heads and eyes mimic nature a little. The robot's animal decides how it looks around.
