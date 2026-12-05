@@ -22,7 +22,7 @@ const refused = (r, why) => r && r.ok === false && r.why === why && typeof r.tex
 
 /* ---- 2 the parts (catalogue entries) ---- */
 { const L = M.partsList(), by = id => L.find(p => p.id === id);
-  ok(L.map(p => p.id).join() === 'hopper,spreader,front_blade,edging_rake,tow_hitch,trailer', '2 six entries: hopper, spreader, front blade, edging rake, tow hitch, trailer');
+  ok(L.map(p => p.id).join() === 'hopper,spreader,front_blade,edging_rake,tow_hitch,scoop,trailer', '2 seven entries: hopper, spreader, front blade, edging rake, tow hitch, scoop, trailer');
   ok(L.every(p => p.name && p.mass > 0 && p.price > 0 && p.proposal === true), '2 each has a name, a mass in kg and a PROPOSAL price (' + L.map(p => p.name + ' ' + p.mass + ' kg ' + p.price).join(', ') + ')');
   ok(L.every(p => words(p.text) <= 12 && words(p.text) >= 3), '2 each catalogue line is at most 12 words (' + L.map(p => words(p.text)).join(', ') + ')');
   ok(by('hopper').size === 'large' && by('spreader').size === 'small' && by('front_blade').size === 'small' && by('edging_rake').size === 'small' && by('tow_hitch').size === 'small', '2 the hopper is large; spreader, blade, rake and hitch are small');
@@ -63,14 +63,14 @@ const refused = (r, why) => r && r.ok === false && r.why === why && typeof r.tex
 
 /* ---- 4 the compatibility table ---- */
 { const C = M.compat(), cell = (p, k) => C.find(r => r.part === p).cells[k];
-  ok(C.map(r => r.part).join() === 'hopper,spreader,front_blade,edging_rake,tow_hitch,trailer' && C.every(r => Object.keys(r.cells).join() === M.ROBOT_KINDS.join()), '4 one row per part and the trailer, one cell per robot');
+  ok(C.map(r => r.part).join() === 'hopper,spreader,front_blade,edging_rake,tow_hitch,scoop,trailer' && C.every(r => Object.keys(r.cells).join() === M.ROBOT_KINDS.join()), '4 one row per part and the trailer, one cell per robot');
   ok(cell('hopper', 'roller').ok && cell('hopper', 'barge').ok && cell('hopper', 'family').ok && cell('hopper', 'family').mount === 'back' && !cell('hopper', 'crab').ok, '4 hopper: roller, collector (chassis socket) and barge yes, crab no');
   ok(cell('hopper', 'crab').trailer === true && cell('hopper', 'crab').text === 'too heavy for the crab: tow it on a trailer', '4 but the crab can tow it on a trailer, and the table says so');
   ok(M.ROBOT_KINDS.every(k => cell('tow_hitch', k).ok && cell('tow_hitch', k).mount === 'tow' && cell('trailer', k).ok), '4 every robot takes the tow hitch and the trailer');
   ok(cell('front_blade', 'roller').ok && cell('front_blade', 'barge').ok && cell('front_blade', 'family').ok && cell('front_blade', 'crab').why === 'too_heavy' && !cell('front_blade', 'crab').trailer, '4 blade: roller, collector and barge yes; too heavy for the crab; no trailer helps');
   ok(M.ROBOT_KINDS.every(k => cell('spreader', k).ok && cell('edging_rake', k).ok), '4 every robot takes the spreader and the rake');
   ok(C.some(r => M.ROBOT_KINDS.some(k => !r.cells[k].ok)) && C.every(r => M.ROBOT_KINDS.every(k => r.cells[k].ok || r.cells[k].text)), '4 not every robot fits every part, and every refusal has its words');
-  const t = M.compatText().split('\n'); ok(t.length === 7 && /collector/.test(t[0]) && /Hopper\s+yes\s+yes\s+on a trailer\s+yes/.test(t[1]), '4 the table prints as text'); console.log(M.compatText()); }
+  const t = M.compatText().split('\n'); ok(t.length === 8 && /collector/.test(t[0]) && /Hopper\s+yes\s+yes\s+on a trailer\s+yes/.test(t[1]), '4 the table prints as text'); console.log(M.compatText()); }
 
 /* ---- 5 hitch and trailer ---- */
 { const W = world('family', 'roller'); M.addTrailer(W, 't1'); M.addTrailer(W, 't2');
@@ -154,5 +154,18 @@ const refused = (r, why) => r && r.ok === false && r.why === why && typeof r.tex
   let s = 12345, bad = 0, acts = 0; const rnd = () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff, pick = a => a[Math.floor(rnd() * a.length)];
   for (let i = 0; i < 4000; i++) { const u = pick(['roller', 'family', 't', 'nobody']), p = pick(['a', 'b', 'c']), k = pick([1, 3, 7, 40, 200, 0, -2, 1.5]); const q = pick([() => M.load(W, u, p, k), () => M.unload(W, u, p, k), () => M.spread(W, u, rnd() * 2), () => M.compact(W, Math.floor(rnd() * (W.ground.length + 2))), () => M.unfit(W, u, pick(['back', 'bed', 'tail'])), () => M.place(W, u, pick(['hopper', 'spreader']))])(); if (q.ok) acts++; const t = M.totals(W); if (t.all !== 377 || M.audit(W).length) bad++; }
   const t = M.totals(W); ok(bad === 0 && acts > 300 && t.ground > 0 && t.packed > 0, '12 4000 mixed calls (' + acts + ' accepted): pile + hopper + ground = 377 kg after every one (now ' + t.piles + ' + ' + t.hoppers + ' + ' + t.ground + ')'); }
+
+/* 13 the scoop: a bucket on the wrist socket; stone is dug, carried in the scoop (counted there) and tipped into the hopper */
+{ const W = world('roller'); M.addPile(W, 'p', 24); const S = M.SCOOP_KG;
+  ok(S === 10 && M.PARTS.scoop.size === 'small' && M.PARTS.scoop.capacity === S && M.PARTS.scoop.proposal === true, '13 the scoop is a small part that holds ' + S + ' kg (PROPOSAL)');
+  ok(refused(M.dig(W, 'roller', 'p'), 'no_scoop') && refused(M.tip(W, 'roller'), 'no_scoop'), '13 no scoop, no digging');
+  let r = M.place(W, 'roller', 'scoop'); ok(r.ok && r.mount === 'wrist', '13 it fits the roller\'s wrist socket'); ok(refused(M.canFit(W, 'roller', 'tail', 'scoop'), 'wrong_place') && refused(M.canFit(W, 'roller', 'back', 'scoop'), 'wrong_size'), '13 and not a tail bracket or a large deck');
+  r = M.dig(W, 'roller', 'p'); let t = M.totals(W); ok(r.ok && r.kg === S && t.piles === 14 && t.scoops === S && t.hoppers === 0 && t.all === 24 && M.audit(W).length === 0, '13 a dig takes ' + S + ' kg from the pile; it is counted in the scoop while carried');
+  ok(refused(M.dig(W, 'roller', 'p'), 'scoop_full') && M.totals(W).piles === 14, '13 a full scoop takes no more'); ok(refused(M.tip(W, 'roller'), 'no_hopper') && M.totals(W).scoops === S, '13 with no hopper there is nowhere to tip: the stone stays in the scoop');
+  ok(refused(M.unfit(W, 'roller', 'wrist'), 'scoop_not_empty'), '13 a scoop with stone in it cannot be taken off');
+  M.place(W, 'roller', 'hopper'); r = M.tip(W, 'roller'); t = M.totals(W); ok(r.ok && r.kg === S && t.scoops === 0 && t.hoppers === S && t.all === 24, '13 tipped: the ' + S + ' kg are in the hopper'); ok(refused(M.tip(W, 'roller'), 'scoop_empty'), '13 an empty scoop tips nothing');
+  M.dig(W, 'roller', 'p'); r = M.dig(W, 'roller', 'nope'); ok(refused(r, 'unknown_pile'), '13 an unknown pile is refused'); M.tip(W, 'roller'); r = M.dig(W, 'roller', 'p'); ok(r.ok && r.kg === 4 && M.totals(W).piles === 0, '13 the last dig takes only what the pile has (4 kg)'); ok(refused((M.tip(W, 'roller'), M.dig(W, 'roller', 'p')), 'pile_empty'), '13 an empty pile gives nothing');
+  M.addPile(W, 'q', 7); M.dig(W, 'roller', 'q'); r = M.spill(W, 'roller'); t = M.totals(W); ok(r.ok && r.kg === 7 && t.scoops === 0 && t.ground === 7 && W.ground[r.drop].packed === false && t.all === 31 && M.audit(W).length === 0, '13 a miss: the stone is on the ground as counted loose stone, nothing lost'); ok(refused(M.spill(W, 'roller'), 'scoop_empty'), '13 an empty scoop spills nothing');
+  const W2 = world('roller'); M.addPile(W2, 'p', 200); M.place(W2, 'roller', 'scoop'); M.place(W2, 'roller', 'hopper'); let k = 0; while (M.dig(W2, 'roller', 'p').ok && M.tip(W2, 'roller').ok) k++; ok(k === 12 && refused(M.tip(W2, 'roller'), 'hopper_full') && M.totals(W2).scoops === S && M.totals(W2).all === 200, '13 twelve scoops fill the hopper; the thirteenth stays in the scoop'); }
 
 console.log(fails ? fails + ' FAILED of ' + n : 'ALL PASS (' + n + ' checks)'); process.exit(fails ? 1 : 0);
