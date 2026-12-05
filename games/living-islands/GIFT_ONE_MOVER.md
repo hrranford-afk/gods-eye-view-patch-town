@@ -137,3 +137,18 @@ about 6 m apart, a pad with 3 m clear round each slot, the lamp post off the pad
 - Player view, level one with grip, 120 s: software GL drew only 21 game seconds. Two robots
   walk side by side to the long timber. At 31 to 40 s one of them is drawn over the edge of
   the long shed's roof. No grip was seen in that time.
+
+## 5 December, later: the grip layer is on by default (branch g-grip-default)
+
+`?game=gift&level=1` now sets `grip=1` with the other level-one switches (gift_day.js, the `need` line); `&grip=0` switches it off.
+Fixed first, each with a test that failed before:
+1. A robot waiting for its tool (ledger seat or release) no longer drains as if working. After `C.TOOL_WAIT` (120 s) it gives up by name (pick: "its tool did not close on the piece", the piece stays on the shore; drop and back: the piece is set down with a logged 'back' entry); the robot is free. Low charge in pick (piece in hand), drop and back takes the same set-down-and-charge path as to_pick and to_drop.
+2. Team carry moves its robots only through the mover (`teamMove`): the trim onto the grip spot and every carry step. No legal ground: "there is no legal ground for the robots at the timber", the timber is set down where it is and tried again later.
+3. A piece refused for a named reason `C.REFUSE_MAX` (4) times (at most one count per 45 s) is out of reach. When every piece left is out of reach the job is over: "Cleared 22 of 24. 2 out of reach." The pieces stay where they lie; each is looked at again every 300 s (`OUT_RETRY`) or when a robot joins.
+4. The nine crew mutants that survived are killed (and a twin for to_drop); new mutants for each fix above are in crew/mutants.py.
+
+Found on the way: at q=low the model's route lattice and the page plan's lattice differed, and a neck of ground just wide enough was open to the plan and shut to the model, so all 24 pieces were "out of reach". The model's box is now anchored at the apron like the plan's.
+
+Not proven: the two-robot q=low world can need the player's repair of the stalled carrier (the opening's battery fault) before the whole job can finish; the tests there prove consistency, not 24 of 24. The trim in the team walk (a few centimetres) goes through the mover too, but no test can make it refuse (the walk's own ground test refuses first): the mutant team_trim_not_via_mover is not killed.
+
+Later the same day: a lift no longer wipes the refusal count (a rope piece the arm could never get over its heap went round 84 times at q=low); a piece every robot is barred from (letLie) is out of reach at once. q=low plain link now ends "Cleared 20 of 24. 4 out of reach." at about 3100 model seconds (one robot: the opening roller keeps its battery fault until the player mends it, so the two long timbers wait). Crew mutants: 174 of 176 caught; survivors team_trim_not_via_mover and barred_robot_waits_for_the_piece.
