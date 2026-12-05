@@ -169,7 +169,8 @@ M = [
  ('restore_robot_unchecked', "STATES.indexOf(r.state) < 0 ||", "false ||"),
  ('time_not_deterministic', "J.t += dt;\n  for (const r of J.robots) if (r.state !== 'team') {", "J.t += dt + Math.random() * 1e-6;\n  for (const r of J.robots) if (r.state !== 'team') {"),
  # ---- the one mover (4 December): per-kind bodies, named refusals, the one power rule, the ledger leads ----
- ('power_carry_not_set_down', "if (r.state === 'to_pick' && r.charge < C.CARRY_MIN) {", 'if (false) {'),
+ ('power_carry_not_set_down', "if ((r.state === 'to_pick' || (r.state === 'pick' && !r.took && (!J.toolSets || r.timer > 0))) && r.charge < C.CARRY_MIN) {", 'if (false) {'),
+ ('power_drop_not_set_down', "else if ((r.state === 'to_drop' || (r.state === 'pick' && r.took) || (r.state === 'drop' && r.piece && !r.placed)) && r.charge < C.CARRY_MIN) setBack(J, r, LOW_WHY);", ''),
  ('power_sun_never_resumes', "if (MV.power(r.charge, { sunning: true }) === 'work') { r.state = 'idle';", "if (false) { r.state = 'idle';"),
  ('power_home_without_charge', 'function lowPower(J, r) { const h = homeWay(J, r); if (h && MV.canHome(r.charge, h.m, r.v, C.DRAIN_MOVE)) goHome(J, r); else toSun(J, r); }', 'function lowPower(J, r) { goHome(J, r); }'),
  ('power_trip_not_checked', 'const canTrip = (J, r, way, from, to) => r.charge >= C.FULL - .05 || r.charge - tripNeed(J, r, way, from, to) >= C.CARRY_MIN;', 'const canTrip = (J, r, way, from, to) => true;'),
@@ -177,7 +178,7 @@ M = [
  ('bodies_one_size', 'const radOf = (J, r) => { if (!J.ground) return C.HARD / 2;', 'const radOf = (J, r) => { if (true) return C.HARD / 2;'),
  ('spot_taken_by_other_ok', '(q.spot && hyp(q.spot.x - x, q.spot.z - z) < hardOf(J, r, q)) || ', ''),
  ('no_spot_not_named', "say(J, 'cannot', r.id, p0.id, r.id + ' leaves ' + p0.id + ' for now: ' + r.noSpot);", ''),
- ('way_change_not_retried', ' || (J.t >= (p.unreachAt || 0) + C.SIG_GAP && p.sig !== undefined && p.sig !== waySig(J));', ';'),
+ ('way_change_not_retried', ' || (J.t >= (p.unreachAt || 0) + C.SIG_GAP && p.sig !== undefined && p.sig !== waySig(J)));', ');'),
  ('move_body_dead', "if (!r || r.dead || (r.state !== 'pick'", "if (!r || (r.state !== 'pick'"),
  ('move_body_any_state', "(r.state !== 'pick' && r.state !== 'drop' && r.state !== 'back') || !num(tx)", 'false || !num(tx)'),
  ('move_body_uncapped', 'Math.min(maxLen, .25), J.robots.filter', 'maxLen, J.robots.filter'),
@@ -190,6 +191,20 @@ M = [
  ('pad_piece_not_held_while_tool_opens', "if (s) { s.res = r.id; r.holdSlot = s.i; }", ""),
  ('bad_marks_kept', 'p.credited = false; h.bad = [];', 'p.credited = false;'),
  ('standing_robot_not_gone_round', 'const alt = detour(J, r); if (alt) {', 'const alt = null; if (alt) {'),
+ # ---- the grip layer on by default (5 December): waiting for a tool, the team through the mover, the honest end ----
+ ('tool_wait_drains_in_pick', "if (!waits) r.charge = Math.max(0, r.charge - C.DRAIN_WORK * dt); r.working = true; r.timer -= dt;", "r.charge = Math.max(0, r.charge - C.DRAIN_WORK * dt); r.working = true; r.timer -= dt;"),
+ ('tool_wait_drains_in_drop', "if (!waits) r.charge = Math.max(0, r.charge - C.DRAIN_WORK * dt); r.working = true;\n      r.timer -= dt;", "r.charge = Math.max(0, r.charge - C.DRAIN_WORK * dt); r.working = true;\n      r.timer -= dt;"),
+ ('tool_wait_unbounded_pick', "if (r.waitT > C.TOOL_WAIT) { r.waitT = 0; noStand(", "if (false) { r.waitT = 0; noStand("),
+ ('tool_wait_unbounded_drop', "if (r.waitT > C.TOOL_WAIT) { r.waitT = 0; setBackNow(", "if (false) { r.waitT = 0; setBackNow("),
+ ('back_wait_unbounded', "if (J.toolSets && r.backT > C.TOOL_WAIT) {", "if (false) {"),
+ ('team_trim_not_via_mover', "no = no || teamMove(J, T, r, T.spot[key].x, T.spot[key].z); }", "r.x = T.spot[key].x; r.z = T.spot[key].z; }"),
+ ('team_carry_not_via_mover', "no = no || teamMove(J, T, r, q.x, q.z);", "r.x = q.x; r.z = q.z;"),
+ ('refusals_not_counted', "function countRefusal(J, p) { if (", "function countRefusal(J, p) { return; if ("),
+ ('refusal_counted_every_step', "if (J.t - (p.countAt === undefined ? -1e9 : p.countAt) < C.RETRY - 1) return;", ""),
+ ('end_not_checked', "  checkEnd(J);\n  return J;", "  return J;"),
+ ('end_line_silent', "(p.finished && p.out ? '. ' +", "(false ? '. ' +"),
+ ('out_piece_retried', "const ready = (J, p) => p.out ? J.t >= (p.outAt || 0) + C.OUT_RETRY : (", "const ready = (J, p) => ("),
+ ('out_piece_never_looked_at_again', "const ready = (J, p) => p.out ? J.t >= (p.outAt || 0) + C.OUT_RETRY : (", "const ready = (J, p) => p.out ? false : ("),
 ]
 
 def run_one(m):
