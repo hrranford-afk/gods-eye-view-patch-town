@@ -175,3 +175,15 @@ Roles (CAIRN's draft): Hauler (carries, the starting role), Builder (fetches and
 Three routes after the first build, all on the same handling loop: (1) Farmland and food; (2) Intensive clean-up to bring the wildlife back; (3) Infrastructure: more electricity, more water.
 
 Where upgrades stand today: two kits exist (bigger battery, solar panel) and the PLAYER fits them by hand at the post. No robot mends or upgrades another robot yet.
+
+## Owner decision, 5 December, 11:15: the parts list (a side panel)
+
+Harry: too much of the game is looking for things. There must be a list of every part on the island, so the player knows what is there and never has to guess.
+
+1. A slim panel on the side that slides in and out. One row per part (or per kind, with a count): washed-up pieces, crates, kits, deliveries.
+2. Each row shows its state in a word: not found yet, found, being carried (by whom), on a heap, fitted in a build, on the boat, delivered.
+3. Tap a FOUND part: the camera goes to it and it is ringed.
+4. Tap a part NOT YET FOUND: a small clue ("north beach, near the wreck"), and the camera turns that way without showing the exact spot.
+5. Deliveries are rows too: ordered, on the boat, landed at the jetty, opened.
+6. The list reads from the same piece count the robots use (the ledger). It can never show a piece that does not exist, or miss one that does.
+7. Must work one-handed on an upright iPad: big rows, opens with one tap, never covers the bottom hint line.
