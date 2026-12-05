@@ -115,3 +115,25 @@ about 6 m apart, a pad with 3 m clear round each slot, the lamp post off the pad
 - traffic.js still plans with its own radius. It was not moved onto the mover.
 - Pieces laid at the foot of a heap, and pieces on the shore, are not solid.
 - The crew mutant list (`crew/mutants.py`) was brought up to date but not run to the end.
+
+## Later the same day: two more proved faults, and the test counts
+
+- Level one cleared 2 of 24 in the full page test. Logged cause: the plan's new choice of
+  heap side (made for the true-footprint map) was used on the old ground too and put the rope
+  heap's working side on a slope 0.44 m below the heap. The arm could not reach the height
+  (2.7 cm out, limit 1 cm), and the set-back waited for ever while the charge ran to 0.
+  Now: old layout without `&mover=1`; a set-back goes down where it hangs after 8 s.
+- A tier change made ledger and crew disagree (ledger rest:intake:0, crew hand:r2). Logged
+  cause: the tool was away while the robots were rebuilt and the model took the piece on its
+  own 2.4 s clock. Now the model waits in pick and drop for the ledger, however long.
+- grip-page-test: all 88 checks pass (parts 1,3,5: 35; parts 2,4: 37; part 6: 16, level one
+  24 of 24 four times, one with traffic). After the last fix the parts were run once each, in
+  three runs, not as one whole run twice.
+- crew-page 72 of 72, first-goal 54, stock-line 44, dress 16, traffic-test 39, one-link 9.
+- Mutants: mover 44 of 44, grip ledger 173 of 173, crew 151 of 160. The nine not caught:
+  cap_forgets_uncounted_pieces, power_carry_not_set_down, spot_taken_by_other_ok,
+  no_spot_not_named, way_change_not_retried, gripped_without_tools, released_twice,
+  pad_piece_not_held_while_tool_opens, standing_robot_not_gone_round.
+- Player view, level one with grip, 120 s: software GL drew only 21 game seconds. Two robots
+  walk side by side to the long timber. At 31 to 40 s one of them is drawn over the edge of
+  the long shed's roof. No grip was seen in that time.
