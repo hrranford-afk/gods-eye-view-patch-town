@@ -102,6 +102,6 @@ function step(M, dt, body) { if (!(dt > 0)) return M; dt = Math.min(dt, .5); con
 function tubes(M, travel) { const e = M.height * travel; return [e / 3, 2 * e / 3, e]; }
 /* is it still? (for tests and for a view that wants to skip work) */
 const settled = M => Math.abs(M.vh) < .01 && Math.abs(M.vy) < .01 && Math.abs(M.vp) < .01 && Math.abs(M.vr) < .01 && Math.abs(M.gh - M.height) < .01 && Math.abs(M.gy - M.yaw) < .01 && Math.abs(M.gp - M.pitch) < .01;
-const api = { C, create, lookAt, track, peer, scan, refused, rest, setCharge, setFloor, step, aim, headAt, tubes, settled, wrap };
+const api = { C, create, lookAt, track, peer, scan, refused, rest, setCharge, setFloor, step, aim, headAt, tubes, settled, wrap, spring, rng };   /* spring and rng are shared with head/mounts_model.js */
 root.LI_HEAD_MODEL = api; if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
