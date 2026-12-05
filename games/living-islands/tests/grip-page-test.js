@@ -9,6 +9,7 @@
        beam     the two-robot beam rises, travels and comes down without a step larger than its rates allow, and ends lying still on its stack
        ledger   every grip in the log runs approach, unfold, reach, seat, lift, carry, lower, release, done in order; the ledger audit passes; ledger and crew agree; every tool head made at least one grip; every robot kind gripped
    3 the same with &polish=1 (the robots are drawn 1.25 times larger): same checks, capped in model time (cap=, default 420 s)
+   6 level one (&level=1&crew=1&grip=1) to the end, three runs and one with &traffic=1: 24 of 24 or every uncleared piece named; ledger and crew agree on every heap slot (only=6)
    4 the camera and the page: &gripcam=1 follows a robot (feet, hand and caption on screen), the caption names the phase, Island view returns the camera, a tap picks a robot;
      a tier change (setQuality low, then high) keeps the grip group in the live scene and the job goes on; a stretch on the page's own frames (no test stepping) gives no jump and no error */
 import { createRequire } from 'node:module';
@@ -91,7 +92,7 @@ const SUM = () => { const M = window.__gm, G = __grip, L = G.ledger(), PH = ['ap
   let audit = 'ok'; try { window.LI_GRIP_MODEL.audit(L); } catch (e) { audit = e.message; }
   const st = G.state(), o = {}; for (const r in st) o[r] = { kind: st[r].kind, arm: st[r].arm, grips: st[r].grips, refusals: st[r].refusals, retries: st[r].retries, ikMax: st[r].ikMax, st: st[r].st };
   const types = {}; for (const e of L.log) types[e.type] = (types[e.type] || 0) + 1;
-  return { M: Object.assign({}, M, { prev: null, prevP: null, prevB: null }), gaveUp: G.gaveUp(), retryLog: G.retryLog(), setBacks: G.setBacks(), counts: window.LI_GRIP_MODEL.counts(L), uncleared: Object.keys(G.pieces()).filter(id => G.pieces()[id].place === 'rest:shore' || G.pieces()[id].place.indexOf('tool:') === 0), jumps: G.jumps(), jl: G.jumpLog().slice(0, 3), loose: G.loose(), fallbacks: G.fallbacks(), errs: G.errs(), cerr: __crew.errs(), cons: G.consistent(), audit, gap, types, logN: L.log.length, sample: L.log.slice(0, 12).map(e => e.type + ':' + e.phase), robots: o, done: __crew.done(), line: __crew.line(), beams: G.beams(), beamWhy: G.beamWhy(), inScene: G.inScene(), tris: G.tris(), gerr: __gift.err(), pieces: Object.values(G.pieces()).reduce((a, q) => { const k = q.place.split(':')[0]; a[k] = (a[k] || 0) + 1; return a; }, {}), phases: (() => { const per = {}; for (const e of L.log) { if (!e.phase || !e.piece) continue; const k = e.robot + '|' + e.piece; (per[k] = per[k] || []).push(e.phase); } let okN = 0, badL = []; for (const k in per) { const s = per[k].filter((x, i, a) => i === 0 || a[i - 1] !== x); let good = true; for (let i = 1; i < s.length; i++) { const d = PH.indexOf(s[i]) - PH.indexOf(s[i - 1]); if (!(d === 1 || (s[i - 1] === 'done' && s[i] === 'approach') || (s[i] === 'approach') || (s[i] === 'gaveup' && ['approach', 'unfold', 'reach'].indexOf(s[i - 1]) >= 0))) good = false; } if (good) okN++; else if (badL.length < 3) badL.push(k + ' ' + s.join('>')); } return { okN, badL, n: Object.keys(per).length }; })() }; };
+  return { M: Object.assign({}, M, { prev: null, prevP: null, prevB: null }), gaveUp: G.gaveUp(), swapped: G.swapped(), retryLog: G.retryLog(), setBacks: G.setBacks(), counts: window.LI_GRIP_MODEL.counts(L), uncleared: Object.keys(G.pieces()).filter(id => G.pieces()[id].place === 'rest:shore' || G.pieces()[id].place.indexOf('tool:') === 0), jumps: G.jumps(), jl: G.jumpLog().slice(0, 3), loose: G.loose(), fallbacks: G.fallbacks(), errs: G.errs(), cerr: __crew.errs(), cons: G.consistent(), audit, gap, types, logN: L.log.length, sample: L.log.slice(0, 12).map(e => e.type + ':' + e.phase), robots: o, done: __crew.done(), line: __crew.line(), beams: G.beams(), beamWhy: G.beamWhy(), inScene: G.inScene(), tris: G.tris(), gerr: __gift.err(), pieces: Object.values(G.pieces()).reduce((a, q) => { const k = q.place.split(':')[0]; a[k] = (a[k] || 0) + 1; return a; }, {}), phases: (() => { const per = {}; for (const e of L.log) { if (!e.phase || !e.piece) continue; const k = e.robot + '|' + e.piece; (per[k] = per[k] || []).push(e.phase); } let okN = 0, badL = []; for (const k in per) { const s = per[k].filter((x, i, a) => i === 0 || a[i - 1] !== x); let good = true; for (let i = 1; i < s.length; i++) { const d = PH.indexOf(s[i]) - PH.indexOf(s[i - 1]); if (!(d === 1 || (s[i - 1] === 'done' && s[i] === 'approach') || (s[i] === 'approach') || (s[i] === 'gaveup' && ['approach', 'unfold', 'reach'].indexOf(s[i - 1]) >= 0) || (s[i] === 'left' && s[i - 1] === 'approach'))) good = false; } if (good) okN++; else if (badL.length < 3) badL.push(k + ' ' + s.join('>')); } return { okN, badL, n: Object.keys(per).length }; })() }; };
 
 async function job(label, extra, cap, whole) {
   const { p, errs, reqs } = await open(BASE + '&crew=1&grip=1' + extra);
@@ -107,7 +108,7 @@ async function job(label, extra, cap, whole) {
   for (const q of u.retryLog.slice(0, 12)) console.log('     ' + label + ': failed try ' + JSON.stringify(q));
   for (const q of u.gaveUp) console.log('     ' + label + ': gave up ' + JSON.stringify(q));
   console.log('     ' + label + ': ' + u.retryLog.length + ' failed tries, ' + u.gaveUp.length + ' given up, ' + u.setBacks + ' set back by the tool; not cleared: ' + (u.uncleared.join(' ') || 'none') + '; barred in the ledger: ' + (u.counts.barred.join(' ') || 'none'));
-  ok(u.counts.gaveUp === u.gaveUp.length && u.counts.tool + u.counts.rest === u.counts.total && u.gaveUp.every(q => u.counts.barred.indexOf(q.pid) >= 0), label + ': GIVE UP the counts balance: ' + u.counts.total + ' pieces, ' + u.counts.rest + ' at rest, ' + u.counts.tool + ' in a tool, ' + u.counts.gaveUp + ' grips given up');
+  ok(u.counts.gaveUp === u.gaveUp.length + u.swapped.length && u.counts.tool + u.counts.rest === u.counts.total && u.gaveUp.every(q => u.counts.barred.indexOf(q.pid) >= 0), label + ': GIVE UP the counts balance: ' + u.counts.total + ' pieces, ' + u.counts.rest + ' at rest, ' + u.counts.tool + ' in a tool, ' + u.counts.gaveUp + ' grips given up (' + u.swapped.length + ' of them the crab changing from its claws to its arm)');
   if (whole) ok(u.done || (u.uncleared.length > 0 && u.uncleared.every(id => u.counts.barred.indexOf(id) >= 0)), label + ': the whole job finishes, or every piece not cleared is named as given up (' + u.line + ', pieces by place ' + JSON.stringify(u.pieces) + ', not cleared: ' + (u.uncleared.join(' ') || 'none') + ')');
   else ok(Object.values(u.robots).every(b => b.grips >= 1), label + ': capped at ' + cap + ' model seconds; every robot gripped (' + u.line + ')');
   ok(errs.length === 0 && u.errs.length === 0 && u.cerr.length === 0 && u.gerr.length === 0, label + ': zero console errors, zero grip errors, zero crew errors' + (errs[0] ? ' ' + errs[0] : '') + (u.errs[0] ? ' ' + JSON.stringify(u.errs[0]) : ''));
@@ -167,7 +168,7 @@ if (want(4)) {
   ok(low.inScene && low.bound && low.errs.length === 0 && low.cerr.length === 0 && low.n === before.n, 'tier change to Low: the grip group is in the new live scene, every robot is bound again, the pieces are all there, no error (scales ' + low.k.join(', ') + ')' + (low.errs[0] ? ' ' + JSON.stringify(low.errs[0]) : ''));
   await S(p, () => { __li.setQuality('high'); }); await p.waitForTimeout(2500);
   const hi = await S(p, () => { for (let k = 0; k < 300; k++) __crew.advance(.1); return { inScene: __grip.inScene(), errs: __grip.errs(), jumps: __grip.jumps(), loose: __grip.loose(), g: Object.values(__grip.state()).reduce((a, b) => a + b.grips, 0), cons: __grip.consistent(), jl: __grip.jumpLog().slice(0, 2) }; });
-  ok(hi.inScene && hi.errs.length === 0 && hi.cons.length === 0 && hi.g > before.g, 'tier change back to High: in the live scene, the job goes on (' + before.g + ' grips before, ' + hi.g + ' after), ledger and crew agree');
+  ok(hi.inScene && hi.errs.length === 0 && hi.cons.length === 0 && hi.g > before.g, 'tier change back to High: in the live scene, the job goes on (' + before.g + ' grips before, ' + hi.g + ' after), ledger and crew agree' + (hi.cons.length || hi.errs.length ? ' ' + JSON.stringify(hi.cons).slice(0, 300) + ' ' + JSON.stringify(hi.errs).slice(0, 300) : ''));
   ok(hi.jumps === 0 && hi.loose === 0, 'tier changes: no piece jumped (' + hi.jumps + ') or moved loose (' + hi.loose + ')' + (hi.jl[0] ? ' ' + hi.jl[0] : ''));
   ok(errs.length === 0, 'camera and tier changes: zero console errors' + (errs[0] ? ' ' + errs[0] : ''));
   await p.close();
@@ -192,10 +193,14 @@ if (want(5)) {
     while (n++ < 3000 && !G.gaveUp().length) { __crew.advance(.1); sts[G.state()[who].st] = 1; const q = G.pieces()[pid].pos; maxMove = Math.max(maxMove, Math.hypot(q[0] - pos0[0], q[1] - pos0[1], q[2] - pos0[2])); if (n % 10 === 0) { const c = G.consistent(); if (c.length && cons.length < 3) cons.push(c[0]); } }
     const L = G.ledger(), lp = L.pieces[pid], cp = M.pieces.find(q => q.id === pid), at = { place: lp.place, res: lp.res, barred: lp.barred, crewPlace: cp.place, crewRes: cp.res, bar: cp.bar, robotGrip: L.robots[who].grip, last: L.log.filter(e => e.piece === pid).slice(-1)[0], counts: window.LI_GRIP_MODEL.counts(L), tries: G.retryLog().filter(q => q.pid === pid) };
     /* the job goes on: another robot must take the piece */
-    n = 0; while (n++ < 30000 && !__crew.done()) { __crew.advance(.1); if (n % 20 === 0) { const c = G.consistent(); if (c.length && cons.length < 3) cons.push(c[0]); } }
+    /* THE ONE MOVER (4 December), at EVERY step to the end: the ledger and the crew agree exactly (no window); no robot the crew drives stands on ground the model forbids (the sea is a wall, for the tool layer's moves too); no robot sits at 0 charge */
+    n = 0; const zero = {}, GRD = __crew.ground && __crew.ground(); let zmax = 0, off = 0, offFirst = null, minCh = 1, steps = 0;
+    while (n++ < 30000 && !__crew.done()) { __crew.advance(.1); steps++; const c = G.consistent(); if (c.length && cons.length < 3) cons.push('t=' + M.t.toFixed(1) + ' ' + c[0]);
+      for (const r of M.robots) { if ((r.state === 'recharge' || r.state === 'home') && r.parked) { zero[r.id] = 0; continue; } minCh = Math.min(minCh, r.charge); if (r.charge <= .005) { zero[r.id] = (zero[r.id] || 0) + .1; zmax = Math.max(zmax, zero[r.id]); } else zero[r.id] = 0;
+        if (!(GRD ? GRD.ok(r.kind, r.x, r.z) : M.walkable(r.x, r.z))) { off++; offFirst = offFirst || r.id + ' ' + r.state + ' at t=' + M.t.toFixed(1); } } }
     let audit = 'ok'; try { window.LI_GRIP_MODEL.audit(L); } catch (e) { audit = e.message; }
     const taker = L.log.filter(e => e.piece === pid && e.phase === 'done').map(e => e.robot);
-    return { who, pid, sts, maxMove, cons, at, done: __crew.done(), line: __crew.line(), audit, taker, gave: G.gaveUp(), endPlace: L.pieces[pid].place, jumps: G.jumps(), loose: G.loose(), fb: G.fallbacks(), errs: G.errs(), cerr: __crew.errs(), uncleared: Object.keys(G.pieces()).filter(id => G.pieces()[id].place === 'rest:shore') }; });
+    return { zmax, off, offFirst, minCh, steps, left: G.left().length, sun: M.log.filter(e => e.type === 'sun').length, who, pid, sts, maxMove, cons, at, done: __crew.done(), line: __crew.line(), audit, taker, gave: G.gaveUp(), endPlace: L.pieces[pid].place, jumps: G.jumps(), loose: G.loose(), fb: G.fallbacks(), errs: G.errs(), cerr: __crew.errs(), uncleared: Object.keys(G.pieces()).filter(id => G.pieces()[id].place === 'rest:shore') }; });
   if (!g.who) ok(false, 'give up: no robot came to close on a shore piece');
   else {
     for (const q of g.at.tries) console.log('     give up: failed try ' + JSON.stringify(q));
@@ -206,9 +211,36 @@ if (want(5)) {
     ok(g.at.counts.tool + g.at.counts.rest === g.at.counts.total && g.at.counts.gaveUp === 1 && g.at.counts.barred.join() === g.pid, 'give up: the counts balance (' + g.at.counts.total + ' pieces, ' + g.at.counts.rest + ' at rest, ' + g.at.counts.tool + ' in a tool) and the barred piece is named');
     ok(g.done ? g.taker.length >= 1 && g.taker.indexOf(g.who) < 0 && g.endPlace.indexOf('rest:') === 0 && g.endPlace !== 'rest:shore' : g.uncleared.indexOf(g.pid) >= 0, g.done ? 'give up: other robots only (' + g.taker.join() + ') took ' + g.pid + ' and the whole job finished (' + g.line + ')' : 'give up: the job did not finish; not cleared: ' + g.uncleared.join(' ') + ' (' + g.line + ')');
     ok(g.done, 'give up: the whole job finishes after the give-up (' + g.line + ')');
-    ok(g.audit === 'ok' && g.cons.length === 0 && g.jumps === 0 && g.loose === 0 && g.fb === 0 && g.errs.length === 0 && g.cerr.length === 0 && errs.length === 0, 'give up: audit ' + g.audit + ', ledger and crew agree throughout, no jump, nothing loose, no fallback, no error ' + JSON.stringify([g.cons, g.errs, g.cerr, errs].flat().slice(0, 3)));
+    ok(g.off === 0, 'one mover: at every one of ' + g.steps + ' steps no robot the crew drives stood on ground the model forbids, the sea included (' + g.off + ' robot-steps' + (g.offFirst ? ', first ' + g.offFirst : '') + ')');
+    ok(g.zmax <= 5, 'power: no robot sat at 0 charge (longest ' + g.zmax.toFixed(1) + ' s; lowest charge ' + Math.round(g.minCh * 100) + ' percent; ' + g.sun + ' charges in the sun where it stood; ' + g.left + ' pieces left by name and tried again)');
+    ok(g.audit === 'ok' && g.cons.length === 0 && g.jumps === 0 && g.loose === 0 && g.fb === 0 && g.errs.length === 0 && g.cerr.length === 0 && errs.length === 0, 'give up: audit ' + g.audit + ', ledger and crew agree at every step, no jump, nothing loose, no fallback, no error ' + JSON.stringify([g.cons, g.errs, g.cerr, errs].flat().slice(0, 3)));
   }
   await p.close();
+}
+/* ================= 6. level one (&level=1&crew=1&grip=1), the whole job to the end: 24 of 24 or every uncleared piece named. Run three times (the stall varied run to run) and once with &traffic=1.
+   Added with the heap-slot fix: part 2 uses stage=jobs, which finished while the level-one scene (its own ground, huts and rocks) stalled with a robot in 'drop' and the tool 'over' a heap slot that already held a piece. ================= */
+if (want(6)) {
+  const L1 = '?game=gift&q=high&device=desktop&giftsave=1&glide=0&level=1&crew=1&grip=1';
+  for (const [run, extra] of [[1, ''], [2, ''], [3, ''], [4, '&traffic=1']]) {
+    const tag = 'level one run ' + run + (extra ? ' (' + extra.slice(1) + ')' : '');
+    const { p, errs } = await open(L1 + extra);
+    await S(p, () => { __crew.start(); });
+    let last = null, t = 0;
+    while (t < 3200) { last = await S(p, () => { __crew.advance(200); return { done: __crew.done(), pr: __crew.progress() }; }); t += 200; if (last.done) break; }
+    const r = await S(p, () => {
+      const J = __crew.model(), L = __grip.ledger(); let audit = 'ok'; try { window.LI_GRIP_MODEL.audit(L); } catch (e) { audit = e.message; }
+      const st = __grip.state(), un = J.pieces.filter(q => q.place.indexOf('heap:') !== 0 && q.place !== 'used').map(q => q.id + ' (' + q.kind + ', ' + q.place + (q.unreach ? ', ' + q.unreach : '') + ')');
+      const heap = {}; let dup = [];
+      for (const q of J.pieces) if (q.place.indexOf('heap:') === 0) { if (heap[q.place]) dup.push(q.place); heap[q.place] = q.id; }
+      const lp = id => L.pieces[id] && L.pieces[id].place, mism = J.pieces.filter(q => !q.long && q.place.indexOf('heap:') === 0 && lp(q.id) !== 'rest:' + q.place).map(q => q.id + ' crew ' + q.place + ' ledger ' + lp(q.id));
+      return { line: __crew.line(), done: __crew.done(), t: J.t, un, dup, mism, audit, cons: __grip.consistent(), errs: __grip.errs(), cerr: __crew.errs(), jumps: __grip.jumps(), loose: __grip.loose(), fb: __grip.fallbacks(), gave: __grip.gaveUp().length, edged: __grip.edged(), robots: J.robots.map(q => q.id + ':' + q.state + ':' + (st[q.id] ? st[q.id].st + '/' + st[q.id].refusal : '-')), pr: __crew.progress() };
+    });
+    ok(r.done && r.pr.cleared === 24, tag + ': ' + r.line + ' in ' + r.t.toFixed(0) + ' model seconds' + (r.done ? '' : '; NOT cleared: ' + r.un.join('; ') + '; robots ' + r.robots.join(', ')));
+    ok(r.audit === 'ok' && r.cons.length === 0 && r.dup.length === 0 && r.mism.length === 0, tag + ': ledger audit ' + r.audit + ', ledger and crew agree on every heap slot (' + (r.cons.concat(r.mism)[0] || 'no difference') + '), no two pieces in one slot');
+    ok(r.edged.length === 0 || r.done, tag + ': ' + r.edged.length + ' piece(s) set down at a heap edge' + (r.edged.length ? ' (' + r.edged.map(e => e.pid + ' ' + e.place).join(', ') + ')' : '') + ', all cleared in the end');
+    ok(r.errs.length === 0 && r.cerr.length === 0 && errs.length === 0 && r.fb === 0, tag + ': no layer error, no console error, no fallback to the crew\'s old carry' + (errs[0] ? ' ' + errs[0] : ''));
+    await p.close();
+  }
 }
 await browser.close();
 console.log(fails ? `FAILED (${fails} of ${n})` : `ALL PASS (${n} checks)`);

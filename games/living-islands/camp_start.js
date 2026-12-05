@@ -265,6 +265,7 @@ function simStep(sim, dt, env) {
         break; }
       case ST.TASK: {   /* lent out: the page drives x, z, yaw and the flags tmove and twork; treturn hands it back to the routine (walks home to its bay) */
         if (r.treturn) { r.treturn = false; r.twork = false; r.tmove = false; r.state = ST.HOME; setPath(r, pathHome(sim, r)); break; }
+        if (r.tsun) { r.moving = false; r.charge = Math.min(1, r.charge + (r.tsunRate || 0) * dt); break; }   /* the one power rule (mover/mover.js): low on charge and away from its bay, it stands still and its own panel charges it in daylight; the page sets the rate (0 at night, in rain, with a broken panel) */
         r.moving = !!r.tmove; r.charge = Math.max(0, r.charge - (r.tmove ? DRAIN.move : DRAIN.work) * dk * dt); break; }
       case ST.SORT: {
         r.charge = Math.max(0, r.charge - DRAIN.work * dk * dt); r.timer -= dt; if (r.timer <= 0) decide(sim, r, R); break; }

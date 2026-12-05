@@ -155,15 +155,18 @@ M = [
  ('audit_log_count_blind', "if (L.log.length !== L.n) bad(", "if (false) bad("),
  ('audit_two_in_tool_blind', "if (held[rid]) bad(rid + ' holds two pieces');", ""),
  ('audit_place_blind', "if (typeof p.place !== 'string' || !/^(rest|tool):/.test(p.place)) bad(p.id + ' is nowhere');", ""),
+ ('edge_place_shared_lower', "need(w.dest === 'rest:shore' || !Object.values(L.pieces).some(q => q.place === w.dest),", "need(/^rest:(shore|edge:)/.test(w.dest) || !Object.values(L.pieces).some(q => q.place === w.dest),"),
+ ('edge_place_shared_add', "if (o.place !== 'rest:shore') need(!Object.values(L.pieces)", "if (!/^rest:(shore|edge:)/.test(o.place)) need(!Object.values(L.pieces)"),
+ ('audit_edge_place_blind', "if (places[p.place]) bad('two pieces lie at ' + p.place);", "if (places[p.place] && !/^rest:edge:/.test(p.place)) bad('two pieces lie at ' + p.place);"),
  ('audit_shared_place_blind', "if (places[p.place]) bad('two pieces lie at ' + p.place);", ""),
  ('audit_tool_without_grip_blind', "if (!g || g.piece !== p.id || !['seat', 'lift', 'carry', 'lower'].includes(g.phase)) bad(p.id + ' is in the tool of ' + rid + ' with no grip that holds it');", ""),
  ('audit_reservation_blind', "if (!r || !r.grip || L.grips[r.grip].piece !== p.id) bad(p.id + ' is reserved by nobody');", ""),
  ('audit_tool_swap_blind', "if (TOOLS[g.tool].need ? (r.claws || 0) < TOOLS[g.tool].need : g.tool !== r.tool) bad(r.id + ' grips with a tool it does not carry');", ""),
  ('audit_phase_place_blind', "if (inTool !== (p.place === 'tool:' + r.id)) bad(g.piece + ' is at ' + p.place + ' in phase ' + g.phase);", ""),
  ('audit_missing_grip_blind', "if (Object.keys(L.grips).length !== L.gseq) bad('a grip record is missing');", ""),
- ('audit_foreign_grip_blind', "if (!g || g.robot !== r.id || g.phase === 'done' || g.phase === 'gaveup') bad(r.id + ' points at a grip that is not its own open grip');", "if (!g) continue;"),
+ ('audit_foreign_grip_blind', "if (!g || g.robot !== r.id || g.phase === 'done' || g.phase === 'gaveup' || g.phase === 'left') bad(r.id + ' points at a grip that is not its own open grip');", "if (!g) continue;"),
  ('audit_unreserved_held_blind', "if (!p || p.res !== r.id) bad(r.id + ' grips a piece that is not reserved for it');", ""),
- ('audit_open_grip_blind', "if (g.phase !== 'done' && g.phase !== 'gaveup' && L.robots[g.robot].grip !== g.id) bad('grip ' + g.id + ' is open but its robot does not hold it');", ""),
+ ('audit_open_grip_blind', "if (g.phase !== 'done' && g.phase !== 'gaveup' && g.phase !== 'left' && L.robots[g.robot].grip !== g.id) bad('grip ' + g.id + ' is open but its robot does not hold it');", ""),
  # ---- give up ----
  ('giveup_any_phase', "need(['approach', 'unfold', 'reach'].includes(g.phase), 'a grip in phase '", "need(true, 'a grip in phase '"),
  ('giveup_tries_not_counted', "need(Number.isInteger(w.tries) && w.tries >= C.GIVE_UP_TRIES,", "need(true,"),
@@ -183,6 +186,13 @@ M = [
  ('giveup_count_dropped', "gaveUp: Object.values(L.grips).filter(g => g.phase === 'gaveup').length,", "gaveUp: 0,"),
  ('audit_bar_unchecked', "if (!g || g.phase !== 'gaveup' || g.robot !== b.robot || g.tool !== b.tool || g.piece !== p.id) bad(p.id + ' is barred", "if (false) bad(p.id + ' is barred"),
  ('audit_gaveup_unbarred_ok', "if (g.phase === 'gaveup' && !(L.pieces[g.piece].barred || []).some(b => b.grip === g.id)) bad(", "if (false) bad("),
+ # ---- leave (4 December): a grip ended before the tool was out, nobody barred ----
+ ('leave_after_unfold', "need(g.phase === 'approach', 'a grip in phase ' + g.phase + ' cannot be left: the tool is out or the grip is over');", ''),
+ ('leave_without_reason', "need(typeof why === 'string' && why.length > 0, 'leaving a piece needs a reason');", ''),
+ ('leave_keeps_the_piece', "g.w.left = { why }; g.phase = 'left'; g.since = t; r.grip = null; p.res = null;", "g.w.left = { why }; g.phase = 'left'; g.since = t; r.grip = null;"),
+ ('leave_keeps_the_robot', "g.w.left = { why }; g.phase = 'left'; g.since = t; r.grip = null; p.res = null;", "g.w.left = { why }; g.phase = 'left'; g.since = t; p.res = null;"),
+ ('leave_not_logged', "say(L, 'phase', r.id, p.id, 'left', cause, t, { grip: gid });", ''),
+ ('leave_time_backwards', "need(num(t) && g.since - 1e-9 <= t, 'time must not run backwards when a piece is left');\n  need(g.phase === 'approach',", "need(g.phase === 'approach',"),
 ]
 
 def run_one(m):

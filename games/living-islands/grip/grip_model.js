@@ -281,6 +281,19 @@ function giveUp(L, gid, w, t) {
   return cause;
 }
 const NEXT = ph => PHASES[PHASES.indexOf(ph) + 1] || null;
+/* LEAVE: a robot that has only walked toward a piece (phase 'approach': its tool has not come off its back, nothing was touched) may be called off it: its charge is low, the crew shelters, the way is cut,
+   or the ground map has no place for its body there. The piece lies where it lay, free for anyone, this robot included: nobody is barred. Only in 'approach'; later a grip ends by 'done' or by giveUp. */
+function leave(L, gid, why, t) {
+  const g = L.grips[gid]; need(!!g, 'no grip ' + gid); const r = L.robots[g.robot], p = L.pieces[g.piece];
+  need(num(t) && g.since - 1e-9 <= t, 'time must not run backwards when a piece is left');
+  need(g.phase === 'approach', 'a grip in phase ' + g.phase + ' cannot be left: the tool is out or the grip is over');
+  need(typeof why === 'string' && why.length > 0, 'leaving a piece needs a reason');
+  need(/^rest:/.test(p.place), p.id + ' is not lying at rest');
+  const cause = r.id + ' leaves ' + p.id + ' before its tool was out (' + why + '): it stays at ' + p.place.slice(5);
+  g.w.left = { why }; g.phase = 'left'; g.since = t; r.grip = null; p.res = null;
+  say(L, 'phase', r.id, p.id, 'left', cause, t, { grip: gid });
+  return cause;
+}
 const gripOf = (L, rid) => { const r = L.robots[rid]; return r && r.grip ? L.grips[r.grip] : null; };
 function counts(L) { const c = { total: 0, rest: 0, tool: 0, byKind: {}, gaveUp: Object.values(L.grips).filter(g => g.phase === 'gaveup').length, barred: Object.values(L.pieces).filter(p => p.barred && p.barred.length).map(p => p.id) }; KINDS.forEach(k => { c.byKind[k] = 0; }); for (const p of Object.values(L.pieces)) { c.total++; c.byKind[p.kind]++; if (/^tool:/.test(p.place)) c.tool++; else c.rest++; } return c; }
 
@@ -299,17 +312,17 @@ function audit(L) {
   }
   for (const r of Object.values(L.robots)) {
     if (!r.grip) continue;
-    const g = L.grips[r.grip]; if (!g || g.robot !== r.id || g.phase === 'done' || g.phase === 'gaveup') bad(r.id + ' points at a grip that is not its own open grip');
+    const g = L.grips[r.grip]; if (!g || g.robot !== r.id || g.phase === 'done' || g.phase === 'gaveup' || g.phase === 'left') bad(r.id + ' points at a grip that is not its own open grip');
     if (TOOLS[g.tool].need ? (r.claws || 0) < TOOLS[g.tool].need : g.tool !== r.tool) bad(r.id + ' grips with a tool it does not carry');
     const p = L.pieces[g.piece]; if (!p || p.res !== r.id) bad(r.id + ' grips a piece that is not reserved for it');
     const inTool = ['seat', 'lift', 'carry', 'lower'].includes(g.phase); if (inTool !== (p.place === 'tool:' + r.id)) bad(g.piece + ' is at ' + p.place + ' in phase ' + g.phase);
   }
-  for (const g of Object.values(L.grips)) { if (!PHASES.includes(g.phase) && g.phase !== 'gaveup') bad('grip ' + g.id + ' has no phase'); if (g.phase === 'gaveup' && !(L.pieces[g.piece].barred || []).some(b => b.grip === g.id)) bad('grip ' + g.id + ' was given up but its piece is not barred for it'); if (g.phase !== 'done' && g.phase !== 'gaveup' && L.robots[g.robot].grip !== g.id) bad('grip ' + g.id + ' is open but its robot does not hold it'); }
+  for (const g of Object.values(L.grips)) { if (!PHASES.includes(g.phase) && g.phase !== 'gaveup' && g.phase !== 'left') bad('grip ' + g.id + ' has no phase'); if (g.phase === 'gaveup' && !(L.pieces[g.piece].barred || []).some(b => b.grip === g.id)) bad('grip ' + g.id + ' was given up but its piece is not barred for it'); if (g.phase !== 'done' && g.phase !== 'gaveup' && g.phase !== 'left' && L.robots[g.robot].grip !== g.id) bad('grip ' + g.id + ' is open but its robot does not hold it'); }
   if (Object.keys(L.grips).length !== L.gseq) bad('a grip record is missing');
   return true;
 }
 function restore(s) { const L = JSON.parse(s); if (!L || L.v !== 1 || !Array.isArray(L.log)) throw new Error('grip: not a grip ledger'); audit(L); return L; }
-const API = { KINDS, PHASES, TOOL_FOR, TOOLS, SHAPES, C, create, addRobot, addPiece, plan, mount, setReach, begin, advance, giveUp, NEXT, gripOf, counts, holdForce, snapshot, restore, audit };
+const API = { KINDS, PHASES, TOOL_FOR, TOOLS, SHAPES, C, create, addRobot, addPiece, plan, mount, setReach, begin, advance, giveUp, leave, NEXT, gripOf, counts, holdForce, snapshot, restore, audit };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 root.LI_GRIP_MODEL = API;
 })(typeof window !== 'undefined' ? window : globalThis);
