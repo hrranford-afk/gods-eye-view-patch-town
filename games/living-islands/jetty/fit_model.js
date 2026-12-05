@@ -30,7 +30,7 @@ const C = {
   GAP_TOL_MM: 1.5,                            /* the gap counts as set when it is the blade's thickness within this */
   JAW_CLEAR_MM: 50,                           /* PROPOSAL: lower the plank at least this far from the previous one, so the jaw can open and lift clear */
   NEAR_MAX_MM: 30,                            /* pushed home = closer than this, and still open enough for the blade */
-  GAUGE_MM: 900,                              /* PROPOSAL: centre to centre of the two bearers (the gauge board's fixed width) */
+  GAUGE_MM: 1040,                             /* PROPOSAL: string line to string line = outer face to outer face of the two bearers (the gauge board's fixed width) */
   GAUGE_TOL_MM: 10,
   GRIP_OFF: CU.ANCHOR_TOL,                    /* m: the grip may be this far from the balance point (the custody ledger's anchor rule) */
   PAD_GAP: GM.C.CONTACT,                      /* m: a pad touches when its gap to the plank's edge is within this */

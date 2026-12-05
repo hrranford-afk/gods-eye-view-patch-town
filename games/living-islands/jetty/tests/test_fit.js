@@ -9,7 +9,7 @@ const snap = S => JSON.stringify({ f: S.fit, l: S.ledger.snapshot() });
 const P = 'plank-knot', PREV = 'plank-prev', B = M.C.BLADE_MM;
 /* good witnesses (what the page measures) */
 const W = {
-  set_out: { stakes: 4, strings: 2, taut: true, gaugeMm: 900 }, bearers: { bearers: 2, onPiles: true, offLineMm: 2 },
+  set_out: { stakes: 4, strings: 2, taut: true, gaugeMm: 1040 }, bearers: { bearers: 2, onPiles: true, offLineMm: 2 },
   pick: { gripOffset: .01, padGapA: .001, padGapB: .002, locked: true, battery: 1 }, carry: { clear: .3, battery: 1 },
   lower: { contactA: .001, contactB: .002, gapMm: 60, jawsOpen: true }, push_home: { gapMm: 20 }, insert_blade: { gapMm: B, depthMm: 60 },
   start: { proudMm: 40, offMm: 1 }, withdraw_blade: { clearMm: 80 }, tighten: { proudMm: 0 }, stow: { armFolded: true }
@@ -74,7 +74,7 @@ const exactlyOnce = S => Object.keys(S.fit.planks).every(id => M.count(S, id) ==
 
 /* ---- 4 the guide's rules ---- */
 { let S = M.create(); ok(refused(M.seatBearers(S, W.bearers), 'not_set_out') && /stakes and string/.test(M.seatBearers(S, W.bearers).text) && !S.fit.bearers, '4 no bearers before setting out');
-  ok(refused(M.setOut(S, { stakes: 3, strings: 2, taut: true, gaugeMm: 900 }), 'stakes_missing') && refused(M.setOut(S, { stakes: 4, strings: 2, taut: false, gaugeMm: 900 }), 'string_slack') && refused(M.setOut(S, { stakes: 4, strings: 1, taut: true, gaugeMm: 900 }), 'string_slack') && refused(M.setOut(S, { stakes: 4, strings: 2, taut: true, gaugeMm: 930 }), 'wrong_gauge') && refused(M.setOut(S, { stakes: 4, strings: 2, taut: true }), 'wrong_gauge') && !S.fit.setOut, '4 setting out needs four stakes, two taut strings and the gauge width');
+  ok(refused(M.setOut(S, { stakes: 3, strings: 2, taut: true, gaugeMm: 1040 }), 'stakes_missing') && refused(M.setOut(S, { stakes: 4, strings: 2, taut: false, gaugeMm: 1040 }), 'string_slack') && refused(M.setOut(S, { stakes: 4, strings: 1, taut: true, gaugeMm: 1040 }), 'string_slack') && refused(M.setOut(S, { stakes: 4, strings: 2, taut: true, gaugeMm: 1080 }), 'wrong_gauge') && refused(M.setOut(S, { stakes: 4, strings: 2, taut: true }), 'wrong_gauge') && !S.fit.setOut, '4 setting out needs four stakes, two taut strings and the gauge width');
   M.setOut(S, W.set_out); ok(refused(M.seatBearers(S, { bearers: 1, onPiles: true, offLineMm: 0 }), 'bearers_missing') && refused(M.seatBearers(S, { bearers: 2, onPiles: false, offLineMm: 0 }), 'bearers_missing') && refused(M.seatBearers(S, { bearers: 2, onPiles: true, offLineMm: 40 }), 'off_line') && !S.fit.bearers, '4 two bearers, on their piles, on the lines');
   /* a failed grip leaves the plank where it was */
   S = upTo('bearers'); const b = snap(S);
