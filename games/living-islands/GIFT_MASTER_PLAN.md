@@ -204,3 +204,12 @@ Added 12:20: **every robot has eyes as standard** (fixed, on the body or origina
 Added 12:25: **robots are modular.** Each robot has a few MOUNTS (sockets) of a named size. Any part of that size fits any mount: an eye stalk, an arm-like neck, a lamp, a tool arm, a small solar panel. The crab has two top mounts: the player may fit two eye stalks, or one stalk and one lamp, or anything else that fits. Nothing is bespoke to one robot. The grip tools (grapple, pinch, suction, magnet) already mount this way in the grip model; heads, eyes and solar join the same scheme. Fitting is a visible, physical action. This is a main source of fun: the player dresses and equips each robot their own way.
 
 Added 12:30: **two mount sizes at the start** (small and large, matching the two shed bays). Bigger sizes arrive later with bigger robots.
+
+## Owner direction, 5 December, 14:55: paths by fitted parts, the barge as a crew robot, a jobs board (draft)
+
+1. **Camera head stays as an optional part**, never the default, and it gets a small eyeball that moves about. Original eyes are standard.
+2. **Heads fold away.** Any neck, stalk or pole is folded by default, pops up only when needed, and never under a roof (seen on the owner's iPad: the pole stood through the shed's solar roof).
+3. **Paths are laid by parts fitted to robots**, not by a special path robot. Proposed parts (CAIRN's proposal, not built): hopper (large mount, carries stone), spreader chute (small mount), rake or blade (small mount). The roller's own drum packs the stone. The tested path rules in `paths/` (route, clear, reserve, spread, compact, open) are the logic; the physical layer is the missing half.
+4. **Stone in two stages** (proposal): early, small stones and shingle picked from the beach, with a cap so the shore is not stripped; later, a crusher at camp fed with big rocks, needing power. "The things to feed the bits" (owner's words): feeders that load the hopper.
+5. **The screw barge is one of the crew.** It is a little robot in its own right, with eyes and mounts like the others, and it takes jobs. Its land screws suit soft ground, mud and shingle, so it can carry stone where wheels bog down.
+6. **Jobs board.** Jobs are posted by name (owner's example: "highway maintenance"). Robots apply if they want to, or if they have the parts for it. This joins the job roles note of 10:50.
