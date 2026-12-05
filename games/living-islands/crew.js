@@ -212,6 +212,7 @@ function driveRobots(dt) {
   const sim = simR(); if (!sim) return; const shelter = sheltered();
   MD.setPaused(J, !!shelter, shelter); J.daylight = !shelter;   /* SHELTER: the model stops the crew (no new piece, finish what is held, walk home) */
   joinLate(sim);
+  { const dj = sim.robots.slice(0, 4).find((q, i) => deadBot(q) && !S.map.some(m => m.i === i)); J.mendHint = dj ? 'mend the ' + dj.kind : null; }   /* the plain fix named on the end line when a long timber waits for a second robot */
   for (const m of S.map) {
     const sr = sim.robots[m.i], mr = MD.robotOf(J, m.id); if (!sr || !mr) continue;
     const dead = deadBot(sr), job = playerJob(m.i) || dead; MD.setDead(J, m.id, dead);   /* a dead robot is treated like one with another job: it is called away, never rejoined */
@@ -315,6 +316,7 @@ const SAY_S = 8;   /* seconds a line stays before it fades */
 /* the one thing worth saying now, or null: [key, words]. A key is said once (the team lines once per timber). */
 function sayNow() {
   if (J.done) return null;   /* the end has its own card */
+  if (J.finished) return ['end', MD.line(J)];   /* the job is over with some pieces out of reach: one plain line, said once */
   if (J.paused) return ['pause', 'The robots are sheltering'];
   for (const n of MD.notes(J)) { const m = /^The (\w+) heap is full/.exec(n); if (m) return ['full' + m[1], 'The ' + m[1] + ' pile is full']; }
   const T0 = J.teams.find(t => !t.done);
@@ -373,7 +375,7 @@ const progress = () => J ? Object.assign({ t: J.t }, MD.progress(J), { stock: Ob
 function attach(a) { if (A) return api; A = a; T = a.THREE(); S.on = true; return api; }
 const api = {
   tick, start, advance, progress, attach, save, SKEY, broken: () => !!S.broken, restored: () => !!S.restored,
-  has, holds: i => !!(S.started && J && !J.done && S.map.some(m => m.i === i && !(MD.robotOf(J, m.id) || {}).leave)), ground: () => GR, solids: () => solidsNow().slice(), reachOf,
+  has, holds: i => !!(S.started && J && !J.done && !J.finished && S.map.some(m => m.i === i && !(MD.robotOf(J, m.id) || {}).leave)), ground: () => GR, solids: () => solidsNow().slice(), reachOf,
   model: () => J, plan: () => S.plan && { heaps: S.plan.heaps, intake: S.plan.intake, junk: S.plan.junk.map(p => Object.assign({}, p)), apron: S.plan.apron }, map: () => S.map.slice(),
   ordered: i => { S.ord[i] = true; }, probe: (x, z) => { const Y = rt().yard(); return { H: +A.H(x, z).toFixed(2), free: A.free(x, z, .5), free9: A.free(x, z, .9), tide: A.tide(), rect: root.LI_CAMP.rectDist(Y, x, z) }; },
   started: () => S.started, why: () => S.why || null, planT: () => (S.planT || []).slice(), errs: () => S.errs.slice(), hud: () => S.hud && S.hud.dataset.line, text: () => S.hud && S.hud.textContent, view: () => S.view && { beams: S.view.beams.count, planks: S.view.im.planks.count, rope: S.view.im.rope.count, glass: S.view.im.glass.count, metal: S.view.im.metal.count },

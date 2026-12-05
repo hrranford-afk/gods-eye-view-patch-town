@@ -488,7 +488,7 @@ const USER_WEATHER = Q0.has('weather') ? Q0.get('weather') : null;
 const GIFT_WORLD = Q0.get('giftworld') || '9001';
 if (GIFT) {
   const need = { world: GIFT_WORLD, start: 'camp', repair: '1', clock: '1', weather: 'auto', cd: '121', ch: String(START_HOUR), cspeed: '0.2', cm: '9', clat: '46', boatkit: '1' };
-  if (LEVEL_ON) Object.assign(need, { crew: '1', traffic: '1', moods: '1', water: '1' });   /* THE ONE LINK: ?game=gift&level=1 is the whole current game (the clearing crew, robots that go round buildings, the sky moods, the water robot; the dressing and the stock line already come with level=1). Each is still switched off with =0, e.g. &crew=0. The grip (&grip=1) is NOT implied yet. */
+  if (LEVEL_ON) Object.assign(need, { crew: '1', traffic: '1', moods: '1', water: '1', grip: '1' });   /* THE ONE LINK: ?game=gift&level=1 is the whole current game (the clearing crew, robots that go round buildings, the sky moods, the water robot; the dressing and the stock line already come with level=1). Each is still switched off with =0, e.g. &crew=0. The grip layer (arms and claws, &grip=1) is implied too since 5 December: &grip=0 switches it off. */
   if (Q0.get('physical') !== '0') need.boat = '1';   /* the physical opening: the rowing boat is there from the first minute (boat_drive.js FORCE_BOAT) */   /* boatkit: the kit dinghy is the boat you drive (boat_drive.js); &boatkit=0 keeps the old hulls */
   let changed = false; for (const k in need) if (!Q0.has(k)) { Q0.set(k, need[k]); changed = true; }
   if (changed) { try { history.replaceState(null, '', location.pathname + '?' + Q0.toString() + location.hash); } catch (e) { /* the page still works on its own switches */ } }
@@ -1195,7 +1195,7 @@ function levelWork(t) {
   let rad = 0; pts.forEach(q => { rad = Math.max(rad, Math.hypot(q.x - x, q.z - z)); }); const rb = pts.filter(q => q.state !== undefined); let rx = 0, rz = 0; rb.forEach(q => { rx += q.x; rz += q.z; });
   return { x, z, rad, rx: rx / rb.length, rz: rz / rb.length, team: T0 ? T0.id : null, n: pts.length };   /* (x, z) the middle of the robots and the piece they are going to; (rx, rz) the middle of the robots */
 }
-const SHOW = { MIN_FRAC: .08, SEE_S: 2.5, HOLD_S: 12, JOB_S: 75, WAIT_S: 14, FAR: 22, PHI: .95 };   /* a working robot's body is at least 8 percent of the screen height while the camera is on the work; the goal is seen first for SEE_S; the camera stays with a two-robot job to its end (at most JOB_S), with one robot HOLD_S */
+const SHOW = { MIN_FRAC: .08, SEE_S: 2.5, HOLD_S: 12, JOB_S: 75, WAIT_S: 14, FAR: 22, PHI: .95, REST_S: 6 };   /* a working robot's body is at least 8 percent of the screen height while the camera is on the work; the goal is seen first for SEE_S; the camera stays with a two-robot job to its end (at most JOB_S), with one robot HOLD_S */
 function robotH() { if (LV.rh) return LV.rh; try { const n = C.li().campstart.rt().node(0); if (n) { const b = new THREE.Box3().setFromObject(n), h = b.max.y - b.min.y; if (h > .3 && h < 6) LV.rh = h; } } catch (e) { /* not yet */ } return LV.rh || 1.2; }   /* a camp robot's drawn height in metres, measured once */
 function robotFrac() { try { const f = (C.camera.fov || 30) * Math.PI / 180, w = LV.g && LV.g.target && levelWork(LV.g.target); if (!w) return null; const d = C.camera.position.distanceTo(_v().set(w.x, groundY(w.x, w.z) + .5, w.z)); return robotH() / (2 * Math.tan(f / 2) * d); } catch (e) { return null; } }   /* the working robot's height as a share of the screen height, now */
 function showDist(span) { const fov = (C.camera.fov || 30) * Math.PI / 180, max = robotH() / (SHOW.MIN_FRAC * 2 * Math.tan(fov / 2)), asp = Math.max(.6, Math.min(1.6, innerWidth / Math.max(1, innerHeight))); return { want: Math.max(12, span * (1.25 / asp) / (2 * Math.tan(fov / 2)) * 1.45 + 6), max }; }
@@ -1230,16 +1230,17 @@ function levelShow(g, dt) {
   if (sh.step === 'wait') {   /* the goal is framed as always; the crew may not have started yet */
     if (LV.firstIn === null || LV.age < LV.firstIn + SHOW.SEE_S) return false;
     if (!w) return false;
-    if (w.team && !showBoth(g, w)) showFollow(sh, w); else if (showBoth(g, w)) showRest(sh, g, w); else return false;
+    if (!showBoth(g, w)) showFollow(sh, w); else showRest(sh, g, w);   /* one robot alone (the other is the opening's faulty carrier) is followed like a team: the crew's work is on screen at every tier and shape */
     return true;
   }
   if (sh.step === 'work') {   /* stay with the two robots (they walk: the look-at point follows them) until their timber is on the pile */
     if (w && w.team && w.team !== sh.team) { sh.team = w.team; sh.t = 0; lvLog('show next'); }   /* the next timber: stay with the robots */
-    if (w && w.team && sh.t < SHOW.JOB_S) { const a = showAim(w); showSwing(sh, w, dt); if (G.focusT) { G.focusT.tx = a.x; G.focusT.tz = a.z; } else { const k = Math.min(1, dt * 2.5); C.cam.tx += (a.x - C.cam.tx) * k; C.cam.tz += (a.z - C.cam.tz) * k; } return true; }
+    if (w && sh.t < SHOW.JOB_S) { const a = showAim(w); showSwing(sh, w, dt); if (G.focusT) { G.focusT.tx = a.x; G.focusT.tz = a.z; } else { const k = Math.min(1, dt * 2.5); C.cam.tx += (a.x - C.cam.tx) * k; C.cam.tz += (a.z - C.cam.tz) * k; } return true; }
     showRest(sh, g, w); return true;
   }
   /* resting ('both' or 'rest'): a new two-robot timber is followed; robots that come within reach of the goal are taken into the picture */
   if (w && w.team && w.team !== sh.team && !showBoth(g, w)) { showFollow(sh, w); return true; }
+  if (w && !w.team && !showBoth(g, w) && sh.t > SHOW.REST_S) { showFollow(sh, w); return true; }   /* a few seconds on the goal, then back to the one working robot */
   if (sh.t > 3 && !G.focusT) { const b = w && showBoth(g, w); if (b && (sh.step !== 'both' || Math.hypot(b.x - sh.bx, b.z - sh.bz) > 5)) showRest(sh, g, w); else if (!b && sh.step === 'both') showRest(sh, g, null); }
   return sh.step === 'both' || !!G.focusT;   /* on the goal alone the usual goal camera rules apply again */
 }
@@ -1591,7 +1592,7 @@ function holdRobots() {
     sim.robots.forEach((r, i) => {
       sim.shifts = true; r.off = !G.s.robots[i]; r.fault = ((G.s.fault || [])[i]) || null; { const m = (G.s.mods || [])[i] || {}; r.cap = m.bat ? CAMP_CAP : 1; r.solar = !!m.solar; r.fit = !!(G.fit && G.fit.i === i); }   /* Job 6b: night shifts and the fitted parts */
       if (!G.s.robots[i] && !(CRW() && CRW().has(i))) { r.state = 'bay'; r.timer = 1e9; r.charge = Math.min(r.charge, .3); r.load = false; r.want = undefined; G.deliv[i] = r.delivered; return; }
-      const job = (G.s.jobs || [])[i], st = job && stockById(job);
+      const job = (G.s.jobs || [])[i], st = job && !(CRW() && CRW().holds && CRW().holds(i)) && stockById(job);   /* a robot the crew holds is not sent out on the game's own seed job while it charges in its bay */
       r.want = st ? st.site : undefined;
       if (!st && r.state === 'bay') r.timer = Math.max(r.timer, 1e9);
       if (st && r.state === 'bay' && r.timer > 1e5) r.timer = 0.4;
