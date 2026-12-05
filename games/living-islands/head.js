@@ -1,5 +1,5 @@
 /* THE ROLLER'S TELESCOPIC HEAD, page layer. Owner, 5 December (GIFT_MASTER_PLAN.md, "Owner decisions, 5 December, 10:00", item 2).
-   Loaded only on a gift page with &level=1, &cart=demo, &head=1 or &head=demo (one loader line in islands_look.html); &head=0 switches it off. With none of those this file is never fetched.
+   VERSION 1, kept behind a switch: loaded only with &headv=1 on a gift page with &level=1, &cart=demo, &head=1 or &head=demo. Without &headv=1 the page loads mounts.js instead (every robot keeps its own head; parts are fitted by flag). With none of those this file is never fetched.
    The motion lives in the pure model head/head_model.js (springs, limits, the acts). This file is the page half:
      1  NECK    three sliding tubes stand on the roller's own periscope; the rig's own `head` node (with its lamp) is lifted on top of them, turned and tilted, and given one big lens on its
                 front face, so the way it looks can be read. One head for every page that draws the roller (the plain game, the cart demo, the head demo): it hangs on the robot's node.
@@ -77,6 +77,7 @@ const free = () => M.mood === 'rest' || M.mood === 'idle' || M.mood === 'droop';
 function sense(dt, sim) {
   const sr = sim.robots[V.ri]; if (!sr) return;
   MD.setCharge(M, typeof sr.charge === 'number' ? sr.charge : 1);                                         /* d */
+  { let room = sr.state !== 'bay'; const bays = sim.YP && sim.YP.bays ? sim.YP.bays : []; for (const b of bays) if (hyp(b.x - B.x, b.z - B.z) < 3.0) room = false; MD.setRoom(M, room); }   /* parked in its bay or under the canopy: the pole stays right down */
   const sp = hyp(B.x - V.px, B.z - V.pz) / dt; V.px = B.x; V.pz = B.z; const moving = sp > .06 && sp < 20;
   let want = null, key = '', floor = 0, busy = false;
   const cart = root.__cart && root.__cart.ready && root.__cart.ready() ? root.__cart : null;
