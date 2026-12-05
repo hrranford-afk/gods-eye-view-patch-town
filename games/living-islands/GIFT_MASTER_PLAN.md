@@ -165,3 +165,13 @@ Also: credits are being spent too fast. One builder at a time. Each job goes to 
 
 1. **One shared robot shed, bays side by side** (small and wide) under one roof, open front, charging box on the back wall, pad on the ground, a colour stripe per robot. Solar on the shed roof; one panel starts patched and broken. Reference: Harry's ChatGPT sheet "Front view / From the yard".
 2. **The roller gets a telescopic head.** It rises, drops and turns on a long neck without the body moving, like the arm does. Exaggerated, funny and cute. It is also the robot's eyes: it looks at a piece before it grips it, looks along the way before it sets off, and looks at where the player tapped. Counted rule stays the base; the head is how the player sees the robot notice things.
+
+## Owner direction, 5 December, 10:50: job roles and three routes (draft, to be confirmed)
+
+Harry's idea: promote robots into real job roles so they start making decisions, start builds, and ask for jobs when they have none. This is how the player comes to enjoy the automation.
+
+Roles (CAIRN's draft): Hauler (carries, the starting role), Builder (fetches and fits pieces on a marked site), Mechanic (mends other robots and fits upgrade parts; one robot holds the tools), Grower (plants, waters, harvests), Foreman (late game: picks the next job itself from what the island is short of). A robot earns a role by doing the work; the player promotes it. An idle robot asks for a job: head up, looks at the player.
+
+Three routes after the first build, all on the same handling loop: (1) Farmland and food; (2) Intensive clean-up to bring the wildlife back; (3) Infrastructure: more electricity, more water.
+
+Where upgrades stand today: two kits exist (bigger battery, solar panel) and the PLAYER fits them by hand at the post. No robot mends or upgrades another robot yet.
