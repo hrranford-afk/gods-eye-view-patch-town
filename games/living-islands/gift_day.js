@@ -1592,7 +1592,7 @@ function holdRobots() {
     sim.robots.forEach((r, i) => {
       sim.shifts = true; r.off = !G.s.robots[i]; r.fault = ((G.s.fault || [])[i]) || null; { const m = (G.s.mods || [])[i] || {}; r.cap = m.bat ? CAMP_CAP : 1; r.solar = !!m.solar; r.fit = !!(G.fit && G.fit.i === i); }   /* Job 6b: night shifts and the fitted parts */
       if (!G.s.robots[i] && !(CRW() && CRW().has(i))) { r.state = 'bay'; r.timer = 1e9; r.charge = Math.min(r.charge, .3); r.load = false; r.want = undefined; G.deliv[i] = r.delivered; return; }
-      const job = (G.s.jobs || [])[i], st = job && stockById(job);
+      const job = (G.s.jobs || [])[i], st = job && !(CRW() && CRW().holds && CRW().holds(i)) && stockById(job);   /* a robot the crew holds is not sent out on the game's own seed job while it charges in its bay */
       r.want = st ? st.site : undefined;
       if (!st && r.state === 'bay') r.timer = Math.max(r.timer, 1e9);
       if (st && r.state === 'bay' && r.timer > 1e5) r.timer = 0.4;
