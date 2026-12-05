@@ -222,3 +222,7 @@ Added 12:30: **two mount sizes at the start** (small and large, matching the two
    - Road work (proposal): hopper (large), spreader chute (small), rake or blade (small), tamper (small) for where the roller cannot reach, stake and string reel (small) for marking the line.
    - Gardening (proposal): seed drill (small), watering tank (large) with a spray bar (small), tiller (small), harvest basket (large), pruning snips (small).
 4. Order of work: heads and mounts land first (the mount system is being built there), then the attachments on those mounts, then one short path laid for real, then a stuck spot with its crossing.
+
+## Owner decision, 5 December, 15:10: a reason to reach the far end
+
+There must be a reason to explore to the other end of the island, and that reason is what the paths are built for. Proposal (CAIRN's, to be chosen by the owner): the far end holds things the camp cannot do without and that are too heavy or too many to carry over rough ground: the big wreck with large parts (the second barge hull, a crusher drum), the only good hard rock for path stone, and a fresh-water spring. A robot can scout there on foot, but hauling home needs a path. The parts list shows these as key parts with clues.
