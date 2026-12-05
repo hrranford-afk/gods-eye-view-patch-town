@@ -1,6 +1,6 @@
 /* ROAD WORK PARTS: the capture script (road.js). Headless chromium on software GL (swiftshader), not a device.
    Run: NODE_PATH=$(npm root -g) node games/living-islands/tests/road-shots.mjs [out=DIR] [only=set,set]      one at a time; each set loads the page once
-   Sets: parts (each part fitted by flag on the roller, held at the demo site: quarter and side), collector (hitch, trailer and hopper by flag on the collector),
+   Sets: scoop (dig, carry, tip: three frames each of the second cycle), parts (each part fitted by flag on the roller, held at the demo site: quarter and side), collector (hitch, trailer and hopper by flag on the collector),
          demo (the demo's steps at 700x1000 with q=low), wide (three of them at 1180x820). The demo is run on between pictures with __road.runTo (no waiting). */
 import { createRequire } from 'node:module'; import path from 'node:path'; import fs from 'node:fs'; import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url); const { chromium } = require('playwright');
@@ -18,11 +18,14 @@ const SETS = {
     [H + 'collector:hopper,collector:spreader,collector:blade&bot=collector', [['collector_hopper_spreader_blade_quarter', '__road.view("quarter")'], ['collector_hopper_spreader_blade_side', '__road.view("side")'], ['collector_hopper_spreader_blade_front', '__road.view("frontq")']]],
     [H + 'collector:hitch,collector:trailer&bot=collector', [['collector_hitch_trailer_quarter', '__road.view("quarter")'], ['collector_hitch_close', '__road.zoom(.42)']]]] },
   demo: { size: [700, 1000], pages: [
-    [D, [['demo_a_standard', '__road.run(1)'], ['demo_b_fitted', '__road.runTo("b"); __road.run(2)'], ['demo_c_claw_in_pile', '__road.runTo("c_dig"); __road.run(.7)'], ['demo_c_claw_over_hopper', '__road.runTo("c_drop"); __road.run(.3)'], ['demo_c_loaded', '__road.runTo("d")'],
+    [D, [['demo_a_standard', '__road.run(1)'], ['demo_b_fitted', '__road.runTo("b"); __road.run(2)'], ['demo_c_scoop_in_pile', '__road.runTo("c_dig"); __road.run(.4)'], ['demo_c_scoop_over_hopper', '__road.runTo("c_tip"); __road.run(.4)'], ['demo_c_loaded', '__road.runTo("d")'],
       ['demo_d_strip_being_laid', '__road.run(7)'], ['demo_d_strip_laid', '__road.runTo("e")'], ['demo_e_rolling_back', '__road.run(9)'], ['demo_e_strip_rolled', '__road.runTo("e_done"); __road.run(1.5)'], ['demo_e_strip_rolled_side', '__road.view("side")'],
       ['demo_f1_refused', '__road.view(""); __road.runTo("f1"); __road.run(2)'], ['demo_f2_hitched', '__road.runTo("f3"); __road.run(.1)'], ['demo_f3_mid_corner', '__road.runTo("f3corner"); __road.run(4.2)'], ['demo_f3_mid_corner_top', '__road.view("top")'], ['demo_f3_after_corner', '__road.view(""); __road.runTo("end")']]]] },
+  scoop: { size: [700, 1000], pages: [
+    [D, [['scoop_dig_1', '__road.zoom(.92); __road.runTo("c_dig"); __road.run(.2)'], ['scoop_dig_2', '__road.run(.2)'], ['scoop_dig_3', '__road.runTo("c_carry"); __road.run(.2)'], ['scoop_carry_1', '__road.run(.45)'], ['scoop_carry_2', '__road.run(.45)'], ['scoop_carry_3', '__road.run(.45)'],
+      ['scoop_tip_1', '__road.runTo("c_tip"); __road.run(.3)'], ['scoop_tip_2', '__road.run(.15)'], ['scoop_tip_3', '__road.run(.2)'], ['scoop_site_and_gap', '__road.zoom(1); __road.run(.1)']]]] },
   wide: { size: [1180, 820], pages: [
-    [D.replace('&q=low', ''), [['wide_c_claw_over_hopper', '__road.runTo("c_drop"); __road.run(.3)'], ['wide_d_strip_being_laid', '__road.runTo("d"); __road.run(7)'], ['wide_f3_mid_corner', '__road.runTo("f3corner"); __road.run(4.2)']]]] }
+    [D.replace('&q=low', ''), [['wide_c_scoop_over_hopper', '__road.runTo("c_tip"); __road.run(.4)'], ['wide_d_strip_being_laid', '__road.runTo("d"); __road.run(7)'], ['wide_f3_mid_corner', '__road.runTo("f3corner"); __road.run(4.2)']]]] }
 };
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--enable-webgl', '--ignore-gpu-blocklist'] });
 for (const name of Object.keys(SETS)) { if (ONLY && !ONLY.split(',').includes(name)) continue; const S = SETS[name];
