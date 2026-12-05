@@ -113,6 +113,7 @@ await p.evaluate(k => { __parts.built().washed.groups.map(g => g.kind).forEach(x
 await p.waitForTimeout(500);
 await p.tap('#pl-body [data-r="p:' + fId + '"]'); await p.waitForTimeout(1500);
 const ring = await p.evaluate(() => __parts.ring());
+await shot(p, '4a_found_ring');
 await p.waitForTimeout(3500);
 const fPos = await p.evaluate(id => { const q = __crew.model().pieces.find(p => p.id === id); return { x: q.x, z: q.z, place: q.place }; }, fId);
 const sF = await scr(p, fPos.x, fPos.z), PLb = await box(p, '#pl');
