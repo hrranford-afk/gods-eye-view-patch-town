@@ -154,3 +154,9 @@ Owner decisions, 4 December, 19:00:
   Solar can be upgraded. A robot low on charge stops and charges.
 - Wider island: farming and tree planting by robots, trees grow and are
   cut for timber. Wanted. Comes after the handling chain.
+
+## Owner decision, 5 December, 08:20: the camp gets bigger
+
+Harry chose a bigger camp over smaller robots. Lanes of about 4 m between stores, sheds and pads, so the widest robot (the crab, 2.9 m across) passes with room. When the lanes are real, true footprints (`&mover=1`) become the default and robots no longer pass through sheds or each other.
+
+Also: credits are being spent too fast. One builder at a time. Each job goes to the cheapest model that can do it: Haiku for look-ups, Sonnet for test-backed work and checking, the strongest model only where the result is judged by eye.
