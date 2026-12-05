@@ -45,7 +45,8 @@ Game screenshots (how the robots really look in the game today):
 7. **The stuck spot and its crossing, in steps.** Soft or boggy ground a wheeled robot cannot cross; the screw barge crossing it; then the crew building a plank causeway: stakes, bearers, planks laid one at a time; last frame, a wheeled robot driving over.
 8. **The screw barge as a crew robot.** Same barge, now with a face (two eyes), one small mount and one large mount, carrying a load of stone on deck.
 9. **Eye parts.** (a) the roller keeping its original head and eyes on an arm-like neck that folds away flat and unfolds to look down at the ground; (b) the crab with two pop-up eye stalks, each with a small round eye; (c) a camera head with one little eyeball that glances about. Show each folded and unfolded.
-10. **The far end of the island.** One scene: the big wreck with a second barge hull, hard rock outcrop, a spring, and rough ground between it and the camp.
+10. **Trailer versions.** The small trailer from sheet 04 behind our small robots, as a hopper trailer (stone) and a tank trailer (water), with the tow hitch shown close up.
+11. **The far end of the island.** One scene: the big wreck with a second barge hull, hard rock outcrop, a spring, and rough ground between it and the camp.
 
 ## Brief to paste
 

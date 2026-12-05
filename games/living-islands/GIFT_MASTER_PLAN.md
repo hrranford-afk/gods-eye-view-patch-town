@@ -226,3 +226,7 @@ Added 12:30: **two mount sizes at the start** (small and large, matching the two
 ## Owner decision, 5 December, 15:10: a reason to reach the far end
 
 There must be a reason to explore to the other end of the island, and that reason is what the paths are built for. Proposal (CAIRN's, to be chosen by the owner): the far end holds things the camp cannot do without and that are too heavy or too many to carry over rough ground: the big wreck with large parts (the second barge hull, a crusher drum), the only good hard rock for path stone, and a fresh-water spring. A robot can scout there on foot, but hauling home needs a path. The parts list shows these as key parts with clues.
+
+## Owner decision, 5 December, 15:10: not every robot fits every part; a trailer fills the gap
+
+Some robots cannot take some parts (wrong mount size, too heavy, would tip). Those robots tow a trailer instead: the part or the load rides on the trailer. The atlas already draws this: tow hitch and small trailer on sheet 04, and its compatibility table shows which frame takes which module. So the tow hitch is a part every robot can take, and the trailer is how a small robot joins heavy work (a hopper trailer, a water tank trailer).
