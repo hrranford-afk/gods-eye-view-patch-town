@@ -80,6 +80,7 @@ const mountOf = (kind, id) => mountsOf(kind).find(m => m.id === id) || null;
 /* a joint: [min, max, speed per second, rest]. where: the end of the robot it works at. full: its mass with everything it can hold (the fit rule counts a hopper full).
    towable: it can ride on a trailer's bed instead. prefer: the mounts it is tried on first. */
 const HOPPER_KG = 120, RATE = 10;   /* PROPOSALS: what a hopper holds, kg; what the spreader drops per metre driven, kg */
+const SCOOP_KG = 10;
 const PARTS = {
   hopper: { id: 'hopper', name: 'Hopper', size: 'large', where: ['top'], mass: 30, capacity: HOPPER_KG, towable: true, price: 140, proposal: true, text: 'An open bin for counted stone. Feeds the spreader.',
     joints: { gate: [0, 1, 2, 0] } },
@@ -90,9 +91,12 @@ const PARTS = {
   edging_rake: { id: 'edging_rake', name: 'Edging rake', size: 'small', where: ['front', 'rear'], mass: 9, price: 40, proposal: true, text: 'Tidies the path edge and pulls spill back.',
     joints: { lift: [0, 1.1, .8, .9] } },
   tow_hitch: { id: 'tow_hitch', name: 'Tow hitch', size: 'small', where: ['rear'], mass: 4, rated: 500, price: 30, proposal: true, text: 'A pin hitch. Any robot can tow a trailer.',
-    joints: {}, prefer: ['tow'] }
+    joints: {}, prefer: ['tow'] },
+  /* the scoop (atlas sheet 03, Soil Scoop): a bucket on a wrist socket. Loose stone is dug with it, never grabbed by a claw. SCOOP_KG a scoop is a PROPOSAL */
+  scoop: { id: 'scoop', name: 'Scoop', size: 'small', where: ['top'], mass: 6, capacity: SCOOP_KG, price: 35, proposal: true, text: 'A bucket for the wrist. Digs loose stone, tips it out.',
+    joints: {}, prefer: ['wrist'] }
 };
-const WORDS = { hopper: 'hopper', spreader: 'spreader', blade: 'front_blade', rake: 'edging_rake', hitch: 'tow_hitch', trailer: 'trailer' };
+const WORDS = { scoop: 'scoop', hopper: 'hopper', spreader: 'spreader', blade: 'front_blade', rake: 'edging_rake', hitch: 'tow_hitch', trailer: 'trailer' };
 /* head parts have a mass too, so a later shared state can count them (PROPOSALS) */
 const HEAD_MASS = { neck_arm: 6, eye_stalk: 1.5, camera_head: 4 };
 const fullOf = p => p.mass + (p.capacity || 0);
@@ -129,7 +133,7 @@ function newInst(p) { const j = {}; for (const k in p.joints) j[k] = { x: p.join
 function fit(W, id, mountId, partId) { const c = canFit(W, id, mountId, partId); if (c.ok) W.units[id].fitted[mountId] = newInst(PARTS[partId]); return c; }
 function unfit(W, id, mountId) {
   const u = W.units[id]; if (!u || !u.fitted[mountId]) return no('nothing_fitted', 'nothing is fitted there');
-  const inst = u.fitted[mountId]; if (inst.kg > 0) return no('hopper_not_empty', 'empty the hopper first');
+  const inst = u.fitted[mountId]; if (inst.kg > 0) return inst.part === 'scoop' ? no('scoop_not_empty', 'empty the scoop first') : no('hopper_not_empty', 'empty the hopper first');
   if (inst.part === 'tow_hitch' && u.tows) return no('still_towing', 'unhitch the trailer first');
   delete u.fitted[mountId]; return { ok: true, part: inst.part };
 }
@@ -163,6 +167,23 @@ function load(W, id, pileId, kg) {
   if (W.piles[pileId] < kg) return no('pile_short', 'the pile has only ' + W.piles[pileId] + ' kg'); if (h.kg + kg > PARTS.hopper.capacity) return no('hopper_full', 'the hopper has room for only ' + (PARTS.hopper.capacity - h.kg) + ' kg');
   W.piles[pileId] -= kg; h.kg += kg; return { ok: true, kg, hopper: h.kg, pile: W.piles[pileId] };
 }
+/* THE SCOOP: dig takes what the bucket has room for from a pile (never more than the pile has); the stone is then IN THE SCOOP, counted there while it is carried;
+   tip lets all of it fall into the robot's own hopper; spill puts it on the ground as loose counted stone (a miss). Nothing is made, nothing is lost. */
+function dig(W, id, pileId) {
+  if (!W.units[id]) return no('unknown_robot', 'there is no robot called ' + id); const sc = instOf(W, id, 'scoop'); if (!sc) return no('no_scoop', 'there is no scoop to dig with');
+  if (W.piles[pileId] === undefined) return no('unknown_pile', 'there is no pile called ' + pileId); const room = PARTS.scoop.capacity - sc.kg; if (room <= 0) return no('scoop_full', 'the scoop is full');
+  if (W.piles[pileId] <= 0) return no('pile_empty', 'the pile is empty'); const kg = Math.min(room, W.piles[pileId]); W.piles[pileId] -= kg; sc.kg += kg; return { ok: true, kg, scoop: sc.kg, pile: W.piles[pileId] };
+}
+function tip(W, id) {
+  if (!W.units[id]) return no('unknown_robot', 'there is no robot called ' + id); const sc = instOf(W, id, 'scoop'); if (!sc) return no('no_scoop', 'there is no scoop to tip');
+  const h = instOf(W, id, 'hopper'); if (!h) return no('no_hopper', 'there is no hopper to tip into'); if (sc.kg <= 0) return no('scoop_empty', 'the scoop is empty');
+  if (h.kg + sc.kg > PARTS.hopper.capacity) return no('hopper_full', 'the hopper has room for only ' + (PARTS.hopper.capacity - h.kg) + ' kg');
+  const kg = sc.kg; sc.kg = 0; h.kg += kg; return { ok: true, kg, hopper: h.kg };
+}
+function spill(W, id) {
+  if (!W.units[id]) return no('unknown_robot', 'there is no robot called ' + id); const sc = instOf(W, id, 'scoop'); if (!sc) return no('no_scoop', 'there is no scoop'); if (sc.kg <= 0) return no('scoop_empty', 'the scoop is empty');
+  const kg = sc.kg; sc.kg = 0; W.ground.push({ kg, packed: false, by: id, spilt: true }); return { ok: true, kg, drop: W.ground.length - 1 };
+}
 function unload(W, id, pileId, kg) {
   const h = instOf(W, id, 'hopper'); if (!W.units[id]) return no('unknown_robot', 'there is no robot called ' + id); if (!h) return no('no_hopper', 'there is no hopper to unload');
   if (W.piles[pileId] === undefined) return no('unknown_pile', 'there is no pile called ' + pileId); if (badKg(kg)) return no('bad_amount', 'stone is counted in whole kg');
@@ -185,8 +206,8 @@ function spread(W, id, metres) {
 }
 /* the drum has rolled over one drop: it is packed. The count does not change. */
 function compact(W, i) { const g = W.ground[i]; if (!g) return no('unknown_drop', 'there is no stone there'); if (g.packed) return no('already_packed', 'that length is already packed'); g.packed = true; return { ok: true, kg: g.kg }; }
-function totals(W) { let piles = 0, hoppers = 0, ground = 0, packed = 0; for (const k in W.piles) piles += W.piles[k]; for (const id in W.units) for (const m in W.units[id].fitted) hoppers += W.units[id].fitted[m].kg || 0; for (const g of W.ground) { ground += g.kg; if (g.packed) packed += g.kg; }
-  return { piles, hoppers, ground, packed, all: piles + hoppers + ground, origin: W.origin }; }
+function totals(W) { let piles = 0, hoppers = 0, scoops = 0, ground = 0, packed = 0; for (const k in W.piles) piles += W.piles[k]; for (const id in W.units) for (const m in W.units[id].fitted) { const q = W.units[id].fitted[m]; if (q.part === 'scoop') scoops += q.kg || 0; else hoppers += q.kg || 0; } for (const g of W.ground) { ground += g.kg; if (g.packed) packed += g.kg; }
+  return { piles, hoppers, scoops, ground, packed, all: piles + hoppers + scoops + ground, origin: W.origin }; }
 function audit(W) {
   const bad = [], t = totals(W); if (t.all !== t.origin) bad.push('stone is not conserved: ' + t.all + ' kg against ' + t.origin + ' kg at the start');
   for (const k in W.piles) if (!isInt(W.piles[k]) || W.piles[k] < 0) bad.push('pile ' + k + ' holds ' + W.piles[k]);
@@ -236,6 +257,6 @@ function applyFlag(W, list) {
 
 const api = { SIZES, FRAMES, ROBOT_KINDS, ROAD_MOUNTS, PARTS, WORDS, HEAD_MASS, HOPPER_KG, RATE, kindOf, mountsOf, mountOf, mountsFor, partsList, fullOf,
   create, addRobot, addTrailer, canFit, fit, unfit, place, fittedOf, instOf, loadOf, tipOf, canHitch, hitchTrailer, unhitch,
-  addPile, load, unload, hopperFor, spread, compact, totals, audit, setJoint, stepJoints, jointOf, compat, compatText, fromFlag, applyFlag };
+  addPile, load, unload, dig, tip, spill, SCOOP_KG, hopperFor, spread, compact, totals, audit, setJoint, stepJoints, jointOf, compat, compatText, fromFlag, applyFlag };
 root.LI_ROAD_MODEL = api; if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
