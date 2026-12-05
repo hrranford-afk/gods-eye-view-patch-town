@@ -1,0 +1,152 @@
+{
+ "q": "?game=gift&level=1&q=low&head=demo&headrate=6",
+ "size": [
+  700,
+  1000
+ ],
+ "every": 2,
+ "note": "real time, software GL, no camera handles, no sim advance",
+ "errs": [],
+ "frames": [
+  {
+   "i": 0,
+   "at": 0,
+   "file": "f000.jpg",
+   "frames": 12,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  },
+  {
+   "i": 1,
+   "at": 6.8,
+   "file": "f001.jpg",
+   "frames": 19,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  },
+  {
+   "i": 2,
+   "at": 11.2,
+   "file": "f002.jpg",
+   "frames": 26,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  },
+  {
+   "i": 3,
+   "at": 16,
+   "file": "f003.jpg",
+   "frames": 33,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  },
+  {
+   "i": 4,
+   "at": 20.8,
+   "file": "f004.jpg",
+   "frames": 40,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  },
+  {
+   "i": 5,
+   "at": 25,
+   "file": "f005.jpg",
+   "frames": 47,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  },
+  {
+   "i": 6,
+   "at": 29.4,
+   "file": "f006.jpg",
+   "frames": 54,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  },
+  {
+   "i": 7,
+   "at": 33.8,
+   "file": "f007.jpg",
+   "frames": 61,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  },
+  {
+   "i": 8,
+   "at": 38,
+   "file": "f008.jpg",
+   "frames": 68,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  },
+  {
+   "i": 9,
+   "at": 42.4,
+   "file": "f009.jpg",
+   "frames": 75,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  },
+  {
+   "i": 10,
+   "at": 46.7,
+   "file": "f010.jpg",
+   "frames": 82,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  },
+  {
+   "i": 11,
+   "at": 50.9,
+   "file": "f011.jpg",
+   "frames": 89,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  },
+  {
+   "i": 12,
+   "at": 55.1,
+   "file": "f012.jpg",
+   "frames": 96,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  },
+  {
+   "i": 13,
+   "at": 59.3,
+   "file": "f013.jpg",
+   "frames": 103,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  }
+ ]
+}

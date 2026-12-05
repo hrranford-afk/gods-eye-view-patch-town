@@ -1,0 +1,182 @@
+{
+ "q": "?game=gift&level=1&cart=demo&cartrate=6",
+ "size": [
+  1180,
+  820
+ ],
+ "every": 25,
+ "note": "real time, software GL, no camera handles, no sim advance",
+ "errs": [],
+ "frames": [
+  {
+   "i": 0,
+   "at": 0,
+   "file": "f000.jpg",
+   "frames": 13,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  },
+  {
+   "i": 1,
+   "at": 25,
+   "file": "f001.jpg",
+   "frames": 31,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  },
+  {
+   "i": 2,
+   "at": 50,
+   "file": "f002.jpg",
+   "frames": 54,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  },
+  {
+   "i": 3,
+   "at": 75,
+   "file": "f003.jpg",
+   "frames": 77,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  },
+  {
+   "i": 4,
+   "at": 100,
+   "file": "f004.jpg",
+   "frames": 102,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  },
+  {
+   "i": 5,
+   "at": 125,
+   "file": "f005.jpg",
+   "frames": 127,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  },
+  {
+   "i": 6,
+   "at": 150,
+   "file": "f006.jpg",
+   "frames": 152,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  },
+  {
+   "i": 7,
+   "at": 175,
+   "file": "f007.jpg",
+   "frames": 177,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  },
+  {
+   "i": 8,
+   "at": 200,
+   "file": "f008.jpg",
+   "frames": 201,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  },
+  {
+   "i": 9,
+   "at": 225,
+   "file": "f009.jpg",
+   "frames": 226,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  },
+  {
+   "i": 10,
+   "at": 250,
+   "file": "f010.jpg",
+   "frames": 250,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  },
+  {
+   "i": 11,
+   "at": 275,
+   "file": "f011.jpg",
+   "frames": 276,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  },
+  {
+   "i": 12,
+   "at": 300,
+   "file": "f012.jpg",
+   "frames": 300,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  },
+  {
+   "i": 13,
+   "at": 325,
+   "file": "f013.jpg",
+   "frames": 325,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  },
+  {
+   "i": 14,
+   "at": 350,
+   "file": "f014.jpg",
+   "frames": 350,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  },
+  {
+   "i": 15,
+   "at": 375,
+   "file": "f015.jpg",
+   "frames": 374,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  },
+  {
+   "i": 16,
+   "at": 400,
+   "file": "f016.jpg",
+   "frames": 399,
+   "game": null,
+   "robotPct": null,
+   "show": null,
+   "words": {}
+  }
+ ]
+}
