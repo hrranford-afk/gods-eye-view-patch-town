@@ -1,5 +1,5 @@
 /* MODULAR MOUNTS: the neck arm, the eye stalks, the camera head (mounts.js, head/mounts_model.js), page test: headless chromium on software GL (swiftshader), not a device.
-   Run: NODE_PATH=$(npm root -g) node games/living-islands/tests/mounts-page-test.js [only=1,2,3,4,5]      (slow: allow 15 minutes; one page test at a time)
+   Run: NODE_PATH=$(npm root -g) node games/living-islands/tests/mounts-page-test.js [only=1,2,3,4,5,6]      (slow: allow 15 minutes; one page test at a time)
    1 the plain level link, nothing fitted (?game=gift&level=1&q=low, 700x1000): ZERO added nodes, no pole, the roller's own head is on its own place, visible, its own size; version 1 is not fetched;
      parked in its bay the head is under the roof
    2 &fit=neck on the plain link: the neck arm is there, the ORIGINAL head node rides on its wrist, at the head's own place while folded; parked in its bay it is stowed, has no headroom, stays stowed
@@ -10,6 +10,7 @@
      head node hidden while they are fitted, folded flat inside the outline, up at about 45 degrees from vertical (a V), looking different ways; under a roof they stay folded and nothing rises;
      one stalk off keeps the head hidden, both off puts the original head back exactly
    5 the plain link with &fit=stalks&eyes=slot (low tier: no crab in the crew, so nothing is added; the roller is untouched)
+   6 the high tier (&q=high&fit=stalks&eyes=slot): the crew's own crab, parked in its bay: head hidden, stalks folded, nothing above the shed roof whatever is asked
    zero console errors in every part */
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -111,7 +112,7 @@ if (want(4)) {
     if (!a) { const s3b = await hold(3, .25); ok(Math.abs(s3b.units[0].joints.ext - s3b.units[1].joints.ext) > .02 || Math.abs(s3b.units[0].joints.splay - s3b.units[1].joints.splay) > .05, '4 and they do not rise in step (splay ' + s3b.units.map(u => f(u.joints.splay)).join(', ') + ' after 0.25 s)'); }
     const s4 = await hold(4 + a, 3); ok(s4.units.every(u => { const d = sub(u.target, u.eye); return dot(u.face, d) / len(d) > .97; }), '4 ' + st + ': peer: both drawn eyes point at the piece, whatever the stalks\' lean');
     const s9 = await hold(a ? 16 : 9, 1.2), W = s9.units; ok(W.every(u => u.room === false && u.stowed && u.joints.ext < 1e-6 && Math.abs(u.joints.splay - Math.PI / 2) < 1e-6) && Math.abs(W[0].joints.sw - W[1].joints.sw) > .5, '4 ' + st + ': under a roof, asked to look round, they stay folded down; the eyes still turn where they lie');
-    ok(W.every((u, i) => u.top <= U[i].top + .012 * k && u.top <= headTop + .001), '4 ' + st + ': under a roof nothing rises: no higher than folded (but for the turned eye's own corner, 1.2 cm at most), and no higher than the standard crab\'s own head (' + W.map(u => f(u.top - s9.body.y)).join(', ') + ' m against ' + f(headTop - s9.body.y) + ' m)');
+    ok(W.every((u, i) => u.top <= U[i].top + .012 * k && u.top <= headTop + .001), '4 ' + st + ': under a roof nothing rises: no higher than folded (but for the turned eye\'s own corner, 1.2 cm at most), and no higher than the standard crab\'s own head (' + W.map(u => f(u.top - s9.body.y)).join(', ') + ' m against ' + f(headTop - s9.body.y) + ' m)');
   }
   { /* one stalk off: the head stays off. Both off: it is back */
     await hold(1, .5); const q = await p.evaluate(() => { const a = __mounts.unfit('crab', 'head_l'), one = __mounts.report().robots.crab, b = __mounts.unfit('crab', 'head_r'), none = __mounts.report(); return { a, b, one, none }; });
@@ -129,6 +130,19 @@ if (want(5)) {
   else ok(r.units.length === 0 && r.rep.added === 0, '5 this tier\'s crew has no crab (' + r.kinds.join(', ') + '): nothing is fitted, zero added nodes');
   ok(r.rep.robots.roller && r.rep.robots.roller.headVisible && r.rep.robots.roller.headParent === 'collector_1', '5 the roller keeps its own head: the stalk flag does not touch it');
   ok(r.errs.length === 0 && errs.length === 0, '5 zero console errors ' + errs.concat(r.errs).slice(0, 2).join(' | ')); await c.close();
+}
+if (want(6)) {
+  /* the high tier: the crab IS in the crew and parks in its own bay under the solar roof. Slow on software GL (allow 10 minutes for this part alone) */
+  const { p, c, errs } = await load('?game=gift&level=1&q=high&fit=stalks&eyes=slot'); await p.waitForFunction(() => __mounts.ready() && __mounts.units().length > 1, null, { timeout: 900000 }); await frames(p, 3);
+  const g = () => p.evaluate(() => ({ rep: __mounts.report(), units: __mounts.units(), park: __mounts.parked('crab'), fitted: __mounts.fitted(), errs: __mounts.errs() }));
+  const r = await g(), C = r.rep.robots.crab, U = r.units;
+  ok(U.length === 2 && U.every(u => u.robot === 'crab' && u.type === 'stalk' && u.style === 'slot' && u.slots && u.inScene && u.visible) && r.fitted.crab.every(x => x.style === 'slot'), '6 high tier, fit=stalks&eyes=slot: the crew\'s own crab has two slot eyed stalks');
+  ok(C && C.head && !C.headVisible && C.headUnderRobot, '6 its own head node is hidden while they are fitted'); ok(r.rep.robots.roller.headVisible, '6 the roller beside it keeps its head');
+  ok(r.park && r.park.state === 'bay' && U.every(u => u.room === false && u.stowed), '6 parked in its bay: no headroom, both folded down'); ok(r.park.roofY !== null && r.park.top < r.park.roofY - .2, '6 nothing fitted is above the roof: highest point ' + f(r.park.top) + ' m, roof ' + (r.park.roofY !== null ? f(r.park.roofY) : '?') + ' m');
+  let top = -9, stow = true, turned = 0, ext = 0; for (const what of ['scan', 'peer', 'refused', 'pop']) { await p.evaluate(w => { const B = __mounts.body('crab'); __mounts.tell('crab', w, { x: B.x + 3, y: B.y, z: B.z + 1 }); }, what); for (let i = 0; i < 3; i++) { await frames(p, 2); const s = await g(); top = Math.max(top, s.park.top); for (const u of s.units) { if (!u.stowed) stow = false; turned = Math.max(turned, Math.abs(u.joints.sw)); ext = Math.max(ext, u.joints.ext); } } }
+  ok(stow && ext < 1e-6 && top < r.park.roofY - .2 && top <= r.park.top + .03, '6 asked to scan, peer, puzzle and pop while parked, they stay folded and under the roof (highest ' + f(top) + ' m)'); ok(turned > .15, '6 but the eyes do turn where they lie (' + f(turned) + ' rad)');
+  { const q = await p.evaluate(() => { __mounts.unfit('crab', 'head_l'); __mounts.unfit('crab', 'head_r'); const a = __mounts.report(); __mounts.fit('crab', 'head_l', 'eye_stalk', 'slot'); __mounts.fit('crab', 'head_r', 'eye_stalk', 'slot'); return a; }); ok(q.added === 0 && q.robots.crab.headVisible && len(sub(q.robots.crab.headLocal, C.headLocal)) < 1e-9, '6 taken off: nothing left behind, the crew crab\'s own head back on show at its own place'); }
+  const e = await g(); ok(e.errs.length === 0 && errs.length === 0, '6 zero console errors ' + errs.concat(e.errs).slice(0, 2).join(' | ')); await c.close();
 }
 await browser.close();
 console.log(fails ? 'FAILED ' + fails + ' of ' + n : 'ALL PASS (' + n + ')'); process.exit(fails ? 1 : 0);
