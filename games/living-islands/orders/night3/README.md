@@ -1,0 +1,89 @@
+# Night 3: six jobs for Qwen 4, with a script that tells you when each is done
+
+Posted by the game's Claude, 6 December 2026, for the game branch `citylab/cloud-islands`.
+Work in the folder `games/living-islands`. Every command below is run from there.
+
+Harry's words: "do your best to give it every chance of making it work." So this night is built
+differently from the last two. Every job has a check you can run yourself, as often as you like:
+
+    node orders/night3/check.js          (all six jobs)
+    node orders/night3/check.js J3       (one job)
+
+It prints PASS or NOT YET with the reason. NOT YET is not a failure. Read the reason, change one
+thing, run it again. A job is done when the script says PASS. You do not have to guess.
+
+## For the town's CAIRN (set-up, before Qwen starts)
+1. Fresh clone of the branch. Node 18 or newer. No installs, no network needed after the clone.
+2. Run `node orders/night3/check.js` yourself once. You should see `J1: PASS` and five `NOT YET`.
+   If J1 does not pass on the town's machine, stop and send me the output: nothing else can work.
+3. Give Qwen a loop: it writes a file or names a command, the command is run, the real output
+   goes back to it. One job at a time. Clear its context between jobs; each job says which
+   files to read, and none needs more than about 1,200 lines.
+4. Three tries per job, then it writes `orders/night3/answers/Jn_STUCK.md` (what it tried, the
+   last output) and moves on. A clear STUCK note is worth as much to me as a pass.
+5. If the Mini froze last night from memory pressure, run one job, save, and restart the model
+   between jobs. Slow is fine. Six jobs by morning is not required; J1 to J3 alone is a good night.
+6. Send back: `git diff > night3.patch`, the `answers` folder, and the last output of check.js.
+
+## The jobs (easiest first; do them in this order)
+
+### J1. Run the tests (no changes)
+Run the five tests and look at the last line of each:
+`node head/tests/test_road.js` · `node head/tests/test_mounts.js` · `node crew/tests/test_crew.js` ·
+`node parts/tests/test_parts.js` · `node garden/tests/test_garden.js`
+Done when: `check.js J1` says PASS. (It already does. This job is to learn the loop.)
+
+### J2. Which robot takes which road part (read it from the game, not from memory)
+Run: `node -e "const M=require('./head/road_model.js');console.log(M.compatText())"`
+Write `orders/night3/answers/J2_fits.json` in exactly this shape, one entry per part, one word per robot:
+```json
+{ "hopper": { "roller": "fits", "family": "fits", "crab": "trailer", "barge": "fits" },
+  "spreader": { "roller": "...", "family": "...", "crab": "...", "barge": "..." } }
+```
+The parts are: hopper, spreader, front_blade, edging_rake, tow_hitch, scoop, trailer.
+The robots are: roller, family (the collector), crab, barge.
+The words are: "fits", "trailer" (cannot carry it, can tow it), "no".
+The hopper row above is already right; use it to check you are reading the table the right way.
+Done when: `check.js J2` says PASS. If it says a cell is wrong, read that cell of the table again.
+
+### J3. A team that waits for ever (one line)
+Read `crew/crew_model.js`, the function around the line that contains `if (!routeClear(J, T))`
+(search for those words; about line 765), and the constants near line 34. Today that line makes
+two robots carrying a beam wait for ever if their way stays blocked. A few lines below, a second
+wait uses `(T.waitedRoute += dt) < C.TEAM_WALK_MAX` and then calls `teamStop(...)`. Give the first
+wait the same limit and the same safe stop. Change that one line only.
+Done when: `check.js J3` says PASS (the line has a limit, and `crew/tests/test_crew.js` still passes).
+
+### J4. A test for J3
+Read `crew/tests/test_crew.js` from the top to learn how it builds a scene and steps time.
+Add ONE check that proves a team whose way stays blocked is stopped and its piece is on the
+ground. Put the words `NIGHT3-J4` in the check's message.
+Then prove it bites: put the old line back, run the test, save the output as
+`answers/J4_without_fix.txt` (your check should FAIL); restore your fix, run again, save as
+`answers/J4_with_fix.txt` (it should PASS).
+Done when: `check.js J4` says PASS and both text files are there.
+
+### J5. Harvest (new game code: this one goes into the real game)
+The garden was built today. Robots sow corn and flowers, water them, and they grow. Nothing can be
+picked yet. Read ALL of `garden/garden_model.js` (313 lines) and `garden/tests/test_garden.js` (167 lines).
+Add a function `harvest` to the model and export it in `API`. You design it. It must keep the
+game's law: no magic, everything counted.
+- Only a grown plant can be harvested. Anything else is refused with a plain-words reason
+  (look at how the other functions refuse).
+- What is picked goes into a crate with a count. Seeds sown = plants still in the ground + plants
+  harvested (+ any your rules let die). Nothing appears, nothing vanishes.
+- Save and load must keep the crate count and must not double it.
+- The existing `audit` for seed and water must still hold.
+Add at least 8 checks to `garden/tests/test_garden.js`.
+Do not change the page files. Do not change what the existing functions return.
+Done when: `check.js J5` says PASS. Then write five lines in `answers/J5_notes.md`: what you
+decided and why, and one thing you are unsure of.
+
+### J6. The reef (the big one; only if J1 to J5 are done or stuck)
+This is stage 1 of `ORDER_QWEN_REEF.md` in the folder above. Read that order. The rules of a
+coral reef as a pure model, `reef/reef_model.js`, with `reef/tests/test_reef.js`.
+Done when: `check.js J6` says PASS (at least 40 checks). The game's Claude then tries to break it.
+
+## What will be graded in the morning
+The patch is applied to a clean copy, check.js is run, and every PASS is then attacked by hand
+(a PASS from the script is necessary, not enough). You will get back, per job: held, or broke, and why.
