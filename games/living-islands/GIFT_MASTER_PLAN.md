@@ -299,3 +299,9 @@ Order proposed, one new ability per building:
 ## Owner decision, 6 December, 18:30: the workbench top has three boards
 - Three boards so the top covers the frame (1.800 x 0.675). Blueprint: atlas/blueprints/A_Workbench_top_3boards.json.
 - CAIRN's default, not yet confirmed by the owner: it is built on a bare frame beside the old camp bench; the old top is not removed.
+
+## Owner direction, 6 December, 19:00: the collector's wings and its own toolbox
+- Owner played the first garden plot and enjoyed it.
+- The collector's wing cases must open from the front, by the head, lifting like scissor doors.
+- Its tools live inside, hidden under the wings. To change tool it opens its wings, reaches into its own toolbox, takes the tool, and closes up. No outside rack.
+- CAIRN's note: this ritual should become how every robot keeps its tools, not only for gardening. To be confirmed.
