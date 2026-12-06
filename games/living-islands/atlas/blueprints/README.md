@@ -21,3 +21,29 @@ game's Claude: battens and fixture screws unchanged, a third board and two more 
 top centred on the frame. 15 instances = 2 battens + 3 boards + 10 screws. Step 1 changed (CAIRN's
 default, to keep the first job small): build on a bare frame beside the old bench; the old top stays.
 BUILD FROM THIS FILE, not the two-board one. No SVG yet for this version.
+
+## 6 Dec, evening: second delivery (A three boards, B stone store)
+
+Files: A_Workbench_Three_Boards.json/.svg and B_Stone_Store.json/.svg, from ChatGPT, unchanged.
+A_Workbench_Three_Boards.json is now the build source for the workbench top. It replaces
+A_Workbench_top.json (two boards) and A_Workbench_top_3boards.json (CAIRN's own derivation, same numbers).
+
+Checked by CAIRN with a script (not by eye only):
+- A: 15 pieces = 5 timber + 10 screws. All four cutting rows balance with a 3 mm kerf
+  (offcuts 3 x 0.597 and 1 x 0.094). Top surface 0.960. Depth 0.675 (-0.1125 to 0.5625).
+  Board screws end 5 mm above the batten underside. Fixture screws sit over legs 0.60 apart.
+- B: 129 pieces = 46 parts + 83 fixings. All four cutting rows balance. Door stays 1.84 wide
+  and 2.03 high under the front crossbeam. Bin is 0.40 x 1.20 outside, ends 0.324 fit inside.
+  Shelf top 0.938. Clear aisle between shelf and bin 1.147. Total mass about 823 kg.
+
+Open points before building:
+- A: battens are 0.70 long, boards cover 0.675, so each batten shows 12.5 mm front and back. Harmless; keep or trim to 0.675.
+- A: needs four things the game does not have yet: locating stops, tool cradle, pilot bit, small driver.
+- B is a whole one-bay solar shed with the bin and shelf inside it, not just the stone store of plate 20.
+  It needs a winch gantry, guy lines, cast shoes, precast footings (76.8 kg each) and lifts a 177 kg roof.
+  Plan: build in two jobs. Job B1 = bin + shelf only (steps 37 to 50, the shelf hung on the existing camp bay).
+  Job B2 = the frame and roof (steps 1 to 36), after the gantry exists. That job is really the shed.
+- B: roof plan runs y 0.025 to 2.875 and x 0.05 to 1.95; posts' inner faces are at 0.08 and 1.92, so the
+  roof corners bite 3 cm into the nominal posts. The file handles this with cut-back posts (solid_boxes_world).
+  The builder must use those solids, not the nominal boxes.
+- B: every density, fixing size and "NEW stock item" is PROPOSED and must be added to the ledger first.

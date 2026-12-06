@@ -1,0 +1,5756 @@
+{
+  "name": "B_Stone_Store",
+  "origin": "Front-left post centre at ground. Positive y towards high rear; x across doorway.",
+  "axes": "x right, y rearward, z up. Box local axes length,width,thickness. Rotation in degrees, intrinsic orientation represented by Rz(yaw) Ry(pitch) Rx(roll).",
+  "status": "PROPOSED game design for every value except explicit inputs in provenance. Derived values inherit their inputs. Model masses, including hardware, are gameplay estimates.",
+  "pieces": [
+    {
+      "id": "baseFL",
+      "kind": "precast footing",
+      "material": "stone",
+      "LWT_m": [
+        0.4,
+        0.4,
+        0.2
+      ],
+      "centre_m": [
+        0,
+        0,
+        -0.1
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 2400,
+      "mass_kg": 76.8,
+      "source": "salvaged precast block with threaded inserts"
+    },
+    {
+      "id": "shoeFL",
+      "kind": "cast shoe angle F",
+      "material": "steel",
+      "LWT_m": [
+        0.072,
+        0.12,
+        0.18
+      ],
+      "centre_m": [
+        -0.116,
+        0,
+        0.09
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 7850,
+      "mass_kg": 2.71296,
+      "source": "salvaged to finished size; NEW stock item",
+      "solid_boxes_world": [
+        [
+          [
+            0.012,
+            0.12,
+            0.18
+          ],
+          [
+            -0.08600000000000001,
+            0,
+            0.09
+          ]
+        ],
+        [
+          [
+            0.06,
+            0.12,
+            0.012
+          ],
+          [
+            -0.122,
+            0,
+            0.006
+          ]
+        ]
+      ],
+      "machining": "One salvaged cast angle, disjoint-volume legs sharing an edge face."
+    },
+    {
+      "id": "F1",
+      "kind": "threaded footing bolt",
+      "material": "steel",
+      "LWT_m": [
+        0.092,
+        0.02,
+        0.02
+      ],
+      "centre_m": [
+        -0.122,
+        -0.035,
+        -0.034
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -90,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.226886,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F2",
+      "kind": "threaded footing bolt",
+      "material": "steel",
+      "LWT_m": [
+        0.092,
+        0.02,
+        0.02
+      ],
+      "centre_m": [
+        -0.122,
+        0.035,
+        -0.034
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -90,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.226886,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "postFL",
+      "kind": "F relieved post",
+      "material": "pine",
+      "LWT_m": [
+        2.1,
+        0.16,
+        0.16
+      ],
+      "centre_m": [
+        0,
+        0,
+        1.05
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -90,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 27.3728,
+      "source": "salvaged shop-relieved post; nominal game envelope",
+      "solid_boxes_world": [
+        [
+          [
+            0.16,
+            0.16,
+            1.9000000000000001
+          ],
+          [
+            0,
+            0,
+            0.9500000000000001
+          ]
+        ],
+        [
+          [
+            0.125,
+            0.16,
+            0.2
+          ],
+          [
+            -0.0175,
+            0,
+            2.0
+          ]
+        ]
+      ],
+      "machining": "Upper .20 has inner cheek relieved to 5 mm lateral clearance from roof edge. Received pre-shaped. Envelope centre is placement pivot."
+    },
+    {
+      "id": "F3",
+      "kind": "structural timber screw",
+      "material": "steel",
+      "LWT_m": [
+        0.094,
+        0.02,
+        0.02
+      ],
+      "centre_m": [
+        -0.045000000000000005,
+        0,
+        0.065
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.231818,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F4",
+      "kind": "structural timber screw",
+      "material": "steel",
+      "LWT_m": [
+        0.094,
+        0.02,
+        0.02
+      ],
+      "centre_m": [
+        -0.045000000000000005,
+        0,
+        0.13
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.231818,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "baseFR",
+      "kind": "precast footing",
+      "material": "stone",
+      "LWT_m": [
+        0.4,
+        0.4,
+        0.2
+      ],
+      "centre_m": [
+        2,
+        0,
+        -0.1
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 2400,
+      "mass_kg": 76.8,
+      "source": "salvaged precast block with threaded inserts"
+    },
+    {
+      "id": "shoeFR",
+      "kind": "cast shoe angle F",
+      "material": "steel",
+      "LWT_m": [
+        0.072,
+        0.12,
+        0.18
+      ],
+      "centre_m": [
+        2.1159999999999997,
+        0,
+        0.09
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 7850,
+      "mass_kg": 2.71296,
+      "source": "salvaged to finished size; NEW stock item",
+      "solid_boxes_world": [
+        [
+          [
+            0.012,
+            0.12,
+            0.18
+          ],
+          [
+            2.086,
+            0,
+            0.09
+          ]
+        ],
+        [
+          [
+            0.06,
+            0.12,
+            0.012
+          ],
+          [
+            2.122,
+            0,
+            0.006
+          ]
+        ]
+      ],
+      "machining": "One salvaged cast angle, disjoint-volume legs sharing an edge face."
+    },
+    {
+      "id": "F5",
+      "kind": "threaded footing bolt",
+      "material": "steel",
+      "LWT_m": [
+        0.092,
+        0.02,
+        0.02
+      ],
+      "centre_m": [
+        2.122,
+        -0.035,
+        -0.034
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -90,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.226886,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F6",
+      "kind": "threaded footing bolt",
+      "material": "steel",
+      "LWT_m": [
+        0.092,
+        0.02,
+        0.02
+      ],
+      "centre_m": [
+        2.122,
+        0.035,
+        -0.034
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -90,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.226886,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "postFR",
+      "kind": "F relieved post",
+      "material": "pine",
+      "LWT_m": [
+        2.1,
+        0.16,
+        0.16
+      ],
+      "centre_m": [
+        2,
+        0,
+        1.05
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -90,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 27.3728,
+      "source": "salvaged shop-relieved post; nominal game envelope",
+      "solid_boxes_world": [
+        [
+          [
+            0.16,
+            0.16,
+            1.9000000000000001
+          ],
+          [
+            2,
+            0,
+            0.9500000000000001
+          ]
+        ],
+        [
+          [
+            0.125,
+            0.16,
+            0.2
+          ],
+          [
+            2.0175,
+            0,
+            2.0
+          ]
+        ]
+      ],
+      "machining": "Upper .20 has inner cheek relieved to 5 mm lateral clearance from roof edge. Received pre-shaped. Envelope centre is placement pivot."
+    },
+    {
+      "id": "F7",
+      "kind": "structural timber screw",
+      "material": "steel",
+      "LWT_m": [
+        0.094,
+        0.02,
+        0.02
+      ],
+      "centre_m": [
+        2.045,
+        0,
+        0.065
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.231818,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F8",
+      "kind": "structural timber screw",
+      "material": "steel",
+      "LWT_m": [
+        0.094,
+        0.02,
+        0.02
+      ],
+      "centre_m": [
+        2.045,
+        0,
+        0.13
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.231818,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "baseRL",
+      "kind": "precast footing",
+      "material": "stone",
+      "LWT_m": [
+        0.4,
+        0.4,
+        0.2
+      ],
+      "centre_m": [
+        0,
+        2.9,
+        -0.1
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 2400,
+      "mass_kg": 76.8,
+      "source": "salvaged precast block with threaded inserts"
+    },
+    {
+      "id": "shoeRL",
+      "kind": "cast shoe angle R",
+      "material": "steel",
+      "LWT_m": [
+        0.072,
+        0.12,
+        0.18
+      ],
+      "centre_m": [
+        -0.126,
+        2.9,
+        0.09
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 7850,
+      "mass_kg": 2.71296,
+      "source": "salvaged to finished size; NEW stock item",
+      "solid_boxes_world": [
+        [
+          [
+            0.012,
+            0.12,
+            0.18
+          ],
+          [
+            -0.096,
+            2.9,
+            0.09
+          ]
+        ],
+        [
+          [
+            0.06,
+            0.12,
+            0.012
+          ],
+          [
+            -0.132,
+            2.9,
+            0.006
+          ]
+        ]
+      ],
+      "machining": "One salvaged cast angle, disjoint-volume legs sharing an edge face."
+    },
+    {
+      "id": "F9",
+      "kind": "threaded footing bolt",
+      "material": "steel",
+      "LWT_m": [
+        0.092,
+        0.02,
+        0.02
+      ],
+      "centre_m": [
+        -0.132,
+        2.8649999999999998,
+        -0.034
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -90,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.226886,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F10",
+      "kind": "threaded footing bolt",
+      "material": "steel",
+      "LWT_m": [
+        0.092,
+        0.02,
+        0.02
+      ],
+      "centre_m": [
+        -0.132,
+        2.935,
+        -0.034
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -90,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.226886,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "postRL",
+      "kind": "R relieved post",
+      "material": "pine",
+      "LWT_m": [
+        2.9,
+        0.18,
+        0.18
+      ],
+      "centre_m": [
+        0,
+        2.9,
+        1.45
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -90,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 48.0168,
+      "source": "salvaged shop-relieved post; nominal game envelope",
+      "solid_boxes_world": [
+        [
+          [
+            0.18,
+            0.18,
+            2.6999999999999997
+          ],
+          [
+            0,
+            2.9,
+            1.3499999999999999
+          ]
+        ],
+        [
+          [
+            0.135,
+            0.18,
+            0.2
+          ],
+          [
+            -0.0225,
+            2.9,
+            2.8
+          ]
+        ]
+      ],
+      "machining": "Upper .20 has inner cheek relieved to 5 mm lateral clearance from roof edge. Received pre-shaped. Envelope centre is placement pivot."
+    },
+    {
+      "id": "F11",
+      "kind": "structural timber screw",
+      "material": "steel",
+      "LWT_m": [
+        0.094,
+        0.02,
+        0.02
+      ],
+      "centre_m": [
+        -0.055,
+        2.9,
+        0.065
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.231818,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F12",
+      "kind": "structural timber screw",
+      "material": "steel",
+      "LWT_m": [
+        0.094,
+        0.02,
+        0.02
+      ],
+      "centre_m": [
+        -0.055,
+        2.9,
+        0.13
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.231818,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "baseRR",
+      "kind": "precast footing",
+      "material": "stone",
+      "LWT_m": [
+        0.4,
+        0.4,
+        0.2
+      ],
+      "centre_m": [
+        2,
+        2.9,
+        -0.1
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 2400,
+      "mass_kg": 76.8,
+      "source": "salvaged precast block with threaded inserts"
+    },
+    {
+      "id": "shoeRR",
+      "kind": "cast shoe angle R",
+      "material": "steel",
+      "LWT_m": [
+        0.072,
+        0.12,
+        0.18
+      ],
+      "centre_m": [
+        2.126,
+        2.9,
+        0.09
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 7850,
+      "mass_kg": 2.71296,
+      "source": "salvaged to finished size; NEW stock item",
+      "solid_boxes_world": [
+        [
+          [
+            0.012,
+            0.12,
+            0.18
+          ],
+          [
+            2.096,
+            2.9,
+            0.09
+          ]
+        ],
+        [
+          [
+            0.06,
+            0.12,
+            0.012
+          ],
+          [
+            2.132,
+            2.9,
+            0.006
+          ]
+        ]
+      ],
+      "machining": "One salvaged cast angle, disjoint-volume legs sharing an edge face."
+    },
+    {
+      "id": "F13",
+      "kind": "threaded footing bolt",
+      "material": "steel",
+      "LWT_m": [
+        0.092,
+        0.02,
+        0.02
+      ],
+      "centre_m": [
+        2.132,
+        2.8649999999999998,
+        -0.034
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -90,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.226886,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F14",
+      "kind": "threaded footing bolt",
+      "material": "steel",
+      "LWT_m": [
+        0.092,
+        0.02,
+        0.02
+      ],
+      "centre_m": [
+        2.132,
+        2.935,
+        -0.034
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -90,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.226886,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "postRR",
+      "kind": "R relieved post",
+      "material": "pine",
+      "LWT_m": [
+        2.9,
+        0.18,
+        0.18
+      ],
+      "centre_m": [
+        2,
+        2.9,
+        1.45
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -90,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 48.0168,
+      "source": "salvaged shop-relieved post; nominal game envelope",
+      "solid_boxes_world": [
+        [
+          [
+            0.18,
+            0.18,
+            2.6999999999999997
+          ],
+          [
+            2,
+            2.9,
+            1.3499999999999999
+          ]
+        ],
+        [
+          [
+            0.135,
+            0.18,
+            0.2
+          ],
+          [
+            2.0225,
+            2.9,
+            2.8
+          ]
+        ]
+      ],
+      "machining": "Upper .20 has inner cheek relieved to 5 mm lateral clearance from roof edge. Received pre-shaped. Envelope centre is placement pivot."
+    },
+    {
+      "id": "F15",
+      "kind": "structural timber screw",
+      "material": "steel",
+      "LWT_m": [
+        0.094,
+        0.02,
+        0.02
+      ],
+      "centre_m": [
+        2.055,
+        2.9,
+        0.065
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.231818,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F16",
+      "kind": "structural timber screw",
+      "material": "steel",
+      "LWT_m": [
+        0.094,
+        0.02,
+        0.02
+      ],
+      "centre_m": [
+        2.055,
+        2.9,
+        0.13
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.231818,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "headerF",
+      "kind": "crossbeam",
+      "material": "pine",
+      "LWT_m": [
+        2.2,
+        0.14,
+        0.14
+      ],
+      "centre_m": [
+        1,
+        -0.15,
+        2.1
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 22.4224,
+      "source": "salvaged to finished size; NEW stock item"
+    },
+    {
+      "id": "F17",
+      "kind": "structural timber screw",
+      "material": "steel",
+      "LWT_m": [
+        0.22,
+        0.02,
+        0.02
+      ],
+      "centre_m": [
+        -0.03,
+        -0.10999999999999999,
+        2.0580000000000003
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.542553,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F18",
+      "kind": "structural timber screw",
+      "material": "steel",
+      "LWT_m": [
+        0.22,
+        0.02,
+        0.02
+      ],
+      "centre_m": [
+        0.03,
+        -0.10999999999999999,
+        2.0580000000000003
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.542553,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F19",
+      "kind": "structural timber screw",
+      "material": "steel",
+      "LWT_m": [
+        0.22,
+        0.02,
+        0.02
+      ],
+      "centre_m": [
+        1.97,
+        -0.10999999999999999,
+        2.0580000000000003
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.542553,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F20",
+      "kind": "structural timber screw",
+      "material": "steel",
+      "LWT_m": [
+        0.22,
+        0.02,
+        0.02
+      ],
+      "centre_m": [
+        2.03,
+        -0.10999999999999999,
+        2.0580000000000003
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.542553,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "headerR",
+      "kind": "crossbeam",
+      "material": "pine",
+      "LWT_m": [
+        2.2,
+        0.14,
+        0.14
+      ],
+      "centre_m": [
+        1,
+        3.06,
+        2.76
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 22.4224,
+      "source": "salvaged to finished size; NEW stock item"
+    },
+    {
+      "id": "F21",
+      "kind": "structural timber screw",
+      "material": "steel",
+      "LWT_m": [
+        0.22,
+        0.02,
+        0.02
+      ],
+      "centre_m": [
+        -0.03,
+        3.02,
+        2.718
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.542553,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F22",
+      "kind": "structural timber screw",
+      "material": "steel",
+      "LWT_m": [
+        0.22,
+        0.02,
+        0.02
+      ],
+      "centre_m": [
+        0.03,
+        3.02,
+        2.718
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.542553,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F23",
+      "kind": "structural timber screw",
+      "material": "steel",
+      "LWT_m": [
+        0.22,
+        0.02,
+        0.02
+      ],
+      "centre_m": [
+        1.97,
+        3.02,
+        2.718
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.542553,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F24",
+      "kind": "structural timber screw",
+      "material": "steel",
+      "LWT_m": [
+        0.22,
+        0.02,
+        0.02
+      ],
+      "centre_m": [
+        2.03,
+        3.02,
+        2.718
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.542553,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "sideShimL",
+      "kind": "front side beam shim",
+      "material": "pine",
+      "LWT_m": [
+        0.01,
+        0.11,
+        0.14
+      ],
+      "centre_m": [
+        -0.085,
+        0,
+        1.8906531012072088
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 0.08008,
+      "source": "salvaged to finished size; NEW stock item"
+    },
+    {
+      "id": "F25",
+      "kind": "shim screw",
+      "material": "steel",
+      "LWT_m": [
+        0.052,
+        0.005,
+        0.005
+      ],
+      "centre_m": [
+        -0.064,
+        0,
+        1.8506531012072087
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.008015,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "sideL",
+      "kind": "sloping side beam",
+      "material": "pine",
+      "LWT_m": [
+        3.0,
+        0.12,
+        0.14
+      ],
+      "centre_m": [
+        -0.15,
+        1.45,
+        2.2791794302323365
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -15,
+        90
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 26.208,
+      "source": "salvaged to finished size; NEW stock item"
+    },
+    {
+      "id": "F26",
+      "kind": "structural timber screw",
+      "material": "steel",
+      "LWT_m": [
+        0.24,
+        0.02,
+        0.02
+      ],
+      "centre_m": [
+        -0.09,
+        0,
+        1.8906531012072088
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.591876,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F27",
+      "kind": "structural timber screw",
+      "material": "steel",
+      "LWT_m": [
+        0.24,
+        0.02,
+        0.02
+      ],
+      "centre_m": [
+        -0.09,
+        2.9,
+        2.6677057592574642
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.591876,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "sideShimR",
+      "kind": "front side beam shim",
+      "material": "pine",
+      "LWT_m": [
+        0.01,
+        0.11,
+        0.14
+      ],
+      "centre_m": [
+        2.085,
+        0,
+        1.8906531012072088
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 0.08008,
+      "source": "salvaged to finished size; NEW stock item"
+    },
+    {
+      "id": "F28",
+      "kind": "shim screw",
+      "material": "steel",
+      "LWT_m": [
+        0.052,
+        0.005,
+        0.005
+      ],
+      "centre_m": [
+        2.064,
+        0,
+        1.8506531012072087
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.008015,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "sideR",
+      "kind": "sloping side beam",
+      "material": "pine",
+      "LWT_m": [
+        3.0,
+        0.12,
+        0.14
+      ],
+      "centre_m": [
+        2.15,
+        1.45,
+        2.2791794302323365
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -15,
+        90
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 26.208,
+      "source": "salvaged to finished size; NEW stock item"
+    },
+    {
+      "id": "F29",
+      "kind": "structural timber screw",
+      "material": "steel",
+      "LWT_m": [
+        0.24,
+        0.02,
+        0.02
+      ],
+      "centre_m": [
+        2.09,
+        0,
+        1.8906531012072088
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.591876,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F30",
+      "kind": "structural timber screw",
+      "material": "steel",
+      "LWT_m": [
+        0.24,
+        0.02,
+        0.02
+      ],
+      "centre_m": [
+        2.09,
+        2.9,
+        2.6677057592574642
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.591876,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "railF",
+      "kind": "roof bearing rail",
+      "material": "pine",
+      "LWT_m": [
+        2.42,
+        0.1,
+        0.06
+      ],
+      "centre_m": [
+        1,
+        0.55,
+        2.1415527750853345
+      ],
+      "roll_pitch_yaw_deg": [
+        15,
+        0,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 7.5504,
+      "source": "salvaged to finished size; NEW stock item"
+    },
+    {
+      "id": "F31",
+      "kind": "rail screw",
+      "material": "steel",
+      "LWT_m": [
+        0.1,
+        0.008,
+        0.008
+      ],
+      "centre_m": [
+        -0.15,
+        0.55,
+        2.110494489673032
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -90,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.039458,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F32",
+      "kind": "rail screw",
+      "material": "steel",
+      "LWT_m": [
+        0.1,
+        0.008,
+        0.008
+      ],
+      "centre_m": [
+        2.15,
+        0.55,
+        2.110494489673032
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -90,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.039458,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "railR",
+      "kind": "roof bearing rail",
+      "material": "pine",
+      "LWT_m": [
+        2.42,
+        0.1,
+        0.06
+      ],
+      "centre_m": [
+        1,
+        2.35,
+        2.623861321461355
+      ],
+      "roll_pitch_yaw_deg": [
+        15,
+        0,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 7.5504,
+      "source": "salvaged to finished size; NEW stock item"
+    },
+    {
+      "id": "F33",
+      "kind": "rail screw",
+      "material": "steel",
+      "LWT_m": [
+        0.1,
+        0.008,
+        0.008
+      ],
+      "centre_m": [
+        -0.15,
+        2.35,
+        2.5928030360490526
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -90,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.039458,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F34",
+      "kind": "rail screw",
+      "material": "steel",
+      "LWT_m": [
+        0.1,
+        0.008,
+        0.008
+      ],
+      "centre_m": [
+        2.15,
+        2.35,
+        2.5928030360490526
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -90,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.039458,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "packLF",
+      "kind": "brace pack F",
+      "material": "pine",
+      "LWT_m": [
+        0.13,
+        0.11,
+        0.14
+      ],
+      "centre_m": [
+        -0.145,
+        0,
+        1.4880251570443261
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 1.04104,
+      "source": "salvaged to finished size; NEW stock item"
+    },
+    {
+      "id": "F35",
+      "kind": "packer screw",
+      "material": "steel",
+      "LWT_m": [
+        0.18,
+        0.008,
+        0.008
+      ],
+      "centre_m": [
+        -0.12,
+        0,
+        1.523025157044326
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.071025,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "braceLF",
+      "kind": "side knee brace",
+      "material": "pine",
+      "LWT_m": [
+        0.8778174593052024,
+        0.04,
+        0.09
+      ],
+      "centre_m": [
+        -0.23,
+        0.275,
+        1.7630251570443263
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -45,
+        90
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 1.643274,
+      "source": "salvaged to finished size; NEW stock item"
+    },
+    {
+      "id": "F36",
+      "kind": "brace screw",
+      "material": "steel",
+      "LWT_m": [
+        0.116,
+        0.012,
+        0.012
+      ],
+      "centre_m": [
+        -0.192,
+        0,
+        1.4880251570443261
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.102986,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F37",
+      "kind": "brace screw",
+      "material": "steel",
+      "LWT_m": [
+        0.116,
+        0.012,
+        0.012
+      ],
+      "centre_m": [
+        -0.192,
+        0.55,
+        2.038025157044326
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.102986,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "packLR",
+      "kind": "brace pack R",
+      "material": "pine",
+      "LWT_m": [
+        0.12,
+        0.11,
+        0.14
+      ],
+      "centre_m": [
+        -0.15,
+        2.9,
+        1.9703337034203467
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 0.96096,
+      "source": "salvaged to finished size; NEW stock item"
+    },
+    {
+      "id": "F38",
+      "kind": "packer screw",
+      "material": "steel",
+      "LWT_m": [
+        0.18,
+        0.008,
+        0.008
+      ],
+      "centre_m": [
+        -0.12,
+        2.9,
+        2.0053337034203467
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.071025,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "braceLR",
+      "kind": "side knee brace",
+      "material": "pine",
+      "LWT_m": [
+        0.8778174593052024,
+        0.04,
+        0.09
+      ],
+      "centre_m": [
+        -0.23,
+        2.625,
+        2.245333703420347
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -45,
+        -90
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 1.643274,
+      "source": "salvaged to finished size; NEW stock item"
+    },
+    {
+      "id": "F39",
+      "kind": "brace screw",
+      "material": "steel",
+      "LWT_m": [
+        0.116,
+        0.012,
+        0.012
+      ],
+      "centre_m": [
+        -0.192,
+        2.9,
+        1.9703337034203467
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.102986,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F40",
+      "kind": "brace screw",
+      "material": "steel",
+      "LWT_m": [
+        0.116,
+        0.012,
+        0.012
+      ],
+      "centre_m": [
+        -0.192,
+        2.35,
+        2.520333703420347
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.102986,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "packRF",
+      "kind": "brace pack F",
+      "material": "pine",
+      "LWT_m": [
+        0.13,
+        0.11,
+        0.14
+      ],
+      "centre_m": [
+        2.145,
+        0,
+        1.4880251570443261
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 1.04104,
+      "source": "salvaged to finished size; NEW stock item"
+    },
+    {
+      "id": "F41",
+      "kind": "packer screw",
+      "material": "steel",
+      "LWT_m": [
+        0.18,
+        0.008,
+        0.008
+      ],
+      "centre_m": [
+        2.12,
+        0,
+        1.523025157044326
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.071025,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "braceRF",
+      "kind": "side knee brace",
+      "material": "pine",
+      "LWT_m": [
+        0.8778174593052024,
+        0.04,
+        0.09
+      ],
+      "centre_m": [
+        2.23,
+        0.275,
+        1.7630251570443263
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -45,
+        90
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 1.643274,
+      "source": "salvaged to finished size; NEW stock item"
+    },
+    {
+      "id": "F42",
+      "kind": "brace screw",
+      "material": "steel",
+      "LWT_m": [
+        0.116,
+        0.012,
+        0.012
+      ],
+      "centre_m": [
+        2.192,
+        0,
+        1.4880251570443261
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.102986,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F43",
+      "kind": "brace screw",
+      "material": "steel",
+      "LWT_m": [
+        0.116,
+        0.012,
+        0.012
+      ],
+      "centre_m": [
+        2.192,
+        0.55,
+        2.038025157044326
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.102986,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "packRR",
+      "kind": "brace pack R",
+      "material": "pine",
+      "LWT_m": [
+        0.12,
+        0.11,
+        0.14
+      ],
+      "centre_m": [
+        2.15,
+        2.9,
+        1.9703337034203467
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 0.96096,
+      "source": "salvaged to finished size; NEW stock item"
+    },
+    {
+      "id": "F44",
+      "kind": "packer screw",
+      "material": "steel",
+      "LWT_m": [
+        0.18,
+        0.008,
+        0.008
+      ],
+      "centre_m": [
+        2.12,
+        2.9,
+        2.0053337034203467
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.071025,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "braceRR",
+      "kind": "side knee brace",
+      "material": "pine",
+      "LWT_m": [
+        0.8778174593052024,
+        0.04,
+        0.09
+      ],
+      "centre_m": [
+        2.23,
+        2.625,
+        2.245333703420347
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -45,
+        -90
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 1.643274,
+      "source": "salvaged to finished size; NEW stock item"
+    },
+    {
+      "id": "F45",
+      "kind": "brace screw",
+      "material": "steel",
+      "LWT_m": [
+        0.116,
+        0.012,
+        0.012
+      ],
+      "centre_m": [
+        2.192,
+        2.9,
+        1.9703337034203467
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.102986,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F46",
+      "kind": "brace screw",
+      "material": "steel",
+      "LWT_m": [
+        0.116,
+        0.012,
+        0.012
+      ],
+      "centre_m": [
+        2.192,
+        2.35,
+        2.520333703420347
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.102986,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "rearPackL",
+      "kind": "rear brace pack",
+      "material": "pine",
+      "LWT_m": [
+        0.1,
+        0.14,
+        0.15
+      ],
+      "centre_m": [
+        0,
+        3.06,
+        2.2
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 1.092,
+      "source": "salvaged to finished size; NEW stock item"
+    },
+    {
+      "id": "F47",
+      "kind": "packer screw",
+      "material": "steel",
+      "LWT_m": [
+        0.21,
+        0.008,
+        0.008
+      ],
+      "centre_m": [
+        0,
+        3.025,
+        2.24
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.082863,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "rearBraceL",
+      "kind": "rear knee brace",
+      "material": "pine",
+      "LWT_m": [
+        0.8819595949289333,
+        0.04,
+        0.09
+      ],
+      "centre_m": [
+        0.28,
+        3.15,
+        2.48
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -45,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 1.651028,
+      "source": "salvaged to finished size; NEW stock item"
+    },
+    {
+      "id": "F48",
+      "kind": "brace screw",
+      "material": "steel",
+      "LWT_m": [
+        0.12,
+        0.012,
+        0.012
+      ],
+      "centre_m": [
+        0,
+        3.11,
+        2.2
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.106538,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F49",
+      "kind": "brace screw",
+      "material": "steel",
+      "LWT_m": [
+        0.12,
+        0.012,
+        0.012
+      ],
+      "centre_m": [
+        0.56,
+        3.11,
+        2.76
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.106538,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "rearPackR",
+      "kind": "rear brace pack",
+      "material": "pine",
+      "LWT_m": [
+        0.1,
+        0.14,
+        0.15
+      ],
+      "centre_m": [
+        2,
+        3.06,
+        2.2
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 1.092,
+      "source": "salvaged to finished size; NEW stock item"
+    },
+    {
+      "id": "F50",
+      "kind": "packer screw",
+      "material": "steel",
+      "LWT_m": [
+        0.21,
+        0.008,
+        0.008
+      ],
+      "centre_m": [
+        2,
+        3.025,
+        2.24
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.082863,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "rearBraceR",
+      "kind": "rear knee brace",
+      "material": "pine",
+      "LWT_m": [
+        0.8819595949289333,
+        0.04,
+        0.09
+      ],
+      "centre_m": [
+        1.72,
+        3.15,
+        2.48
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -45,
+        180
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 1.651028,
+      "source": "salvaged to finished size; NEW stock item"
+    },
+    {
+      "id": "F51",
+      "kind": "brace screw",
+      "material": "steel",
+      "LWT_m": [
+        0.12,
+        0.012,
+        0.012
+      ],
+      "centre_m": [
+        2,
+        3.11,
+        2.2
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.106538,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F52",
+      "kind": "brace screw",
+      "material": "steel",
+      "LWT_m": [
+        0.12,
+        0.012,
+        0.012
+      ],
+      "centre_m": [
+        1.44,
+        3.11,
+        2.76
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.106538,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "roof",
+      "kind": "solar module",
+      "material": "solar composite",
+      "LWT_m": [
+        2.95,
+        1.9,
+        0.07
+      ],
+      "centre_m": [
+        1,
+        1.45,
+        2.45
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -15,
+        90
+      ],
+      "shape": "box",
+      "density_kg_m3": 450,
+      "mass_kg": 176.5575,
+      "source": "salvaged complete single module with framed mounting holes"
+    },
+    {
+      "id": "F53",
+      "kind": "framed module mounting screw",
+      "material": "steel",
+      "LWT_m": [
+        0.105,
+        0.008,
+        0.008
+      ],
+      "centre_m": [
+        0.07,
+        0.55,
+        2.182963822301738
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -75,
+        -90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.041431,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F54",
+      "kind": "framed module mounting screw",
+      "material": "steel",
+      "LWT_m": [
+        0.105,
+        0.008,
+        0.008
+      ],
+      "centre_m": [
+        1.93,
+        0.55,
+        2.182963822301738
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -75,
+        -90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.041431,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F55",
+      "kind": "framed module mounting screw",
+      "material": "steel",
+      "LWT_m": [
+        0.105,
+        0.008,
+        0.008
+      ],
+      "centre_m": [
+        0.07,
+        2.35,
+        2.6652723686777584
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -75,
+        -90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.041431,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F56",
+      "kind": "framed module mounting screw",
+      "material": "steel",
+      "LWT_m": [
+        0.105,
+        0.008,
+        0.008
+      ],
+      "centre_m": [
+        1.93,
+        2.35,
+        2.6652723686777584
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -75,
+        -90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.041431,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "backer",
+      "kind": "shelf mounting rail",
+      "material": "pine",
+      "LWT_m": [
+        3.02,
+        0.038,
+        0.225
+      ],
+      "centre_m": [
+        0.109,
+        1.45,
+        0.89
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 13.42692,
+      "source": "salvaged to finished size; NEW stock item"
+    },
+    {
+      "id": "shim",
+      "kind": "front rail shim",
+      "material": "pine",
+      "LWT_m": [
+        0.01,
+        0.14,
+        0.225
+      ],
+      "centre_m": [
+        0.085,
+        0,
+        0.89
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 0.1638,
+      "source": "salvaged to finished size; NEW stock item"
+    },
+    {
+      "id": "F57",
+      "kind": "shim screw",
+      "material": "steel",
+      "LWT_m": [
+        0.054,
+        0.005,
+        0.005
+      ],
+      "centre_m": [
+        0.063,
+        0,
+        0.83
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.008323,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F58",
+      "kind": "backer screw",
+      "material": "steel",
+      "LWT_m": [
+        0.11,
+        0.008,
+        0.008
+      ],
+      "centre_m": [
+        0.073,
+        0,
+        0.84
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.043404,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F59",
+      "kind": "backer screw",
+      "material": "steel",
+      "LWT_m": [
+        0.11,
+        0.008,
+        0.008
+      ],
+      "centre_m": [
+        0.073,
+        0,
+        0.94
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.043404,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F60",
+      "kind": "backer screw",
+      "material": "steel",
+      "LWT_m": [
+        0.11,
+        0.008,
+        0.008
+      ],
+      "centre_m": [
+        0.073,
+        2.9,
+        0.84
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.043404,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F61",
+      "kind": "backer screw",
+      "material": "steel",
+      "LWT_m": [
+        0.11,
+        0.008,
+        0.008
+      ],
+      "centre_m": [
+        0.073,
+        2.9,
+        0.94
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.043404,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "bracketF",
+      "kind": "cast shelf bracket",
+      "material": "steel",
+      "LWT_m": [
+        0.225,
+        0.05,
+        0.18
+      ],
+      "centre_m": [
+        0.2405,
+        0.98,
+        0.81
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 7850,
+      "mass_kg": 1.24658,
+      "source": "salvaged to finished size; NEW stock item",
+      "solid_boxes_world": [
+        [
+          [
+            0.008,
+            0.05,
+            0.18
+          ],
+          [
+            0.132,
+            0.98,
+            0.81
+          ]
+        ],
+        [
+          [
+            0.217,
+            0.05,
+            0.008
+          ],
+          [
+            0.2445,
+            0.98,
+            0.896
+          ]
+        ]
+      ],
+      "machining": "One cast L bracket with flat upper bearing."
+    },
+    {
+      "id": "F62",
+      "kind": "bracket screw",
+      "material": "steel",
+      "LWT_m": [
+        0.046,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        0.113,
+        0.98,
+        0.82
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.01021,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F63",
+      "kind": "bracket screw",
+      "material": "steel",
+      "LWT_m": [
+        0.046,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        0.113,
+        0.98,
+        0.87
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.01021,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "bracketR",
+      "kind": "cast shelf bracket",
+      "material": "steel",
+      "LWT_m": [
+        0.225,
+        0.05,
+        0.18
+      ],
+      "centre_m": [
+        0.2405,
+        1.92,
+        0.81
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 7850,
+      "mass_kg": 1.24658,
+      "source": "salvaged to finished size; NEW stock item",
+      "solid_boxes_world": [
+        [
+          [
+            0.008,
+            0.05,
+            0.18
+          ],
+          [
+            0.132,
+            1.92,
+            0.81
+          ]
+        ],
+        [
+          [
+            0.217,
+            0.05,
+            0.008
+          ],
+          [
+            0.2445,
+            1.92,
+            0.896
+          ]
+        ]
+      ],
+      "machining": "One cast L bracket with flat upper bearing."
+    },
+    {
+      "id": "F64",
+      "kind": "bracket screw",
+      "material": "steel",
+      "LWT_m": [
+        0.046,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        0.113,
+        1.92,
+        0.82
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.01021,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F65",
+      "kind": "bracket screw",
+      "material": "steel",
+      "LWT_m": [
+        0.046,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        0.113,
+        1.92,
+        0.87
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.01021,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "shelf",
+      "kind": "parts shelf",
+      "material": "pine",
+      "LWT_m": [
+        1.2,
+        0.225,
+        0.038
+      ],
+      "centre_m": [
+        0.2405,
+        1.45,
+        0.919
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 5.3352,
+      "source": "camp cut scaffold stock"
+    },
+    {
+      "id": "F66",
+      "kind": "underside shelf screw",
+      "material": "steel",
+      "LWT_m": [
+        0.044,
+        0.005,
+        0.005
+      ],
+      "centre_m": [
+        0.27,
+        0.98,
+        0.914
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -90,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.006782,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F67",
+      "kind": "underside shelf screw",
+      "material": "steel",
+      "LWT_m": [
+        0.044,
+        0.005,
+        0.005
+      ],
+      "centre_m": [
+        0.27,
+        1.92,
+        0.914
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -90,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.006782,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "wallL",
+      "kind": "bin long side",
+      "material": "pine",
+      "LWT_m": [
+        1.2,
+        0.225,
+        0.038
+      ],
+      "centre_m": [
+        1.519,
+        1.45,
+        0.1125
+      ],
+      "roll_pitch_yaw_deg": [
+        90,
+        0,
+        90
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 5.3352,
+      "source": "camp cut scaffold stock"
+    },
+    {
+      "id": "wallR",
+      "kind": "bin long side",
+      "material": "pine",
+      "LWT_m": [
+        1.2,
+        0.225,
+        0.038
+      ],
+      "centre_m": [
+        1.881,
+        1.45,
+        0.1125
+      ],
+      "roll_pitch_yaw_deg": [
+        90,
+        0,
+        90
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 5.3352,
+      "source": "camp cut scaffold stock"
+    },
+    {
+      "id": "endF",
+      "kind": "bin end",
+      "material": "pine",
+      "LWT_m": [
+        0.324,
+        0.225,
+        0.038
+      ],
+      "centre_m": [
+        1.7,
+        0.869,
+        0.1125
+      ],
+      "roll_pitch_yaw_deg": [
+        90,
+        0,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 1.440504,
+      "source": "camp cut scaffold stock"
+    },
+    {
+      "id": "endR",
+      "kind": "bin end",
+      "material": "pine",
+      "LWT_m": [
+        0.324,
+        0.225,
+        0.038
+      ],
+      "centre_m": [
+        1.7,
+        2.031,
+        0.1125
+      ],
+      "roll_pitch_yaw_deg": [
+        90,
+        0,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 1.440504,
+      "source": "camp cut scaffold stock"
+    },
+    {
+      "id": "cleatLF",
+      "kind": "bin internal cleat",
+      "material": "pine",
+      "LWT_m": [
+        0.225,
+        0.05,
+        0.05
+      ],
+      "centre_m": [
+        1.563,
+        0.913,
+        0.1125
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -90,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 0.2925,
+      "source": "camp cut NEW .05 square stock"
+    },
+    {
+      "id": "F68",
+      "kind": "bin screw",
+      "material": "steel",
+      "LWT_m": [
+        0.07,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        1.535,
+        0.913,
+        0.055
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.015537,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F69",
+      "kind": "bin screw",
+      "material": "steel",
+      "LWT_m": [
+        0.07,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        1.563,
+        0.885,
+        0.08
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.015537,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F70",
+      "kind": "bin screw",
+      "material": "steel",
+      "LWT_m": [
+        0.07,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        1.535,
+        0.913,
+        0.165
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.015537,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F71",
+      "kind": "bin screw",
+      "material": "steel",
+      "LWT_m": [
+        0.07,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        1.563,
+        0.885,
+        0.19
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.015537,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "cleatLR",
+      "kind": "bin internal cleat",
+      "material": "pine",
+      "LWT_m": [
+        0.225,
+        0.05,
+        0.05
+      ],
+      "centre_m": [
+        1.563,
+        1.987,
+        0.1125
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -90,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 0.2925,
+      "source": "camp cut NEW .05 square stock"
+    },
+    {
+      "id": "F72",
+      "kind": "bin screw",
+      "material": "steel",
+      "LWT_m": [
+        0.07,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        1.535,
+        1.987,
+        0.055
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.015537,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F73",
+      "kind": "bin screw",
+      "material": "steel",
+      "LWT_m": [
+        0.07,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        1.563,
+        2.0149999999999997,
+        0.08
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.015537,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F74",
+      "kind": "bin screw",
+      "material": "steel",
+      "LWT_m": [
+        0.07,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        1.535,
+        1.987,
+        0.165
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.015537,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F75",
+      "kind": "bin screw",
+      "material": "steel",
+      "LWT_m": [
+        0.07,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        1.563,
+        2.0149999999999997,
+        0.19
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.015537,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "cleatRF",
+      "kind": "bin internal cleat",
+      "material": "pine",
+      "LWT_m": [
+        0.225,
+        0.05,
+        0.05
+      ],
+      "centre_m": [
+        1.837,
+        0.913,
+        0.1125
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -90,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 0.2925,
+      "source": "camp cut NEW .05 square stock"
+    },
+    {
+      "id": "F76",
+      "kind": "bin screw",
+      "material": "steel",
+      "LWT_m": [
+        0.07,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        1.865,
+        0.913,
+        0.055
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.015537,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F77",
+      "kind": "bin screw",
+      "material": "steel",
+      "LWT_m": [
+        0.07,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        1.837,
+        0.885,
+        0.08
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.015537,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F78",
+      "kind": "bin screw",
+      "material": "steel",
+      "LWT_m": [
+        0.07,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        1.865,
+        0.913,
+        0.165
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.015537,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F79",
+      "kind": "bin screw",
+      "material": "steel",
+      "LWT_m": [
+        0.07,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        1.837,
+        0.885,
+        0.19
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.015537,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "cleatRR",
+      "kind": "bin internal cleat",
+      "material": "pine",
+      "LWT_m": [
+        0.225,
+        0.05,
+        0.05
+      ],
+      "centre_m": [
+        1.837,
+        1.987,
+        0.1125
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -90,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 0.2925,
+      "source": "camp cut NEW .05 square stock"
+    },
+    {
+      "id": "F80",
+      "kind": "bin screw",
+      "material": "steel",
+      "LWT_m": [
+        0.07,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        1.865,
+        1.987,
+        0.055
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.015537,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F81",
+      "kind": "bin screw",
+      "material": "steel",
+      "LWT_m": [
+        0.07,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        1.837,
+        2.0149999999999997,
+        0.08
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.015537,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F82",
+      "kind": "bin screw",
+      "material": "steel",
+      "LWT_m": [
+        0.07,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        1.865,
+        1.987,
+        0.165
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.015537,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F83",
+      "kind": "bin screw",
+      "material": "steel",
+      "LWT_m": [
+        0.07,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        1.837,
+        2.0149999999999997,
+        0.19
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.015537,
+      "source": "scavenged hardware"
+    }
+  ],
+  "joints": [
+    {
+      "id": "J1",
+      "pieces": [
+        "shoeFL",
+        "baseFL"
+      ],
+      "kind": "face fixing",
+      "fixing": "F1",
+      "diameter_m": 0.02,
+      "length_m": 0.092,
+      "count": 1,
+      "tool": "large socket driver"
+    },
+    {
+      "id": "J2",
+      "pieces": [
+        "shoeFL",
+        "baseFL"
+      ],
+      "kind": "face fixing",
+      "fixing": "F2",
+      "diameter_m": 0.02,
+      "length_m": 0.092,
+      "count": 1,
+      "tool": "large socket driver"
+    },
+    {
+      "id": "J3",
+      "pieces": [
+        "postFL",
+        "shoeFL"
+      ],
+      "kind": "face fixing",
+      "fixing": "F3",
+      "diameter_m": 0.02,
+      "length_m": 0.094,
+      "count": 1,
+      "tool": "large socket driver"
+    },
+    {
+      "id": "J4",
+      "pieces": [
+        "postFL",
+        "shoeFL"
+      ],
+      "kind": "face fixing",
+      "fixing": "F4",
+      "diameter_m": 0.02,
+      "length_m": 0.094,
+      "count": 1,
+      "tool": "large socket driver"
+    },
+    {
+      "id": "J5",
+      "pieces": [
+        "shoeFR",
+        "baseFR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F5",
+      "diameter_m": 0.02,
+      "length_m": 0.092,
+      "count": 1,
+      "tool": "large socket driver"
+    },
+    {
+      "id": "J6",
+      "pieces": [
+        "shoeFR",
+        "baseFR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F6",
+      "diameter_m": 0.02,
+      "length_m": 0.092,
+      "count": 1,
+      "tool": "large socket driver"
+    },
+    {
+      "id": "J7",
+      "pieces": [
+        "postFR",
+        "shoeFR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F7",
+      "diameter_m": 0.02,
+      "length_m": 0.094,
+      "count": 1,
+      "tool": "large socket driver"
+    },
+    {
+      "id": "J8",
+      "pieces": [
+        "postFR",
+        "shoeFR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F8",
+      "diameter_m": 0.02,
+      "length_m": 0.094,
+      "count": 1,
+      "tool": "large socket driver"
+    },
+    {
+      "id": "J9",
+      "pieces": [
+        "shoeRL",
+        "baseRL"
+      ],
+      "kind": "face fixing",
+      "fixing": "F9",
+      "diameter_m": 0.02,
+      "length_m": 0.092,
+      "count": 1,
+      "tool": "large socket driver"
+    },
+    {
+      "id": "J10",
+      "pieces": [
+        "shoeRL",
+        "baseRL"
+      ],
+      "kind": "face fixing",
+      "fixing": "F10",
+      "diameter_m": 0.02,
+      "length_m": 0.092,
+      "count": 1,
+      "tool": "large socket driver"
+    },
+    {
+      "id": "J11",
+      "pieces": [
+        "postRL",
+        "shoeRL"
+      ],
+      "kind": "face fixing",
+      "fixing": "F11",
+      "diameter_m": 0.02,
+      "length_m": 0.094,
+      "count": 1,
+      "tool": "large socket driver"
+    },
+    {
+      "id": "J12",
+      "pieces": [
+        "postRL",
+        "shoeRL"
+      ],
+      "kind": "face fixing",
+      "fixing": "F12",
+      "diameter_m": 0.02,
+      "length_m": 0.094,
+      "count": 1,
+      "tool": "large socket driver"
+    },
+    {
+      "id": "J13",
+      "pieces": [
+        "shoeRR",
+        "baseRR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F13",
+      "diameter_m": 0.02,
+      "length_m": 0.092,
+      "count": 1,
+      "tool": "large socket driver"
+    },
+    {
+      "id": "J14",
+      "pieces": [
+        "shoeRR",
+        "baseRR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F14",
+      "diameter_m": 0.02,
+      "length_m": 0.092,
+      "count": 1,
+      "tool": "large socket driver"
+    },
+    {
+      "id": "J15",
+      "pieces": [
+        "postRR",
+        "shoeRR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F15",
+      "diameter_m": 0.02,
+      "length_m": 0.094,
+      "count": 1,
+      "tool": "large socket driver"
+    },
+    {
+      "id": "J16",
+      "pieces": [
+        "postRR",
+        "shoeRR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F16",
+      "diameter_m": 0.02,
+      "length_m": 0.094,
+      "count": 1,
+      "tool": "large socket driver"
+    },
+    {
+      "id": "J17",
+      "pieces": [
+        "headerF",
+        "postFL"
+      ],
+      "kind": "face fixing",
+      "fixing": "F17",
+      "diameter_m": 0.02,
+      "length_m": 0.22,
+      "count": 1,
+      "tool": "large socket driver"
+    },
+    {
+      "id": "J18",
+      "pieces": [
+        "headerF",
+        "postFL"
+      ],
+      "kind": "face fixing",
+      "fixing": "F18",
+      "diameter_m": 0.02,
+      "length_m": 0.22,
+      "count": 1,
+      "tool": "large socket driver"
+    },
+    {
+      "id": "J19",
+      "pieces": [
+        "headerF",
+        "postFR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F19",
+      "diameter_m": 0.02,
+      "length_m": 0.22,
+      "count": 1,
+      "tool": "large socket driver"
+    },
+    {
+      "id": "J20",
+      "pieces": [
+        "headerF",
+        "postFR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F20",
+      "diameter_m": 0.02,
+      "length_m": 0.22,
+      "count": 1,
+      "tool": "large socket driver"
+    },
+    {
+      "id": "J21",
+      "pieces": [
+        "headerR",
+        "postRL"
+      ],
+      "kind": "face fixing",
+      "fixing": "F21",
+      "diameter_m": 0.02,
+      "length_m": 0.22,
+      "count": 1,
+      "tool": "large socket driver"
+    },
+    {
+      "id": "J22",
+      "pieces": [
+        "headerR",
+        "postRL"
+      ],
+      "kind": "face fixing",
+      "fixing": "F22",
+      "diameter_m": 0.02,
+      "length_m": 0.22,
+      "count": 1,
+      "tool": "large socket driver"
+    },
+    {
+      "id": "J23",
+      "pieces": [
+        "headerR",
+        "postRR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F23",
+      "diameter_m": 0.02,
+      "length_m": 0.22,
+      "count": 1,
+      "tool": "large socket driver"
+    },
+    {
+      "id": "J24",
+      "pieces": [
+        "headerR",
+        "postRR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F24",
+      "diameter_m": 0.02,
+      "length_m": 0.22,
+      "count": 1,
+      "tool": "large socket driver"
+    },
+    {
+      "id": "J25",
+      "pieces": [
+        "sideShimL",
+        "postFL"
+      ],
+      "kind": "face fixing",
+      "fixing": "F25",
+      "diameter_m": 0.005,
+      "length_m": 0.052,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J26",
+      "pieces": [
+        "sideL",
+        "postFL"
+      ],
+      "kind": "face fixing",
+      "fixing": "F26",
+      "diameter_m": 0.02,
+      "length_m": 0.24,
+      "count": 1,
+      "tool": "large socket driver"
+    },
+    {
+      "id": "J27",
+      "pieces": [
+        "sideL",
+        "postRL"
+      ],
+      "kind": "face fixing",
+      "fixing": "F27",
+      "diameter_m": 0.02,
+      "length_m": 0.24,
+      "count": 1,
+      "tool": "large socket driver"
+    },
+    {
+      "id": "J28",
+      "pieces": [
+        "sideShimR",
+        "postFR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F28",
+      "diameter_m": 0.005,
+      "length_m": 0.052,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J29",
+      "pieces": [
+        "sideR",
+        "postFR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F29",
+      "diameter_m": 0.02,
+      "length_m": 0.24,
+      "count": 1,
+      "tool": "large socket driver"
+    },
+    {
+      "id": "J30",
+      "pieces": [
+        "sideR",
+        "postRR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F30",
+      "diameter_m": 0.02,
+      "length_m": 0.24,
+      "count": 1,
+      "tool": "large socket driver"
+    },
+    {
+      "id": "J31",
+      "pieces": [
+        "railF",
+        "sideL"
+      ],
+      "kind": "face fixing",
+      "fixing": "F31",
+      "diameter_m": 0.008,
+      "length_m": 0.1,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J32",
+      "pieces": [
+        "railF",
+        "sideR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F32",
+      "diameter_m": 0.008,
+      "length_m": 0.1,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J33",
+      "pieces": [
+        "railR",
+        "sideL"
+      ],
+      "kind": "face fixing",
+      "fixing": "F33",
+      "diameter_m": 0.008,
+      "length_m": 0.1,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J34",
+      "pieces": [
+        "railR",
+        "sideR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F34",
+      "diameter_m": 0.008,
+      "length_m": 0.1,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J35",
+      "pieces": [
+        "packLF",
+        "postFL"
+      ],
+      "kind": "face fixing",
+      "fixing": "F35",
+      "diameter_m": 0.008,
+      "length_m": 0.18,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J36",
+      "pieces": [
+        "braceLF",
+        "packLF"
+      ],
+      "kind": "face fixing",
+      "fixing": "F36",
+      "diameter_m": 0.012,
+      "length_m": 0.116,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J37",
+      "pieces": [
+        "braceLF",
+        "sideL"
+      ],
+      "kind": "face fixing",
+      "fixing": "F37",
+      "diameter_m": 0.012,
+      "length_m": 0.116,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J38",
+      "pieces": [
+        "packLR",
+        "postRL"
+      ],
+      "kind": "face fixing",
+      "fixing": "F38",
+      "diameter_m": 0.008,
+      "length_m": 0.18,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J39",
+      "pieces": [
+        "braceLR",
+        "packLR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F39",
+      "diameter_m": 0.012,
+      "length_m": 0.116,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J40",
+      "pieces": [
+        "braceLR",
+        "sideL"
+      ],
+      "kind": "face fixing",
+      "fixing": "F40",
+      "diameter_m": 0.012,
+      "length_m": 0.116,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J41",
+      "pieces": [
+        "packRF",
+        "postFR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F41",
+      "diameter_m": 0.008,
+      "length_m": 0.18,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J42",
+      "pieces": [
+        "braceRF",
+        "packRF"
+      ],
+      "kind": "face fixing",
+      "fixing": "F42",
+      "diameter_m": 0.012,
+      "length_m": 0.116,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J43",
+      "pieces": [
+        "braceRF",
+        "sideR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F43",
+      "diameter_m": 0.012,
+      "length_m": 0.116,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J44",
+      "pieces": [
+        "packRR",
+        "postRR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F44",
+      "diameter_m": 0.008,
+      "length_m": 0.18,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J45",
+      "pieces": [
+        "braceRR",
+        "packRR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F45",
+      "diameter_m": 0.012,
+      "length_m": 0.116,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J46",
+      "pieces": [
+        "braceRR",
+        "sideR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F46",
+      "diameter_m": 0.012,
+      "length_m": 0.116,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J47",
+      "pieces": [
+        "rearPackL",
+        "postRL"
+      ],
+      "kind": "face fixing",
+      "fixing": "F47",
+      "diameter_m": 0.008,
+      "length_m": 0.21,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J48",
+      "pieces": [
+        "rearBraceL",
+        "rearPackL"
+      ],
+      "kind": "face fixing",
+      "fixing": "F48",
+      "diameter_m": 0.012,
+      "length_m": 0.12,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J49",
+      "pieces": [
+        "rearBraceL",
+        "headerR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F49",
+      "diameter_m": 0.012,
+      "length_m": 0.12,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J50",
+      "pieces": [
+        "rearPackR",
+        "postRR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F50",
+      "diameter_m": 0.008,
+      "length_m": 0.21,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J51",
+      "pieces": [
+        "rearBraceR",
+        "rearPackR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F51",
+      "diameter_m": 0.012,
+      "length_m": 0.12,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J52",
+      "pieces": [
+        "rearBraceR",
+        "headerR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F52",
+      "diameter_m": 0.012,
+      "length_m": 0.12,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J53",
+      "pieces": [
+        "roof",
+        "railF"
+      ],
+      "kind": "face fixing",
+      "fixing": "F53",
+      "diameter_m": 0.008,
+      "length_m": 0.105,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J54",
+      "pieces": [
+        "roof",
+        "railF"
+      ],
+      "kind": "face fixing",
+      "fixing": "F54",
+      "diameter_m": 0.008,
+      "length_m": 0.105,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J55",
+      "pieces": [
+        "roof",
+        "railR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F55",
+      "diameter_m": 0.008,
+      "length_m": 0.105,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J56",
+      "pieces": [
+        "roof",
+        "railR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F56",
+      "diameter_m": 0.008,
+      "length_m": 0.105,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J57",
+      "pieces": [
+        "shim",
+        "postFL"
+      ],
+      "kind": "face fixing",
+      "fixing": "F57",
+      "diameter_m": 0.005,
+      "length_m": 0.054,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J58",
+      "pieces": [
+        "backer",
+        "postFL"
+      ],
+      "kind": "face fixing",
+      "fixing": "F58",
+      "diameter_m": 0.008,
+      "length_m": 0.11,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J59",
+      "pieces": [
+        "backer",
+        "postFL"
+      ],
+      "kind": "face fixing",
+      "fixing": "F59",
+      "diameter_m": 0.008,
+      "length_m": 0.11,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J60",
+      "pieces": [
+        "backer",
+        "postRL"
+      ],
+      "kind": "face fixing",
+      "fixing": "F60",
+      "diameter_m": 0.008,
+      "length_m": 0.11,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J61",
+      "pieces": [
+        "backer",
+        "postRL"
+      ],
+      "kind": "face fixing",
+      "fixing": "F61",
+      "diameter_m": 0.008,
+      "length_m": 0.11,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J62",
+      "pieces": [
+        "bracketF",
+        "backer"
+      ],
+      "kind": "face fixing",
+      "fixing": "F62",
+      "diameter_m": 0.006,
+      "length_m": 0.046,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J63",
+      "pieces": [
+        "bracketF",
+        "backer"
+      ],
+      "kind": "face fixing",
+      "fixing": "F63",
+      "diameter_m": 0.006,
+      "length_m": 0.046,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J64",
+      "pieces": [
+        "bracketR",
+        "backer"
+      ],
+      "kind": "face fixing",
+      "fixing": "F64",
+      "diameter_m": 0.006,
+      "length_m": 0.046,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J65",
+      "pieces": [
+        "bracketR",
+        "backer"
+      ],
+      "kind": "face fixing",
+      "fixing": "F65",
+      "diameter_m": 0.006,
+      "length_m": 0.046,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J66",
+      "pieces": [
+        "shelf",
+        "bracketF"
+      ],
+      "kind": "face fixing",
+      "fixing": "F66",
+      "diameter_m": 0.005,
+      "length_m": 0.044,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J67",
+      "pieces": [
+        "shelf",
+        "bracketR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F67",
+      "diameter_m": 0.005,
+      "length_m": 0.044,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J68",
+      "pieces": [
+        "wallL",
+        "cleatLF"
+      ],
+      "kind": "face fixing",
+      "fixing": "F68",
+      "diameter_m": 0.006,
+      "length_m": 0.07,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J69",
+      "pieces": [
+        "endF",
+        "cleatLF"
+      ],
+      "kind": "face fixing",
+      "fixing": "F69",
+      "diameter_m": 0.006,
+      "length_m": 0.07,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J70",
+      "pieces": [
+        "wallL",
+        "cleatLF"
+      ],
+      "kind": "face fixing",
+      "fixing": "F70",
+      "diameter_m": 0.006,
+      "length_m": 0.07,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J71",
+      "pieces": [
+        "endF",
+        "cleatLF"
+      ],
+      "kind": "face fixing",
+      "fixing": "F71",
+      "diameter_m": 0.006,
+      "length_m": 0.07,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J72",
+      "pieces": [
+        "wallL",
+        "cleatLR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F72",
+      "diameter_m": 0.006,
+      "length_m": 0.07,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J73",
+      "pieces": [
+        "endR",
+        "cleatLR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F73",
+      "diameter_m": 0.006,
+      "length_m": 0.07,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J74",
+      "pieces": [
+        "wallL",
+        "cleatLR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F74",
+      "diameter_m": 0.006,
+      "length_m": 0.07,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J75",
+      "pieces": [
+        "endR",
+        "cleatLR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F75",
+      "diameter_m": 0.006,
+      "length_m": 0.07,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J76",
+      "pieces": [
+        "wallR",
+        "cleatRF"
+      ],
+      "kind": "face fixing",
+      "fixing": "F76",
+      "diameter_m": 0.006,
+      "length_m": 0.07,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J77",
+      "pieces": [
+        "endF",
+        "cleatRF"
+      ],
+      "kind": "face fixing",
+      "fixing": "F77",
+      "diameter_m": 0.006,
+      "length_m": 0.07,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J78",
+      "pieces": [
+        "wallR",
+        "cleatRF"
+      ],
+      "kind": "face fixing",
+      "fixing": "F78",
+      "diameter_m": 0.006,
+      "length_m": 0.07,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J79",
+      "pieces": [
+        "endF",
+        "cleatRF"
+      ],
+      "kind": "face fixing",
+      "fixing": "F79",
+      "diameter_m": 0.006,
+      "length_m": 0.07,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J80",
+      "pieces": [
+        "wallR",
+        "cleatRR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F80",
+      "diameter_m": 0.006,
+      "length_m": 0.07,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J81",
+      "pieces": [
+        "endR",
+        "cleatRR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F81",
+      "diameter_m": 0.006,
+      "length_m": 0.07,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J82",
+      "pieces": [
+        "wallR",
+        "cleatRR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F82",
+      "diameter_m": 0.006,
+      "length_m": 0.07,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J83",
+      "pieces": [
+        "endR",
+        "cleatRR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F83",
+      "diameter_m": 0.006,
+      "length_m": 0.07,
+      "count": 1,
+      "tool": "small socket driver"
+    }
+  ],
+  "steps": [
+    {
+      "n": 1,
+      "action": "Survey four centres; reserve stock, reusable alignment jigs, independent anchored winch gantry and guys. Prepare level beds and approach.",
+      "robot": "crab probes, roller prepares, collector delivers",
+      "tool": "probe, roller, chocked trailer",
+      "requires": "board shows site job",
+      "support": "stock on dunnage",
+      "release": "release trailer only after unloaded"
+    },
+    {
+      "action": "Crosscut the four listed blanks in cutting-list order. Label reusable offcuts. Stage all finished salvage and hardware by ID.",
+      "robot": "collector and sole crab",
+      "tool": "clamped camp saw, grip, braked trailer",
+      "requires": "site surveyed; stock reserved",
+      "support": "clamp and outfeed bed",
+      "release": "piece supported in tray",
+      "n": 2
+    },
+    {
+      "n": 3,
+      "action": "Stage, place baseFL; verify seated and restrained",
+      "robot": "collector stages; crab operates winch",
+      "tool": "braked gantry, strop and guide grip",
+      "requires": "accepted firm bed",
+      "support": "bed and levelling jig",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 4,
+      "action": "Stage, place shoeFL; install F1, F2",
+      "robot": "crab",
+      "tool": "grip; park in cradle, fit driver",
+      "requires": "baseFL",
+      "support": "locking placement jig fixed to accepted ground",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 5,
+      "action": "Stage, place postFL; install F3, F4",
+      "robot": "crab operates sequentially",
+      "tool": "winch, guy cleats, driver",
+      "requires": "shoeFL",
+      "support": "gantry brake plus two anchored guy lines",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 6,
+      "action": "Stage, place baseFR; verify seated and restrained",
+      "robot": "collector stages; crab operates winch",
+      "tool": "braked gantry, strop and guide grip",
+      "requires": "accepted firm bed",
+      "support": "bed and levelling jig",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 7,
+      "action": "Stage, place shoeFR; install F5, F6",
+      "robot": "crab",
+      "tool": "grip; park in cradle, fit driver",
+      "requires": "baseFR",
+      "support": "locking placement jig fixed to accepted ground",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 8,
+      "action": "Stage, place postFR; install F7, F8",
+      "robot": "crab operates sequentially",
+      "tool": "winch, guy cleats, driver",
+      "requires": "shoeFR",
+      "support": "gantry brake plus two anchored guy lines",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 9,
+      "action": "Stage, place baseRL; verify seated and restrained",
+      "robot": "collector stages; crab operates winch",
+      "tool": "braked gantry, strop and guide grip",
+      "requires": "accepted firm bed",
+      "support": "bed and levelling jig",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 10,
+      "action": "Stage, place shoeRL; install F9, F10",
+      "robot": "crab",
+      "tool": "grip; park in cradle, fit driver",
+      "requires": "baseRL",
+      "support": "locking placement jig fixed to accepted ground",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 11,
+      "action": "Stage, place postRL; install F11, F12",
+      "robot": "crab operates sequentially",
+      "tool": "winch, guy cleats, driver",
+      "requires": "shoeRL",
+      "support": "gantry brake plus two anchored guy lines",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 12,
+      "action": "Stage, place baseRR; verify seated and restrained",
+      "robot": "collector stages; crab operates winch",
+      "tool": "braked gantry, strop and guide grip",
+      "requires": "accepted firm bed",
+      "support": "bed and levelling jig",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 13,
+      "action": "Stage, place shoeRR; install F13, F14",
+      "robot": "crab",
+      "tool": "grip; park in cradle, fit driver",
+      "requires": "baseRR",
+      "support": "locking placement jig fixed to accepted ground",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 14,
+      "action": "Stage, place postRR; install F15, F16",
+      "robot": "crab operates sequentially",
+      "tool": "winch, guy cleats, driver",
+      "requires": "shoeRR",
+      "support": "gantry brake plus two anchored guy lines",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 15,
+      "action": "Stage, place headerF; install F17, F18, F19, F20",
+      "robot": "crab",
+      "tool": "grip; park in cradle, fit driver",
+      "requires": "both corresponding posts guyed",
+      "support": "gantry sling and two locked end rests",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 16,
+      "action": "Stage, place headerR; install F21, F22, F23, F24",
+      "robot": "crab",
+      "tool": "grip; park in cradle, fit driver",
+      "requires": "both corresponding posts guyed",
+      "support": "gantry sling and two locked end rests",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 17,
+      "action": "Stage, place sideShimL; install F25",
+      "robot": "crab",
+      "tool": "grip; park in cradle, fit driver",
+      "requires": "front post restrained",
+      "support": "locking placement jig fixed to accepted ground",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 18,
+      "action": "Stage, place sideL; install F26, F27",
+      "robot": "crab",
+      "tool": "grip; park in cradle, fit driver",
+      "requires": "posts and headers fixed",
+      "support": "gantry with end rests",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 19,
+      "action": "Stage, place sideShimR; install F28",
+      "robot": "crab",
+      "tool": "grip; park in cradle, fit driver",
+      "requires": "front post restrained",
+      "support": "locking placement jig fixed to accepted ground",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 20,
+      "action": "Stage, place sideR; install F29, F30",
+      "robot": "crab",
+      "tool": "grip; park in cradle, fit driver",
+      "requires": "posts and headers fixed",
+      "support": "gantry with end rests",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 21,
+      "action": "Stage, place railF; install F31, F32",
+      "robot": "crab",
+      "tool": "grip; park in cradle, fit driver",
+      "requires": "both side beams fixed",
+      "support": "braked sling and end stops",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 22,
+      "action": "Stage, place railR; install F33, F34",
+      "robot": "crab",
+      "tool": "grip; park in cradle, fit driver",
+      "requires": "both side beams fixed",
+      "support": "braked sling and end stops",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 23,
+      "action": "Stage, place packLF; install F35",
+      "robot": "crab",
+      "tool": "grip; park in cradle, fit driver",
+      "requires": "posts fixed",
+      "support": "locking placement jig fixed to accepted ground",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 24,
+      "action": "Stage, place braceLF; install F36, F37",
+      "robot": "crab",
+      "tool": "grip; park in cradle, fit driver",
+      "requires": "matching pack and side beam fixed",
+      "support": "locking placement jig fixed to accepted ground",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 25,
+      "action": "Stage, place packLR; install F38",
+      "robot": "crab",
+      "tool": "grip; park in cradle, fit driver",
+      "requires": "posts fixed",
+      "support": "locking placement jig fixed to accepted ground",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 26,
+      "action": "Stage, place braceLR; install F39, F40",
+      "robot": "crab",
+      "tool": "grip; park in cradle, fit driver",
+      "requires": "matching pack and side beam fixed",
+      "support": "locking placement jig fixed to accepted ground",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 27,
+      "action": "Stage, place packRF; install F41",
+      "robot": "crab",
+      "tool": "grip; park in cradle, fit driver",
+      "requires": "posts fixed",
+      "support": "locking placement jig fixed to accepted ground",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 28,
+      "action": "Stage, place braceRF; install F42, F43",
+      "robot": "crab",
+      "tool": "grip; park in cradle, fit driver",
+      "requires": "matching pack and side beam fixed",
+      "support": "locking placement jig fixed to accepted ground",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 29,
+      "action": "Stage, place packRR; install F44",
+      "robot": "crab",
+      "tool": "grip; park in cradle, fit driver",
+      "requires": "posts fixed",
+      "support": "locking placement jig fixed to accepted ground",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 30,
+      "action": "Stage, place braceRR; install F45, F46",
+      "robot": "crab",
+      "tool": "grip; park in cradle, fit driver",
+      "requires": "matching pack and side beam fixed",
+      "support": "locking placement jig fixed to accepted ground",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 31,
+      "action": "Stage, place rearPackL; install F47",
+      "robot": "crab",
+      "tool": "grip; park in cradle, fit driver",
+      "requires": "rear posts and header fixed",
+      "support": "locking placement jig fixed to accepted ground",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 32,
+      "action": "Stage, place rearBraceL; install F48, F49",
+      "robot": "crab",
+      "tool": "grip; park in cradle, fit driver",
+      "requires": "rear pack and header fixed",
+      "support": "locking placement jig fixed to accepted ground",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 33,
+      "action": "Stage, place rearPackR; install F50",
+      "robot": "crab",
+      "tool": "grip; park in cradle, fit driver",
+      "requires": "rear posts and header fixed",
+      "support": "locking placement jig fixed to accepted ground",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 34,
+      "action": "Stage, place rearBraceR; install F51, F52",
+      "robot": "crab",
+      "tool": "grip; park in cradle, fit driver",
+      "requires": "rear pack and header fixed",
+      "support": "locking placement jig fixed to accepted ground",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 35,
+      "action": "Stage, place roof; install F53, F54, F55, F56",
+      "robot": "collector stages module; crab operates winch",
+      "tool": "winch spreader, rail stops, driver",
+      "requires": "rails fixed, all six braces accepted",
+      "support": "braked sling, two rail stops, frame guys",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 36,
+      "action": "Inspect rigid frame, roof seating and sway; remove gantry, stops and guys sequentially.",
+      "robot": "crab",
+      "tool": "probe and grip",
+      "requires": "connections verified; ground and frame stability accepted by simulator",
+      "support": "guys remain until accepted",
+      "release": "after acceptance"
+    },
+    {
+      "n": 37,
+      "action": "Stage, place shim; install F57",
+      "robot": "crab",
+      "tool": "grip; park in cradle, fit driver",
+      "requires": "frame inspected",
+      "support": "locking placement jig fixed to accepted ground",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 38,
+      "action": "Stage, place backer; install F58, F59, F60, F61",
+      "robot": "crab",
+      "tool": "grip; park in cradle, fit driver",
+      "requires": "shim and posts fixed",
+      "support": "locking placement jig fixed to accepted ground",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 39,
+      "action": "Stage, place bracketF; install F62, F63",
+      "robot": "crab",
+      "tool": "grip; park in cradle, fit driver",
+      "requires": "backer fixed",
+      "support": "locking placement jig fixed to accepted ground",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 40,
+      "action": "Stage, place bracketR; install F64, F65",
+      "robot": "crab",
+      "tool": "grip; park in cradle, fit driver",
+      "requires": "backer fixed",
+      "support": "locking placement jig fixed to accepted ground",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 41,
+      "action": "Stage, place shelf; install F66, F67",
+      "robot": "crab",
+      "tool": "grip; park in cradle, fit driver",
+      "requires": "both brackets fixed",
+      "support": "brackets and locating stops",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 42,
+      "action": "Stage, place cleatLF; verify seated and restrained",
+      "robot": "crab",
+      "tool": "grip; park in cradle, fit driver",
+      "requires": "collector stages bin jig on level gravel",
+      "support": "four-corner reusable jig holds upright until all bin joints fixed",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 43,
+      "action": "Stage, place cleatLR; verify seated and restrained",
+      "robot": "crab",
+      "tool": "grip; park in cradle, fit driver",
+      "requires": "collector stages bin jig on level gravel",
+      "support": "four-corner reusable jig holds upright until all bin joints fixed",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 44,
+      "action": "Stage, place cleatRF; verify seated and restrained",
+      "robot": "crab",
+      "tool": "grip; park in cradle, fit driver",
+      "requires": "collector stages bin jig on level gravel",
+      "support": "four-corner reusable jig holds upright until all bin joints fixed",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 45,
+      "action": "Stage, place cleatRR; verify seated and restrained",
+      "robot": "crab",
+      "tool": "grip; park in cradle, fit driver",
+      "requires": "collector stages bin jig on level gravel",
+      "support": "four-corner reusable jig holds upright until all bin joints fixed",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 46,
+      "action": "Stage, place wallL; install F68, F70, F72, F74",
+      "robot": "crab",
+      "tool": "grip; park in cradle, fit driver",
+      "requires": "four cleats held in jig; bin stock cut",
+      "support": "jig and gravel bed",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 47,
+      "action": "Stage, place wallR; install F76, F78, F80, F82",
+      "robot": "crab",
+      "tool": "grip; park in cradle, fit driver",
+      "requires": "four cleats held in jig; bin stock cut",
+      "support": "jig and gravel bed",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 48,
+      "action": "Stage, place endF; install F69, F71, F77, F79",
+      "robot": "crab",
+      "tool": "grip; park in cradle, fit driver",
+      "requires": "four cleats held in jig; bin stock cut",
+      "support": "jig and gravel bed",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 49,
+      "action": "Stage, place endR; install F73, F75, F81, F83",
+      "robot": "crab",
+      "tool": "grip; park in cradle, fit driver",
+      "requires": "four cleats held in jig; bin stock cut",
+      "support": "jig and gravel bed",
+      "release": "release placement support after contact and all listed connections verified; retain frame guys until frame inspection"
+    },
+    {
+      "n": 50,
+      "action": "Remove bin jig and tip first weighed stone load inside bin.",
+      "robot": "collector",
+      "tool": "hopper",
+      "requires": "all sixteen bin screws seated",
+      "support": "stones rest directly on gravel",
+      "release": "record first load once"
+    }
+  ],
+  "cutting": [
+    {
+      "stock_id": "scaffold1",
+      "stock_LWT": [
+        2.4,
+        0.225,
+        0.038
+      ],
+      "ordered_crosscuts": [
+        {
+          "piece": "shelf",
+          "length": 1.2,
+          "kerf": 0.003,
+          "remainder_after": 1.197
+        },
+        {
+          "piece": "endF",
+          "length": 0.324,
+          "kerf": 0.003,
+          "remainder_after": 0.87
+        },
+        {
+          "piece": "endR",
+          "length": 0.324,
+          "kerf": 0.003,
+          "remainder_after": 0.543
+        }
+      ],
+      "offcut_LWT": [
+        0.543,
+        0.225,
+        0.038
+      ],
+      "kerf_volume_m3": 7.695000000000001e-05
+    },
+    {
+      "stock_id": "scaffold2",
+      "stock_LWT": [
+        2.4,
+        0.225,
+        0.038
+      ],
+      "ordered_crosscuts": [
+        {
+          "piece": "wallL",
+          "length": 1.2,
+          "kerf": 0.003,
+          "remainder_after": 1.197
+        }
+      ],
+      "offcut_LWT": [
+        1.197,
+        0.225,
+        0.038
+      ],
+      "kerf_volume_m3": 2.565e-05
+    },
+    {
+      "stock_id": "scaffold3",
+      "stock_LWT": [
+        2.4,
+        0.225,
+        0.038
+      ],
+      "ordered_crosscuts": [
+        {
+          "piece": "wallR",
+          "length": 1.2,
+          "kerf": 0.003,
+          "remainder_after": 1.197
+        }
+      ],
+      "offcut_LWT": [
+        1.197,
+        0.225,
+        0.038
+      ],
+      "kerf_volume_m3": 2.565e-05
+    },
+    {
+      "stock_id": "cleat_blank",
+      "stock_LWT": [
+        1,
+        0.05,
+        0.05
+      ],
+      "ordered_crosscuts": [
+        {
+          "piece": "cleatLF",
+          "length": 0.225,
+          "kerf": 0.003,
+          "remainder_after": 0.772
+        },
+        {
+          "piece": "cleatLR",
+          "length": 0.225,
+          "kerf": 0.003,
+          "remainder_after": 0.544
+        },
+        {
+          "piece": "cleatRF",
+          "length": 0.225,
+          "kerf": 0.003,
+          "remainder_after": 0.316
+        },
+        {
+          "piece": "cleatRR",
+          "length": 0.225,
+          "kerf": 0.003,
+          "remainder_after": 0.088
+        }
+      ],
+      "offcut_LWT": [
+        0.088,
+        0.05,
+        0.05
+      ],
+      "kerf_volume_m3": 3.0000000000000004e-05
+    }
+  ],
+  "provenance": {
+    "game_m": "Grid .20; bay centres 2.00 x 2.90; front posts .16 square x 2.10, rear .18 square x 2.90; door 1.84 x 2.03; one roof module 2.95 x 1.90 x .07 centred at z=2.45, high rear about 15 degrees; scaffold 2.40 x .225 x .038.",
+    "workshop": "Bin outside 1.20 x .40; two .324 ends; four cleats; separate shelf 1.20 x .225 on two brackets.",
+    "proposal": "All remaining values, including 15 degrees exactly, material densities, stock, component details and handling fixtures, are PROPOSED game parameters. Snap the building origin only; keep all child coordinates local."
+  },
+  "handling": "Before every placement the collector stages the named part and fixings within the sole crab\u2019s tested reach. For long/heavy parts use the braked gantry and catch rests; only release grip after positive restraint. Tool changes use a locked cradle. Verify rated reach, rig capacity and access in game.",
+  "foundation_variants": {
+    "firm": "Quantity four precast blocks with integral threaded inserts.",
+    "soft": "Replace each block, one for one, with a site-approved screw-pile assembly with matching level insert pattern. Screw barge installs with large rotary socket; proof-test each before attaching same shoe. Pile length, material volume and mass depend on accepted site survey; hold soft-ground recipe until measured."
+  },
+  "geometry_note": "Nominal boxes are pivot/envelope definitions. solid_boxes_world overrides box solids for cut-back posts and cast angles. Receiving finished salvage incurs no camp saw kerf. Screw mass is smooth-shank approximation. Roof normal points towards front/up.",
+  "checks": [
+    "Require 2.00 x 2.90 post centres and unblocked 1.84 x 2.03 portal at front. Verify relieved post tips clear single roof.",
+    "Verify two rails meet module underside and all four mounting holes register. Reject guy removal on failed frame stability test.",
+    "Bin outside 1.20 x .40; internal ends .324; closed corners; stone collides with gravel inside bin.",
+    "Shelf bears on both bracket arms; test reach and passage for loaded collector before unlocking delivery.",
+    "Replay final deposit and save-load without duplicating first load or inventory debits."
+  ],
+  "foundation": {
+    "firm": "Quantity four precast blocks with integral threaded inserts.",
+    "soft": "Replace each block, one for one, with a site-approved screw-pile assembly with matching level insert pattern. Screw barge installs with large rotary socket; proof-test each before attaching same shoe. Pile length, material volume and mass depend on accepted site survey; hold soft-ground recipe until measured."
+  },
+  "parts_list": [
+    {
+      "kind": "precast footing",
+      "material": "stone",
+      "LWT_m": [
+        0.4,
+        0.4,
+        0.2
+      ],
+      "mass_kg": 76.8,
+      "density_kg_m3": 2400,
+      "source": "salvaged precast block with threaded inserts",
+      "ids": [
+        "baseFL",
+        "baseFR",
+        "baseRL",
+        "baseRR"
+      ],
+      "quantity": 4
+    },
+    {
+      "kind": "cast shoe angle F",
+      "material": "steel",
+      "LWT_m": [
+        0.072,
+        0.12,
+        0.18
+      ],
+      "mass_kg": 2.71296,
+      "density_kg_m3": 7850,
+      "source": "salvaged to finished size; NEW stock item",
+      "ids": [
+        "shoeFL",
+        "shoeFR"
+      ],
+      "quantity": 2
+    },
+    {
+      "kind": "threaded footing bolt",
+      "material": "steel",
+      "LWT_m": [
+        0.092,
+        0.02,
+        0.02
+      ],
+      "mass_kg": 0.226886,
+      "density_kg_m3": 7850,
+      "source": "scavenged hardware",
+      "ids": [
+        "F1",
+        "F2",
+        "F5",
+        "F6",
+        "F9",
+        "F10",
+        "F13",
+        "F14"
+      ],
+      "quantity": 8
+    },
+    {
+      "kind": "F relieved post",
+      "material": "pine",
+      "LWT_m": [
+        2.1,
+        0.16,
+        0.16
+      ],
+      "mass_kg": 27.3728,
+      "density_kg_m3": 520,
+      "source": "salvaged shop-relieved post; nominal game envelope",
+      "ids": [
+        "postFL",
+        "postFR"
+      ],
+      "quantity": 2
+    },
+    {
+      "kind": "structural timber screw",
+      "material": "steel",
+      "LWT_m": [
+        0.094,
+        0.02,
+        0.02
+      ],
+      "mass_kg": 0.231818,
+      "density_kg_m3": 7850,
+      "source": "scavenged hardware",
+      "ids": [
+        "F3",
+        "F4",
+        "F7",
+        "F8",
+        "F11",
+        "F12",
+        "F15",
+        "F16"
+      ],
+      "quantity": 8
+    },
+    {
+      "kind": "cast shoe angle R",
+      "material": "steel",
+      "LWT_m": [
+        0.072,
+        0.12,
+        0.18
+      ],
+      "mass_kg": 2.71296,
+      "density_kg_m3": 7850,
+      "source": "salvaged to finished size; NEW stock item",
+      "ids": [
+        "shoeRL",
+        "shoeRR"
+      ],
+      "quantity": 2
+    },
+    {
+      "kind": "R relieved post",
+      "material": "pine",
+      "LWT_m": [
+        2.9,
+        0.18,
+        0.18
+      ],
+      "mass_kg": 48.0168,
+      "density_kg_m3": 520,
+      "source": "salvaged shop-relieved post; nominal game envelope",
+      "ids": [
+        "postRL",
+        "postRR"
+      ],
+      "quantity": 2
+    },
+    {
+      "kind": "crossbeam",
+      "material": "pine",
+      "LWT_m": [
+        2.2,
+        0.14,
+        0.14
+      ],
+      "mass_kg": 22.4224,
+      "density_kg_m3": 520,
+      "source": "salvaged to finished size; NEW stock item",
+      "ids": [
+        "headerF",
+        "headerR"
+      ],
+      "quantity": 2
+    },
+    {
+      "kind": "structural timber screw",
+      "material": "steel",
+      "LWT_m": [
+        0.22,
+        0.02,
+        0.02
+      ],
+      "mass_kg": 0.542553,
+      "density_kg_m3": 7850,
+      "source": "scavenged hardware",
+      "ids": [
+        "F17",
+        "F18",
+        "F19",
+        "F20",
+        "F21",
+        "F22",
+        "F23",
+        "F24"
+      ],
+      "quantity": 8
+    },
+    {
+      "kind": "front side beam shim",
+      "material": "pine",
+      "LWT_m": [
+        0.01,
+        0.11,
+        0.14
+      ],
+      "mass_kg": 0.08008,
+      "density_kg_m3": 520,
+      "source": "salvaged to finished size; NEW stock item",
+      "ids": [
+        "sideShimL",
+        "sideShimR"
+      ],
+      "quantity": 2
+    },
+    {
+      "kind": "shim screw",
+      "material": "steel",
+      "LWT_m": [
+        0.052,
+        0.005,
+        0.005
+      ],
+      "mass_kg": 0.008015,
+      "density_kg_m3": 7850,
+      "source": "scavenged hardware",
+      "ids": [
+        "F25",
+        "F28"
+      ],
+      "quantity": 2
+    },
+    {
+      "kind": "sloping side beam",
+      "material": "pine",
+      "LWT_m": [
+        3.0,
+        0.12,
+        0.14
+      ],
+      "mass_kg": 26.208,
+      "density_kg_m3": 520,
+      "source": "salvaged to finished size; NEW stock item",
+      "ids": [
+        "sideL",
+        "sideR"
+      ],
+      "quantity": 2
+    },
+    {
+      "kind": "structural timber screw",
+      "material": "steel",
+      "LWT_m": [
+        0.24,
+        0.02,
+        0.02
+      ],
+      "mass_kg": 0.591876,
+      "density_kg_m3": 7850,
+      "source": "scavenged hardware",
+      "ids": [
+        "F26",
+        "F27",
+        "F29",
+        "F30"
+      ],
+      "quantity": 4
+    },
+    {
+      "kind": "roof bearing rail",
+      "material": "pine",
+      "LWT_m": [
+        2.42,
+        0.1,
+        0.06
+      ],
+      "mass_kg": 7.5504,
+      "density_kg_m3": 520,
+      "source": "salvaged to finished size; NEW stock item",
+      "ids": [
+        "railF",
+        "railR"
+      ],
+      "quantity": 2
+    },
+    {
+      "kind": "rail screw",
+      "material": "steel",
+      "LWT_m": [
+        0.1,
+        0.008,
+        0.008
+      ],
+      "mass_kg": 0.039458,
+      "density_kg_m3": 7850,
+      "source": "scavenged hardware",
+      "ids": [
+        "F31",
+        "F32",
+        "F33",
+        "F34"
+      ],
+      "quantity": 4
+    },
+    {
+      "kind": "brace pack F",
+      "material": "pine",
+      "LWT_m": [
+        0.13,
+        0.11,
+        0.14
+      ],
+      "mass_kg": 1.04104,
+      "density_kg_m3": 520,
+      "source": "salvaged to finished size; NEW stock item",
+      "ids": [
+        "packLF",
+        "packRF"
+      ],
+      "quantity": 2
+    },
+    {
+      "kind": "packer screw",
+      "material": "steel",
+      "LWT_m": [
+        0.18,
+        0.008,
+        0.008
+      ],
+      "mass_kg": 0.071025,
+      "density_kg_m3": 7850,
+      "source": "scavenged hardware",
+      "ids": [
+        "F35",
+        "F38",
+        "F41",
+        "F44"
+      ],
+      "quantity": 4
+    },
+    {
+      "kind": "side knee brace",
+      "material": "pine",
+      "LWT_m": [
+        0.8778174593052024,
+        0.04,
+        0.09
+      ],
+      "mass_kg": 1.643274,
+      "density_kg_m3": 520,
+      "source": "salvaged to finished size; NEW stock item",
+      "ids": [
+        "braceLF",
+        "braceLR",
+        "braceRF",
+        "braceRR"
+      ],
+      "quantity": 4
+    },
+    {
+      "kind": "brace screw",
+      "material": "steel",
+      "LWT_m": [
+        0.116,
+        0.012,
+        0.012
+      ],
+      "mass_kg": 0.102986,
+      "density_kg_m3": 7850,
+      "source": "scavenged hardware",
+      "ids": [
+        "F36",
+        "F37",
+        "F39",
+        "F40",
+        "F42",
+        "F43",
+        "F45",
+        "F46"
+      ],
+      "quantity": 8
+    },
+    {
+      "kind": "brace pack R",
+      "material": "pine",
+      "LWT_m": [
+        0.12,
+        0.11,
+        0.14
+      ],
+      "mass_kg": 0.96096,
+      "density_kg_m3": 520,
+      "source": "salvaged to finished size; NEW stock item",
+      "ids": [
+        "packLR",
+        "packRR"
+      ],
+      "quantity": 2
+    },
+    {
+      "kind": "rear brace pack",
+      "material": "pine",
+      "LWT_m": [
+        0.1,
+        0.14,
+        0.15
+      ],
+      "mass_kg": 1.092,
+      "density_kg_m3": 520,
+      "source": "salvaged to finished size; NEW stock item",
+      "ids": [
+        "rearPackL",
+        "rearPackR"
+      ],
+      "quantity": 2
+    },
+    {
+      "kind": "packer screw",
+      "material": "steel",
+      "LWT_m": [
+        0.21,
+        0.008,
+        0.008
+      ],
+      "mass_kg": 0.082863,
+      "density_kg_m3": 7850,
+      "source": "scavenged hardware",
+      "ids": [
+        "F47",
+        "F50"
+      ],
+      "quantity": 2
+    },
+    {
+      "kind": "rear knee brace",
+      "material": "pine",
+      "LWT_m": [
+        0.8819595949289333,
+        0.04,
+        0.09
+      ],
+      "mass_kg": 1.651028,
+      "density_kg_m3": 520,
+      "source": "salvaged to finished size; NEW stock item",
+      "ids": [
+        "rearBraceL",
+        "rearBraceR"
+      ],
+      "quantity": 2
+    },
+    {
+      "kind": "brace screw",
+      "material": "steel",
+      "LWT_m": [
+        0.12,
+        0.012,
+        0.012
+      ],
+      "mass_kg": 0.106538,
+      "density_kg_m3": 7850,
+      "source": "scavenged hardware",
+      "ids": [
+        "F48",
+        "F49",
+        "F51",
+        "F52"
+      ],
+      "quantity": 4
+    },
+    {
+      "kind": "solar module",
+      "material": "solar composite",
+      "LWT_m": [
+        2.95,
+        1.9,
+        0.07
+      ],
+      "mass_kg": 176.5575,
+      "density_kg_m3": 450,
+      "source": "salvaged complete single module with framed mounting holes",
+      "ids": [
+        "roof"
+      ],
+      "quantity": 1
+    },
+    {
+      "kind": "framed module mounting screw",
+      "material": "steel",
+      "LWT_m": [
+        0.105,
+        0.008,
+        0.008
+      ],
+      "mass_kg": 0.041431,
+      "density_kg_m3": 7850,
+      "source": "scavenged hardware",
+      "ids": [
+        "F53",
+        "F54",
+        "F55",
+        "F56"
+      ],
+      "quantity": 4
+    },
+    {
+      "kind": "shelf mounting rail",
+      "material": "pine",
+      "LWT_m": [
+        3.02,
+        0.038,
+        0.225
+      ],
+      "mass_kg": 13.42692,
+      "density_kg_m3": 520,
+      "source": "salvaged to finished size; NEW stock item",
+      "ids": [
+        "backer"
+      ],
+      "quantity": 1
+    },
+    {
+      "kind": "front rail shim",
+      "material": "pine",
+      "LWT_m": [
+        0.01,
+        0.14,
+        0.225
+      ],
+      "mass_kg": 0.1638,
+      "density_kg_m3": 520,
+      "source": "salvaged to finished size; NEW stock item",
+      "ids": [
+        "shim"
+      ],
+      "quantity": 1
+    },
+    {
+      "kind": "shim screw",
+      "material": "steel",
+      "LWT_m": [
+        0.054,
+        0.005,
+        0.005
+      ],
+      "mass_kg": 0.008323,
+      "density_kg_m3": 7850,
+      "source": "scavenged hardware",
+      "ids": [
+        "F57"
+      ],
+      "quantity": 1
+    },
+    {
+      "kind": "backer screw",
+      "material": "steel",
+      "LWT_m": [
+        0.11,
+        0.008,
+        0.008
+      ],
+      "mass_kg": 0.043404,
+      "density_kg_m3": 7850,
+      "source": "scavenged hardware",
+      "ids": [
+        "F58",
+        "F59",
+        "F60",
+        "F61"
+      ],
+      "quantity": 4
+    },
+    {
+      "kind": "cast shelf bracket",
+      "material": "steel",
+      "LWT_m": [
+        0.225,
+        0.05,
+        0.18
+      ],
+      "mass_kg": 1.24658,
+      "density_kg_m3": 7850,
+      "source": "salvaged to finished size; NEW stock item",
+      "ids": [
+        "bracketF",
+        "bracketR"
+      ],
+      "quantity": 2
+    },
+    {
+      "kind": "bracket screw",
+      "material": "steel",
+      "LWT_m": [
+        0.046,
+        0.006,
+        0.006
+      ],
+      "mass_kg": 0.01021,
+      "density_kg_m3": 7850,
+      "source": "scavenged hardware",
+      "ids": [
+        "F62",
+        "F63",
+        "F64",
+        "F65"
+      ],
+      "quantity": 4
+    },
+    {
+      "kind": "parts shelf",
+      "material": "pine",
+      "LWT_m": [
+        1.2,
+        0.225,
+        0.038
+      ],
+      "mass_kg": 5.3352,
+      "density_kg_m3": 520,
+      "source": "camp cut scaffold stock",
+      "ids": [
+        "shelf"
+      ],
+      "quantity": 1
+    },
+    {
+      "kind": "underside shelf screw",
+      "material": "steel",
+      "LWT_m": [
+        0.044,
+        0.005,
+        0.005
+      ],
+      "mass_kg": 0.006782,
+      "density_kg_m3": 7850,
+      "source": "scavenged hardware",
+      "ids": [
+        "F66",
+        "F67"
+      ],
+      "quantity": 2
+    },
+    {
+      "kind": "bin long side",
+      "material": "pine",
+      "LWT_m": [
+        1.2,
+        0.225,
+        0.038
+      ],
+      "mass_kg": 5.3352,
+      "density_kg_m3": 520,
+      "source": "camp cut scaffold stock",
+      "ids": [
+        "wallL",
+        "wallR"
+      ],
+      "quantity": 2
+    },
+    {
+      "kind": "bin end",
+      "material": "pine",
+      "LWT_m": [
+        0.324,
+        0.225,
+        0.038
+      ],
+      "mass_kg": 1.440504,
+      "density_kg_m3": 520,
+      "source": "camp cut scaffold stock",
+      "ids": [
+        "endF",
+        "endR"
+      ],
+      "quantity": 2
+    },
+    {
+      "kind": "bin internal cleat",
+      "material": "pine",
+      "LWT_m": [
+        0.225,
+        0.05,
+        0.05
+      ],
+      "mass_kg": 0.2925,
+      "density_kg_m3": 520,
+      "source": "camp cut NEW .05 square stock",
+      "ids": [
+        "cleatLF",
+        "cleatLR",
+        "cleatRF",
+        "cleatRR"
+      ],
+      "quantity": 4
+    },
+    {
+      "kind": "bin screw",
+      "material": "steel",
+      "LWT_m": [
+        0.07,
+        0.006,
+        0.006
+      ],
+      "mass_kg": 0.015537,
+      "density_kg_m3": 7850,
+      "source": "scavenged hardware",
+      "ids": [
+        "F68",
+        "F69",
+        "F70",
+        "F71",
+        "F72",
+        "F73",
+        "F74",
+        "F75",
+        "F76",
+        "F77",
+        "F78",
+        "F79",
+        "F80",
+        "F81",
+        "F82",
+        "F83"
+      ],
+      "quantity": 16
+    }
+  ],
+  "totals": {
+    "installed_instances": 129,
+    "fixings": 83,
+    "other_pieces": 46,
+    "cut_stock": 4
+  }
+}
