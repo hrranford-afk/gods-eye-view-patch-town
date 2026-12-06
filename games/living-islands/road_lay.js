@@ -71,12 +71,12 @@ function buildStrip() {
   const g = new T.BufferGeometry(), pos = new Float32Array(MAXSEC * NV * 3), col = new Float32Array(MAXSEC * NV * 4), idx = [];
   for (let j = 0; j < MAXSEC - 1; j++) for (let k = 0; k < NV - 1; k++) { const a = j * NV + k, b = a + NV; idx.push(a, a + 1, b, a + 1, b + 1, b); }
   g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('color', new T.BufferAttribute(col, 4)); g.setIndex(idx); g.setDrawRange(0, 0);
-  const m = new T.Mesh(g, new T.MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  const m = new T.Mesh(g, new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   m.name = 'road_lay_strip'; m.receiveShadow = true; m.frustumCulled = false; m.renderOrder = 1; S.grp.add(m); S.strip = m; S.stripInfo = { secs: 0, loose: 0, once: 0, rolled: 0 };
 }
 /* how pressed the stone is at s metres: 0 loose, .5 one pass of the drum, 1 rolled */
 function pressedAt(s) { for (const d of L.drops) if (s >= d.s0 - 1e-6 && s <= d.s1 + 1e-6) return L.W.ground[d.i].packed ? 1 : (d.passes || 0) >= 1 ? .5 : 0; return 0; }
-const LOOSE = [0.50, 0.48, 0.45], ROLLED = [0.27, 0.265, 0.26];
+const LOOSE = [0.56, 0.54, 0.50], ROLLED = [0.37, 0.36, 0.345];
 function updateStrip() {
   S.stripDirty = false; const m = S.strip, g = m.geometry, pos = g.attributes.position.array, col = g.attributes.color.array, end = L.laidTo, lin = c => Math.pow(c, 2.2), info = { secs: 0, loose: 0, once: 0, rolled: 0, lift: 0, wide: 0 };
   if (!(end > .05)) { g.setDrawRange(0, 0); S.stripInfo = info; return; }
@@ -84,8 +84,8 @@ function updateStrip() {
   for (let j = 0; j < n; j++) { const s = Math.min(end, j * SEC), p = LM.ptAt(L.line, s), yaw = LM.yawAt(L.line, s), cx = Math.cos(yaw), sx = Math.sin(yaw), pr = pressedAt(Math.min(s, end - .01)), endF = Math.min(1, Math.min(s, end - s) / .25 + .25);
     const half = (.46 + .2 * pr) * (1 + .1 * (h3(j, 3, 9) - .5) * (1 - pr * .6)), crown = .075 - .04 * pr; if (pr >= 1) info.rolled++; else if (pr > 0) info.once++; else info.loose++;
     for (let k = 0; k < NV; k++) { const edge = k === 0 || k === NV - 1, lat = LAT[k] * half * (edge ? 1 + .22 * h3(j, k, 5) : 1), x = p.x + cx * lat, z = p.z - sx * lat, rough = (1 - pr) * .022 * (h3(j, k, 11) - .5) * (edge ? 0 : 1);
-      const y = K.H(x, z) + (edge ? -.012 : PROF[k] * crown * endF + rough + .012), o = (j * NV + k) * 3, q = (j * NV + k) * 4, mot = (h3(j, k, 17) - .5) * (.12 - .08 * pr);
-      pos[o] = x; pos[o + 1] = y; pos[o + 2] = z; for (let c = 0; c < 3; c++) col[q + c] = lin(clamp(LOOSE[c] + (ROLLED[c] - LOOSE[c]) * pr + mot, 0, 1)); col[q + 3] = ALPHA[k] * (j === 0 || j === n - 1 ? .35 : 1);
+      const y = K.H(x, z) + (edge ? -.03 : PROF[k] * crown * endF + rough + .035), o = (j * NV + k) * 3, q = (j * NV + k) * 4, mot = (h3(j, k, 17) - .5) * (.12 - .08 * pr);
+      pos[o] = x; pos[o + 1] = y; pos[o + 2] = z; for (let c = 0; c < 3; c++) col[q + c] = lin(clamp(LOOSE[c] + (ROLLED[c] - LOOSE[c]) * pr + mot, 0, 1)); col[q + 3] = 1;
       if (k === 3) { info.lift += y - K.H(x, z); } if (k === NV - 1) info.wide += 2 * half; } }
   info.secs = n; info.lift /= n; info.wide /= n; g.attributes.position.needsUpdate = true; g.attributes.color.needsUpdate = true; g.setDrawRange(0, (n - 1) * (NV - 1) * 6); g.computeVertexNormals(); S.stripInfo = info;
 }
@@ -139,7 +139,7 @@ function look(auto) {
   const g = gift(); if (!g || !g.focus || !L || !L.line) return false; let x, z, d;
   const mid = LM.ptAt(L.line, L.line.len / 2), whole = () => { x = mid.x; z = mid.z; d = clamp(L.line.len * 2.3, 30, 56); };
   if (L.phase !== 'working') whole(); else { const c = L.bots[L.team.carrier], r = L.bots[L.team.roller], here = Object.keys(L.bots).filter(id => L.bots[id].here);
-    if (!here.length) whole(); else if (c && c.here && ['lay', 'down', 'turn', 'up', 'to_line'].indexOf(c.st) >= 0) { const sd = r && r.here && r.sc !== undefined ? r : c; x = (c.x + sd.x) / 2; z = (c.z + sd.z) / 2; d = clamp(hyp(c.x - sd.x, c.z - sd.z) * 2 + 24, 26, 46); }
+    if (!here.length) whole(); else if (c && c.here && ['lay', 'down', 'turn', 'up', 'to_line'].indexOf(c.st) >= 0) { const sd = r && r.here && r.sc !== undefined ? r : c; x = (c.x + sd.x) / 2; z = (c.z + sd.z) / 2; d = clamp(hyp(c.x - sd.x, c.z - sd.z) * 1.6 + 17, 20, 40); }
     else if (c && c.here && (c.st === 'bay' || c.st === 'go_bay2')) { x = (L.site.patch.x + L.site.hop.x + mid.x * .5) / 2.5; z = (L.site.patch.z + L.site.hop.z + mid.z * .5) / 2.5; d = 30; } else whole(); }
   const A = L.line.st[0], B = L.line.st[L.line.st.length - 1], th = Math.atan2(A.x - B.x, A.z - B.z); x += Math.sin(th) * d * .06; z += Math.cos(th) * d * .06;   /* (the panel covers the foot of the screen: the work sits above it) */
   try { if (g.own) g.own('road look'); g.focus(x, z, d, th, .86); } catch (e) { ERR('focus', e); return false; } if (!auto) S.looks++; S.focusN++; S.lastLook = { x, z, d }; return true;
