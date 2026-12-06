@@ -1,0 +1,67 @@
+THE GIFT: buildings and set sizes, picture request, 6 December
+(Paste this whole text into ChatGPT and attach the pictures listed below.)
+
+WHAT THIS IS
+I am building a calm island game called The Gift. Small salvage robots clean up a shore and
+build things. Everything is physical: no magic, every part is carried and bolted, every piece
+is counted. The robots must DESIGN and BUILD buildings. To do that they need a small set of
+standard sizes, the way real building works with a standard board length, standard post,
+standard sheet. I want you to be the architect: work out the set sizes first, then the
+buildings made from them.
+
+PENCIL FIRST (important)
+For EVERY drawing, do a PENCIL sketch first: plain graphite on paper, construction lines
+visible, measurements written in. Wait for me to say "colour it" before you do the coloured
+atlas version. Pencil gives me and my builder the real numbers; the colour comes after.
+
+THE STYLE TO MATCH WHEN I SAY "COLOUR IT"
+My engineering atlas: parchment page, weathered cream and teal panels, brass fittings, rust
+spots, labelled parts, 3/4 view plus side and top views plus exploded view plus numbered steps.
+
+THE ATTACHED PICTURES (the game's own, so you can match what exists)
+1. The jetty being built by fitting: planks on two bearers, claw, bolts (screenshots from
+   the jetty demo). Real plank today: 1.4 m long, 0.2 m wide, 0.08 m thick. Bearers carry it.
+2. The camp from above, and the shared shed with its solar roof (Small bay and Wide bay).
+3. The three robots close up: roller, collector, crab. And the screw barge.
+4. The first real road, rolled beach stone, with stakes and string.
+5. The camp plan drawing (09-Camp-plan) and the six jetty-fitting drawings (08-*).
+
+RULES FOR EVERY DRAWING
+1. Do not invent new robot shapes. My four robots only.
+2. No real brand names or logos. In-game coins only.
+3. Nothing floats. Show how every piece is fixed: bolts, pegs, lashings, notches.
+4. Sizes in metres, written on the pencil sketch. Prefer round numbers a robot could handle.
+5. Every material must be MAKEABLE or SCAVENGEABLE by the island's own means. Say which.
+6. One subject per image, landscape, as large as you can make it. Few words.
+
+WHAT I WANT, IN THIS ORDER
+
+1. THE SET SIZES (one pencil sheet). A small family of standard sizes, ideally built on ONE base
+   unit so everything fits everything. Boards, posts, beams, sheets, bricks or blocks,
+   fixings. Show them side by side with a robot for scale. Aim for 5 to 8 pieces in total,
+   not 30. Real building uses a standard length and width: use that idea.
+
+2. WHERE EACH PIECE COMES FROM. A table, one row per piece: made at camp (how: sawn, cast,
+   woven, rolled), or scavenged (washed up on the shore: planks, bottles, rope, metal), or
+   salvaged from the wreck. Include glass: bottles of different colours are a supply too.
+
+3. HOW ROBOTS CARRY AND PLACE THEM. For each piece: which robot, which part (small or large
+   mount), how it is gripped, and how it is set in place. Use the plank-on-bearers fit as
+   the example. Remember some robots need a trailer.
+
+4. FIVE BUILDINGS, EACH MADE ONLY FROM THE SET SIZES (pencil, 3/4 view + plan + elevation):
+   a. A shed for one robot, with a roof the solar panel fits under.
+   b. A workshop bay.
+   c. A store for parts and stone.
+   d. A small house or shelter.
+   e. A tower or lookout (the owner asked for a tower).
+   Each: a parts count (how many of each set size) so the game can count every piece.
+
+5. THE BUILD ORDER FOR ONE BUILDING IN SIX STEPS (pencil): stakes and string, footings,
+   frame, walls, roof, finish. Show which robot does each step and where the pieces wait.
+
+6. A GLASS WALL OR PANEL from bottles of different colours, the same set-size idea (a panel
+   that is one set size wide). Show a rainbow pattern.
+
+WHEN YOU ARE UNSURE
+Ask me one short question. Do not guess a size that will force a rebuild later.
