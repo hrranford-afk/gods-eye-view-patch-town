@@ -241,3 +241,8 @@ Roles for the first road (CAIRN's proposal, owner said "nice"): crab surveys (st
 - A team of three lays it: one loads with the scoop, one carries and spreads, the roller rolls.
 - This is in the real game, not a demo. Stone is a real shore material, counted by the kilogram.
 - Also noted: the owner's larger subscription ends on 10 December. From then, building is meant to come mostly from the town's own hardware (Qwen 4), taking small tested orders from this branch. See ORDER_QWEN_LADDER.md.
+
+## Owner decisions, 6 December, 10:05: check both ends; laser tools come later
+- Jetty fitting: the gap check with the feeler blade is done TWICE, once at each end of the plank, so the plank is proved straight and level before the bolts go tight. One check is not enough.
+- Later tools, as fitted parts (not magic): a laser level, which replaces the feeler and string for checking level; and a laser projector, which throws a 3D light outline of what the building will look like, in place, before anything is built.
+- How they fit the rest (CAIRN's reading, to be confirmed): stakes and string come first; the laser projector is the later upgrade of the same job, for roads and buildings alike. Both need power and a clear line of sight, and both are parts a robot must carry.
