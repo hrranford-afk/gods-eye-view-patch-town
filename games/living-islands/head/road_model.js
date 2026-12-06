@@ -40,7 +40,7 @@ const kindOf = w => FRAMES[w] ? w : ALIAS[w] || null;
 /* ---------------- the mounts ---------------- */
 /* at: top, front or rear. h: metres above the ground (for the tip rule). standard: what stands there on the standard robot (the mount is not free).
    seat: where the page finds it, in the robot's own units (x right... see road.js); the head and deck mounts keep the source mounts_model.js gives them. */
-const HEADS = { roller: { head: 1.3, deck: .7 }, crab: { shell_l: .5, shell_r: .5, deck: .45 } };
+const HEADS = { roller: { head: 1.3, deck: .7 }, crab: { head_l: .5, head_r: .5, deck: .45 } };
 const ROAD_MOUNTS = {
   roller: [
     { id: 'wrist', size: 'small', name: 'Wrist tool socket', at: 'top', h: .6 },

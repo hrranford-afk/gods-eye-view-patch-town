@@ -7,9 +7,11 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (k, d) => { const a = process.argv.find(x => x.startsWith(k + '=')); return a ? a.slice(k.length + 1) : d; };
 const OUT = arg('out', path.join(ROOT, 'shots/head/m1')), BOT = arg('bot', 'roller'), QL = arg('q', 'low'), [W, Hh] = arg('size', '700x1000').split('x').map(Number), only = arg('only', '');
 /* [name, demo step, seconds run on, view] */
+const CRAB = []; for (const [st, a] of [['round', 0], ['slot', 10]]) { for (const v of ['front', 'quarter', 'top']) { CRAB.push(['crab_' + st + '_down_' + v, 1 + a, 2, v]); CRAB.push(['crab_' + st + '_up_' + v, 2 + a, 2.5, v]); }
+  CRAB.push(['crab_' + st + '_own_ways_front', 3 + a, 1.0, 'front']); CRAB.push(['crab_' + st + '_own_ways_quarter', 3 + a, 1.0, 'quarter']); CRAB.push(['crab_' + st + '_piece_and_tap_quarter', 5 + a, 2.5, 'quarter', 4 + a, 2]); CRAB.push(['crab_' + st + '_piece_and_tap_top', 5 + a, 2.5, 'top', 4 + a, 2]); CRAB.push(['crab_' + st + '_up_close', 2 + a, 2.5, 'close']); }
+CRAB.push(['crab_round_roof_quarter', 9, 1, 'quarter'], ['crab_slot_roof_quarter', 16, 1, 'quarter'], ['crab_round_low_front', 7, 4, 'front'], ['crab_round_peek_quarter', 10, 6.5, 'quarter']);
 const SHOTS = BOT === 'crab' ? [
-  ['crab_standard', 0, 1, 'quarter'], ['crab_stalks_down', 1, 2, 'quarter'], ['crab_stalks_up', 2, 2.5, 'quarter'], ['crab_stalks_up_close', 2, 2.5, 'close'], ['crab_stalks_scan', 3, 1.0, 'front'],
-  ['crab_stalks_two_ways', 5, 2.5, 'quarter', 4, 2], ['crab_stalks_refused', 6, .8, 'front'], ['crab_stalks_side', 2, 2.5, 'side'], ['crab_stalks_low', 7, 4, 'quarter'], ['crab_stalks_roof', 9, 1, 'quarter'], ['crab_stalks_peek', 10, 6.5, 'quarter']
+  ['crab_standard_front', 0, 1, 'front'], ['crab_standard_quarter', 0, 1, 'quarter'], ['crab_standard_top', 0, 1, 'top'], ...CRAB
 ] : [
   ['roller_standard', 0, 1, 'quarter'], ['roller_standard_close', 0, 1, 'close'], ['roller_standard_side', 0, 1, 'side'], ['neck_rest', 1, 2, 'quarter'], ['neck_rest_close', 1, 2, 'close'], ['neck_rest_side', 1, 2, 'side'], ['neck_rest_back', 1, 2, 'back'],
   ['neck_scan_left', 2, .85, 'front'], ['neck_peer', 3, 3, 'quarter'], ['neck_peer_close', 3, 3, 'close'], ['neck_peer_top', 3, 3, 'top'], ['neck_peer_mid', 3, .55, 'quarter'], ['neck_refused', 4, .6, 'quarter'], ['neck_floor', 5, 2.2, 'side'], ['neck_floor_quarter', 5, 2.2, 'quarter'], ['neck_floor_mid', 5, .7, 'side'], ['neck_droop', 7, 4, 'side'], ['neck_pop', 8, .45, 'side', 7, 4], ['neck_roof_stays_folded', 10, 1.0, 'quarter'],
