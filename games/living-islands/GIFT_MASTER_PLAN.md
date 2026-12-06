@@ -266,3 +266,9 @@ Roles for the first road (CAIRN's proposal, owner said "nice"): crab surveys (st
   2. Crushed glass as pebbles (cullet): bottles go through the crusher and are laid and rolled like beach stone. Sharp until tumbled; needs a tumbling step.
   3. Crushed glass set in epoxy or resin: a hard bright surface. Needs a resin supply. That sits with level 5's binder question.
 - Needs: a bottle collection job, a sorting step by colour, the crusher (level 2), and a resin source for way 3.
+
+## Owner direction, 6 December, 15:00: buildings from set sizes; bottle colours (draft)
+- Bottles come in different colours: a coloured (rainbow) road or panel is possible, so colour sorting is a real step and a reason to specialise.
+- The owner wants the whole thing to WORK TOGETHER as something visible and playable, not separate demos.
+- Robots must design and build buildings. They need a small family of standard sizes (board, post, beam, sheet, block), the way real building uses set sizes, made at camp or scavenged from the sea.
+- ChatGPT is asked to act as architect: pencil first, set sizes first, then five buildings made only from them (shed, workshop bay, store, house, tower), a six-step build order, and a bottle-glass panel. See asks/CHATGPT_BRIEF_BUILDINGS_6DEC.txt.
