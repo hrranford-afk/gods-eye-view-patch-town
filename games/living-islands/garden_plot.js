@@ -282,6 +282,7 @@ function buildWings() {
   buildMount(W, rb);
   const a = rb.node.getObjectByName('shell_l'), b = rb.node.getObjectByName('shell_r');
   if (a && b) for (const [sh, sx] of [[a, 1], [b, -1]]) {
+    if (!sh.userData.gardenBlades) sh.userData.gardenBlades = stripBlades(sh);
     if (!sh.userData.gardenPos0) sh.userData.gardenPos0 = sh.position.clone(); const p0 = sh.userData.gardenPos0, piv = new T.Vector3(sx * WING.PIV[0], WING.PIV[1], WING.PIV[2]), L = (x, y, z) => [sx * x - p0.x, y - p0.y, z - p0.z];
     const liner = new T.Mesh(linerGeo(sh.geometry, new T.Vector3(sx * .15 - p0.x, .3 - p0.y, -.04 - p0.z)), S.linerMat); liner.name = 'garden_wing_liner'; liner.frustumCulled = false; sh.add(liner);   /* the inside of the case, painted pale (the model's own inside is baked nearly black) */
     const hinge = K.part('garden_wing_hinge', q => { const P = L(WING.PIV[0], WING.PIV[1], WING.PIV[2]), A = L(.082, .35, .235), B = L(.088, .392, .19);
@@ -290,6 +291,17 @@ function buildWings() {
     const strut = K.part('garden_wing_strut', q => q.box(.011, .011, 1, 0, 0, .5, 'steel')), body = K.part('garden_wing_strut', q => q.box(.02, .02, .12, 0, 0, .06, 'blue')); host.add(strut); host.add(body);   /* a gas strut from the deck to the case */
     W.sides.push({ sh, sx, p0, piv, liner, hinge, strut, body, foot: new T.Vector3(sx * .074, F + .004, .1), eye: new T.Vector3(sx * .074 - p0.x, .33 - p0.y, -.02 - p0.z),
       qOpen: new T.Quaternion().setFromEuler(new T.Euler(WING.PITCH, 0, -sx * WING.SPLAY, 'ZXY')), t: 0 }); }
+}
+/* The model has a repair patch on the right case and a strip of tape on the left: each a thin tilted slab, half sunk in the dome, so that one edge stands out of the solar cells like a blade
+   (the owner took them for tools poking through the shut case). In the garden the case is drawn without them: slabs are the separate pieces of the mesh with 8 corners and 12 faces that are
+   over 0.04 long (the patch, the tape strip, and the tape over the cracked cell). The mesh of the model itself is not touched (the case gets its own list of faces). Returns how many were left out. */
+function stripBlades(sh) {
+  const g = sh.geometry, pa = g.attributes.position, ix = g.index, n = ix ? ix.count : pa.count, id = new Map(), vid = [], par = [], find = x => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; };
+  for (let i = 0; i < pa.count; i++) { const k = Math.round(pa.getX(i) * 2000) + ',' + Math.round(pa.getY(i) * 2000) + ',' + Math.round(pa.getZ(i) * 2000); if (!id.has(k)) { id.set(k, par.length); par.push(par.length); } vid.push(id.get(k)); }
+  const at = i => ix ? ix.getX(i) : i; for (let i = 0; i < n; i += 3) { const a = find(vid[at(i)]); par[find(vid[at(i + 1)])] = a; par[find(vid[at(i + 2)])] = a; }
+  const C = new Map(); for (let i = 0; i < n; i += 3) { const r = find(vid[at(i)]); let c = C.get(r); if (!c) C.set(r, c = { tris: 0, vs: new Set(), box: new T.Box3() }); c.tris++; for (let j = 0; j < 3; j++) { c.vs.add(vid[at(i + j)]); c.box.expandByPoint(new T.Vector3().fromBufferAttribute(pa, at(i + j))); } }
+  const drop = new Set(); for (const [r, c] of C) { const sz = c.box.getSize(new T.Vector3()); if (c.tris === 12 && c.vs.size === 8 && Math.max(sz.x, sz.y, sz.z) > .04) drop.add(r); } if (!drop.size) return 'none';
+  const keep = []; for (let i = 0; i < n; i += 3) if (!drop.has(find(vid[at(i)]))) keep.push(at(i), at(i + 1), at(i + 2)); const ng = g.clone(); ng.setIndex(keep); sh.geometry = ng; return drop.size;
 }
 /* the faces of a case that look into its hollow (toward c), lifted a few millimetres off the model's own inside */
 function linerGeo(g, c) {
@@ -363,7 +375,7 @@ function wingWatch() {
    the other case; and how far the lowest corner goes under the deck. Also: is every corner of every tool and of the tray under a shut case (a ray straight up must meet the lining)? */
 function wingInfo(full) {
   const W = S.wing, b = G && G.bot, rb = b && K.RB[b.kind]; if (!W || !rb || !rb.node) return null; const par = rb.par, o = M.doors(G).open; par.updateMatrixWorld(true); const inv = new T.Matrix4().copy(par.matrixWorld).invert(), v = new T.Vector3();
-  const out = { open: o, sides: W.sides.length, t: W.sides.map(w => +w.t.toFixed(3)), min: S.wingMin, swaps: S.swaps.slice(), toolbox: !!W.host.parent, liners: W.sides.filter(w => w.liner.parent === w.sh && w.liner.geometry.attributes.position.count > 60).length, linerTris: W.sides.map(w => w.liner.geometry.attributes.position.count / 3), scale: +toolScale(rb).toFixed(3), boom: boomSeat(), boomMax: S.boomMax || null, kyz: W.kyz, mountN: W.mountN, smallArm: W.arm ? { drawn: !!W.arm.visible } : null, k: +rb.k.toFixed(3) }; if (!W.sides.length) return out;
+  const out = { open: o, sides: W.sides.length, t: W.sides.map(w => +w.t.toFixed(3)), min: S.wingMin, swaps: S.swaps.slice(), toolbox: !!W.host.parent, liners: W.sides.filter(w => w.liner.parent === w.sh && w.liner.geometry.attributes.position.count > 60).length, linerTris: W.sides.map(w => w.liner.geometry.attributes.position.count / 3), scale: +toolScale(rb).toFixed(3), boom: boomSeat(), boomMax: S.boomMax || null, blades: W.sides.map(w => w.sh.userData.gardenBlades), kyz: W.kyz, mountN: W.mountN, smallArm: W.arm ? { drawn: !!W.arm.visible } : null, k: +rb.k.toFixed(3) }; if (!W.sides.length) return out;
   for (const w of W.sides) w.qOpen.setFromEuler(new T.Euler(WING.PITCH, 0, -w.sx * WING.SPLAY, 'ZXY')), w.piv.set(w.sx * WING.PIV[0], WING.PIV[1], WING.PIV[2]);   /* (a probe may change WING to try another hinge) */
   const local = (w, t) => { poseWing(w, t); w.sh.updateMatrixWorld(true); const pa = w.sh.geometry.attributes.position, m = new T.Matrix4().multiplyMatrices(inv, w.sh.matrixWorld), P = []; for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i).applyMatrix4(m); P.push(v.x, v.y, v.z); } return P; };
   /* the motion, measured on the left case: which corner moves least (the hinge end) and which most, and where to */

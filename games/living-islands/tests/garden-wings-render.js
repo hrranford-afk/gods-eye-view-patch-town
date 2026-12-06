@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const MODE = process.argv[2] || 'play', OUT = path.resolve(process.argv[3] || path.join(ROOT, 'shots/garden/w1')); fs.mkdirSync(OUT, { recursive: true });
+const MODE = process.argv[2] || 'play', OUT = path.resolve(process.argv[3] || path.join(ROOT, 'shots/garden/w2')); fs.mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--disable-blink-features=AutomationControlled', '--no-sandbox'] });
 const c = await browser.newContext({ viewport: { width: 698, height: 890 }, hasTouch: true }); await c.addInitScript(() => { Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }); });
 if (fs.existsSync('/tmp/three.js')) await c.route('**/three.min.js', r => r.fulfill({ path: '/tmp/three.js', contentType: 'application/javascript' }));
@@ -58,6 +58,21 @@ if (MODE === 'play') {
   console.log('page errors: ' + (errs.concat(end.errs).join(' | ') || 'none'));
   console.log('the player\'s save li.gift.day1 byte-identical before and after: ' + (end.save === old) + ' (' + (old || '').length + ' and ' + (end.save || '').length + ' bytes)');
   const good = !errs.length && !end.errs.length && !bad.length && end.save === old && end.swaps.length === 10 && end.swaps.every(x => x.open === 1 && x.dist < .06) && !end.late; console.log(good ? 'PLAY-THROUGH GOOD' : 'PLAY-THROUGH NOT GOOD'); await browser.close(); process.exit(good ? 0 : 1);
+} else if (MODE === 'two') {
+  /* the owner's two angles (his iPad, 6 December): from above, front-left, while it waters; side-on while it rests. At both quality levels. Developer start; the work is run on by the page's own steps between pictures. */
+  const p = await open('?game=gift&level=1&garden=1&gardennew=1', true); await until(p, s => s.mode === 'plant'); await p.waitForTimeout(3000); await p.locator('#gp-go').tap(); await until(p, s => s.here);
+  const run = f => p.evaluate(a => __garden.runTo(new Function('G', 'return ' + a), 3000), f), bot = () => p.evaluate(() => { const b = __garden.bot(); return { x: b.x, z: b.z, yaw: b.yaw }; });
+  const cam = async (d, th, ph) => { let off = [0, 0]; const b = await bot(); for (let it = 0; it < 4; it++) { await p.evaluate(a => __gift.focus(a[0].x + a[4][0], a[0].z + a[4][1], a[1], a[0].yaw + a[2], a[3]), [b, d, th, ph, off]); await p.waitForTimeout(it ? 2200 : 4000);
+      off = await p.evaluate(a => { const P = (x, z) => __garden.project(x, z, 1.1), q = a[0], o = a[1], c0 = P(q.x, q.z), ax = P(q.x + 1, q.z), az = P(q.x, q.z + 1), A = ax.x - c0.x, B = az.x - c0.x, Cc = ax.y - c0.y, D = az.y - c0.y, ex = 349 - c0.x, ey = 350 - c0.y, det = A * D - B * Cc; if (Math.abs(det) < 1e-6) return o; return [o[0] - (ex * D - B * ey) / det, o[1] - (A * ey - Cc * ex) / det]; }, [b, off]); } };
+  const V = JSON.parse(process.env.VIEWS || '[[10,0.55,1.05],[9.5,1.5708,0.5]]'), seat = async tag => { const w = await p.evaluate(() => { const w = __garden.wings(true); return { boom: w.boom, seen: w.seen, arm: w.smallArm, k: w.k, blades: w.blades }; }); console.log(tag + ': body drawn at ' + w.k + '; boom foot ' + w.boom.foot + ' m from its post' + (w.boom.rest !== null ? ', folded boom ' + w.boom.rest + ' m from its rest' : '') + '; small arm drawn: ' + w.arm.drawn + '; patch and tape slabs left out: ' + w.blades.join(' and ') + '; seen through the shut cases: ' + JSON.stringify(w.seen)); };
+  const watering = async tag => { await run('G.tasks[0] && G.tasks[0].op === "water" && G.bot.spraying && G.job && G.job.k >= 1'); await p.waitForTimeout(1500); await cam(V[0][0], V[0][1], V[0][2]); await until(p, s => s.task === 'pass:water'); await shot(p, tag + '-watering-from-above-front-left'); await seat(tag + ' watering'); };
+  const resting = async tag => { await run('G.phase === "tending" && !G.tasks[0]'); await p.waitForTimeout(5000); await cam(V[1][0], V[1][1], V[1][2]); await shot(p, tag + '-resting-side-on'); await cam(V[0][0], V[0][1], V[0][2]); await shot(p, tag + '-resting-from-above-front-left'); await seat(tag + ' resting'); };
+  await p.evaluate(() => __li.setQuality('high')); await p.waitForFunction(() => { const w = __garden.wings(); return w && w.k > 2; }, null, { polling: 500 }); await p.waitForTimeout(4000);   /* (a browser that does not say it is driven starts at low quality here, as the iPad may) */
+  await watering('high'); await resting('high');
+  await p.evaluate(() => __li.setQuality('low')); await p.waitForFunction(() => { const w = __garden.wings(); return w && w.k < 2; }, null, { polling: 500 }); await p.waitForTimeout(5000); await resting('low');
+  await p.locator('#gp-go').tap(); await watering('low');
+  await until(p, s => s.task && /^tool/.test(s.task) && s.open >= 1 && (s.ph === 'stow') && s.pt > 1.2, 600000); await shot(p, 'low-toolbox-open-arm-reaching');
+  console.log('page errors: ' + (errs.concat(await p.evaluate(() => __garden.errs())).join(' | ') || 'none')); await browser.close();
 } else {
   const p = await open('?game=gift&level=1&garden=1&gardennew=1', true); await until(p, s => s.mode === 'plant'); await p.waitForTimeout(3000); await p.locator('#gp-go').tap();
   await until(p, s => s.here); const pl = await p.evaluate(() => { const G = __garden.model(), M = __garden.M; return { yaw: G.plot.yaw, a: M.at(G.plot, M.C.LANE[0] + .6, 0), b: M.at(G.plot, M.cellS(0), 0) }; });
