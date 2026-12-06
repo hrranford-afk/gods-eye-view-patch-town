@@ -24,7 +24,8 @@ const wrap = a => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; ret
 const Q0 = new URLSearchParams(location.search);
 if (Q0.get('game') !== 'gift') return;
 const MD = root.LI_ROAD_MODEL; if (!MD) return;
-const DEMO = Q0.get('road') === 'demo', LAY = Q0.get('road') === '1', FLAG = MD.fromFlag(Q0.get('fit')), HOLD = DEMO && !!Q0.get('roadhold'), RATE = clamp(Number(Q0.get('roadrate') || 1), .25, 8), LOW = Q0.get('q') === 'low';
+const GARDEN = Q0.get('garden') === '1' && !Q0.get('road');   /* the first garden plot (garden_plot.js) uses the kit the same way the first real road does */
+const DEMO = Q0.get('road') === 'demo', LAY = Q0.get('road') === '1' || GARDEN, FLAG = MD.fromFlag(Q0.get('fit')), HOLD = DEMO && !!Q0.get('roadhold'), RATE = clamp(Number(Q0.get('roadrate') || 1), .25, 8), LOW = Q0.get('q') === 'low';
 if (!DEMO && !FLAG.length && !LAY) return;   /* LAY (&road=1): the first real road (road_lay.js) uses this file's parts, boom and stones through LI_ROAD.kit */
 const PAL = { primer: 0xc9c2a4, rust: 0x8a5230, rust2: 0x6e3f24, iron: 0x3d4144, steel: 0x7c8487, rubber: 0x232526, wood: 0x9a7b55, wood2: 0xb39468, yellow: 0xd9a520, cream: 0xd8cfae, blue: 0x5f7f8f, red: 0xb5442e };   /* the cart boom's paints (cart.js) */
 const CHIPS_PER_KG = 3, STRIP_W = .66, R_DRUM = .68, GRAB_KG = 10, PILE_KG = 48, HITCH_Z = -.19;
@@ -443,6 +444,7 @@ function tick1(dt, sim) {
   if (DEMO) { for (const k in RB) { const rb = RB[k]; if (rb.seated && rb.node) { rb.node.updateMatrixWorld(true); const e = rb.par.matrixWorld.elements; V.drift = Math.max(V.drift || 0, hyp(e[12] - rb.B.x, e[14] - rb.B.z)); } seat(rb, sim); rb.seated = true; }
     runScript(dt); for (const k in RB) seat(RB[k], sim); poseBoom(dt); } else for (const k in RB) measure(RB[k]);
   if (LAY && root.LI_ROADLAY && root.LI_ROADLAY.tick) { try { root.LI_ROADLAY.tick(dt, sim); } catch (e) { ERR('lay', e); } if (DM.boom && DM.host && DM.host.node) poseBoom(dt); }
+  if (GARDEN && root.LI_GARDEN && root.LI_GARDEN.tick) { try { root.LI_GARDEN.tick(dt, sim); } catch (e) { ERR('garden', e); } if (DM.boom && DM.host && DM.host.node) poseBoom(dt); }
   poseParts(dt); for (const k in TR) { const t = TR[k]; if (t.robot) { towFollow(t); placeTrailer(t); towFollow(t); placeTrailer(t); const g = eyeGap(t); if (g !== null) V.gapMax = Math.max(V.gapMax, g); } else placeTrailer(t); }
   if (DEMO) { chipsFrame(dt); setCount(); } else if (LAY && CH.mesh) chipsFrame(dt);
 }
@@ -457,7 +459,7 @@ function frame(dt, scene, camera3, cam) {
     for (const k in RB) RB[k].fresh = false;
     if (V.frozen) dt = 0; const full = Math.min(LAY ? .5 : .1, dt); V.frames++;   /* (the real road keeps its pace on a slow device: a long frame is cut into small steps, up to half a second of them) */
     if (dt > 0) for (let n = DEMO ? Math.max(1, Math.round(RATE)) : 1; n > 0; n--) tick(DEMO && RATE < 1 ? full * RATE : full, sim); else tick(0, sim);
-    V.camArg = cam; if (DEMO) camera(dt, camera3, cam); else if (LAY && root.LI_ROADLAY && root.LI_ROADLAY.frame) root.LI_ROADLAY.frame(dt, camera3, sim, rt);
+    V.camArg = cam; if (DEMO) camera(dt, camera3, cam); else if (LAY && root.LI_ROADLAY && root.LI_ROADLAY.frame) root.LI_ROADLAY.frame(dt, camera3, sim, rt); if (GARDEN && root.LI_GARDEN && root.LI_GARDEN.frame) root.LI_GARDEN.frame(dt, camera3, sim, rt);
   } catch (e) { ERR('frame', e); }
 }
 const wp = o => { o.updateWorldMatrix(true, false); const p = o.getWorldPosition(new T.Vector3()); return [p.x, p.y, p.z]; };
