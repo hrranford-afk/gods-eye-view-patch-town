@@ -38,7 +38,7 @@ function run(L, dt, each, tmax) { let t = 0; while (L.phase === 'working' && t <
   ok(M.checkLine(L, st).ok && Math.abs(M.lenOf(L) - hyp(3, 17)) < .01 && M.lenOf(L) <= C.MAX_LEN, '2 it passes the line rule and is short: ' + M.lenOf(L).toFixed(2) + ' m');
   ok(/suggest a road from camp to the jetty/.test(M.say(L)) && /approve/.test(L.say), '2 the page line says so: "' + L.say + '"');
   ok(L.site && M.drivable(L.G, L.site.patch.x, L.site.patch.z).ok && L.W.piles.beach === C.PATCH_KG && L.origin === C.PATCH_KG, '2 a beach stone patch of ' + C.PATCH_KG + ' kg lies beside the jetty end');
-  ok(L.G.H(L.site.patch.x, L.site.patch.z) < 1.2 && hyp(L.site.patch.x - TO.x, L.site.patch.z - TO.z) < 7, '2 the patch is on the lower ground near the jetty end (' + L.G.H(L.site.patch.x, L.site.patch.z).toFixed(2) + ' m)');
+  ok(L.G.H(L.site.patch.x, L.site.patch.z) < 1.2 && hyp(L.site.patch.x - TO.x, L.site.patch.z - TO.z) < 9, '2 the patch is on the lower ground near the jetty end (' + L.G.H(L.site.patch.x, L.site.patch.z).toFixed(2) + ' m)');
   const L2 = M.create({ ground: ground(), from: { x: -10, z: 6 }, to: { x: 4, z: 6 } }); let bent = false; for (let i = 1; i < L2.stakes.length; i++) if (!M.segClear(L2.G, L2.stakes[i - 1], L2.stakes[i]).ok) bent = true;
   ok(L2.phase === 'suggested' && !bent && M.lenOf(L2) > 14.2, '2 with the hut in the way the suggested line goes round it (' + M.lenOf(L2).toFixed(1) + ' m for 14 m straight)');
   const L3 = M.create({ ground: ground(), from: FROM, to: { x: 0, z: 27 } }); ok(L3.phase === 'refused' && /jetty end/.test(L3.why) && /No road yet/.test(M.say(L3)), '2 an end on wet ground: no line, a plain reason ("' + L3.why + '")');
@@ -116,7 +116,7 @@ let T3 = null;
   ok(closest > 2.2, '6 the collector and the roller never come nearer than ' + closest.toFixed(2) + ' m (middle to middle) once they are at work');
   ok(Math.abs(L.laidTo - 17.2) < .06 && L.drops.every((d, i) => !i || Math.abs(d.s0 - L.drops[i - 1].s1) < 1e-9) && L.drops[0].s0 === 0, '6 the strip is whole from the first stake to ' + L.laidTo.toFixed(2) + ' m of ' + M.lenOf(L).toFixed(2) + ' (no gap between two lengths)');
   const trips = order.filter(k => k === 'family:lay').length; ok(seen['family:bay'] < seen['family:lay'] && by('tip').filter(q => q.t < seen['family:lay']).length === 12, '6 the hopper holds 120 kg: twelve scoops, then the first 12 m; the rest on a second trip');
-  ok(L.bots.family.st === 'parked' && hyp(L.bots.family.x - L.site.park.x, L.bots.family.z - L.site.park.z) < .01, '6 at the end the collector stands clear of the road'); }
+  ok(L.bots.family.st === 'parked' && hyp(L.bots.family.x - L.site.bay.x, L.bots.family.z - L.site.bay.z) < .01, '6 at the end the collector stands at the patch again, clear of the road'); }
 
 /* ---- 7 the same road at any frame rate ---- */
 { const res = [1 / 60, 1 / 30, 1 / 12, .1, .25, .7].map(dt => { const { L } = start(BOTS()); const t = run(L, dt); return { dt, t, s: JSON.stringify(M.stone(L)), laid: L.laidTo, log: L.log.length, fam: L.bots.family.x.toFixed(4) + ',' + L.bots.family.z.toFixed(4), au: M.audit(L).length, T: L.t }; });
@@ -161,5 +161,13 @@ let T3 = null;
   ok(cut(q => { q.W.ground[5].packed = false; }).some(t => /rolled/.test(t)), '11 a length marked rolled that the log never rolled (or the other way) is caught');
   const g = ground(), Ls = M.create({ ground: g, from: FROM, to: TO }); Ls.W.piles.beach = 100; ok(refused(M.approve(Ls, BOTS()), 'stone_short') && /not stripped/.test(M.approve(Ls, BOTS()).text) && Ls.phase === 'suggested', '11 a patch too small for the road: the approval is refused ("' + M.approve(Ls, BOTS()).text + '")');
   ok(C.MAX_LEN * RM.RATE <= C.SHORE_CAP && C.SHORE_CAP < C.PATCH_KG && M.stone(L).taken <= C.SHORE_CAP, '11 the longest road allowed needs ' + C.MAX_LEN * RM.RATE + ' kg, under the shore cap of ' + C.SHORE_CAP + ' kg; the patch keeps at least ' + (C.PATCH_KG - C.SHORE_CAP) + ' kg'); }
+
+/* ---- 14 part loads (batch): the carrier leaves with 50 kg at a time, so the three stages overlap for longer ---- */
+{ const { L } = start(BOTS(), { batch: 50 }); let bad = 0, three = 0, loadWhileRoll = 0, maxHop = 0;
+  const t = run(L, 1 / 30, L => { const s = M.stone(L); if (s.all !== L.origin || M.audit(L).length) bad++; maxHop = Math.max(maxHop, s.hopper); const b = M.busy(L); if (b.length >= 3) three += 1 / 30; if (L.bots[L.team.loader].working && L.bots[L.team.roller].working) loadWhileRoll += 1 / 30; });
+  const s = M.stone(L), trips = L.log.filter(q => q.type === 'tip').length;
+  ok(L.phase === 'done' && bad === 0 && s.road === s.rolled && s.road > 0, '14 with 50 kg loads the road is still laid and rolled with the count whole: ' + M.stoneLine(L) + ' (' + t.toFixed(0) + ' s)');
+  ok(maxHop <= 50 && trips >= 10, '14 the hopper never leaves with more than 50 kg (most ' + maxHop + ')');
+  ok(three > 5 && loadWhileRoll > 5, '14 all three work at the same moment for ' + three.toFixed(0) + ' s; the loader digs while the roller rolls for ' + loadWhileRoll.toFixed(0) + ' s'); }
 
 console.log(fails ? fails + ' FAILED of ' + n : 'ALL PASS (' + n + ' checks)'); process.exit(fails ? 1 : 0);

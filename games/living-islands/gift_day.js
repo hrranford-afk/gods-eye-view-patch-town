@@ -2027,6 +2027,7 @@ function init(ctx) {
     plinth: () => { const m = G.objs.stumpPlinth; return m && m.userData.plinth && Object.assign({ tris: m.geometry.index ? m.geometry.index.count / 3 : m.geometry.attributes.position.count / 3 }, m.userData.plinth); }, stumpAt: () => G.spots && G.spots.stump && { x: G.spots.stump.x, z: G.spots.stump.z },
     refresh: () => { G.sig = null; renderUi(); },
     level: () => LEVEL ? levelInfo() : null,
+    own: why => { if (LEVEL) { levelUser(); LV.ptrDown = false; levelOwn(why || 'button'); } },   /* a button that turns the camera for the player (road_lay.js, 'Look') takes the camera the way a drag does: the level does not pull it back until the goal hint is tapped */
     say: (t, ms) => toast(t, ms),
     startEvening: () => startEvening(), crateAdd: t => crateAdd(t, null), giveKit: k => { const kk = Object.assign({}, G.s.kits || {}); kk[k] = (kk[k] || 0) + 1; setS({ kits: kk }); }, setRobots: a => { setS({ robots: a }); },
     hintRing: () => { const r = G.objs.ring; return { on: !!(r && r.visible), x: r && r.position.x, z: r && r.position.z }; }, glow: () => { const r = G.objs.ring, on = !!(r && r.visible); return { gold: goldId(), mk: PHYS() && PHYS().state().marker, hint: (G.ui.hint && G.ui.hint.textContent) || '', ring: on, ringLocked: on ? hintLocked({ x: r.position.x, z: r.position.z }) : false }; },

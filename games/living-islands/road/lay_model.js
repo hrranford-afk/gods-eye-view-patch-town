@@ -52,14 +52,14 @@ const ROLES = ['loader', 'carrier', 'roller'];
 
 /* ---------------------------------------------------------------- the ground ---------------------------------------------------------------- */
 /* o = { x0, z0, w, h, cell, H(x, z) -> metres above the still sea, blocked(x, z) -> true where something stands (optional) }
-   Each cell gets the path ledger's facts: slope in percent (the steepest of nine places in it), wetness from its lowest place, surface from its height. */
+   Each cell gets the path ledger's facts: slope in percent (the steepest of five places in it, each taken over 2.6 m), wetness from its lowest place, surface from its height. */
 function makeGround(o) {
   if (!o || typeof o.H !== 'function') throw new Error('lay: the ground needs a height function');
-  const cell = o.cell || C.CELL, w = clamp(o.w | 0, 1, PT.MAX_SIDE), h = clamp(o.h | 0, 1, PT.MAX_SIDE), cells = [], avoid = [], e = .8;
+  const cell = o.cell || C.CELL, w = clamp(o.w | 0, 1, PT.MAX_SIDE), h = clamp(o.h | 0, 1, PT.MAX_SIDE), cells = [], avoid = [], e = 1.3;   /* e: the slope is taken over a robot's own length, not over one stone */
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     let lo = 1e9, sl = 0, blk = false;
     for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) { const x = o.x0 + (i + (a + .5) / 3) * cell, z = o.z0 + (j + (b + .5) / 3) * cell, y = o.H(x, z); lo = Math.min(lo, y);
-      sl = Math.max(sl, hyp((o.H(x + e, z) - o.H(x - e, z)) / (2 * e), (o.H(x, z + e) - o.H(x, z - e)) / (2 * e))); if (o.blocked && o.blocked(x, z)) blk = true; }
+      if ((a + b) % 2 === 0) sl = Math.max(sl, hyp((o.H(x + e, z) - o.H(x - e, z)) / (2 * e), (o.H(x, z + e) - o.H(x, z - e)) / (2 * e))); if (o.blocked && o.blocked(x, z)) blk = true; }
     cells.push({ slope: clamp(Math.round(sl * 100), 0, 100), wetness: lo < C.WET3 ? 3 : lo < C.WET2 ? 2 : lo < C.DAMP ? 1 : 0, protectedHabitat: false, surface: lo < 1 ? 'sand' : 'grass' }); if (blk) avoid.push(j * w + i);
   }
   return { x0: o.x0, z0: o.z0, cell, H: o.H, grid: PT.makeGrid({ w, h, cells }), avoid, avoidSet: new Set(avoid) };
@@ -147,17 +147,19 @@ function create(o) {
   const L = { G, W, from: { x: o.from.x, z: o.from.z }, to: { x: o.to.x, z: o.to.z }, phase: s.ok ? 'suggested' : 'refused', why: s.ok ? null : s.text, stakes: s.ok ? s.stakes : [], line: null, site: null, team: null, bots: {}, t: 0, log: [], drops: [], laidTo: 0,
     scoop: { ph: 'idle', t: 0 }, need: 0, say: '', geom: Object.assign({}, C.GEOM, o.geom || {}), lost: [], moves: 0 };
   if (!s.ok) return L;
-  /* the beach stone patch: beside the jetty end, on the lower (beach) side when both sides can be driven; the carrier's place and the loader's place beside it */
+  /* the beach stone patch: beside the jetty end, on the lower (beach) side when both sides can be driven; the carrier's place and the loader's place beside it
+     (the first place, of thirty tried on both sides, where the three spots can be driven; the lowest ground wins: that is the beach). When its part is done the carrier stands in its place by the patch again. */
   const ex = o.to.x - o.from.x, ez = o.to.z - o.from.z, el = hyp(ex, ez) || 1, d = { x: ex / el, z: ez / el }, nrm = { x: d.z, z: -d.x };
-  const siteFor = side => { const P = o.patch && side === (o.side || 1) ? { x: o.patch.x, z: o.patch.z } : { x: o.to.x - d.x * 1.5 + nrm.x * side * 5.2, z: o.to.z - d.z * 1.5 + nrm.z * side * 5.2 }, u = { x: -nrm.x * side, z: -nrm.z * side };
+  const siteFor = (side, back, lat) => { const P = o.patch ? { x: o.patch.x, z: o.patch.z } : { x: o.to.x - d.x * back + nrm.x * side * lat, z: o.to.z - d.z * back + nrm.z * side * lat }, u = { x: -nrm.x * side, z: -nrm.z * side };
     const hop = { x: P.x + u.x * 1.75, z: P.z + u.z * 1.75 }, stand = { x: P.x + u.x * .875 + d.x * 2.0, z: P.z + u.z * .875 + d.z * 2.0 };
-    return { side, patch: P, hop, stand, d, u, park: { x: o.to.x - d.x * 1.2 - nrm.x * side * 3.6, z: o.to.z - d.z * 1.2 - nrm.z * side * 3.6 }, bayYaw: Math.atan2(-d.x, -d.z), standYaw: Math.atan2((P.x + hop.x) / 2 - stand.x, (P.z + hop.z) / 2 - stand.z) }; };
-  const okSite = S => [S.patch, S.hop, S.stand, S.park, { x: S.hop.x - S.d.x * 1.4, z: S.hop.z - S.d.z * 1.4 }].every(p => drivable(G, p.x, p.z).ok);
-  const cand = (o.side ? [o.side] : [1, -1]).map(siteFor).filter(okSite).sort((a, b) => G.H(a.patch.x, a.patch.z) - G.H(b.patch.x, b.patch.z));
+    return { side, patch: P, hop, stand, d, u, bayYaw: Math.atan2(-d.x, -d.z), standYaw: Math.atan2((P.x + hop.x) / 2 - stand.x, (P.z + hop.z) / 2 - stand.z) }; };
+  const okSite = S => cellAt(G, S.patch.x, S.patch.z) >= 0 && !G.avoidSet.has(cellAt(G, S.patch.x, S.patch.z)) && G.H(S.patch.x, S.patch.z) >= C.WET2 + .05 && [S.hop, S.stand, { x: S.hop.x - S.d.x * 1.4, z: S.hop.z - S.d.z * 1.4 }, { x: S.hop.x - S.d.x * 2.6, z: S.hop.z - S.d.z * 2.6 }].every(p => drivable(G, p.x, p.z).ok);
+  const cand = []; for (const side of (o.side ? [o.side] : [1, -1])) for (const back of [0, 1.5, 3, 4.5, 6]) for (const lat of [4.4, 5.2, 6]) { const S = siteFor(side, back, lat); if (okSite(S)) cand.push(S); if (o.patch) break; }
+  cand.sort((a, b) => G.H(a.patch.x, a.patch.z) - G.H(b.patch.x, b.patch.z) || hyp(a.patch.x - o.to.x, a.patch.z - o.to.z) - hyp(b.patch.x - o.to.x, b.patch.z - o.to.z));
   if (!cand.length) { L.phase = 'refused'; L.why = 'the robots find no dry beach beside the jetty end for the stone'; return L; }
   L.site = cand[0]; L.site.bay = { x: L.site.hop.x, z: L.site.hop.z };   /* the carrier's own place is set when the team is known (its hopper stands at site.hop) */
   const pr = RM.addPile(W, 'beach', C.PATCH_KG); if (!pr.ok && W.piles.beach === undefined) throw new Error('lay: ' + pr.text);
-  L.origin = W.piles.beach; L.line = lineOf(L.stakes); return L;
+  L.batch = o.batch > 0 ? Math.min(RM.HOPPER_KG, o.batch) : 0; L.origin = W.piles.beach; L.line = lineOf(L.stakes); return L;
 }
 const lenOf = L => L.line ? L.line.len : 0;
 /* THE OWNER DRAGS A STAKE: only before the line is approved; the whole line must still pass checkLine */
@@ -246,8 +248,8 @@ function carrierStep(L, b, dt) {
     case 'start': goTo(L, b, S.bay, S.bayYaw); b.st = 'go_bay'; b.why = 'going to the beach for stone'; break;
     case 'go_bay': case 'go_bay2': if (legStep(b, dt)) { b.st = 'bay'; b.why = 'waiting for stone'; } break;
     case 'bay': { const sc = scoopOf(L), busy = L.scoop.ph === 'swing' || L.scoop.ph === 'tip';
-      const full = hp.kg >= toLay(L) || hp.kg + RM.SCOOP_KG > RM.HOPPER_KG || laidAll(L); b.why = 'its hopper is being filled'; b.working = true;
-      if (full && !busy && !(sc.kg > 0 && hp.kg < toLay(L) && hp.kg + sc.kg <= RM.HOPPER_KG)) {
+      const cap = L.batch || RM.HOPPER_KG, full = hp.kg >= toLay(L) || hp.kg + RM.SCOOP_KG > cap || laidAll(L);   /* (L.batch: the carrier leaves with part loads, so loading, laying and rolling overlap) */ b.why = 'its hopper is being filled'; b.working = true;
+      if (full && !busy && !(sc.kg > 0 && hp.kg < toLay(L) && hp.kg + sc.kg <= cap)) {
         const tgt = L.laidTo + g.rear, join = Math.max(Ln.len - C.JOIN, tgt), pj = ptAt(Ln, join); b.legs = [{ x: pj.x, z: pj.z }, { yaw: wrap(yawAt(Ln, join) + PI) }]; b.st = 'to_line'; b.join = join; b.tgt = tgt; b.why = 'carrying stone to the road'; } break; }
     case 'to_line': if (legStep(b, dt)) { onLine(L, b, b.join, -1); b.st = 'down'; } break;
     case 'down': { const sc = Math.max(b.tgt, b.sc - C.V * dt); b.moving = true; onLine(L, b, sc, -1); if (sc <= b.tgt + 1e-9) { b.legs = [{ yaw: yawAt(Ln, sc) }]; b.st = 'turn'; } break; }
@@ -256,7 +258,7 @@ function carrierStep(L, b, dt) {
       const r = RM.spread(L.W, b.id, ds), ref = Math.min(Ln.len, b.sc - g.rear);
       if (r.ok && r.kg > 0) { L.drops.push({ i: r.drop, kg: r.kg, s0: L.laidTo, s1: ref, t: L.t }); L.laidTo = ref; note(L, 'spread', r.kg, 'hopper', 'road', b.id, 'the spreader dropped it over ' + ds.toFixed(3) + ' m driven'); }
       if (!r.ok || b.sc >= Ln.len + g.rear + .15 - 1e-9 || toLay(L) <= 0) { RM.setJoint(L.W, L.team.hopperOn, 'hopper', 'gate', 0); b.working = false;
-        if (!laidAll(L)) { const join = Math.max(Ln.len - C.JOIN, b.sc); b.join = join; b.st = 'up'; b.why = 'going back for more stone'; } else { b.legs = [{ x: S.park.x, z: S.park.z }]; b.st = 'go_park'; b.why = 'clearing the road for the roller'; } } break; }
+        if (!laidAll(L)) { const join = Math.max(Ln.len - C.JOIN, b.sc); b.join = join; b.st = 'up'; b.why = 'going back for more stone'; } else { b.legs = [{ x: S.bay.x, z: S.bay.z }, { yaw: S.bayYaw }]; b.st = 'go_park'; b.why = 'clearing the road for the roller'; } } break; }
     case 'up': { const sc = Math.min(b.join, b.sc + C.V * dt); b.moving = true; onLine(L, b, sc, 1); if (sc >= b.join - 1e-9) { b.legs = [{ x: S.bay.x, z: S.bay.z }, { yaw: S.bayYaw }]; b.st = 'go_bay2'; } break; }
     case 'go_park': if (legStep(b, dt)) { b.st = 'parked'; b.why = 'its part is done'; } break;
   }
@@ -272,7 +274,7 @@ function loaderStep(L, b, dt) {
     case 'dig': if (K.t >= T.dig) { if (stone(L).taken + RM.SCOOP_KG > C.SHORE_CAP) { L.say = 'The shore is not stripped: no more stone is taken'; next('idle'); break; }
       const r = RM.dig(L.W, b.id, 'beach'); if (r.ok) { note(L, 'dig', r.kg, 'beach', 'scoop', b.id, 'the scoop dug it from the beach patch'); K.last = { type: 'dig', kg: r.kg, n: L.log.length }; next('lift'); } else { K.refused = r.text; next('idle'); } } break;
     case 'lift': if (K.t >= T.lift) next('hold'); break;
-    case 'hold': if (atBay && hp.kg + sc.kg <= RM.HOPPER_KG && hp.kg < toLay(L)) { next('swing'); b.why = 'tipping stone into the hopper'; } else b.why = 'holding a full scoop: waiting for the hopper'; break;
+    case 'hold': if (atBay && hp.kg + sc.kg <= (L.batch || RM.HOPPER_KG) && hp.kg < toLay(L)) { next('swing'); b.why = 'tipping stone into the hopper'; } else b.why = 'holding a full scoop: waiting for the hopper'; break;
     case 'swing': if (K.t >= T.swing) next('tip'); break;
     case 'tip': if (K.t >= T.tip) { const r = RM.tip(L.W, b.id, L.team.hopperOn); if (r.ok) { note(L, 'tip', r.kg, 'scoop', 'hopper', b.id, 'the scoop tipped it into the hopper'); K.last = { type: 'tip', kg: r.kg, n: L.log.length }; } else K.refused = r.text; next('idle'); } break;
   }
