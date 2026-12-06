@@ -246,3 +246,9 @@ Roles for the first road (CAIRN's proposal, owner said "nice"): crab surveys (st
 - Jetty fitting: the gap check with the feeler blade is done TWICE, once at each end of the plank, so the plank is proved straight and level before the bolts go tight. One check is not enough.
 - Later tools, as fitted parts (not magic): a laser level, which replaces the feeler and string for checking level; and a laser projector, which throws a 3D light outline of what the building will look like, in place, before anything is built.
 - How they fit the rest: stakes and string come first; the laser projector is the later upgrade of the same job, for roads and buildings alike. Owner, 6 Dec 10:10: keep the lasers simple, no power needed. They are still parts a robot carries and fits.
+
+## Owner decisions, 6 December, 10:15: a reef at the far end; gardening comes right after the road
+- Coral reef: YES, as the reason to explore the far end. A broken reef out there, worth mending. The crew sets frames on the sea bed; the growing is the sea's work. (Details are CAIRN's proposal: a healthy reef calms the waves and brings fish and shells; careless stone dumping or mud from road works harms it.)
+- Gardening is the next job after the first real road, ahead of the jetty tidy-up. Robots plant flowers, grow food, and tend small plots.
+- The drawings already exist in atlas/pack_5dec/Drawings: 13-Tiller, 13-Crate, 14-Five-steps (mark row, till, sow, connect hose, water), 14-Watering, 02-Water-trailer. GUIDE.txt sections 13 and 14 give the checks: an empty tank stops the flow; save and reload after sowing must not duplicate seed.
+- Crops (CAIRN's proposal, owner to confirm): corn, beans and squash grown together in one plot; potatoes; herbs; and flowers, which bring the bees that the food crops need.
