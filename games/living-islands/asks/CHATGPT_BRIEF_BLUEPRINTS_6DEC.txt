@@ -1,0 +1,58 @@
+THE GIFT: full building blueprints, 6 December (second request)
+(Paste this whole text into ChatGPT. No pictures needed: you already have the pack.)
+
+THANK YOU for the Building Workshop pack. The pencil plates are good and my builder is
+using them. Now I need the other half of a blueprint: the exact numbers a game can count.
+
+CHOOSE THE OUTPUT YOU CAN BE MOST ACCURATE WITH
+So far I asked for sketches. A drawn picture can look right and still carry a wrong number.
+For this request, accuracy matters more than looks. Please tell me first, in two lines,
+which form of output you can make most accurately, then use it. My own guess is:
+  1. The numbers as DATA (a table, or a JSON or CSV file I can download), and
+  2. Drawings made BY CODE from that same data (for example SVG or a Python plot), so the
+     drawing and the numbers cannot disagree.
+If you think another form is more accurate, say so and use that. A pencil picture is welcome
+as an extra, never as the source of a number.
+
+FIXED NUMBERS FROM THE GAME (metres; do not change these)
+- Layout grid 0.20.
+- Bay: post centres 2.00 across x 2.90 deep. Front posts 0.16 square x 2.10 tall. Rear posts
+  0.18 square x 2.90 tall. Door 1.84 wide x 2.03 clear. Roof module 2.95 x 1.90 x 0.07,
+  centre 2.45 above ground, about 15 degrees, high at the rear.
+- Heavy jetty plank 1.40 x 0.20 x 0.08. Scaffold board 2.40 x 0.225 x 0.038.
+- Ply panel 1.20 x 0.60 x 0.018. Proposed: crossbeam 2.20 x 0.14 x 0.14, infill sheet
+  1.40 x 0.60 x 0.04, footing block 0.40 x 0.40 x 0.20, bolt diameter 0.02.
+- Robots: roller, collector, crab, screw barge. Two tool socket sizes: small and large.
+- The crab carries one board at a time. Two robots can carry one long piece together.
+
+WHAT I NEED, FOR EACH BUILDING
+Do them in this order, and finish one completely before starting the next:
+  A. Workbench top (your plate 20)      B. Stone store (plate 05)
+  C. One-robot solar shed (plate 03)    D. Shelter (plate 06)      E. Lookout (plate 07)
+
+For each building, give me:
+1. PARTS LIST. One row per kind of piece: id, name, material, length, width, thickness,
+   quantity, weight each (state the density you used), and where it comes from (cut at camp
+   from which stock, scavenged, or salvaged).
+2. CUTTING LIST. Which stock piece each part is cut from, the cuts in order, the saw kerf,
+   and every offcut with its size. Stock in must equal parts plus offcuts plus kerf.
+3. POSITIONS. For every single piece: its own id, and where it sits in the finished
+   building: x, y, z of its centre and its rotation, measured from one named corner at
+   ground level. This is what lets the game put each piece in the right place.
+4. JOINTS. One row per joint: which two pieces, the kind of joint, the fixings (type,
+   diameter, length, how many), and the tool that fits it.
+5. BUILD ORDER. Numbered steps. Each step: the piece, which robot, which tool, what must
+   already be in place, what temporary support is needed, and when that support may come
+   off. No step may leave a piece that can fall.
+6. FOUNDATIONS. What sits under each post for firm ground, and what changes for soft ground.
+7. CHECKS. Three to five things the game should test to prove it was built right.
+8. TOTALS. A final count of every piece and fixing, so the ledger can be checked.
+
+RULES
+- No magic: every piece is carried, placed and fixed by a robot with a real tool.
+- If a number is your proposal and not from the list above, mark it PROPOSED.
+- If two of your own numbers disagree, stop and tell me. Do not average them.
+- Use the set sizes wherever you can. Flag any piece that needs a new stock size.
+- If you are unsure, ask me one short question before you guess.
+
+FIRST, before any building: your two lines on the most accurate output form.
