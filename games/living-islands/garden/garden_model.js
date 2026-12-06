@@ -31,7 +31,7 @@ const no = (why, text) => ({ ok: false, why, text });
 
 const C = {
   LEN: 3, CELL: .5, N: 6,            /* m: a row; a place for one plant; places in a row */
-  ROW_U: [1.45, 2.25],               /* m: the rows lie this far to the right of the lane the robot drives */
+  ROW_U: [1.85, 2.5],               /* m: the rows lie this far to the right of the lane the robot drives */
   CROPS: ['corn', 'flower'],
   LANE: [-1.2, 4.2],                 /* m along the rows: the lane must be drivable from here to here */
   TANK_L: 120,                       /* litres in a full tank (PROPOSAL) */
@@ -268,7 +268,7 @@ const busy = G => !!(G.bot && G.bot.here && (G.tasks.length > 0));
 /* ---------------------------------------------------------------- the words ---------------------------------------------------------------- */
 const NAME = G => G.bot ? RM.FRAMES[G.bot.kind].name : 'robot';
 const L1 = mL => (mL / 1000).toFixed(mL % 1000 === 0 ? 0 : 1);
-const clockText = G => { const h = hourOf(G), hh = Math.floor(h + 1e-6), mm = Math.floor((h - hh) * 60 + 1e-6); return 'Day ' + (dayOf(G) + 1) + ', ' + (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm; };
+const clockText = G => { const h = hourOf(G), hh = Math.floor(h + 1e-6), mm = Math.floor((h - hh) * 60 + 1e-6); return 'Garden day ' + (dayOf(G) + 1) + ', ' + (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm; };
 function stageLine(G) { const out = []; for (const r of G.rows) { const s = r.cells.filter(c => c.seed); if (!s.length) continue; const k = Math.min(...s.map(c => stageOf(c.g))); out.push((r.crop === 'corn' ? 'corn' : 'flowers') + ': ' + C.STAGES[k].name); } return out.join(', '); }
 function say(G) {
   if (G.phase === 'refused') return 'No plot here: ' + G.why + '.';

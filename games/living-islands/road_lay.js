@@ -214,20 +214,8 @@ function tick(dt, sim) {
 /* once a drawn frame: the words, the handles, the strip */
 /* the road preview starts with a working crew: the first-day lesson (find a spare, fit it at the post) is not put in the road's way. The game's own fitting is used, and the spares count is left as it was.
    Skipped with &roadcrew=asfound (the tests that prove a broken robot is refused use that). */
-const AS_FOUND = /[?&]roadcrew=asfound(&|$)/.test(root.location ? root.location.search : '');
-function mendCrew(sim) {
-  if (AS_FOUND || !sim || !sim.robots || !root.__giftUi || !root.__gift || !root.__gift.startFit) return;
-  if (!S.hintOff && root.document) { S.hintOff = true; const st = root.document.createElement('style'); st.textContent = '#gd-hint{display:none!important}'; root.document.head.appendChild(st); }   /* the first-day hint ("Open the spares crate") would send the player hunting for a part the road does not need */
-  /* direct and repeatable: whatever the saved game or the quality setting says, any robot marked faulty (in the day's state or on the page) is set working. No part is used and none is asked for. */
-  try { const st = root.__giftUi.state(); if (!st) return; const n = Math.max((st.fault || []).length, sim.robots.length); let did = false;
-    for (let i = 0; i < n; i++) { const q = sim.robots[i], bad = (st.fault && st.fault[i]) || (q && q.fault); if (!bad) continue; did = true;
-      if (st.fault) st.fault[i] = null; st.robots = st.robots || []; while (st.robots.length <= i) st.robots.push(false); st.robots[i] = true;
-      st.jobs = st.jobs || []; while (st.jobs.length <= i) st.jobs.push(null); if (!st.jobs[i]) st.jobs[i] = 'rope';
-      st.fixed = st.fixed || []; st.fixed[i] = { what: 'Ready for the preview', why: 'Developer preview: the crew starts working.', used: 'no part' };
-      if (q) { q.fault = null; q.off = false; if (!(q.charge > .5)) q.charge = .95; if (q.state !== 'bay' && q.timer === undefined) q.timer = .4; } }
-    if (did && root.__giftUi.closeCard) { try { root.__giftUi.closeCard(); } catch (e) {} }
-  } catch (e) { ERR('mend', e); }
-}
+/* (the mending itself lives in dev_start.js, shared with the garden preview) */
+function mendCrew(sim) { try { if (root.LI_DEVSTART) root.LI_DEVSTART.mendCrew(sim); } catch (e) { ERR('mend', e); } }
 function frame(dt, cam3, sim) {
   try {
     S.cam3 = cam3 || S.cam3; S.sim = sim; if (S.failed && !S.ready) return; if (!S.ready) { const k = KIT(); if (!k || !root.__road || !root.__road.ready() || !k.RB.roller || !k.RB.family || !gift() || !li() || !li().ready) return; try { setup(sim); } catch (e) { S.failed = 'set-up: ' + e.message; ERR('setup', e); } if (!S.ready) return; }

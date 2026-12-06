@@ -36,7 +36,7 @@ const sumOk = G => { const w = M.water(G), s = M.seeds(G); return w.all === w.fi
   ok(M.checkPlot(flat, { x: 0, z: 0, yaw: 0 }).ok, '2 a plot on open ground is allowed');
   const r = M.checkPlot(wet, { x: 0, z: 2, yaw: 0 }); ok(!r.ok && /too wet/.test(r.text), '2 a plot whose lane runs into wet ground is refused: "' + r.text + '"');
   const G = M.create({ x: 0, z: 2, yaw: 0, ground: wet }); ok(G.phase === 'refused' && refused(M.approve(G, BOTS()), 'not_now') && /No plot here/.test(M.say(G)), '2 a refused plot cannot be approved: "' + M.say(G) + '"');
-  const c = M.corners({ x: 0, z: 0, yaw: 0 }); ok(c.length === 4 && Math.abs(hyp(c[1].x - c[0].x, c[1].z - c[0].z) - 3.5) < 1e-9 && Math.abs(hyp(c[2].x - c[1].x, c[2].z - c[1].z) - 1.7) < 1e-9, '2 four corner stakes: 3.5 m by 1.7 m');
+  const c = M.corners({ x: 0, z: 0, yaw: 0 }); ok(c.length === 4 && Math.abs(hyp(c[1].x - c[0].x, c[1].z - c[0].z) - 3.5) < 1e-9 && Math.abs(hyp(c[2].x - c[1].x, c[2].z - c[1].z) - 1.55) < 1e-9, '2 four corner stakes: 3.5 m by 1.55 m');
   const p = M.at({ x: 1, z: 1, yaw: Math.PI / 2 }, 2, 1); ok(Math.abs(p.x - 3) < 1e-9 && Math.abs(p.z - 0) < 1e-9, '2 along the rows is forward, the rows lie to the right of the lane'); }
 
 /* ---- 3 the start: counts, the suggestion, the approval ---- */
