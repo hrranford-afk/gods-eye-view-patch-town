@@ -37,15 +37,15 @@ function setup(sim) {
   let F = null; try { F = G0.world && G0.world.camp && G0.world.camp(); } catch (e) { F = null; } if (!F) F = { x: sim.pl.yard.x, z: sim.pl.yard.z };
   const J = { x: site.ox, z: site.oz }, yard = sim.pl.yard, mid = { x: (yard.x + J.x) / 2, z: (yard.z + J.z) / 2 }, items = (() => { try { return G0.world.items(); } catch (e) { return null; } })(), obs = [];
   if (items) { for (const t of items.trees || []) obs.push([t[0], t[1], 1.5]); for (const t of items.shrubs || []) obs.push([t[0], t[1], .7]); for (const t of items.houses || []) obs.push([t[0], t[1], 6]); for (const t of items.tents || []) obs.push([t[0], t[1], 3.2]); for (const t of items.rocks || []) obs.push([t[0], t[1], 1.6]); }
-  const crewFree = (x, z) => { try { const c = root.__crew; return !c || !c.probe || c.probe(x, z).free9 !== false; } catch (e) { return true; } };   /* the game's own "nothing stands here" (crates, boulders, the stack on the dock) */
   const blocked = (x, z) => { for (const o of obs) if (hyp(o[0] - x, o[1] - z) < o[2]) return true; return false; };
   const G = LM.makeGround({ x0: mid.x - 24, z0: mid.z - 24, w: 16, h: 16, H: (x, z) => G0.H(x, z), blocked });
   const dl = hyp(F.x - J.x, F.z - J.z) || 1, dx = (F.x - J.x) / dl, dz = (F.z - J.z) / dl; let to = null, from = null;
-  for (const need of [true, false]) for (let d = 3; d <= 11 && !to; d += .5) { const p = { x: J.x + dx * d, z: J.z + dz * d }; if (G0.H(p.x, p.z) >= .5 && LM.drivable(G, p.x, p.z).ok && (!need || crewFree(p.x, p.z))) { to = p; S.endFree = need; } }
-  if (!to) { S.failed = 'no dry ground at the jetty end'; return; }
-  const far = hyp(F.x - to.x, F.z - to.z);
-  for (let len = Math.min(16.5, far - 5); len >= LM.C.MIN_LEN + 1 && !from; len -= .5) { const p = { x: to.x + dx * len, z: to.z + dz * len }; if (LM.drivable(G, p.x, p.z).ok && LM.suggest(G, p, to).ok) from = p; }
-  if (!from) { S.failed = 'no ground to drive between the camp and the jetty'; return; }
+  /* the jetty end: the first point up the shore from the jetty that is dry, can be driven, and has a camp end and a dry beach for the stone to go with it (tried on a spare parts world first) */
+  let why = 'no dry ground at the jetty end';
+  for (let d = 3; d <= 13 && !to; d += .5) { const p = { x: J.x + dx * d, z: J.z + dz * d }; if (!(G0.H(p.x, p.z) >= .5 && LM.drivable(G, p.x, p.z).ok)) continue;
+    const far = hyp(F.x - p.x, F.z - p.z); let f = null; for (let len = Math.min(16.5, far - 5); len >= LM.C.MIN_LEN + 1 && !f; len -= .5) { const q = { x: p.x + dx * len, z: p.z + dz * len }; if (LM.drivable(G, q.x, q.z).ok && LM.suggest(G, q, p).ok) f = q; }
+    if (!f) { why = 'no ground to drive between the camp and the jetty'; continue; } const trial = LM.create({ ground: G, from: f, to: p, W: JSON.parse(JSON.stringify(K.W)) }); if (trial.phase !== 'suggested') { why = trial.why; continue; } to = p; from = f; S.endD = d; }
+  if (!to) { S.failed = why; return; }
   L = LM.create({ ground: G, from, to, W: K.W }); S.G = G; S.ends = { from, to, fire: F, jetty: J };
   if (L.phase === 'refused') { S.failed = L.why; }
   S.grp = K.group('road_lay', K.world());

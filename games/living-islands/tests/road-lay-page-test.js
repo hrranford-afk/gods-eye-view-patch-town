@@ -102,13 +102,18 @@ if (want(2)) { const { p, c, errs } = await load('?game=gift&level=1&road=1', tr
   ok(back.errs.length === 0 && errs.length === 0, '2 no errors ' + back.errs.concat(errs).join(' | ')); await c.close(); }
 
 if (want(3)) { const res = [];
-  for (const dt of [1 / 30, .4]) { const { p, c, errs } = await load('?game=gift&level=1&road=1&q=low', true); await frames(p, 2); await p.evaluate(() => __roadlay.approve()); const s0 = await snap(p); await allHere(p);
+  for (const dt of [1 / 30, .4]) { const { p, c, errs } = await load('?game=gift&level=1&road=1&q=low', true); await frames(p, 2);
+    /* on the low setting the camp's broken robot is the roller: the approval is refused in plain words until it is mended (the game's own way: a spare, a hold at the post) */
+    const no = await p.evaluate(() => { const r = __roadlay.approve(); return { ok: r && r.ok, text: r && r.text, phase: __roadlay.phase(), kinds: __li.campstart.rt().sim().robots.map(r => r.kind + (r.fault ? '!' : '')).join() }; });
+    await p.evaluate(() => { const s = __giftUi.state(), i = __li.campstart.rt().sim().robots.findIndex(r => r.fault); s.spares = { open: true }; s.sp = Object.assign({}, s.sp, { battery: 1, track: 1, lamp: 1 }); __gift.startFit(i, 'fix'); __gift.handHold('fitpost', 6); });
+    await frames(p, 2); const yes = await p.evaluate(() => { const r = __roadlay.approve(); return r && r.ok; }); const s0 = await snap(p); s0.no = no; s0.yes = yes; if (yes) await allHere(p);
     const t0 = await p.evaluate(() => __roadlay.model().t), nstep = Math.round(60 / dt); await p.evaluate(a => { __roadlay.step(a[0], a[1]); }, [dt, nstep]); const t1 = await p.evaluate(() => __roadlay.model().t);
     let s = await snap(p), bad = 0; for (let k = 0; k < 80 && s.phase === 'working'; k++) { await p.evaluate(a => { __roadlay.step(a[0], a[1]); }, [dt, Math.round(10 / dt)]); s = await snap(p); if (!kept(s) || !s.chipsOk) bad++; }
-    res.push({ dt, team: s0.team, clock: t1 - t0, want: dt * nstep, s, bad, took: s.t - t0, errs: errs.concat(s.errs) }); await c.close(); }
+    res.push({ dt, no: s0.no, yes: s0.yes, team: s0.team || {}, clock: t1 - t0, want: dt * nstep, s, bad, took: s.t - t0, errs: errs.concat(s.errs) }); await c.close(); }
   const [A, B] = res;
+  ok(A.no.kinds === 'family,roller!' && !A.no.ok && A.no.phase === 'suggested' && /roller/.test(A.no.text) && A.yes && B.yes, '3 on the low setting the roller is the broken robot: Approve is refused ("' + A.no.text + '") until it is mended');
   ok(A.team.size === 2 && A.team.loader === 'roller' && A.team.carrier === 'family' && B.team.size === 2, '3 on the low setting two robots are the team: the roller loads and rolls, the collector carries');
-  ok(Math.abs(A.clock - A.want) < .05 && Math.abs(B.clock - B.want) < .05, '3 60 s given in steps of 1/30 s moves the clock ' + f(A.clock) + ' s, in steps of 0.4 s ' + f(B.clock) + ' s');
+  ok(Math.abs(A.clock - A.want) < .7 && Math.abs(B.clock - B.want) < .7 && Math.abs(A.clock - B.clock) < .5, '3 60 s given in steps of 1/30 s moves the clock ' + f(A.clock) + ' s, in steps of 0.4 s ' + f(B.clock) + ' s (the page draws a frame or two meanwhile)');
   ok(A.s.phase === 'done' && B.s.phase === 'done' && A.bad === 0 && B.bad === 0 && kept(A.s) && kept(B.s), '3 both runs finish the road with the count whole: ' + A.s.line + ' / ' + B.s.line);
   ok(A.s.s.road === B.s.s.road && A.s.s.beach === B.s.s.beach && Math.abs(A.took - B.took) <= 10 + .08 * A.took, '3 the job takes the same time whatever the step: ' + f(A.took) + ' s and ' + f(B.took) + ' s');
   ok(A.errs.length === 0 && B.errs.length === 0, '3 no errors ' + A.errs.concat(B.errs).join(' | ')); }
