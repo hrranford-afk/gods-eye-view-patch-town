@@ -92,7 +92,7 @@ let REF = null;
   ok(worst === 0, '5 seed and water added up at every one of the ' + Math.round(t * 30) + ' steps');
   ok(downTravel === 0, '5 the tiller is never down while the robot travels or holds another tool (GUIDE 13: lift before travel)');
   ok(sprayDry === 0 && twoTools === 0 && !G.valve, '5 spray only with the hose on and the tap open; the tap is shut at the end');
-  ok(M.toolOf(G) === 'spray_head' && G.hose, '5 the spray head stays on the wrist, the hose connected, for the tending');
+  ok(M.toolOf(G) === null && !G.hose && M.inBox(G).length === 4 && M.doors(G).shut, '5 at the end the spray head is back in the toolbox with the other three, the hose off, the wing cases shut');
   ok(/rests by the plot/.test(M.say(G)) && /corn: seed/.test(M.say(G)), '5 then: "' + M.say(G) + '"');
   ok(/corn 2 in the box, 6 sown; flowers 2 in the box, 6 sown/.test(M.seedLine(G)) && /Filled 120 L/.test(M.waterLine(G)), '5 the lines: "' + M.seedLine(G) + '" "' + M.waterLine(G) + '"');
   const p0 = M.at(G.plot, 0, 0), sb = (G.bot.x - p0.x) * Math.sin(G.plot.yaw) + (G.bot.z - p0.z) * Math.cos(G.plot.yaw), ub = (G.bot.x - p0.x) * Math.cos(G.plot.yaw) - (G.bot.z - p0.z) * Math.sin(G.plot.yaw);
@@ -138,7 +138,7 @@ let REF = null;
   ok(after === 0 && !G.valve && G.tankDry, '9 nothing sprays after the tank is empty; the tap is shut');
   ok(P.wet === 5 && P.sown === 12, '9 five places got water, seven did not (' + G.rows.map(r => r.cells.map(c => c.water).join(' ')).join(' | ') + ')');
   ok(/tank is empty: no water flows/.test(M.say(G)), '9 it is said: "' + M.say(G) + '"');
-  ok(refused(M.openValve(G, true), 'tank_empty') && refused(M.spray(G, 1, 5, 1), 'valve_shut'), '9 the tap will not open on an empty tank');
+  { const E = M.load(M.save(G)).G; M.setTool(E, 'spray_head'); M.connectHose(E); ok(refused(M.spray(G, 1, 5, 1), 'no_hose') && refused(M.openValve(E, true), 'tank_empty') && refused(M.spray(E, 1, 5, 1), 'valve_shut'), '9 the tap will not open on an empty tank (tried with the spray head taken out again; it had been put back in the toolbox)'); }
   ok(M.skipToMorning(G).ok, '9 the night can still pass'); run(G, g => !g.ff, 1 / 30); run(G, g => false, 1 / 30, null, 20);
   ok(G.tasks.length === 0 && M.water(G).tank === 0 && sumOk(G) && /tank is empty/.test(M.say(G)), '9 next morning there is no watering: "' + M.say(G) + '"');
   const Z = start({ tankL: 0 }).G; run(Z, tended, 1 / 30); ok(M.progress(Z).wet === 0 && M.progress(Z).sown === 12 && sumOk(Z), '9 with an empty tank from the start the rows are sown and stay dry'); }
@@ -163,5 +163,39 @@ let REF = null;
 /* ---- 11 the robot is gone ---- */
 { const { G } = start(); run(G, g => g.bot.st === 'till', 1 / 30); const s0 = JSON.stringify([M.seeds(G), M.water(G)]); const r = M.lose(G); M.step(G, 3);
   ok(r.ok && G.phase === 'stopped' && /collector is not here/.test(M.say(G)) && JSON.stringify([M.seeds(G), M.water(G)]) === s0 && sumOk(G), '11 the robot leaves the page: the work stops in plain words, nothing is lost: "' + M.say(G) + '"'); }
+
+/* ---- 12 the toolbox under the wing cases (owner, 6 December): a tool is in the toolbox or on the wrist; it changes hands only at the end of a reach, with the cases fully lifted ---- */
+{ const { G } = start(); const B = M.BOX;
+  ok(M.TOOLS.every(t => B[t] && M.whereIs(G, t) === 'toolbox') && M.TOOLS.filter(t => B[t].wing === 'left').length === 2 && M.TOOLS.filter(t => B[t].wing === 'right').length === 2 && M.whereIs(G, 'hammer') === null, '12 at the start all four tools are in the toolbox, two under each wing case');
+  ok(M.doors(G).shut && refused(M.takeTool(G, 'stake_reel'), 'toolbox_shut') && M.toolOf(G) === null, '12 with the wing cases shut no tool can be taken: "' + M.takeTool(G, 'stake_reel').text + '"');
+  /* the whole first work, watched step by step */
+  const ch = []; let prevPh = null, last = M.toolOf(G), lastOpen = 0, badChange = 0, badWork = 0, maxRate = 0, openT = null, openLen = [], two = 0, moveOpen = 0;
+  const t = run(G, tended, 1 / 30, (g, tt) => { const d = M.doors(g), tool = M.toolOf(g), b = g.bot, j = g.job;
+    if (tool !== last) { ch.push((last || '-') + '>' + (tool || '-') + '@' + prevPh); if (!d.lifted || !b.hand || !b.hand.box || b.st !== 'tool' || (tool && last)) badChange++; last = tool; }
+    maxRate = Math.max(maxRate, Math.abs(d.open - lastOpen) * 30); if (d.open > 0 && lastOpen === 0) openT = tt; if (d.open >= 1 && lastOpen < 1 && openT !== null) { openLen.push(tt - openT); openT = null; } lastOpen = d.open;
+    if (!d.shut && b.st !== 'tool') badWork++; if (!d.shut && b.moving) moveOpen++; if (M.TOOLS.filter(x => M.whereIs(g, x) === 'wrist').length > 1) two++; if (M.inBox(g).length + (tool ? 1 : 0) !== 4) two++; prevPh = j && j.ph; });
+  const log = G.log.filter(e => /doors|tool|stow/.test(e.type)).map(e => e.type + (e.tool ? ':' + e.tool : '')).join(' ');
+  ok(ch.join() === '->stake_reel@take,stake_reel>-@stow,->soil_tiller@take,soil_tiller>-@stow,->seed_drill@take,seed_drill>-@stow,->spray_head@take,spray_head>-@stow', '12 every change of hands, in order: ' + ch.join(' '));
+  ok(badChange === 0, '12 each of the ' + ch.length + ' changes happened inside a reach into the toolbox with the wing cases fully lifted; the wrist is emptied before it takes another tool');
+  ok(log === 'doors_open tool:stake_reel doors_shut doors_open stow:stake_reel tool:soil_tiller doors_shut doors_open stow:soil_tiller tool:seed_drill doors_shut doors_open stow:seed_drill tool:spray_head doors_shut doors_open stow:spray_head doors_shut', '12 the log: the cases open before every change and shut after it (five times)');
+  ok(openLen.length === 5 && openLen.every(x => Math.abs(x - C.T.door) < .07) && Math.abs(maxRate - 1 / C.T.door) < .01 && C.T.door === 2, '12 the wing cases take ' + openLen.map(x => x.toFixed(2)).join(', ') + ' s to lift, at one pace, never a jump');
+  ok(badWork === 0 && moveOpen === 0 && two === 0, '12 the cases are shut whenever the robot drives or works a row; never two tools on the wrist; four tools at every step');
+  const need = C.T.park + 2 * C.T.door + C.T.reach + C.T.clear; ok(need > 7 && need < 10.5 && t < 400, '12 taking a tool takes ' + need.toFixed(1) + ' s (over the back, lift, reach, lift clear, shut); putting one back and taking the next ' + (need + C.T.reach).toFixed(1) + ' s');
+  /* the words */
+  const { G: W } = start(), said = {}; run(W, tended, 1 / 30, g => { if (g.tasks[0] && g.tasks[0].k === 'tool' && g.job) said[g.job.ph + (g.tasks[0].tool || 'none')] = M.say(g); });
+  ok(/wing cases lift from the front/.test(said.openstake_reel) && /takes the stake reel from its toolbox/.test(said.takestake_reel) && /puts the stake reel back in its toolbox/.test(said.stowsoil_tiller) && /wing cases close over the toolbox, the soil tiller on its wrist/.test(said.closesoil_tiller) && /puts the spray head back/.test(said.stownone) && !Object.values(said).some(x => /rack|undefined|null/.test(x)), '12 said in plain words: "' + said.openstake_reel + '" "' + said.stowsoil_tiller + '" "' + said.closesoil_tiller + '" "' + said.stownone + '"');
+  /* a save in the middle of a change: the cases are shut on return, the change begins again, the end is the same */
+  const { G: S } = start(); run(S, g => g.tasks[0] && g.tasks[0].k === 'tool' && g.tasks[0].tool === 'soil_tiller' && g.job && g.job.ph === 'take' && g.job.pt > .5, 1 / 30); const L = M.load(M.save(S)).G;
+  ok(M.doors(S).lifted && M.toolOf(S) === null && M.doors(L).shut && M.toolOf(L) === null && M.inBox(L).length === 4, '12 saved between putting the reel back and taking the tiller: on return the cases are shut and all four tools are inside');
+  M.arrive(L, -6, -3, 1); run(L, tended, 1 / 30); ok(L.phase === 'tending' && M.progress(L).sown === 12 && M.progress(L).wet === 12 && M.toolOf(L) === null && M.doors(L).shut && sumOk(L), '12 and the work goes on to the same end');
+  const old = JSON.parse(M.save(S)); delete old.G.doors; const O = M.load(JSON.stringify(old)); ok(O.ok && M.doors(O.G).shut, '12 a save from before the toolbox (no wing cases in it) loads with the cases shut');
+  /* a page that draws the arm: the tool waits for the wrist */
+  { const { G: A } = start(); A.bot.arm = { at: null }; run(A, g => g.job && g.job.ph === 'take' && g.job.pt > C.T.reach + 1.5, 1 / 30, null, 60); ok(A.job.ph === 'take' && M.toolOf(A) === null && M.doors(A).lifted, '12 with an arm that has not reached the cradle the tool stays in the toolbox (' + A.job.pt.toFixed(1) + ' s into a ' + C.T.reach + ' s reach)');
+    A.bot.arm = { at: 'soil_tiller' }; M.step(A, .1); const wrong = M.toolOf(A); A.bot.arm = { at: 'stake_reel' }; M.step(A, .1); ok(wrong === null && M.toolOf(A) === 'stake_reel', '12 a wrist at another tool\'s cradle takes nothing; at the right cradle the tool is taken');
+    const { G: B } = start(); B.bot.arm = { at: null }; run(B, g => M.toolOf(g) === 'stake_reel', 1 / 30, null, 60); ok(M.toolOf(B) === 'stake_reel' && B.log.some(e => e.type === 'reach_late'), '12 an arm that never comes: after 5 s more the change is made and the log says it was late (the work does not hang)'); }
+  /* the mornings: the spray head comes out and goes back each time */
+  const T2 = M.load(REF.save).G; M.arrive(T2, T2.bot.x, T2.bot.z, T2.bot.yaw); run(T2, g => g.bot.onLane, 1 / 30); M.skipToMorning(T2); run(T2, g => !g.ff, 1 / 30); const k0 = T2.log.length; run(T2, tended, 1 / 30, null, 300);
+  const lg = T2.log.slice(k0).filter(e => /doors|tool|stow|hose/.test(e.type)).map(e => e.type + (e.tool ? ':' + e.tool : '')).join(' ');
+  ok(lg === 'doors_open tool:spray_head doors_shut hose doors_open stow:spray_head doors_shut' && M.toolOf(T2) === null && M.doors(T2).shut, '12 a morning\'s watering: ' + lg); }
 
 console.log(fails ? fails + ' FAILED of ' + n : 'ALL PASS (' + n + ' checks)'); process.exit(fails ? 1 : 0);
