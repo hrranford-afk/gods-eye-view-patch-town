@@ -312,7 +312,7 @@ function frame(dt, cam3, sim) {
     const say = S.failed ? 'No plot yet: ' + S.failed + '.' : S.refuse || M.say(G); if (say !== ui.text) { ui.text = say; ui.say.textContent = say; ui.say.className = S.refuse ? 'bad' : ''; }
     const sl = M.seedLine(G), wl = M.waterLine(G); if (sl !== ui.seedText) { ui.seedText = sl; ui.seed.textContent = sl; } if (wl !== ui.waterText) { ui.waterText = wl; ui.water.textContent = wl; }
     const mode = S.failed ? null : goMode(), gt = mode === 'plant' ? 'Plant this plot' : mode === 'morning' ? 'Next morning' : ''; if (gt !== ui.goText) { ui.goText = gt; if (gt) ui.go.textContent = gt; } ui.go.style.display = mode ? '' : 'none';
-    ui.clear.style.display = G.phase === 'stopped' || (G.phase === 'tending' && M.allGrown(G) && mode === 'morning') ? '' : 'none';
+    ui.clear.style.display = G.phase === 'stopped' || (G.phase === 'tending' && (M.allGrown(G) || S.restored) && mode === 'morning') ? '' : 'none';   /* (a plot that came back from an earlier visit can always be cleared) */
   } catch (e) { ERR('frame', e); }
 }
 root.LI_GARDEN.tick = tick; root.LI_GARDEN.frame = frame;
