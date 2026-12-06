@@ -168,15 +168,16 @@ function load(W, id, pileId, kg) {
   W.piles[pileId] -= kg; h.kg += kg; return { ok: true, kg, hopper: h.kg, pile: W.piles[pileId] };
 }
 /* THE SCOOP: dig takes what the bucket has room for from a pile (never more than the pile has); the stone is then IN THE SCOOP, counted there while it is carried;
-   tip lets all of it fall into the robot's own hopper; spill puts it on the ground as loose counted stone (a miss). Nothing is made, nothing is lost. */
+   tip lets all of it fall into the robot's own hopper (or, for a team, into the hopper of the unit named); spill puts it on the ground as loose counted stone (a miss). Nothing is made, nothing is lost. */
 function dig(W, id, pileId) {
   if (!W.units[id]) return no('unknown_robot', 'there is no robot called ' + id); const sc = instOf(W, id, 'scoop'); if (!sc) return no('no_scoop', 'there is no scoop to dig with');
   if (W.piles[pileId] === undefined) return no('unknown_pile', 'there is no pile called ' + pileId); const room = PARTS.scoop.capacity - sc.kg; if (room <= 0) return no('scoop_full', 'the scoop is full');
   if (W.piles[pileId] <= 0) return no('pile_empty', 'the pile is empty'); const kg = Math.min(room, W.piles[pileId]); W.piles[pileId] -= kg; sc.kg += kg; return { ok: true, kg, scoop: sc.kg, pile: W.piles[pileId] };
 }
-function tip(W, id) {
+function tip(W, id, into) {
   if (!W.units[id]) return no('unknown_robot', 'there is no robot called ' + id); const sc = instOf(W, id, 'scoop'); if (!sc) return no('no_scoop', 'there is no scoop to tip');
-  const h = instOf(W, id, 'hopper'); if (!h) return no('no_hopper', 'there is no hopper to tip into'); if (sc.kg <= 0) return no('scoop_empty', 'the scoop is empty');
+  if (into !== undefined && !W.units[into]) return no('unknown_unit', 'there is nothing called ' + into);   /* into: another robot's (or a trailer's) hopper, for a team: one robot loads, another carries */
+  const h = instOf(W, into === undefined ? id : into, 'hopper'); if (!h) return no('no_hopper', 'there is no hopper to tip into'); if (sc.kg <= 0) return no('scoop_empty', 'the scoop is empty');
   if (h.kg + sc.kg > PARTS.hopper.capacity) return no('hopper_full', 'the hopper has room for only ' + (PARTS.hopper.capacity - h.kg) + ' kg');
   const kg = sc.kg; sc.kg = 0; h.kg += kg; return { ok: true, kg, hopper: h.kg };
 }

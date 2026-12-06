@@ -136,7 +136,10 @@ const LV1 = Q0.get('level') === '1', LV1_SEED = ['planks', 'metal', null];
 const playerJob = i => { try { const j = (A.S().jobs || [])[i]; return !!j && !(LV1 && A.S().easy && j === LV1_SEED[i] && !S.ord[i]); } catch (e) { return false; } };
 /* a robot with a named fault (the tutorial carrier with a dead battery) is nobody's worker: it is never lent, sent or taken back, and one that becomes so is released */
 const deadBot = s => !!s && !!s.fault;   /* the game's own named fault (gift_day.js sets r.fault; the opening's stalled carrier has fault 'battery' and is off). A robot that is merely not switched on yet has no fault and is the crew's to use, as before. */
-const freeNow = (sim, i) => { const s = sim.robots[i]; return !!s && !deadBot(s) && s.state === 'bay' && !s.load && !playerJob(i); };
+/* THE FIRST REAL ROAD (road_lay.js, only with &road=1; without it LI_ROADLAY is not there and nothing changes): a robot the owner's approved road team wants is called away from the crew the
+   same way a robot with a player's job is (it finishes what it holds, walks home, and is not taken back while the road wants it) */
+const roadJob = i => { try { return !!(root.LI_ROADLAY && root.LI_ROADLAY.wants && root.LI_ROADLAY.wants(i)); } catch (e) { return false; } };
+const freeNow = (sim, i) => { const s = sim.robots[i]; return !!s && !deadBot(s) && s.state === 'bay' && !s.load && !playerJob(i) && !roadJob(i); };
 /* &level=1 (&crew=1): a new player must SEE the crew at work within ten seconds, with no tap. At the start of the job a robot that is out on the camp's round with nothing in its hands counts as free too (it is lent from where it stands, as a robot in its bay is); without this the job started with the one robot that sat in its bay charging, the sorter, and no hauler for a minute or more. Only the start, only level 1. */
 const freeAtStart = (sim, i) => freeNow(sim, i) || (LV1 && !!sim.robots[i] && !deadBot(sim.robots[i]) && (sim.robots[i].state === 'out' || sim.robots[i].state === 'work' || sim.robots[i].state === 'home') && !sim.robots[i].load && !playerJob(i));
 const botOf = (sim, q) => { const s = sim.robots[q.i], bay = sim.YP.bays[s.bay]; return { id: 'r' + q.i, role: q.crew, kind: s.kind, x: s.x, z: s.z, yaw: s.yaw, v: s.v, charge: s.charge, bay: { x: bay.x, z: bay.z, fx: bay.fx, fz: bay.fz, yaw: bay.yaw } }; };
@@ -215,8 +218,8 @@ function driveRobots(dt) {
   { const dj = sim.robots.slice(0, 4).find((q, i) => deadBot(q) && !S.map.some(m => m.i === i)); J.mendHint = dj ? 'mend the ' + dj.kind : null; }   /* the plain fix named on the end line when a long timber waits for a second robot */
   for (const m of S.map) {
     const sr = sim.robots[m.i], mr = MD.robotOf(J, m.id); if (!sr || !mr) continue;
-    const dead = deadBot(sr), job = playerJob(m.i) || dead; MD.setDead(J, m.id, dead);   /* a dead robot is treated like one with another job: it is called away, never rejoined */
-    if (job && !mr.leave) { MD.leave(J, m.id); if (!dead) SOFT(() => A.toast('You gave a crew robot another job: it finishes what it holds, then leaves the crew.', 6000), 'toast'); }
+    const dead = deadBot(sr), road = roadJob(m.i), job = playerJob(m.i) || dead || road; MD.setDead(J, m.id, dead);   /* a dead robot is treated like one with another job: it is called away, never rejoined */
+    if (job && !mr.leave) { MD.leave(J, m.id); if (!dead && !road) SOFT(() => A.toast('You gave a crew robot another job: it finishes what it holds, then leaves the crew.', 6000), 'toast'); }
     else if (!job && mr.leave && !mr.dead) MD.leave(J, m.id, false);
     if (mr.state === 'recharge' || mr.state === 'home') {
       if (!mr.parked) { if (sr.state !== 'task') lend(sr); sr.tsun = false; sr.x = mr.x; sr.z = mr.z; sr.yaw = GV() ? GV().yaw(m.id, mr.yaw, dt) : mr.yaw; sr.tmove = !!mr.moving; sr.twork = false; sr.tstall = false; sr.why = null; mr.charge = sr.charge; continue; }   /* walks home on the model's own path (separation kept) */

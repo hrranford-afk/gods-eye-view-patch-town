@@ -24,8 +24,8 @@ const wrap = a => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; ret
 const Q0 = new URLSearchParams(location.search);
 if (Q0.get('game') !== 'gift') return;
 const MD = root.LI_ROAD_MODEL; if (!MD) return;
-const DEMO = Q0.get('road') === 'demo', FLAG = MD.fromFlag(Q0.get('fit')), HOLD = DEMO && !!Q0.get('roadhold'), RATE = clamp(Number(Q0.get('roadrate') || 1), .25, 8), LOW = Q0.get('q') === 'low';
-if (!DEMO && !FLAG.length) return;
+const DEMO = Q0.get('road') === 'demo', LAY = Q0.get('road') === '1', FLAG = MD.fromFlag(Q0.get('fit')), HOLD = DEMO && !!Q0.get('roadhold'), RATE = clamp(Number(Q0.get('roadrate') || 1), .25, 8), LOW = Q0.get('q') === 'low';
+if (!DEMO && !FLAG.length && !LAY) return;   /* LAY (&road=1): the first real road (road_lay.js) uses this file's parts, boom and stones through LI_ROAD.kit */
 const PAL = { primer: 0xc9c2a4, rust: 0x8a5230, rust2: 0x6e3f24, iron: 0x3d4144, steel: 0x7c8487, rubber: 0x232526, wood: 0x9a7b55, wood2: 0xb39468, yellow: 0xd9a520, cream: 0xd8cfae, blue: 0x5f7f8f, red: 0xb5442e };   /* the cart boom's paints (cart.js) */
 const CHIPS_PER_KG = 3, STRIP_W = .66, R_DRUM = .68, GRAB_KG = 10, PILE_KG = 48, HITCH_Z = -.19;
 let T = null, MAT = null, SCENE = null;
@@ -231,12 +231,12 @@ function poseParts(dt) {
 
 /* ---------------- the robots ---------------- */
 function bind(rt, sim) {
-  let waiting = 0; for (const kind of ['roller', 'family']) { const ri = sim.robots.findIndex(r => r.kind === kind); if (ri < 0) continue; const node = rt.node(ri); if (!node) { waiting++; continue; } let rb = RB[kind];
+  let waiting = 0; for (const kind of (LAY ? ['roller', 'family', 'crab'] : ['roller', 'family'])) { const ri = sim.robots.findIndex(r => r.kind === kind); if (RB[kind]) RB[kind].gone = ri < 0; if (ri < 0) continue; const node = rt.node(ri); if (!node) { waiting++; continue; } let rb = RB[kind];
     /* THE DEVICE FAULT OF 5 DECEMBER (found by changing the quality in the middle of the demo): on a real device the page's automatic quality step (autoQ, 3 to 10 s after the start; never under
        a test browser) REBUILDS THE SCENE, so every robot gets a new node. The demo then lost its drawn parts, a step threw on the missing hopper every frame and the demo stood still with stone
        in the scoop. Now, in the demo, a robot's new node takes over everything that was fitted: the model is not touched (the stone count stays), each part is drawn again on the new node. */
-    if (DEMO && !HOLD && rb && rb.node !== node) { const par = node.children[0] && /^collector/.test(node.children[0].name) ? node.children[0] : node, wheel = node.getObjectByName('wheel_big'), a = node.getObjectByName('shell_l'), b = node.getObjectByName('shell_r');
-      Object.assign(rb, { ri, node, par, wheel, wheel0: wheel ? wheel.rotation.x : 0, sh: a && b ? { a, b, za: a.rotation.z, zb: b.rotation.z } : null }); if (V.ready) seat(rb, sim); else measure(rb);
+    if ((DEMO && !HOLD || LAY) && rb && rb.node !== node) { const par = node.children[0] && /^collector/.test(node.children[0].name) ? node.children[0] : node, wheel = node.getObjectByName('wheel_big'), a = node.getObjectByName('shell_l'), b = node.getObjectByName('shell_r');
+      Object.assign(rb, { ri, node, par, wheel, wheel0: wheel ? wheel.rotation.x : 0, sh: a && b ? { a, b, za: a.rotation.z, zb: b.rotation.z } : null }); if (V.ready && DEMO) seat(rb, sim); else measure(rb);
       for (const u of U.filter(x => x.unit === kind)) { const og = u.grp, oh = u.host, n0 = U.length; let o2 = null; try { o2 = build(kind, u.mount, u.part); } catch (e) { ERR('rebuild', e); } if (U.length > n0) U.length = n0; if (o2) { u.grp = o2.grp; u.host = o2.host; u.seat = o2.seat; } try { if (og) drop(og); if (oh && oh !== (o2 && o2.host) && oh.parent) oh.parent.remove(oh); } catch (e) { /* the old scene is gone */ } }
       V.rebound = (V.rebound || 0) + 1; V.snap = true; continue; }
     if (!rb || rb.node !== node) { if (W.units[kind] && W.units[kind].tows) { const t = TR[W.units[kind].tows]; MD.unhitch(W, kind); if (t) t.robot = null; } for (let i = U.length - 1; i >= 0; i--) if (U[i].unit === kind) { MD.unfit(W, kind, U[i].mount); U.splice(i, 1); }
@@ -285,7 +285,7 @@ function chipMatrix(c) { const f = c.flat; _m.e.set(c.rot[0] * (1 - f), c.rot[1]
 function chipsFrame(dt) {
   if (!CH.mesh) return; const D = DM;
   for (const c of CH.list) {
-    if (c.st === 'held') { c.p.copy(D.bucket.localToWorld(_m.p.set(c.hx, c.hy, c.hz))); }
+    if (c.st === 'held') { if (D.bucket) c.p.copy(D.bucket.localToWorld(_m.p.set(c.hx, c.hy, c.hz))); }
     else if (c.st === 'fall') { const g = lw(c.host.grp, c.sl[0], c.sl[1], c.sl[2]); c.vy -= 9.8 * dt; c.p.x += (g.x - c.p.x) * Math.min(1, dt * 8); c.p.z += (g.z - c.p.z) * Math.min(1, dt * 8); c.p.y += c.vy * dt; if (c.p.y <= g.y) { c.st = 'hopper'; c.p.copy(g); } }
     else if (c.st === 'hopper') c.p.copy(lw(c.host.grp, c.sl[0], c.sl[1], c.sl[2]));
     else if (c.st === 'drop') { c.vy -= 9.8 * dt; c.p.y += c.vy * dt; if (c.p.y <= c.gy) { c.p.y = c.gy; c.st = 'loose'; } }
@@ -316,10 +316,10 @@ function buildBoom() {
 }
 function span(m, A, B) { m.position.copy(A); const d = B.distanceTo(A); if (d < 1e-5) { m.visible = false; return; } m.visible = true; m.lookAt(B); m.scale.z = d; }
 function poseBoom(dt) {
-  const R = RB.roller, node = R.node, u = DM.boom.userData, D = DM; node.updateMatrixWorld(true);
+  const R = DM.host || RB.roller, node = R.node, u = DM.boom.userData, D = DM, BM = DM.mount || BK.MOUNT; node.updateMatrixWorld(true);   /* (the first real road puts the boom on its loader: DM.host, DM.mount) */
   D.f = toward(D.f, D.fT, dt * 1.6); D.cov = toward(D.cov, D.fT < 1 || D.f < .98 ? 1 : 0, dt * 3); D.curl = toward(D.curl, D.curlT, dt * 3.4); if (R.sh) { R.sh.a.rotation.z = R.sh.za + D.cov; R.sh.b.rotation.z = R.sh.zb - D.cov; }
   const dh = D.handT.clone().sub(D.hand), dl = dh.length(), sv = BK.WRIST_V * dt; if (dl <= sv) D.hand.copy(D.handT); else D.hand.addScaledVector(dh, sv / dl);
-  const M = lw(node, BK.MOUNT[0], BK.MOUNT[1], BK.MOUNT[2]), L1 = BK.L1, dx = D.hand.x - M.x, dz = D.hand.z - M.z, r = hyp(dx, dz), dy = D.hand.y - M.y; let d = hyp(r, dy);
+  const M = lw(node, BM[0], BM[1], BM[2]), L1 = BK.L1, dx = D.hand.x - M.x, dz = D.hand.z - M.z, r = hyp(dx, dz), dy = D.hand.y - M.y; let d = hyp(r, dy);
   const L2 = clamp(Math.max(BK.L2, d - .5 * L1), BK.L2, BK.L2X); if (d > L1 + L2 - .01) d = L1 + L2 - .01;
   const psi = Math.atan2(dx, dz), a1 = Math.atan2(dy, r) + Math.acos(clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1)), ex = Math.cos(a1) * L1, ey = Math.sin(a1) * L1, sc = d / Math.max(1e-6, hyp(r, dy)), b1 = Math.atan2(dy * sc - ey, r * sc - ex);
   const f = D.f, fs = f * f * (3 - 2 * f), psiF = node.rotation.y + PI, P = psi + wrap(psiF - psi) * fs, A = a1 + (.05 - a1) * fs, Bq = b1 + (PI - .1 - b1) * fs, LL = L2 + (BK.L2 - L2) * fs, hx = Math.sin(P), hz = Math.cos(P);
@@ -442,8 +442,9 @@ function tick1(dt, sim) {
      steps run as well as after; how far the page had moved them is kept (V.drift) so a test can see it. */
   if (DEMO) { for (const k in RB) { const rb = RB[k]; if (rb.seated && rb.node) { rb.node.updateMatrixWorld(true); const e = rb.par.matrixWorld.elements; V.drift = Math.max(V.drift || 0, hyp(e[12] - rb.B.x, e[14] - rb.B.z)); } seat(rb, sim); rb.seated = true; }
     runScript(dt); for (const k in RB) seat(RB[k], sim); poseBoom(dt); } else for (const k in RB) measure(RB[k]);
+  if (LAY && root.LI_ROADLAY && root.LI_ROADLAY.tick) { try { root.LI_ROADLAY.tick(dt, sim); } catch (e) { ERR('lay', e); } if (DM.boom && DM.host && DM.host.node) poseBoom(dt); }
   poseParts(dt); for (const k in TR) { const t = TR[k]; if (t.robot) { towFollow(t); placeTrailer(t); towFollow(t); placeTrailer(t); const g = eyeGap(t); if (g !== null) V.gapMax = Math.max(V.gapMax, g); } else placeTrailer(t); }
-  if (DEMO) { chipsFrame(dt); setCount(); }
+  if (DEMO) { chipsFrame(dt); setCount(); } else if (LAY && CH.mesh) chipsFrame(dt);
 }
 function frame(dt, scene, camera3, cam) {
   try {
@@ -451,17 +452,26 @@ function frame(dt, scene, camera3, cam) {
     if (!T) { T = root.THREE; MAT = new T.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .88, metalness: .06 }); }
     SCENE = scene || SCENE; V.cam3 = camera3 || V.cam3; if (!V.world) V.world = group('road_world', null); if (SCENE) { let o = V.world; while (o.parent) o = o.parent; if (o !== SCENE) SCENE.add(V.world); }
     const waiting = bind(rt, sim); if (!V.ready && waiting) return; if (DEMO && !RB.roller) return; if (!Object.keys(RB).length) return;
-    if (!V.ready) { if (V.failed) return; try { if (DEMO) demoSetup(sim, SCENE); else applyFlag(FLAG); } catch (e) { V.failed = true; ERR('setup', e); return; } V.ready = true; V.snap = true; root.LI_ROAD.on = true; }
+    if (!V.ready) { if (V.failed) return; try { if (DEMO) demoSetup(sim, SCENE); else if (!LAY) applyFlag(FLAG); } catch (e) { V.failed = true; ERR('setup', e); return; } V.ready = true; V.snap = true; root.LI_ROAD.on = true; }
     else if (!DEMO) for (const k in RB) if (RB[k].fresh) { RB[k].fresh = false; applyFlag(FLAG.filter(f => f.kind === k && !U.some(u => u.unit === k && u.part === f.part))); }
     for (const k in RB) RB[k].fresh = false;
-    if (V.frozen) dt = 0; const full = Math.min(.1, dt); V.frames++;
+    if (V.frozen) dt = 0; const full = Math.min(LAY ? .5 : .1, dt); V.frames++;   /* (the real road keeps its pace on a slow device: a long frame is cut into small steps, up to half a second of them) */
     if (dt > 0) for (let n = DEMO ? Math.max(1, Math.round(RATE)) : 1; n > 0; n--) tick(DEMO && RATE < 1 ? full * RATE : full, sim); else tick(0, sim);
-    V.camArg = cam; if (DEMO) camera(dt, camera3, cam);
+    V.camArg = cam; if (DEMO) camera(dt, camera3, cam); else if (LAY && root.LI_ROADLAY && root.LI_ROADLAY.frame) root.LI_ROADLAY.frame(dt, camera3, sim, rt);
   } catch (e) { ERR('frame', e); }
 }
 const wp = o => { o.updateWorldMatrix(true, false); const p = o.getWorldPosition(new T.Vector3()); return [p.x, p.y, p.z]; };
 const trisOf = o => { let n = 0; o.traverse(m => { if (m.isMesh && m.geometry) { const g = m.geometry; n += (g.index ? g.index.count : g.attributes.position.count) / 3 * (m.isInstancedMesh ? m.count : 1); } }); return n; };
-root.LI_ROAD = { on: false, frame };
+/* THE KIT for the first real road (road_lay.js, &road=1): this file's own parts world, drawn parts, boom, scoop and counted stones, used as they are (nothing is copied).
+   sync() draws every part the model has fitted and drops every drawn part the model no longer has; forget(kind) lets go of a robot that is no longer on the page. */
+function sync() {
+  for (const id in W.units) { const u = W.units[id]; if (u.kind === 'trailer') { if (!TR[id]) buildTrailer(id); const t = TR[id]; if (u.towedBy && t.robot !== u.towedBy && RB[u.towedBy]) { if (!t.placed) standBehind(t, u.towedBy); t.robot = u.towedBy; placeTrailer(t); } } }
+  for (const id in W.units) { const u = W.units[id]; if (u.kind !== 'trailer' && (!RB[u.kind] || !RB[u.kind].node)) continue; for (const m in u.fitted) { const pid = u.fitted[m].part; if (pid === 'scoop' || U.some(x => x.unit === id && x.mount === m)) continue; try { build(id, m, pid); } catch (e) { ERR('sync', e); } } }
+  for (let i = U.length - 1; i >= 0; i--) { const x = U[i], u = W.units[x.unit]; if (!u || !u.fitted[x.mount] || u.fitted[x.mount].part !== x.part) { U.splice(i, 1); try { drop(x.host && /^road_seat_/.test(x.host.name) ? x.host : x.grp); } catch (e) { /* the old scene is gone */ } } }
+}
+function forget(kind) { for (let i = U.length - 1; i >= 0; i--) if (U[i].unit === kind) { const x = U[i]; U.splice(i, 1); try { drop(x.host && /^road_seat_/.test(x.host.name) ? x.host : x.grp); } catch (e) { /* gone with its scene */ } } delete RB[kind]; }
+const KIT = LAY ? { T: () => T, MD, W, RB, U, TR, CH, DM, BK, HOP, V, CHIPS_PER_KG, STRIP_W, R_DRUM, PAL, H, lw, group, part, hash3, seat, measure, sync, forget, buildChips, pileSlots, relayPile, hopperSlot, buildBoom, handAt, handThere, placeTrailer, tick: (dt, sim) => tick(dt, sim), world: () => V.world, scene: () => SCENE, cam3: () => V.cam3 } : null;
+root.LI_ROAD = { on: false, frame, kit: KIT };
 root.__road = {
   ready: () => V.ready, demo: DEMO, hold: HOLD, flag: FLAG.slice(), MD, world: () => W, errs: () => V.errs.slice(), notes: () => V.notes.slice(), results: () => V.results.slice(), caption: () => V.cap, countLine: () => V.count, step: () => V.step, tag: () => V.tag, steps: () => DM.SEQ ? DM.SEQ.length : 0, done: () => V.done, refusal: () => V.refusal, site: () => DM.site,
   fitted: () => { const o = {}; for (const id in W.units) o[id] = MD.fittedOf(W, id); return o; },
