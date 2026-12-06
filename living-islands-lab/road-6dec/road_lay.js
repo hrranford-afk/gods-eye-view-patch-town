@@ -212,10 +212,25 @@ function tick(dt, sim) {
   else if (L.phase === 'stopped') { events(); }
 }
 /* once a drawn frame: the words, the handles, the strip */
+/* the road preview starts with a working crew: the first-day lesson (find a spare, fit it at the post) is not put in the road's way. The game's own fitting is used, and the spares count is left as it was.
+   Skipped with &roadcrew=asfound (the tests that prove a broken robot is refused use that). */
+const AS_FOUND = /[?&]roadcrew=asfound(&|$)/.test(root.location ? root.location.search : '');
+function mendCrew(sim) {
+  if (AS_FOUND || !sim || !sim.robots || !root.__giftUi || !root.__gift || !root.__gift.startFit) return;
+  if (!S.hintOff && root.document) { S.hintOff = true; const st = root.document.createElement('style'); st.textContent = '#gd-hint{display:none!important}'; root.document.head.appendChild(st); }   /* the first-day hint ("Open the spares crate") would send the player hunting for a part the road does not need */
+  const i = sim.robots.findIndex(r => r.fault); if (i < 0) return;
+  S.mendTry = (S.mendTry || 0) + 1; if (S.mendTry > 40) return;
+  try { const st = root.__giftUi.state(), sp0 = Object.assign({}, st.sp), open0 = st.spares;
+    st.spares = { open: true }; st.sp = Object.assign({}, st.sp, { battery: (sp0.battery || 0) + 1, track: (sp0.track || 0) + 1, lamp: (sp0.lamp || 0) + 1 });
+    root.__gift.startFit(i, 'fix'); root.__gift.handHold('fitpost', 6);
+    const st1 = root.__giftUi.state(); st1.sp = sp0; st1.spares = open0;
+  } catch (e) { ERR('mend', e); }
+}
 function frame(dt, cam3, sim) {
   try {
     S.cam3 = cam3 || S.cam3; S.sim = sim; if (S.failed && !S.ready) return; if (!S.ready) { const k = KIT(); if (!k || !root.__road || !root.__road.ready() || !k.RB.roller || !k.RB.family || !gift() || !li() || !li().ready) return; try { setup(sim); } catch (e) { S.failed = 'set-up: ' + e.message; ERR('setup', e); } if (!S.ready) return; }
     if (S.grp && S.grp.parent !== K.world()) K.world().add(S.grp);
+    mendCrew(sim);
     for (const k in K.RB) { const n = K.RB[k].node; if (S.lastNodes[k] && S.lastNodes[k] !== n) { S.rebuilds++; S.tierEvents.push('new node ' + k); } S.lastNodes[k] = n; }
     if (S.stripDirty) updateStrip();
     const ui = S.ui, card = (() => { try { return !!gift().card(); } catch (e) { return false; } })(); ui.p.style.display = card ? 'none' : '';
