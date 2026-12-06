@@ -43,7 +43,7 @@ if (want(1)) { const { p, c, errs, reqs } = await load('?game=gift&level=1&q=low
   const RF = /road_lay\.js|lay_model\.js|\/road\.js|road_model\.js/; ok(!reqs.some(u => RF.test(u)), '1 the plain level link fetches no road file ' + reqs.filter(u => RF.test(u)).map(u => u.split('/').pop()).join(' '));
   ok(r.lay === 'undefined' && r.api === 'undefined' && r.model === 'undefined' && r.road === 'undefined' && !r.panel && errs.length === 0, '1 nothing of the road is on the plain page, no errors ' + errs.join(' | ')); await c.close(); }
 
-if (want(2)) { const { p, c, errs } = await load('?game=gift&level=1&road=1', true);
+if (want(2)) { const { p, c, errs } = await load('?game=gift&level=1&road=1&roadcrew=asfound', true);
   const a = await p.evaluate(() => ({ ready: __roadlay.ready(), failed: __roadlay.failed(), ends: __roadlay.ends(), st: __roadlay.stakes(), len: __roadlay.model().line.len, site: __roadlay.site(), kinds: __li.campstart.rt().sim().robots.map(r => r.kind + (r.fault ? '!' : '')) })), s0 = await snap(p);
   ok(a.ready && !a.failed && s0.phase === 'suggested' && /suggest/.test(s0.say) && /Drag a stake/.test(s0.say), '2 the robots suggest a line and say so: "' + s0.say + '"');
   const dF = Math.hypot(a.st[0].x - a.ends.fire.x, a.st[0].z - a.ends.fire.z), dJ = Math.hypot(a.st[a.st.length - 1].x - a.ends.jetty.x, a.st[a.st.length - 1].z - a.ends.jetty.z);
@@ -102,7 +102,7 @@ if (want(2)) { const { p, c, errs } = await load('?game=gift&level=1&road=1', tr
   ok(back.errs.length === 0 && errs.length === 0, '2 no errors ' + back.errs.concat(errs).join(' | ')); await c.close(); }
 
 if (want(3)) { const res = [];
-  for (const dt of [1 / 30, .4]) { const { p, c, errs } = await load('?game=gift&level=1&road=1&q=low', true); await frames(p, 2);
+  for (const dt of [1 / 30, .4]) { const { p, c, errs } = await load('?game=gift&level=1&road=1&roadcrew=asfound&q=low', true); await frames(p, 2);
     /* on the low setting the camp's broken robot is the roller: the approval is refused in plain words until it is mended (the game's own way: a spare, a hold at the post) */
     const no = await p.evaluate(() => { const r = __roadlay.approve(); return { ok: r && r.ok, text: r && r.text, phase: __roadlay.phase(), kinds: __li.campstart.rt().sim().robots.map(r => r.kind + (r.fault ? '!' : '')).join() }; });
     await p.evaluate(() => { const s = __giftUi.state(), i = __li.campstart.rt().sim().robots.findIndex(r => r.fault); s.spares = { open: true }; s.sp = Object.assign({}, s.sp, { battery: 1, track: 1, lamp: 1 }); __gift.startFit(i, 'fix'); __gift.handHold('fitpost', 6); });
