@@ -257,3 +257,12 @@ Roles for the first road (CAIRN's proposal, owner said "nice"): crab surveys (st
 - Owner saw the builder's pictures of the first real road (dark compacted strip, stakes and string, three robots) and said it looks ace and could stand as a LEVEL 1 road.
 - So: keep this look as the first, rough tier (beach stone, rolled). Better roads come later as upgrades (crushed stone, edging, then harder surfaces), each a step up, not a redo.
 - Still to tidy on level 1 (CAIRN's notes, not the owner's): the strip's edge is jagged; the hint line still says "Pick up the plank on the beach" during the road.
+
+## Owner idea, 6 December, 14:35: glass roads from bottles (draft)
+- Level 1 is meant to look rough; the owner agrees with that.
+- A second material thread: roads made from glass bottles washed up on the shore. Glass is already one of the four supplies (Planks, Rope, Glass, Metal).
+- Three ways, each a different tier (CAIRN's reading, for the owner to change):
+  1. Whole bottles stood neck-down in a bed of sand, like a bottle wall laid flat. Slow, pretty, weak under wheels. A garden path, not a road.
+  2. Crushed glass as pebbles (cullet): bottles go through the crusher and are laid and rolled like beach stone. Sharp until tumbled; needs a tumbling step.
+  3. Crushed glass set in epoxy or resin: a hard bright surface. Needs a resin supply. That sits with level 5's binder question.
+- Needs: a bottle collection job, a sorting step by colour, the crusher (level 2), and a resin source for way 3.
