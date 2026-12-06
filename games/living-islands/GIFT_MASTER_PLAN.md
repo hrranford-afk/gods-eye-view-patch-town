@@ -252,3 +252,8 @@ Roles for the first road (CAIRN's proposal, owner said "nice"): crab surveys (st
 - Gardening is the next job after the first real road, ahead of the jetty tidy-up. Robots plant flowers, grow food, and tend small plots.
 - The drawings already exist in atlas/pack_5dec/Drawings: 13-Tiller, 13-Crate, 14-Five-steps (mark row, till, sow, connect hose, water), 14-Watering, 02-Water-trailer. GUIDE.txt sections 13 and 14 give the checks: an empty tank stops the flow; save and reload after sowing must not duplicate seed.
 - Crops (CAIRN's proposal, owner to confirm): corn, beans and squash grown together in one plot; potatoes; herbs; and flowers, which bring the bees that the food crops need.
+
+## Owner verdict, 6 December, 13:20: the first real road is a "level 1 road"
+- Owner saw the builder's pictures of the first real road (dark compacted strip, stakes and string, three robots) and said it looks ace and could stand as a LEVEL 1 road.
+- So: keep this look as the first, rough tier (beach stone, rolled). Better roads come later as upgrades (crushed stone, edging, then harder surfaces), each a step up, not a redo.
+- Still to tidy on level 1 (CAIRN's notes, not the owner's): the strip's edge is jagged; the hint line still says "Pick up the plank on the beach" during the road.
