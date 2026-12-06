@@ -245,4 +245,4 @@ Roles for the first road (CAIRN's proposal, owner said "nice"): crab surveys (st
 ## Owner decisions, 6 December, 10:05: check both ends; laser tools come later
 - Jetty fitting: the gap check with the feeler blade is done TWICE, once at each end of the plank, so the plank is proved straight and level before the bolts go tight. One check is not enough.
 - Later tools, as fitted parts (not magic): a laser level, which replaces the feeler and string for checking level; and a laser projector, which throws a 3D light outline of what the building will look like, in place, before anything is built.
-- How they fit the rest (CAIRN's reading, to be confirmed): stakes and string come first; the laser projector is the later upgrade of the same job, for roads and buildings alike. Both need power and a clear line of sight, and both are parts a robot must carry.
+- How they fit the rest: stakes and string come first; the laser projector is the later upgrade of the same job, for roads and buildings alike. Owner, 6 Dec 10:10: keep the lasers simple, no power needed. They are still parts a robot carries and fits.
