@@ -248,7 +248,7 @@ function armTick(dt) {
    Both together are ONE turn about one fixed, slightly canted axis through the hinge. K0: the scale the page draws the collector at on high quality (the tools are made for that robot). */
 const WING = { PIV: [.068, .31, .285], PITCH: 58 * PI / 180, SPLAY: 14 * PI / 180, K0: 2.30445696, FLOOR: .272 };
 /* where each tool lies: its socket end (x from the middle, z), how high its axis lies over the tray floor (m), its length (m). All four point forward from the socket. */
-const CRADLE = { stake_reel: { x: .14, z: -.15, up: .105, len: .55 }, soil_tiller: { x: .14, z: -.095, up: .085, len: .5 }, seed_drill: { x: .135, z: -.31, up: .105, len: .46 }, spray_head: { x: .135, z: -.315, up: .07, len: .34 } };
+const CRADLE = { stake_reel: { x: .14, z: -.15, up: .105, len: .55 }, soil_tiller: { x: .14, z: -.095, up: .085, len: .5 }, seed_drill: { x: .118, z: -.3, up: .088, len: .46 }, spray_head: { x: .135, z: -.315, up: .07, len: .34 } };
 const BOOM_AT = [0, .6, .12], REST_D = .68;   /* where the boom's foot stands (the body's own units), and how far along the folded upper arm its rest is (m) */
 const toolScale = rb => Math.min(1, rb.k / WING.K0);
 const sideOf = id => M.BOX[id].wing === 'left' ? 1 : -1;
