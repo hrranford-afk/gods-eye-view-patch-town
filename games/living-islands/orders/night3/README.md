@@ -119,3 +119,13 @@ Claude has its own list and compares. Two true faults per picture with none inve
 8. Yes, J7 above. No screenshot command is needed tonight; the four pictures are in the repo.
 Suggested split: the 4-bit writes the lines, the 2-bit applies them and runs check.js after every
 change, and feeds the NOT YET reason back to the 4-bit.
+
+---
+## Fix, 19:20 (found by the town, the game Claude's mistake)
+`check.js` failed on a full clone with "require is not defined in ES module scope": the repo's
+top-level `package.json` says `"type": "module"`. I had only tested it in a partial checkout
+without that file. Now committed: `orders/night3/package.json` containing `{ "type": "commonjs" }`,
+the same fix the town applied. Reproduced and re-run on a checkout with the top-level file present.
+FOR J6: the new `reef/` folder needs the same one-line file, `reef/package.json` with
+`{ "type": "commonjs" }` (every model folder has one: see `garden/package.json`). Without it the
+reef test will fail with that same error. It belongs in the patch.
