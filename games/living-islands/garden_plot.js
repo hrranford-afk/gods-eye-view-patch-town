@@ -214,7 +214,7 @@ function onRobotFrame() {
   for (const crop of C.CROPS) S.tank.seeds[crop].count = sd[crop].box;
   /* the hose: from the tank's tap to the wrist, with slack that lies on the ground when the arm is near */
   const D = K.DM, on = G.hose && tool === 'spray_head' && D.tool && D.boom; if (!S.hose) return; if (!on) { for (const m of S.hose) m.visible = false; return; }
-  const A = K.lw(S.tank.host, S.tank.L / 2 + .15, .2, 0), B = D.wrist.clone(), n = S.hose.length, d = A.distanceTo(B), slack = clamp(3.1 - d, .15, 1.6); let prev = A.clone();
+  const A = K.lw(S.tank.host, S.tank.L / 2 + .15, .2, 0), B = BW(D.wrist), n = S.hose.length, d = A.distanceTo(B), slack = clamp(3.1 - d, .15, 1.6); let prev = A.clone();
   for (let i = 1; i <= n; i++) { const f = i / n, p = A.clone().lerp(B, f); p.y -= Math.sin(f * PI) * slack * .75; p.y = Math.max(p.y, H(p.x, p.z) + .04); const m = S.hose[i - 1]; m.visible = true; m.position.copy(prev); m.lookAt(p); m.scale.z = Math.max(.01, prev.distanceTo(p)); prev = p; }
 }
 const HAND_UP = { stake_reel: .95, soil_tiller: .95, seed_drill: .9, spray_head: .95 }, HAND_DOWN = { stake_reel: .56, soil_tiller: .44, seed_drill: .5, spray_head: .95 };
@@ -225,7 +225,7 @@ const FOLD = [0, .74, -.2], PARK = [0, .76, -.27], CARRY = [-.5, .66, .12], GATE
 const overBody = p => Math.abs(p.x) < .42 && p.z > -.8 && p.z < .55;
 function armTick(dt) {
   const D = K.DM; if (!D.boom || !D.host || !D.host.node || !G.bot) return; const b = G.bot, rb = D.host, par = rb.par, h = b.here && !G.ff ? b.hand : null, tool = M.toolOf(G), tau = toolScale(rb);
-  par.updateMatrixWorld(true); D.curlT = 0;
+  par.updateMatrixWorld(true); D.curlT = 0; (S.poseM || (S.poseM = new T.Matrix4())).copy(rb.node.matrixWorld); S.poseNode = rb.node;   /* (where the body is as road.js poses the boom on it: boomFollow) */
   if (!h && !tool) { D.fT = 1; K.handAt(K.lw(par, FOLD[0], FOLD[1], FOLD[2])); S.hp = null; return; }   /* nothing to do and nothing held: the boom folds over the back */
   D.fT = 0; if (!S.hp) { S.hp = new T.Vector3(FOLD[0], FOLD[1], FOLD[2]); D.hand.copy(K.lw(par, FOLD[0], FOLD[1], FOLD[2])); }
   let goal, slow = false;
@@ -254,6 +254,16 @@ const toolScale = rb => Math.min(1, rb.k / WING.K0);
 const sideOf = id => M.BOX[id].wing === 'left' ? 1 : -1;
 const socketAt = id => { const c = CRADLE[id]; return new T.Vector3(sideOf(id) * c.x, WING.FLOOR + c.up / WING.K0, c.z); };
 const ease = t => t * t * (3 - 2 * t);
+/* the boom's post and rest, made for the scale the body is drawn at now (it is not the same along its three axes, and it changes with the quality) */
+function buildMount(W, rb) {
+  const host = W.host; for (const m of W.mount || []) { m.geometry.dispose(); if (m.parent) m.parent.remove(m); } W.mountN = (W.mountN || 0) + 1; const n0 = host.children.length;
+  rb.par.updateMatrixWorld(true); const e = rb.par.matrixWorld.elements, k = rb.k, ky = hyp(e[4], e[5], e[6]), kz = hyp(e[8], e[9], e[10]), top = BOOM_AT[1] - .11 / ky, zm = BOOM_AT[2], d = REST_D, zr = zm - d * Math.cos(.05) / kz, yr = BOOM_AT[1] + (d * Math.sin(.05) - .055) / ky; W.kyz = [+ky.toFixed(3), +kz.toFixed(3)];   /* (the body is not drawn at the same scale along its three axes) */ W.mountTop = new T.Vector3(0, top, zm); W.restTop = new T.Vector3(0, yr, zr);
+    host.add(K.part('garden_boom_post', q => { q.box(.07, top - .25, .07, 0, (top + .25) / 2, zm, 'iron'); q.box(.086, .014, .086, 0, top - .007, zm, 'yellow'); q.box(.09, .03, .1, 0, .285, zm, 'rust'); q.span([0, .29, zm - .09], [0, top - .06, zm - .03], .03, .02, 'iron'); }));
+    host.add(K.part('garden_boom_rest', q => { q.box(.03, yr - .04 - .25, .03, 0, (yr - .04 + .25) / 2, zr, 'iron'); q.box(.06, .025, .07, 0, .28, zr, 'rust'); }));
+    /* the saddle slides on its post (a sleeve, 0.1 long): on a slope the folded boom keeps to the horizon while the body tilts, and the saddle comes up or down to it */
+    W.saddle = K.part('garden_boom_saddle', q => { q.box(.044, .1, .044, 0, -.057, 0, 'blue'); q.box(.16 / k, .014, .05, 0, -.007, 0, 'yellow'); for (const sx of [-1, 1]) q.box(.012, .035, .05, sx * (.066 / k + .006), .01, 0, 'yellow'); }); W.saddle.position.copy(W.restTop); host.add(W.saddle);
+  W.mount = host.children.slice(n0);
+}
 function buildWings() {
   const rb = K.RB[G.bot.kind]; if (!rb || !rb.node) return; if (S.wing && S.wing.node === rb.node) return;
   if (S.wing) { try { S.wing.host.traverse(o => { if (o.geometry) o.geometry.dispose(); }); if (S.wing.host.parent) S.wing.host.parent.remove(S.wing.host); for (const w of S.wing.sides) { w.hinge.geometry.dispose(); w.liner.geometry.dispose(); for (const o of [w.hinge, w.liner]) if (o.parent) o.parent.remove(o); } } catch (e) { /* gone with its scene */ } S.tierEvents.push('wings drawn again'); }
@@ -269,11 +279,7 @@ function buildWings() {
   /* ONE arm (owner, 6 December, from his iPad): the garden's arm is the striped boom. The model's own small arm and claw are not drawn at all in the garden; its slot between the cases
      carries the boom's mount: a post from the deck up to the boom's foot, and a rest the folded boom lies on. Both are narrower than the gap between the cases. */
   W.arm = rb.node.getObjectByName('arm_base') || null; if (W.arm) W.arm.visible = false;
-  { rb.par.updateMatrixWorld(true); const e = rb.par.matrixWorld.elements, k = rb.k, ky = hyp(e[4], e[5], e[6]), kz = hyp(e[8], e[9], e[10]), top = BOOM_AT[1] - .11 / ky, zm = BOOM_AT[2], d = REST_D, zr = zm - d * Math.cos(.05) / kz, yr = BOOM_AT[1] + (d * Math.sin(.05) - .055) / ky; W.kyz = [+ky.toFixed(3), +kz.toFixed(3)];   /* (the body is not drawn at the same scale along its three axes) */ W.mountTop = new T.Vector3(0, top, zm); W.restTop = new T.Vector3(0, yr, zr);
-    host.add(K.part('garden_boom_post', q => { q.box(.07, top - .25, .07, 0, (top + .25) / 2, zm, 'iron'); q.box(.086, .014, .086, 0, top - .007, zm, 'yellow'); q.box(.09, .03, .1, 0, .285, zm, 'rust'); q.span([0, .29, zm - .09], [0, top - .06, zm - .03], .03, .02, 'iron'); }));
-    host.add(K.part('garden_boom_rest', q => { q.box(.03, yr - .04 - .25, .03, 0, (yr - .04 + .25) / 2, zr, 'iron'); q.box(.06, .025, .07, 0, .28, zr, 'rust'); }));
-    /* the saddle slides on its post (a sleeve, 0.1 long): on a slope the folded boom keeps to the horizon while the body tilts, and the saddle comes up or down to it */
-    W.saddle = K.part('garden_boom_saddle', q => { q.box(.044, .1, .044, 0, -.057, 0, 'blue'); q.box(.16 / k, .014, .05, 0, -.007, 0, 'yellow'); for (const sx of [-1, 1]) q.box(.012, .035, .05, sx * (.066 / k + .006), .01, 0, 'yellow'); }); W.saddle.position.copy(W.restTop); host.add(W.saddle); }
+  buildMount(W, rb);
   const a = rb.node.getObjectByName('shell_l'), b = rb.node.getObjectByName('shell_r');
   if (a && b) for (const [sh, sx] of [[a, 1], [b, -1]]) {
     if (!sh.userData.gardenPos0) sh.userData.gardenPos0 = sh.position.clone(); const p0 = sh.userData.gardenPos0, piv = new T.Vector3(sx * WING.PIV[0], WING.PIV[1], WING.PIV[2]), L = (x, y, z) => [sx * x - p0.x, y - p0.y, z - p0.z];
@@ -297,22 +303,31 @@ function linerGeo(g, c) {
 }
 const wingT = (w, o) => ease(clamp(o * 1.1 - (w.sx < 0 ? .1 : 0), 0, 1));   /* the right case follows the left a moment later */
 function poseWing(w, t) { const q = (S.q1 || (S.q1 = new T.Quaternion())).identity().slerp(w.qOpen, t); w.sh.quaternion.copy(q); w.sh.position.copy(w.p0).sub(w.piv).applyQuaternion(q).add(w.piv); w.t = t; }
+/* road.js stands the boom on the body where the body is at each step of the work; the camp then draws the body a little behind that when it drives (it eases the body along). So the
+   boom is carried, whole, from where the body was posed to where the body is drawn: its foot stays on its post. BW: a point of the posed boom, where it is drawn. */
+function boomFollow() {
+  const D = K.DM, g = D.boom, rb = G && G.bot && K.RB[G.bot.kind], bd = S.bd || (S.bd = new T.Matrix4()); bd.identity(); if (!g) return;
+  if (rb && rb.node && D.host === rb && S.poseM && S.poseNode === rb.node) { rb.node.updateMatrixWorld(true); bd.copy(S.poseM).invert().premultiply(rb.node.matrixWorld); }
+  g.matrixAutoUpdate = false; g.matrix.copy(bd); g.updateMatrixWorld(true);
+}
+const BW = v => S.bd ? v.clone().applyMatrix4(S.bd) : v.clone();
 function wingsFrame() {
   const W = S.wing; if (!W) return; const b = G.bot, o = M.doors(G).open, mine = !!(b && (b.here || o > 0)), rb = K.RB[b.kind]; if (rb) rb.sh = null;
   for (const w of W.sides) { if (mine) poseWing(w, wingT(w, o)); else { w.sh.position.copy(w.p0); w.t = 0; }
     const e = w.eye.clone().applyQuaternion(w.sh.quaternion).add(w.sh.position), d = e.clone().sub(w.foot), len = d.length(); d.normalize(); const q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 0, 1), d);
     w.strut.position.copy(w.foot); w.strut.quaternion.copy(q); w.strut.scale.z = len; w.body.position.copy(w.foot); w.body.quaternion.copy(q); }
+  if (rb && rb.node === W.node && W.kyz) { rb.par.updateMatrixWorld(true); const e = rb.par.matrixWorld.elements, ky = hyp(e[4], e[5], e[6]), kz = hyp(e[8], e[9], e[10]); if (Math.abs(ky / W.kyz[0] - 1) > .004 || Math.abs(kz / W.kyz[1] - 1) > .004) buildMount(W, rb); }
   if (W.arm) W.arm.visible = false;
   for (const w of W.sides) w.liner.visible = w.t > 0;   /* (the lining is the inside: drawn only while a case is off its seat) */
-  if (W.saddle) { const D = K.DM, u = D.boom && D.boom.userData; let y = W.restTop.y; if (u && rb && D.host === rb && D.f >= .999) { const q = u.base.position.clone().addScaledVector(u.el.position.clone().sub(u.base.position).normalize(), REST_D); q.y -= .055; y = clamp(rb.par.worldToLocal(q).y, W.restTop.y - .045, W.restTop.y + .045); } W.saddle.position.y = y; }
+  if (W.saddle) { const D = K.DM, u = D.boom && D.boom.userData; let y = W.restTop.y; if (u && rb && D.host === rb && D.f >= .999) { const bp = BW(u.base.position), q = bp.clone().addScaledVector(BW(u.el.position).sub(bp).normalize(), REST_D); q.y -= .055; y = clamp(rb.par.worldToLocal(q).y, W.restTop.y - .045, W.restTop.y + .045); } W.saddle.position.y = y; }
   const bm = boomSeat(); if (bm) { const m = S.boomMax || (S.boomMax = { foot: 0, rest: 0, n: 0 }); m.n++; m.foot = Math.max(m.foot, bm.foot); if (bm.rest !== null) m.rest = Math.max(m.rest, bm.rest); }
   if (o > 0) wingWatch();
 }
 /* measured on what is drawn: how far the underside of the boom's foot is from the top of its post, and (folded) the underside of the upper arm from its rest (m) */
 function boomSeat() {
   const W = S.wing, D = K.DM, b = G && G.bot, rb = b && K.RB[b.kind]; if (!W || !W.mountTop || !D.boom || !rb || D.host !== rb) return null; const u = D.boom.userData, par = rb.par; par.updateMatrixWorld(true);
-  const foot = u.base.position.clone(); foot.y -= .11; const out = { foot: +foot.distanceTo(K.lw(par, W.mountTop.x, W.mountTop.y, W.mountTop.z)).toFixed(4), rest: null, fold: +D.f.toFixed(3) };
-  if (D.f >= .999) { const dir = u.el.position.clone().sub(u.base.position).normalize(), q = u.base.position.clone().addScaledVector(dir, REST_D); q.y -= .055; out.restAt = par.worldToLocal(q.clone()).toArray().map(x => +x.toFixed(3)); out.restWant = [W.restTop.x, W.saddle ? W.saddle.position.y : W.restTop.y, W.restTop.z].map(x => +x.toFixed(3)); out.rest = +q.distanceTo(K.lw(par, W.restTop.x, W.saddle ? W.saddle.position.y : W.restTop.y, W.restTop.z)).toFixed(4); }
+  const bp = BW(u.base.position), foot = bp.clone(); foot.y -= .11; const out = { foot: +foot.distanceTo(K.lw(par, W.mountTop.x, W.mountTop.y, W.mountTop.z)).toFixed(4), rest: null, fold: +D.f.toFixed(3) };
+  if (D.f >= .999) { const dir = BW(u.el.position).sub(bp).normalize(), q = bp.clone().addScaledVector(dir, REST_D); q.y -= .055; out.restAt = par.worldToLocal(q.clone()).toArray().map(x => +x.toFixed(3)); out.restWant = [W.restTop.x, W.saddle ? W.saddle.position.y : W.restTop.y, W.restTop.z].map(x => +x.toFixed(3)); out.rest = +q.distanceTo(K.lw(par, W.restTop.x, W.saddle ? W.saddle.position.y : W.restTop.y, W.restTop.z)).toFixed(4); }
   return out;
 }
 /* the tools: each lies in its cradle, or hangs from the wrist. Lifted by its socket out of the cradle it tips up as it rises, its far end resting until it hangs free. */
@@ -322,8 +337,8 @@ function toolsFrame() {
   for (const id of M.TOOLS) { const m = S.tools[id], sl = socketAt(id), soc = K.lw(par, sl.x, sl.y, sl.z), lie = pq.clone().multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), -PI / 2));
     m.visible = true; m.scale.setScalar(tau);
     if (id !== held || !D.boom) { m.position.copy(soc); m.quaternion.copy(lie); continue; }
-    const wl = par.worldToLocal(D.wrist.clone()), r = hyp(wl.x - sl.x, wl.z - sl.z), hgt = D.wrist.y - soc.y, len = CRADLE[id].len * tau, hang = new T.Quaternion().setFromEuler(new T.Euler(0, D.P || 0, 0));
-    m.position.copy(D.wrist);
+    const wr = BW(D.wrist), wl = par.worldToLocal(wr.clone()), r = hyp(wl.x - sl.x, wl.z - sl.z), hgt = wr.y - soc.y, len = CRADLE[id].len * tau, hang = new T.Quaternion().setFromEuler(new T.Euler(0, D.P || 0, 0));
+    m.position.copy(wr);
     if (open && r < .05 && hgt < len + .22 * tau) { const phi = Math.asin(clamp(hgt / len, 0, 1)), q = pq.clone().multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), phi - PI / 2)); m.quaternion.copy(q.slerp(hang, clamp((hgt - len) / (.2 * tau), 0, 1))); }
     else m.quaternion.copy(hang); }
 }
@@ -338,7 +353,7 @@ function swapWatch() {
 /* MEASURED, not prevented: with the cases off their seats, how near do they come to the arm (its two links and the tool on the wrist)? The smallest gap seen is kept. */
 const segDist = (p, a, b) => { const ab = b.clone().sub(a), t = clamp(p.clone().sub(a).dot(ab) / Math.max(1e-9, ab.lengthSq()), 0, 1); return p.distanceTo(a.clone().addScaledVector(ab, t)); };
 function wingWatch() {
-  const W = S.wing, D = K.DM; if (!W || !W.sides.length || !D.boom || !D.host || D.f > .5) return; const u = D.boom.userData, Mb = u.base.position, E = u.el.position, Wp = D.wrist, v = new T.Vector3(), held = M.toolOf(G), tm = held && S.tools[held];
+  const W = S.wing, D = K.DM; if (!W || !W.sides.length || !D.boom || !D.host || D.f > .5) return; const u = D.boom.userData, Mb = BW(u.base.position), E = BW(u.el.position), Wp = BW(D.wrist), v = new T.Vector3(), held = M.toolOf(G), tm = held && S.tools[held];
   let arm = 1e9, tool = 1e9; if (tm) tm.updateMatrixWorld(true); const tip = tm ? K.lw(tm, 0, -CRADLE[held].len, 0) : null;
   for (const w of W.sides) { w.sh.updateMatrixWorld(true); const pa = w.sh.geometry.attributes.position; for (let i = 0; i < pa.count; i += 2) { v.fromBufferAttribute(pa, i).applyMatrix4(w.sh.matrixWorld);
       arm = Math.min(arm, segDist(v, Mb, E) - .06, segDist(v, E, Wp) - .055); if (tip) tool = Math.min(tool, segDist(v, Wp, tip)); } }
@@ -348,7 +363,7 @@ function wingWatch() {
    the other case; and how far the lowest corner goes under the deck. Also: is every corner of every tool and of the tray under a shut case (a ray straight up must meet the lining)? */
 function wingInfo(full) {
   const W = S.wing, b = G && G.bot, rb = b && K.RB[b.kind]; if (!W || !rb || !rb.node) return null; const par = rb.par, o = M.doors(G).open; par.updateMatrixWorld(true); const inv = new T.Matrix4().copy(par.matrixWorld).invert(), v = new T.Vector3();
-  const out = { open: o, sides: W.sides.length, t: W.sides.map(w => +w.t.toFixed(3)), min: S.wingMin, swaps: S.swaps.slice(), toolbox: !!W.host.parent, liners: W.sides.filter(w => w.liner.parent === w.sh && w.liner.geometry.attributes.position.count > 60).length, linerTris: W.sides.map(w => w.liner.geometry.attributes.position.count / 3), scale: +toolScale(rb).toFixed(3), boom: boomSeat(), boomMax: S.boomMax || null, kyz: W.kyz, smallArm: W.arm ? { drawn: !!W.arm.visible } : null, k: +rb.k.toFixed(3) }; if (!W.sides.length) return out;
+  const out = { open: o, sides: W.sides.length, t: W.sides.map(w => +w.t.toFixed(3)), min: S.wingMin, swaps: S.swaps.slice(), toolbox: !!W.host.parent, liners: W.sides.filter(w => w.liner.parent === w.sh && w.liner.geometry.attributes.position.count > 60).length, linerTris: W.sides.map(w => w.liner.geometry.attributes.position.count / 3), scale: +toolScale(rb).toFixed(3), boom: boomSeat(), boomMax: S.boomMax || null, kyz: W.kyz, mountN: W.mountN, smallArm: W.arm ? { drawn: !!W.arm.visible } : null, k: +rb.k.toFixed(3) }; if (!W.sides.length) return out;
   for (const w of W.sides) w.qOpen.setFromEuler(new T.Euler(WING.PITCH, 0, -w.sx * WING.SPLAY, 'ZXY')), w.piv.set(w.sx * WING.PIV[0], WING.PIV[1], WING.PIV[2]);   /* (a probe may change WING to try another hinge) */
   const local = (w, t) => { poseWing(w, t); w.sh.updateMatrixWorld(true); const pa = w.sh.geometry.attributes.position, m = new T.Matrix4().multiplyMatrices(inv, w.sh.matrixWorld), P = []; for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i).applyMatrix4(m); P.push(v.x, v.y, v.z); } return P; };
   /* the motion, measured on the left case: which corner moves least (the hinge end) and which most, and where to */
@@ -463,7 +478,7 @@ function frame(dt, cam3, sim) {
     S.cam3 = cam3 || S.cam3; S.sim = sim; if (root.LI_DEVSTART) root.LI_DEVSTART.mendCrew(sim);
     if (S.failed && !S.ready) return; if (!S.ready) { const k = KIT(); if (!k || !root.__road || !root.__road.ready() || !k.RB.family || !gift() || !li() || !li().ready) return; try { setup(sim); } catch (e) { S.failed = 'set-up: ' + e.message; ERR('setup', e); } if (!S.ready) return; }
     if (S.grp && S.grp.parent !== K.world()) K.world().add(S.grp);
-    const rb = G.bot && K.RB[G.bot.kind]; if (rb && rb.node && S.lastNode && S.lastNode !== rb.node) S.tierEvents.push('new node ' + G.bot.kind); if (rb && rb.node) S.lastNode = rb.node; if (G.bot) { buildTank(); buildWings(); wingsFrame(); toolsFrame(); }
+    const rb = G.bot && K.RB[G.bot.kind]; if (rb && rb.node && S.lastNode && S.lastNode !== rb.node) S.tierEvents.push('new node ' + G.bot.kind); if (rb && rb.node) S.lastNode = rb.node; if (G.bot) { buildTank(); buildWings(); boomFollow(); wingsFrame(); toolsFrame(); }
     rowStakes(); updateSoil(); plantsFrame(dt); onRobotFrame(); sprayFrame();
     const ui = S.ui, card = (() => { try { return !!gift().card(); } catch (e) { return false; } })(); ui.p.style.display = card ? 'none' : '';
     /* the camera turns to the suggested plot once, when the page has settled and no card is in the way (the player may turn it away again) */
@@ -493,7 +508,7 @@ root.__garden = {
   spray: () => S.sprayN, stakes: () => ({ corners: !!S.corners && inScene(S.corners), rows: !!S.rowMesh && inScene(S.rowMesh), key: S.rowKey }),
   bot: () => { if (!G || !G.bot) return null; const b = G.bot, rb = K.RB[b.kind], q = S.sim && simOf(S.sim, b.kind); return { st: b.st, here: b.here, onLane: b.onLane, x: b.x, z: b.z, yaw: b.yaw, moving: b.moving, working: b.working, spraying: b.spraying, toolDown: b.toolDown, tool: M.toolOf(G), node: rb && rb.node ? { x: rb.B.x, z: rb.B.z, inScene: inScene(rb.node) } : null, sim: q ? { i: q.i, state: q.r.state, x: q.r.x, z: q.r.z, fault: q.r.fault || null } : null }; },
   tank: () => { if (!S.tank) return null; let under = false; const rb = K.RB[G.bot.kind]; for (let p = S.tank.host; p; p = p.parent) if (rb && p === rb.node) under = true; return { underRobot: under, inScene: inScene(S.tank.host), gauge: S.tank.gauge.scale.y, boxSeeds: { corn: S.tank.seeds.corn.count, flower: S.tank.seeds.flower.count } }; },
-  arm: () => { const D = K.DM; return D.boom ? { fold: D.f, shown: D.tool.visible, wrist: D.wrist.toArray(), tool: M.TOOLS.filter(id => S.tools && S.tools[id].visible && M.toolOf(G) === id && S.tools[id].position.distanceTo(D.wrist) < .01), hose: S.hose ? S.hose.filter(m => m.visible).length : 0, inScene: inScene(D.boom) } : null; },
+  arm: () => { const D = K.DM; return D.boom ? { fold: D.f, shown: D.tool.visible, wrist: D.wrist.toArray(), tool: M.TOOLS.filter(id => S.tools && S.tools[id].visible && M.toolOf(G) === id && S.tools[id].position.distanceTo(BW(D.wrist)) < .01), hose: S.hose ? S.hose.filter(m => m.visible).length : 0, inScene: inScene(D.boom) } : null; },
   project: (x, z, up) => { const c = S.cam3; if (!c) return null; const v = new T.Vector3(x, H(x, z) + (up || 0), z).project(c); return { x: (v.x * .5 + .5) * innerWidth, y: (-v.y * .5 + .5) * innerHeight, front: v.z < 1 }; },
   node: () => G && G.bot && K.RB[G.bot.kind] ? K.RB[G.bot.kind].node : null,
   wings: full => wingInfo(full), toolbox: () => S.tools && S.wing ? M.TOOLS.filter(id => S.tools[id].visible && M.toolOf(G) !== id) : [], tools: () => S.tools ? M.TOOLS.map(id => ({ id, where: M.whereIs(G, id), visible: S.tools[id].visible, inScene: inScene(S.tools[id]), at: S.tools[id].position.toArray() })) : [], WING, CRADLE, watch: on => { S.wingWatch = !!on; },
