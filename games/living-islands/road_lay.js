@@ -220,7 +220,7 @@ function mendCrew(sim) {
   if (!S.hintOff && root.document) { S.hintOff = true; const st = root.document.createElement('style'); st.textContent = '#gd-hint{display:none!important}'; root.document.head.appendChild(st); }   /* the first-day hint ("Open the spares crate") would send the player hunting for a part the road does not need */
   /* direct and repeatable: whatever the saved game or the quality setting says, any robot marked faulty (in the day's state or on the page) is set working. No part is used and none is asked for. */
   try { const st = root.__giftUi.state(); if (!st) return; const n = Math.max((st.fault || []).length, sim.robots.length); let did = false;
-    for (let i = 0; i < n; i++) { const q = sim.robots[i], bad = (st.fault && st.fault[i]) || (q && q.fault); if (!bad) continue; did = true;
+    for (let i = 0; i < n; i++) { const q = sim.robots[i], bad = (st.fault && st.fault[i]) || (q && (q.fault || q.off)) || (q && !(st.robots || [])[i]); if (!bad) continue; did = true;   /* faulty, or never started (held in its bay), or switched off: all count */
       if (st.fault) st.fault[i] = null; st.robots = st.robots || []; while (st.robots.length <= i) st.robots.push(false); st.robots[i] = true;
       st.jobs = st.jobs || []; while (st.jobs.length <= i) st.jobs.push(null); if (!st.jobs[i]) st.jobs[i] = 'rope';
       st.fixed = st.fixed || []; st.fixed[i] = { what: 'Ready for the preview', why: 'Developer preview: the crew starts working.', used: 'no part' };
