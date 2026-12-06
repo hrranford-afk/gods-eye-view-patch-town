@@ -31,7 +31,25 @@ const jobs = {
     const m = /\((\d+) checks\)/.exec(last(o)), n = m ? +m[1] : count(o); if (n < BASE.garden + 8) return 'add at least 8 new checks for harvest (now ' + n + ', was ' + BASE.garden + ')';
     return null; },
   J6() { const f = 'reef/tests/test_reef.js'; if (!fs.existsSync(path.join(ROOT, f))) return 'no reef/tests/test_reef.js yet'; const o = run(f); if (!passed(o)) return f + ' does not pass: ' + last(o);
-    const m = /\((\d+) checks\)/.exec(last(o)); if (!m || +m[1] < 40) return 'the reef test needs at least 40 checks and a last line like "ALL PASS (40 checks)"'; return null; }
+    const m = /\((\d+) checks\)/.exec(last(o)); if (!m || +m[1] < 40) return 'the reef test needs at least 40 checks and a last line like "ALL PASS (40 checks)"'; return null; },
+  J8() { const mf = path.join(ROOT, 'bench/bench_model.js'); if (!fs.existsSync(mf)) return 'no bench/bench_model.js yet';
+    if (!fs.existsSync(path.join(ROOT, 'bench/package.json'))) return 'bench/package.json is missing: one line, { "type": "commonjs" }';
+    const M = require(mf); for (const k of ['create', 'step', 'installed', 'offcuts', 'audit', 'done']) if (typeof M[k] !== 'function') return 'bench_model.js does not export a function called ' + k;
+    const BP = JSON.parse(fs.readFileSync(path.join(ROOT, 'atlas/blueprints/A_Workbench_Three_Boards.json'), 'utf8')), ids = BP.pieces.map(p => p.id).sort();
+    let s = M.create(); if (M.done(s)) return 'a new bench says it is done already'; if (M.installed(s).length) return 'a new bench already has pieces installed';
+    let r = M.step(s, 2); if (!r || r.ok !== false || !r.why) return 'step 2 before step 1 must be refused: return { ok: false, why: "..." }';
+    const seq = { 3: ['batL'], 4: ['F1', 'F2'], 5: ['batR'], 6: ['F3', 'F4'], 7: ['board1'], 8: ['F5', 'F6'], 9: ['board2'], 10: ['F7', 'F8'], 11: ['board3'], 12: ['F9', 'F10'] }; let exp = [];
+    for (let n = 1; n <= 12; n++) { r = M.step(s, n); if (!r || r.ok !== true) return 'step ' + n + ' in the right order was refused: ' + (r && r.why);
+      exp = exp.concat(seq[n] || []); const got = M.installed(s).slice().sort(); if (got.join() !== exp.slice().sort().join()) return 'after step ' + n + ' installed() should be [' + exp.join(', ') + '] but is [' + got.join(', ') + ']';
+      const a = M.audit(s); if (!a || a.ok !== true) return 'audit fails after step ' + n + ': ' + (a && a.why);
+      if (n === 1 && M.offcuts(s).length) return 'there are offcuts before anything was cut (cutting is step 2)';
+      if (M.done(s) !== (n === 12)) return 'done() is wrong after step ' + n; }
+    const oc = M.offcuts(s).map(o => +(+o.length).toFixed(3)).sort().join(); if (oc !== '0.094,0.597,0.597,0.597') return 'offcuts() should give four pieces with length 0.094, 0.597, 0.597, 0.597 but gives ' + oc;
+    if (M.installed(s).slice().sort().join() !== ids.join()) return 'at the end, installed() is not exactly the 15 piece ids of the blueprint';
+    r = M.step(s, 12); if (!r || r.ok !== false) return 'doing step 12 a second time must be refused (no screw is used twice)';
+    if (M.installed(s).length !== 15) return 'a refused step changed the bench';
+    const f = 'bench/tests/test_bench.js'; if (!fs.existsSync(path.join(ROOT, f))) return 'the model works. Now write bench/tests/test_bench.js'; const o = run(f); if (!passed(o)) return f + ' does not pass: ' + last(o);
+    const m = /\((\d+) checks\)/.exec(last(o)); if (!m || +m[1] < 20) return 'the bench test needs at least 20 checks and a last line like "ALL PASS (20 checks)"'; return null; }
 };
 let ok = 0, n = 0;
 for (const k of Object.keys(jobs)) { if (want && want !== k) continue; n++; let why; try { why = jobs[k](); } catch (e) { why = 'the check itself could not run: ' + e.message; }

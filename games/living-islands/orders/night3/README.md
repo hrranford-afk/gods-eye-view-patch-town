@@ -129,3 +129,37 @@ the same fix the town applied. Reproduced and re-run on a checkout with the top-
 FOR J6: the new `reef/` folder needs the same one-line file, `reef/package.json` with
 `{ "type": "commonjs" }` (every model folder has one: see `garden/package.json`). Without it the
 reef test will fail with that same error. It belongs in the patch.
+
+---
+## Added 20:40, from the owner: "this is a good job for the hardware tonight"
+
+### J8. The workbench top, from a real blueprint (stands alone; do it before J6)
+The owner had a blueprint drawn for a workbench top: three boards on two battens, 10 screws, built
+by one crab in 12 steps. It is in `atlas/blueprints/A_Workbench_Three_Boards.json`. Read it first:
+`pieces` (15 of them), `steps` (12), `cutting` (4 rows). Read the notes in `atlas/blueprints/README.md` too.
+
+Your job: the RULES of building it, as a pure model. No screen, no page file. Same style as
+`garden/garden_model.js` (read that for the style). Make a new folder `bench/` with three files:
+
+1. `bench/package.json` containing exactly `{ "type": "commonjs" }`
+2. `bench/bench_model.js`. It must READ the blueprint file (`require('fs')`, `JSON.parse`), not copy
+   its numbers by hand. It exports six functions:
+   - `create()` gives a new bench state: nothing cut, nothing installed.
+   - `step(state, n)` does step n (1 to 12). Returns `{ ok: true }`, or `{ ok: false, why: 'plain words' }`
+     and changes NOTHING when refused. Steps only work in order: 1, then 2, then 3 ... A step cannot be done twice.
+   - `installed(state)` gives the list of piece ids fixed in place so far, for example `['batL', 'F1', 'F2']`.
+   - `offcuts(state)` gives the leftover wood, a list like `[{ stock: 'scaffold1', length: 0.597 }]`.
+   - `audit(state)` gives `{ ok: true }` when every one of the 15 pieces is in exactly one place
+     (still in stock, cut and waiting, or installed) and none is lost or doubled. Else `{ ok: false, why }`.
+   - `done(state)` is true only after step 12.
+   What each step does: step 1 checks the frame (installs nothing). Step 2 does all the cutting
+   (offcuts appear here: 0.597 three times and 0.094 once; take them from the `cutting` rows).
+   Step 3 installs batL, step 4 its screws F1 F2. Step 5 batR, step 6 F3 F4. Step 7 board1,
+   step 8 F5 F6. Step 9 board2, step 10 F7 F8. Step 11 board3, step 12 F9 F10.
+3. `bench/tests/test_bench.js`: at least 20 checks of your own, last line `ALL PASS (N checks)`.
+   Good checks: wrong order is refused; a refused step changes nothing; the audit holds after every
+   step; the boards' y centres are 0, 0.225, 0.45; the finished top is at 0.960 (board centre z + half thickness).
+
+Done when: `node orders/night3/check.js J8` says PASS. The checker drives your six functions itself,
+so it tells you the first thing that is wrong. Fix that one thing, run again.
+Do not touch any other file. This is real: if it holds, the game's builder puts it on screen.
