@@ -163,3 +163,19 @@ Your job: the RULES of building it, as a pure model. No screen, no page file. Sa
 Done when: `node orders/night3/check.js J8` says PASS. The checker drives your six functions itself,
 so it tells you the first thing that is wrong. Fix that one thing, run again.
 Do not touch any other file. This is real: if it holds, the game's builder puts it on screen.
+
+---
+## Added 22:15: last order of the night
+
+### J9. Eyes, round 2: two real photos from the owner's iPad (any time; 10 minutes)
+`orders/night3/eyes2/E.jpg` and `F.jpg` are real screenshots the owner took tonight on his iPad.
+He found three faults in the ROBOT in them. The game's Claude missed all three before sending him the link.
+Ask the vision model, for each picture: "This is a game on a tablet. Look only at the robot vehicle.
+Describe each part of it you can see. Then list anything that looks wrong: parts that float, parts
+that are doubled, parts that pass through other parts. Only what you can see."
+Write `answers/J9_eyes.md`. Graded against the owner's own three faults. Finding one is a pass, two is good.
+Do not guess from these notes or from file names; say only what the model saw.
+
+### Order of work for the rest of the night
+J3, J4 (small fixes) -> J8 (workbench, new, the owner's pick) -> J5 (harvest) -> J6 (reef, only if time).
+J7 and J9 (eyes) whenever the vision model is free. Stuck notes are as welcome as passes.
