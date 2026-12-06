@@ -279,3 +279,19 @@ Roles for the first road (CAIRN's proposal, owner said "nice"): crab surveys (st
 - First playable building job (plate 20): the workbench top. Two scaffold boards cut to 1.80 m, carried one at a time by the crab, seated across two battens, four screws. Offcuts and saw kerf counted. Reward: the bottle-glass panel job opens at the bench.
 - Then: stone store, marsh hide (with an 18-base bottle panel), lookout, solar shed. Tool plates 10 to 19: ground probe, docking cradle, claw, driver, digging, winch, pile.
 - Owner's rule, same day: every link must be played through from the plain link, by touch, before it is sent. Keep it fluid: no lesson or missing part may stand between the player and the thing being shown.
+
+## How robots build buildings: what exists, what is missing (CAIRN, 6 December, 17:40, for the owner to confirm)
+What already works and can be reused:
+- Every piece has one id and one place (custody ledger). Claw grip and carry. Cart loading. Two robots carrying one long piece (crew team carry). Three robots on one job (road). One plank fitted and bolted in ordered steps (jetty fit). Parts on two mount sizes. Routes over drivable ground. Stakes and string.
+What is missing:
+1. A BUILD ENGINE: one general thing that reads a blueprint (pieces + ordered steps, each with what it needs: piece, tool, robot, support) and hands the steps out. Today the jetty plank and the road are each hard-wired one-offs.
+2. MAKING PARTS: a saw station at camp that cuts stock to set sizes, counting offcuts and kerf. Stock racks for the set sizes.
+3. MOVING: the trailer in the real game (it exists only in the rules), and a staging spot by the site where pieces wait in build order.
+4. TOOLS: screw driver, winch for raising posts, temporary props and braces, and swapping tools at a cradle.
+5. STANDING THINGS UP: posts are the first pieces that can fall. The rule "never remove a temporary support before the frame carries the load" needs to be real.
+6. WHO DOES WHAT: the jobs board, so steps go to the robot that can do them, and others wait or help.
+Order proposed, one new ability per building:
+- Workbench top: adds the saw station and the screw driver; reuses the plank fit.
+- Stone store: adds the build engine reading a blueprint, the trailer and staging.
+- One-robot shed: adds posts, winch, props, bracing and a team lift for the roof.
+- Shelter and lookout then need nothing new, only blueprints.
