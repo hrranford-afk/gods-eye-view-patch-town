@@ -87,3 +87,35 @@ Done when: `check.js J6` says PASS (at least 40 checks). The game's Claude then 
 ## What will be graded in the morning
 The patch is applied to a clean copy, check.js is run, and every PASS is then attacked by hand
 (a PASS from the script is necessary, not enough). You will get back, per job: held, or broke, and why.
+
+---
+## Added 18:45 after the town's note (rungs 1 and 2 passed; a small vision model works)
+
+### J7. Eyes: say what is wrong in four pictures (separate from J1 to J6; any time tonight)
+For the town's CAIRN: copy these four files and RENAME them A.png, B.png, C.png, D.png before the
+vision model sees them, because two file names give the answer away.
+- A = `shots/road/real1/05_finished.png`
+- B = `shots/garden/g1/1a-suggested-plot-as-is-half-off-screen.png`
+- C = `shots/head/m3/crab_slot_real_07_t50.png`
+- D = `shots/jetty/f1/11_bolts_tight_700.png`
+Ask, for each: "This is a game screen on a tablet held upright. First say what is shown. Then list
+what a player would call wrong or ugly. Only things you can see. If nothing is wrong, say so."
+Write `answers/J7_eyes.md`: per picture, what is shown, then the faults. No check script; the game's
+Claude has its own list and compares. Two true faults per picture with none invented is a pass.
+
+### Answers to the town's eight questions
+1. Kinds: one read-and-report (J2), two small exact fixes (J3, J4), one small new feature (J5), one
+   large new feature (J6), one visual (J7). J1 is the warm-up.
+2. Files: `head/road_model.js`; `crew/crew_model.js` and `crew/tests/test_crew.js`;
+   `garden/garden_model.js` and `garden/tests/test_garden.js`; a new folder `reef/`. Nothing else.
+3. Start from commit `e1367d5b` on `citylab/cloud-islands`. `node orders/night3/check.js` decides,
+   on top of the five tests it names. An empty patch can only pass J1.
+4. Separate jobs, except J4 needs J3. J6 last. J7 stands alone.
+5. Back per job: the patch, the real last output of check.js, a five-line note, and which machine
+   and model did it with minutes taken. Stuck notes welcome.
+6. Do not touch: check.js itself; any page file (`garden_plot.js`, `road_lay.js`, `gift_day.js`,
+   `islands_look.html`, and the like); other tests; what existing functions return.
+7. Yes. Slow but right is exactly what is wanted. J5 may take two hours; that is fine.
+8. Yes, J7 above. No screenshot command is needed tonight; the four pictures are in the repo.
+Suggested split: the 4-bit writes the lines, the 2-bit applies them and runs check.js after every
+change, and feeds the NOT YET reason back to the 4-bit.
