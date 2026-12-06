@@ -218,12 +218,14 @@ const AS_FOUND = /[?&]roadcrew=asfound(&|$)/.test(root.location ? root.location.
 function mendCrew(sim) {
   if (AS_FOUND || !sim || !sim.robots || !root.__giftUi || !root.__gift || !root.__gift.startFit) return;
   if (!S.hintOff && root.document) { S.hintOff = true; const st = root.document.createElement('style'); st.textContent = '#gd-hint{display:none!important}'; root.document.head.appendChild(st); }   /* the first-day hint ("Open the spares crate") would send the player hunting for a part the road does not need */
-  const i = sim.robots.findIndex(r => r.fault); if (i < 0) return;
-  S.mendTry = (S.mendTry || 0) + 1; if (S.mendTry > 40) return;
-  try { const st = root.__giftUi.state(), sp0 = Object.assign({}, st.sp), open0 = st.spares;
-    st.spares = { open: true }; st.sp = Object.assign({}, st.sp, { battery: (sp0.battery || 0) + 1, track: (sp0.track || 0) + 1, lamp: (sp0.lamp || 0) + 1 });
-    root.__gift.startFit(i, 'fix'); root.__gift.handHold('fitpost', 6);
-    const st1 = root.__giftUi.state(); st1.sp = sp0; st1.spares = open0;
+  /* direct and repeatable: whatever the saved game or the quality setting says, any robot marked faulty (in the day's state or on the page) is set working. No part is used and none is asked for. */
+  try { const st = root.__giftUi.state(); if (!st) return; const n = Math.max((st.fault || []).length, sim.robots.length); let did = false;
+    for (let i = 0; i < n; i++) { const q = sim.robots[i], bad = (st.fault && st.fault[i]) || (q && q.fault); if (!bad) continue; did = true;
+      if (st.fault) st.fault[i] = null; st.robots = st.robots || []; while (st.robots.length <= i) st.robots.push(false); st.robots[i] = true;
+      st.jobs = st.jobs || []; while (st.jobs.length <= i) st.jobs.push(null); if (!st.jobs[i]) st.jobs[i] = 'rope';
+      st.fixed = st.fixed || []; st.fixed[i] = { what: 'Ready for the preview', why: 'Developer preview: the crew starts working.', used: 'no part' };
+      if (q) { q.fault = null; q.off = false; if (!(q.charge > .5)) q.charge = .95; if (q.state !== 'bay' && q.timer === undefined) q.timer = .4; } }
+    if (did && root.__giftUi.closeCard) { try { root.__giftUi.closeCard(); } catch (e) {} }
   } catch (e) { ERR('mend', e); }
 }
 function frame(dt, cam3, sim) {
