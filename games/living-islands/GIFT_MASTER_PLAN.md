@@ -234,3 +234,10 @@ Some robots cannot take some parts (wrong mount size, too heavy, would tip). Tho
 ## Owner direction, 5 December, 20:00: the first roads are team work, and some stages are all at once
 
 Roles for the first road (CAIRN's proposal, owner said "nice"): crab surveys (stakes and string); collector carries the hopper, clears with the blade and lays with the spreader; roller loads with a scoop and rolls the strip flat; screw barge fetches stone over soft ground. Owner's addition: in some stages they must all work together at the same time, not one after another. Proposal for that: the road train. Once the line is marked, the collector lays while the roller rolls a few metres behind it, the barge keeps the pile topped up, and the crab moves the string ahead; nobody waits for a whole stage to finish. Also a few moments that truly need everyone at once (for example: easing the loaded trailer over the new causeway, or lifting the crusher into place). Owner feedback the same evening: loading stone with a claw was too slow and not believable; loading is by scoop.
+
+## Owner decision, 6 December, 09:50: the first real road
+- The robots suggest the line, shown as stakes and string. The owner approves it or drags it.
+- The first road is short: camp to the jetty.
+- A team of three lays it: one loads with the scoop, one carries and spreads, the roller rolls.
+- This is in the real game, not a demo. Stone is a real shore material, counted by the kilogram.
+- Also noted: the owner's larger subscription ends on 10 December. From then, building is meant to come mostly from the town's own hardware (Qwen 4), taking small tested orders from this branch. See ORDER_QWEN_LADDER.md.
