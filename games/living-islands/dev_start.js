@@ -1,8 +1,9 @@
 /* DEVELOPER START for a preview flag (The Gift): shared by the first real road (&road=1, road_lay.js) and the first garden plot (&garden=1, garden_plot.js).
    Owner's rule, 6 December: a preview flag is DEVELOPER MODE; it must never make him play other parts of the game first.
    Loaded only by those flags' loader lines in islands_look.html; with no flag this file is never fetched.
-   mendCrew(sim): direct and repeatable. Whatever the saved game or the quality setting says, any robot marked faulty (in the day's state or on the page) is set working, every frame it is asked.
+   mendCrew(sim): direct and repeatable. Whatever the saved game or the quality setting says, any robot marked faulty, switched off or never started (in the day's state or on the page) is set working, every frame it is asked.
    No part is used and none is asked for, no fitting card is shown, and the first-day hint ("Open the spares crate") is hidden.
+   (gift_day.js PREVIEW_FRESH: with these flags the day is always a fresh one and the player's saved game is neither read nor written.)
    Skipped with &roadcrew=asfound (the tests that prove a broken robot is refused use that). */
 (function (root) {
 'use strict';
@@ -13,7 +14,7 @@ function mendCrew(sim) {
   if (AS_FOUND || !sim || !sim.robots || !root.__giftUi || !root.__gift || !root.__gift.startFit) return false;
   if (!D.hintOff && root.document) { D.hintOff = true; const st = root.document.createElement('style'); st.textContent = '#gd-hint{display:none!important}'; root.document.head.appendChild(st); }   /* the first-day hint would send the player hunting for a part the preview does not need */
   try { const st = root.__giftUi.state(); if (!st) return false; const n = Math.max((st.fault || []).length, sim.robots.length); let did = false;
-    for (let i = 0; i < n; i++) { const q = sim.robots[i], bad = (st.fault && st.fault[i]) || (q && q.fault); if (!bad) continue; did = true;
+    for (let i = 0; i < n; i++) { const q = sim.robots[i], bad = (st.fault && st.fault[i]) || (q && (q.fault || q.off)) || (q && !(st.robots || [])[i]); if (!bad) continue; did = true;   /* faulty, or never started (held in its bay), or switched off: all count */
       if (st.fault) st.fault[i] = null; st.robots = st.robots || []; while (st.robots.length <= i) st.robots.push(false); st.robots[i] = true;
       st.jobs = st.jobs || []; while (st.jobs.length <= i) st.jobs.push(null); if (!st.jobs[i]) st.jobs[i] = 'rope';
       st.fixed = st.fixed || []; st.fixed[i] = { what: 'Ready for the preview', why: 'Developer preview: the crew starts working.', used: 'no part' };

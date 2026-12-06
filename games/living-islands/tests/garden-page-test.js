@@ -7,8 +7,9 @@
      back to high: plot, soil, tank, tools and counts survive on the new robot node; then "Next morning" is TAPPED four times: the plants grow through their stages without a jump
    3 save and reload: the page is reloaded after sowing, and again when all is done: the same plot comes back, no seed is doubled, the work goes on to the same end
    4 &gardentank=10: the tank runs empty in the middle of the watering: the flow stops, it is said in plain words, nothing sprays
-   5 an OLD SAVED GAME with a broken robot (made in the same browser on the low setting), then the plain garden link, the quality forced to low, the real button tapped:
-     the crew works, the robot comes, and no text on the screen says "Fit a", "stalled" or "spares crate"
+   5 like a real device (navigator.webdriver false, so the game saves): an OLD SAVED GAME with robots never started is made on the plain level link; then the plain garden link in the
+     same browser, the real button tapped, real time: a fresh day, the crew works, the robot comes; no text says "Not yet", "Fit a", "stalled" or "spares crate"; the player's save
+     (li.gift.day1) is byte for byte unchanged
    zero console errors in every part */
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -117,19 +118,24 @@ if (want(4)) { const c = await ctx(), { p, errs } = await open(c, '?game=gift&le
   ok(/tank is empty: no water flows/.test(e.say) && e.prog.wet === 5 && e.soil.wet === 5 && e.prog.sown === 12 && kept(e), '4 it is said in plain words: "' + e.say + '"; five places are dark, seven stay dry');
   ok(e.tank.gauge < .01 && errs.length === 0 && e.errs.length === 0, '4 the tank\'s gauge is at the bottom; no errors ' + errs.concat(e.errs).join(' | ')); await c.close(); }
 
-if (want(5)) { const c = await ctx();
-  /* an old saved game, made the way the owner's iPad had one: the low setting, the camp's robot left broken, the day's state saved */
-  let { p, errs } = await open(c, '?game=gift&level=1&q=low&giftsave=1'); await frames(p, 10);   /* (&giftsave=1: under a test browser the game does not save without it; on a device it always saves) */ const old = await p.evaluate(() => { let saved = null; try { saved = __gift.save(); } catch (e) { saved = String(e); } return { faults: __li.campstart.rt().sim().robots.map(r => r.kind + (r.fault ? '!' : '')).join(), fault: (__giftUi.state().fault || []).map(x => x || '-').join(), keys: Object.keys(localStorage).join() }; }); await p.close();
-  ok(/!/.test(old.faults) && old.keys.length > 0, '5 an old game is saved in this browser with a broken robot (' + old.faults + '; day state ' + old.fault + '; keys ' + old.keys + ')');
-  ({ p, errs } = await open(c, '?game=gift&level=1&garden=1&giftsave=1', true)); await frames(p, 6); const s0 = await snap(p), dev = await p.evaluate(() => ({ dev: LI_DEVSTART.info(), fault: (__giftUi.state().fault || []).filter(Boolean).length, fromSave: Object.keys(localStorage).join(), restored: (() => { try { return !!__gift.state().fixed; } catch (e) { return null; } })() }));
-  ok(s0.phase === 'suggested' && !/!/.test(s0.faults) && dev.fault === 0 && dev.dev.mended >= 1 && !s0.badText, '5 the plain garden link on top of it: every robot is set working (' + s0.faults + '), nothing on the screen points elsewhere ' + s0.badText);
-  await p.waitForTimeout(5000); await p.evaluate(() => window.__li.setQuality('low')); await frames(p, 8); const s1 = await snap(p);
-  ok(!/!/.test(s1.faults) && !s1.badText && s1.phase === 'suggested' && s1.stakes.corners, '5 the quality is forced to low: still no broken robot (' + s1.faults + '), still no such text, the plot is still suggested');
-  const texts = []; await p.locator('#gp-go').tap();
-  for (let k = 0; k < 60; k++) { const s = await snap(p); if (s.badText) texts.push(s.badText); if (s.bot && s.bot.here && s.bot.onLane) break; await p.evaluate(() => __garden.step(1 / 30, 30)); await frames(p, 2); }
-  const s2 = await snap(p); ok(s2.phase === 'working' && s2.bot.here && s2.bot.onLane && s2.tank.underRobot && texts.length === 0 && !/!/.test(s2.faults), '5 the real button is tapped: the collector comes to the plot with its tank; at no moment did the screen say "Fit a", "stalled" or "spares crate" ' + texts.join(' | '));
-  await runTo(p, 'G.phase === "tending" && !G.tasks.length'); await frames(p, 4); const e = await snap(p);
-  ok(e.phase === 'tending' && e.prog.sown === 12 && e.prog.wet === 12 && kept(e) && !e.badText && errs.length === 0 && e.errs.length === 0, '5 and the work is done on the low setting: 12 sown, 12 watered, the counts add up, no errors ' + errs.concat(e.errs).join(' | ')); await c.close(); }
+if (want(5)) { /* like a real device: the browser does not say it is driven (navigator.webdriver false), so the game saves and loads, and the page's own quality step fires by itself */
+  const b2 = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--enable-webgl', '--ignore-gpu-blocklist', '--disable-blink-features=AutomationControlled'] });
+  const c = await b2.newContext({ viewport: { width: 698, height: 890 }, hasTouch: true }); await c.addInitScript(() => { Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }); });
+  if (require('node:fs').existsSync('/tmp/three.js')) await c.route('**/three.min.js', r => r.fulfill({ path: '/tmp/three.js', contentType: 'application/javascript' }));
+  /* an old saved game, as the owner's iPad had: the plain level, a robot never started, saved */
+  let { p, errs } = await open(c, '?game=gift&level=1'); await frames(p, 10);
+  const old = await p.evaluate(() => { __giftUi.state().robots = [true, false, false]; __gift.save(); return { wd: navigator.webdriver, robots: JSON.stringify(__giftUi.state().robots), save: localStorage.getItem('li.gift.day1'), keys: Object.keys(localStorage).join() }; }); await p.close();
+  ok(old.wd === false && typeof old.save === 'string' && old.save.length > 50 && /"robots":\[true,false,false\]/.test(old.save), '5 a real saved game is in this browser (li.gift.day1, ' + (old.save || '').length + ' bytes) with two robots never started');
+  ({ p, errs } = await open(c, '?game=gift&level=1&garden=1', true)); await frames(p, 6); const s0 = await snap(p), dev = await p.evaluate(() => ({ dev: LI_DEVSTART.info(), robots: JSON.stringify(__giftUi.state().robots), off: __li.campstart.rt().sim().robots.filter(r => r.off || r.fault).length, save: localStorage.getItem('li.gift.day1') }));
+  ok(s0.phase === 'suggested' && !/!/.test(s0.faults) && dev.off === 0 && !/false/.test(dev.robots) && !s0.badText, '5 the plain garden link on top of it: a fresh day, every robot working (' + s0.faults + ' ' + dev.robots + '), nothing on the screen points elsewhere ' + s0.badText);
+  const texts = [], bads = /Not yet[^~]*|Fit a[^~]*|stalled[^~]*|spares crate[^~]*/gi, vis = () => p.evaluate(() => [...document.querySelectorAll('body *')].filter(e => e.children.length === 0 && e.offsetParent !== null && e.textContent.trim()).map(e => e.textContent.trim()).join(' ~ '));
+  await p.waitForFunction(() => __garden.mode() === 'plant', null, { timeout: 900000 }); await p.waitForTimeout(6000); await p.locator('#gp-go').tap();
+  for (let k = 0; k < 400; k++) { const m = (await vis()).match(bads); if (m) texts.push(m.join(' | ')); const s = await snap(p); if (s.bot && s.bot.here && s.bot.onLane) break; await p.waitForTimeout(1000); }
+  const s2 = await snap(p); ok(s2.phase === 'working' && s2.bot.here && s2.bot.onLane && s2.tank.underRobot && texts.length === 0 && !/!/.test(s2.faults), '5 the real button is tapped and the collector comes to the plot in real time; at no moment did the screen say "Not yet", "Fit a", "stalled" or "spares crate" ' + [...new Set(texts)].join(' | '));
+  await runTo(p, 'G.phase === "tending" && !G.tasks.length'); await frames(p, 4); const e = await snap(p), after = await p.evaluate(() => ({ save: localStorage.getItem('li.gift.day1'), tier: __garden.tier() }));
+  ok(e.phase === 'tending' && e.prog.sown === 12 && e.prog.wet === 12 && kept(e) && !e.badText && errs.length === 0 && e.errs.length === 0, '5 the work is done: 12 sown, 12 watered, the counts add up, no errors ' + errs.concat(e.errs).join(' | '));
+  ok(dev.save === old.save && after.save === old.save, '5 the player\'s saved game (li.gift.day1) is byte for byte the same before, during and after the garden visit');
+  console.log('NOTE 5 the page\'s own quality step during this part: ' + (after.tier.join(', ') || 'did not fire')); await c.close(); await b2.close(); }
 
 await browser.close();
 console.log(fails ? fails + ' FAILED of ' + n : 'ALL PASS (' + n + ' checks)'); process.exit(fails ? 1 : 0);
