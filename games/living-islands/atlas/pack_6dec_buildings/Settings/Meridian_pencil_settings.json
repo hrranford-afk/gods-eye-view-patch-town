@@ -1,0 +1,33 @@
+{
+  "generator": "image_gen.imagegen",
+  "scope": "Six new Meridian plates",
+  "calls": [
+    {
+      "prompt": "THE GIFT / MERIDIAN. Landscape pencil engineering catalogue plate. Pure graphite, white paper, visible construction lines, narrow ruled border. One product. Large sectional view and one functional detail. Sparse clear labels; no prices, invented dimensions or brands other than fictional Meridian. Preliminary mechanism, physically supported. Docking cradle. Show one detached head with two proposed rear locating hooks and captive lower locking pin. Section through one hook and side seat. To release, lower tool onto two rigid cradle saddles, reverse until pin is unloaded, withdraw captive pin, tilt carrier out, clear hooks. Keyed upper seat prevents rotation; guarded disconnect for electrical power after motor stop. Depict docked position solid, departing carrier plate faint phantom. No robot or new socket dimensions.",
+      "transparent_background": false
+    },
+    {
+      "prompt": "THE GIFT / MERIDIAN. Landscape pencil engineering catalogue plate. Pure graphite, white paper, visible construction lines, narrow ruled border. One product. Large sectional view and one functional detail. Sparse clear labels; no prices, invented dimensions or brands other than fictional Meridian. Preliminary mechanism, physically supported. Claw / plank grip. Study existing asymmetric curved pincer and opposite steadying pad against the actual 1.40 × 0.20 × 0.08 m plank. Show jaw contact and support beneath timber, then both bearers taking the load before jaws open. No new robot shape.",
+      "transparent_background": false,
+      "referenced_image_paths": [
+        "/tmp/giftrefs/refs_buildings/5_03-Deck.jpg"
+      ]
+    },
+    {
+      "prompt": "THE GIFT / MERIDIAN. Landscape pencil engineering catalogue plate. Pure graphite, white paper, visible construction lines, narrow ruled border. One product. Large sectional view and one functional detail. Sparse clear labels; no prices, invented dimensions or brands other than fictional Meridian. Preliminary mechanism, physically supported. Interchangeable driver. Draw side section of motor, reduction gears, spindle, keyed bit holder with captive sleeve. Exchange between drill and bolt socket only while stopped. Guides keep bit square. Show anti-rotation mount seat carrying reaction torque. Socket engaged on nut, second spanner holds bolt head.",
+      "transparent_background": false
+    },
+    {
+      "prompt": "THE GIFT / MERIDIAN. Landscape pencil engineering catalogue plate. Pure graphite, white paper, visible construction lines, narrow ruled border. One product. Large sectional view and one functional detail. Sparse clear labels; no prices, invented dimensions or brands other than fictional Meridian. Preliminary mechanism, physically supported. Digging head. Draw pinned small scoop, pivot pin, reversible screw actuator pinned each end, short four-bar linkage and side cheeks. Two overlaid positions showing tooth entering shallow inspection cut and bucket curling to retain spoil. Robot arm lifts entire head to dump beside hole. Opening bucket releases soil. Show removable tooth.",
+      "transparent_background": false
+    },
+    {
+      "prompt": "THE GIFT / MERIDIAN. Landscape pencil engineering catalogue plate. Pure graphite, white paper, visible construction lines, narrow ruled border. One product. Large sectional view and one functional detail. Sparse clear labels; no prices, invented dimensions or brands other than fictional Meridian. Preliminary mechanism, physically supported. Winch head. Design study only: winch drum on bolted base on separately anchored ground frame, removable drive module robot docks to it. Positive brake holds load when drive stops. Rope leads through head pulley on guyed A-frame to sling on a timber whose lower end is captured in pivot shoe. Show full force path including ground anchors; rig and line ratings provisional. One dominant drawing and brake inset.",
+      "transparent_background": false
+    },
+    {
+      "prompt": "THE GIFT / MERIDIAN. Landscape pencil engineering catalogue plate. Pure graphite, white paper, visible construction lines, narrow ruled border. One product. Large sectional view and one functional detail. Sparse clear labels; no prices, invented dimensions or brands other than fictional Meridian. Preliminary mechanism, physically supported. Pile head. One concept for later game: rotary screw pile head. Draw guided helical pile with bolted drive coupling, reduction gearbox on mast carriage, carriage prevented from twisting by keyed mast guides, stabilised and anchored base reacts torque; robot docks removable motor to mast. Rotation advances pile, detachable drive pin removed only after stop. Mark depth ticks and show pile cap fitted after release. Depth alone does not prove capacity. No ratings.",
+      "transparent_background": false
+    }
+  ]
+}

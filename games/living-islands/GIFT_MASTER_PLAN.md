@@ -272,3 +272,10 @@ Roles for the first road (CAIRN's proposal, owner said "nice"): crab surveys (st
 - The owner wants the whole thing to WORK TOGETHER as something visible and playable, not separate demos.
 - Robots must design and build buildings. They need a small family of standard sizes (board, post, beam, sheet, block), the way real building uses set sizes, made at camp or scavenged from the sea.
 - ChatGPT is asked to act as architect: pencil first, set sizes first, then five buildings made only from them (shed, workshop bay, store, house, tower), a six-step build order, and a bottle-glass panel. See asks/CHATGPT_BRIEF_BUILDINGS_6DEC.txt.
+
+## Building workshop pack received, 6 December, 15:40
+- Stored at atlas/pack_6dec_buildings: 20 pencil plates, 00_START_HERE.md (the handover), Settings. Its References folder is not stored again (same pictures as atlas/pack_5dec and shots/road/real1).
+- Layout grid 0.20 m. Set sizes on plate 01: jetty plank, front post, back post, solar roof (in game); crossbeam 2.20 x 0.14 x 0.14, infill sheet 1.40 x 0.60 x 0.04, footing block 0.40 x 0.40 x 0.20, through-bolt (proposed).
+- First playable building job (plate 20): the workbench top. Two scaffold boards cut to 1.80 m, carried one at a time by the crab, seated across two battens, four screws. Offcuts and saw kerf counted. Reward: the bottle-glass panel job opens at the bench.
+- Then: stone store, marsh hide (with an 18-base bottle panel), lookout, solar shed. Tool plates 10 to 19: ground probe, docking cradle, claw, driver, digging, winch, pile.
+- Owner's rule, same day: every link must be played through from the plain link, by touch, before it is sent. Keep it fluid: no lesson or missing part may stand between the player and the thing being shown.

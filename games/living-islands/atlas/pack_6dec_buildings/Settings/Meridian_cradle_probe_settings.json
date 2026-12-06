@@ -1,0 +1,13 @@
+{
+  "generator": "image_gen.imagegen",
+  "calls": [
+    {
+      "prompt": "Landscape monochrome graphite mechanical catalogue study, white paper, ruled border, visible construction lines, large labels, no colour. One subject. No dimensions except as stated. MERIDIAN / PARKING CRADLE. Draw a passive tool parking cradle only. Isometric and end section: two timber saddles bolted to common base support two solid lands under the detached head. A strip of daylight under the moving tool tip and clear access behind to existing robot coupling. Robot coupling is a blank shaded envelope labelled 'Existing mount: geometry pending'. Do not invent hooks, connectors or pins. Show two small sequential details: tool seated on both saddles; carrier withdraws with tool remaining stationary. No robots.",
+      "transparent_background": false
+    },
+    {
+      "prompt": "Landscape monochrome graphite mechanical catalogue study, white paper, ruled border, visible construction lines, large labels, no colour. One subject. No dimensions except as stated. MERIDIAN / PROBE RETURN. One enlarged pencil section through a single telescopic spring cartridge in two adjacent states. A motor-driven inverted cup carriage has a closed roof and inward bottom lip with a central bore. A straight probe rod passes through bore. A wide collar fixed on rod is captive INSIDE the cup above lip. Compression spring between cup roof and collar pushes rod down. Left: blocked tip bears on stone, carriage pushes down, spring compressed, clear gap between lip and collar. Right: carriage lifting, bottom lip contacting underside of collar and positively pulling rod upwards. Fixed foot on ground and rod scale moving with rod, fixed index. Sparse large labels. No extra gears or robots.",
+      "transparent_background": false
+    }
+  ]
+}
