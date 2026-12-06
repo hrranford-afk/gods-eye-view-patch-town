@@ -295,3 +295,7 @@ Order proposed, one new ability per building:
 - Stone store: adds the build engine reading a blueprint, the trailer and staging.
 - One-robot shed: adds posts, winch, props, bracing and a team lift for the roof.
 - Shelter and lookout then need nothing new, only blueprints.
+
+## Owner decision, 6 December, 18:30: the workbench top has three boards
+- Three boards so the top covers the frame (1.800 x 0.675). Blueprint: atlas/blueprints/A_Workbench_top_3boards.json.
+- CAIRN's default, not yet confirmed by the owner: it is built on a bare frame beside the old camp bench; the old top is not removed.
