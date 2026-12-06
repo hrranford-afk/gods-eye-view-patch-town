@@ -38,7 +38,8 @@ const C = {
   SEED_BOX: 8,                       /* seeds of each crop in the box: six are sown, two stay */
   STAKES: 4,
   V: .9, V_MARK: .5, V_TILL: .36, V_SOW: .45, V_WATER: .45, TURN: 1.1,   /* m/s on the way and at each job; rad/s turning on the spot */
-  T: { tool: 2.6, load: 1.4, hose: 2.2, stake: .7, seed: .4, valve: .3 },  /* s */
+  T: { tool: 2.6, load: 1.4, hose: 2.2, stake: .7, seed: .4, valve: .3,     /* s (tool: the old change at the rack; kept, no longer used) */
+    park: 2, door: 2, reach: 2, clear: 1.5 },                             /* s, a tool change (owner, 6 December): the arm comes over the back; the wing cases lift; a reach into the toolbox; the arm lifts clear; they close */
   FLOW: 1250,                        /* mL a second through the spray head */
   WET_TO: 2000, CAP: 2600,           /* mL: the spray stays over a place until its soil holds WET_TO; more than CAP runs off (spilt) */
   TEND_BELOW: 1500,                  /* mL: in the morning a sown place drier than this is watered again */
@@ -60,6 +61,8 @@ const PARTS = {
 };
 if (RM) for (const k in PARTS) if (!RM.PARTS[k]) RM.PARTS[k] = PARTS[k];
 const TOOLS = ['stake_reel', 'soil_tiller', 'seed_drill', 'spray_head'];
+/* THE TOOLBOX (owner, 6 December): the tools live inside the robot, under the two wing cases over its back, two under each. A tool is in the toolbox or on the wrist, nowhere else. */
+const BOX = { stake_reel: { wing: 'left', place: 'front' }, spray_head: { wing: 'left', place: 'rear' }, soil_tiller: { wing: 'right', place: 'front' }, seed_drill: { wing: 'right', place: 'rear' } };
 const ORDER = ['family', 'roller', 'barge', 'crab'];   /* who is asked first: a robot that carries the tank itself before one that must tow it */
 
 /* where the tank goes for a robot kind, by the parts rule: on the robot, or on a trailer it tows. Nothing is kept: a trial on a spare world. */
@@ -94,7 +97,7 @@ function create(o) {
   const G = { v: 1, phase: 'suggested', why: null, t: 0, acc: 0, clock: C.START_H, ff: null, plot: { x: o.x || 0, z: o.z || 0, yaw: o.yaw || 0 },
     rows: C.CROPS.map((crop, r) => ({ crop, u: C.ROW_U[r], stakes: 0, string: 0, cells: Array.from({ length: C.N }, () => ({ marked: false, tilled: false, seed: 0, water: 0, g: 0, da: 0, ya: 0 })) })),
     seed: {}, stakes: { reel: C.STAKES, ground: 0, origin: C.STAKES }, water: { filled: tankL * 1000, tank: tankL * 1000, spilt: 0, drunk: 0, dried: 0, fa: 0 },
-    hose: false, valve: false, W: RM.create(), team: null, bot: null, tasks: [], job: null, log: [], waterings: 0, mornings: 0 };
+    hose: false, valve: false, doors: { open: 0, want: 0 }, W: RM.create(), team: null, bot: null, tasks: [], job: null, log: [], waterings: 0, mornings: 0 };
   for (const c of C.CROPS) G.seed[c] = { origin: box, box, drill: 0, ground: 0 };
   if (o.ground) { const r = checkPlot(o.ground, G.plot); if (!r.ok) { G.phase = 'refused'; G.why = r.text; } }
   return G;
@@ -125,6 +128,15 @@ function setTool(G, part) {
   if (had) { const r = RM.unfit(G.W, id, 'wrist'); if (!r.ok) return r; } if (!part) return { ok: true };
   const r = RM.fit(G.W, id, 'wrist', part); if (!r.ok && had) RM.fit(G.W, id, 'wrist', had); return r;
 }
+/* the wing cases: open is 0 (shut) to 1 (fully lifted); they move at one pace, C.T.door seconds from end to end */
+const doorsOf = G => G.doors || (G.doors = { open: 0, want: 0 });
+const doors = G => { const d = doorsOf(G); return { open: d.open, want: d.want, shut: d.open <= 0, lifted: d.open >= 1, moving: d.open > 0 && d.open < 1 }; };
+/* where a tool is: on the wrist or in the toolbox */
+const whereIs = (G, tool) => TOOLS.indexOf(tool) < 0 ? null : toolOf(G) === tool ? 'wrist' : 'toolbox';
+const inBox = G => TOOLS.filter(t => toolOf(G) !== t);
+/* the robot's own way to change a tool: only with the wing cases fully lifted (a tool cannot pass through a shut case) */
+function takeTool(G, part) { if (TOOLS.indexOf(part) < 0) return no('no_tool', 'there is no such tool in the toolbox'); if (doorsOf(G).open < 1) return no('toolbox_shut', 'the wing cases are not open'); if (toolOf(G)) return no('wrist_full', 'the wrist already holds a tool'); return setTool(G, part); }
+function stowTool(G) { if (!toolOf(G)) return no('no_tool', 'no tool is on the wrist'); if (doorsOf(G).open < 1) return no('toolbox_shut', 'the wing cases are not open'); return setTool(G, null); }
 const rowOf = (G, r) => G.rows[r], cellOf = (G, r, i) => G.rows[r] && G.rows[r].cells[i];
 function stake(G, r) { const row = rowOf(G, r); if (!row) return no('no_row', 'there is no such row'); if (toolOf(G) !== 'stake_reel') return no('no_reel', 'the stake reel is not on the wrist'); if (row.stakes >= 2) return no('staked', 'the row has both its stakes');
   if (G.stakes.reel < 1) return no('no_stakes', 'the reel has no stake left'); G.stakes.reel--; G.stakes.ground++; row.stakes++; note(G, 'stake', { row: r }); return { ok: true }; }
@@ -193,11 +205,11 @@ function firstWork() {
   T.push({ k: 'pass', op: 'mark', row: 0, dir: 1 }, { k: 'pass', op: 'mark', row: 1, dir: -1 });
   T.push({ k: 'tool', tool: 'soil_tiller' }, { k: 'pass', op: 'till', row: 0, dir: 1 }, { k: 'pass', op: 'till', row: 1, dir: -1 });
   T.push({ k: 'tool', tool: 'seed_drill' }, { k: 'load', row: 0 }, { k: 'pass', op: 'sow', row: 0, dir: 1 }, { k: 'load', row: 1 }, { k: 'pass', op: 'sow', row: 1, dir: -1 }, { k: 'unload' });
-  T.push({ k: 'tool', tool: 'spray_head' }, { k: 'hose' }, { k: 'pass', op: 'water', row: 0, dir: 1 }, { k: 'pass', op: 'water', row: 1, dir: -1 }, { k: 'rest' });
+  T.push({ k: 'tool', tool: 'spray_head' }, { k: 'hose' }, { k: 'pass', op: 'water', row: 0, dir: 1 }, { k: 'pass', op: 'water', row: 1, dir: -1 }, { k: 'tool', tool: null }, { k: 'rest' });   /* (the last tool goes back in the toolbox before the robot rests) */
   return T;
 }
 function tendWork(G) { const T = []; if (toolOf(G) !== 'spray_head') T.push({ k: 'tool', tool: 'spray_head' }); if (!G.hose) T.push({ k: 'hose' }); let dir = G.bot && G.bot.s !== null && G.bot.s > C.LEN / 2 ? -1 : 1;
-  G.rows.forEach((row, r) => { if (row.cells.some(c => c.seed && c.water < C.TEND_BELOW)) { T.push({ k: 'pass', op: 'water', row: r, dir, tend: true }); dir = -dir; } }); T.push({ k: 'rest' }); return T; }
+  G.rows.forEach((row, r) => { if (row.cells.some(c => c.seed && c.water < C.TEND_BELOW)) { T.push({ k: 'pass', op: 'water', row: r, dir, tend: true }); dir = -dir; } }); T.push({ k: 'tool', tool: null }, { k: 'rest' }); return T; }
 /* the robot has been given over by the camp and stands at (x, z) */
 function arrive(G, x, z, yaw) { const b = G.bot; if (!b) return no('no_robot', 'no robot has the job'); if (b.here) return { ok: true, already: true }; b.x = x; b.z = z; b.yaw = yaw || 0; b.here = true; b.legs = []; b.onLane = false; return { ok: true }; }
 /* the robot is not on the page any more: the work stops, in plain words; nothing is lost from the counts */
@@ -223,7 +235,18 @@ function botStep(G, b, dt) {
   const t = G.tasks[0]; if (!t) { b.st = 'rest'; b.working = false; b.toolDown = false; return; }
   const j = G.job || (G.job = { t: 0, i: -1, ph: 'new' }); j.t += dt; b.st = t.k === 'pass' ? t.op : t.k;
   if (t.k === 'lane') { if (j.ph === 'new') { laneTo(G, b, t.s, C.V); j.ph = 'go'; } if (legStep(b, dt)) { b.s = t.s; done(G, b); } return; }
-  if (t.k === 'tool') { b.working = true; b.hand = { rack: true }; if (j.t >= C.T.tool * .5 && !j.did) { j.did = true; const r = setTool(G, t.tool); if (!r.ok) { G.phase = 'stopped'; G.why = r.text; return; } note(G, 'tool', { tool: t.tool }); } if (j.t >= C.T.tool) done(G, b); return; }
+  /* A TOOL CHANGE (owner, 6 December): the arm comes over the back (park); the wing cases lift (open); the arm reaches into the toolbox and leaves the tool it holds in its place (stow);
+     it reaches for the new tool and takes it (take); it lifts clear (clear); the wing cases shut (close). The tool changes hands only at the end of a reach, with the cases fully lifted. */
+  if (t.k === 'tool') { const D = doorsOf(G), stop = r => { G.phase = 'stopped'; G.why = r.text; };
+    if (j.ph === 'new') { if (toolOf(G) === t.tool) { done(G, b); return; } j.ph = 'park'; j.pt = 0; j.had = toolOf(G); } j.pt += dt; b.working = true;
+    if (j.ph === 'park') { b.hand = { park: true }; if (j.pt >= C.T.park) { j.ph = 'open'; j.pt = 0; D.want = 1; note(G, 'doors_open'); } return; }
+    if (j.ph === 'open') { b.hand = { park: true }; D.want = 1; if (D.open >= 1) { j.ph = toolOf(G) ? 'stow' : 'take'; j.pt = 0; } return; }
+    /* (a page that draws the arm says where its wrist is, b.arm.at: the reach then ends only with the wrist at that cradle; if it has not come after 5 s more the change is made and noted as late) */
+    const there = id => !b.arm || b.arm.at === id || (j.pt >= C.T.reach + 5 && (j.late || (j.late = true, note(G, 'reach_late', { tool: id }), true)));
+    if (j.ph === 'stow') { b.hand = { box: j.had }; if (j.pt >= C.T.reach && there(j.had)) { const r = stowTool(G); if (!r.ok) return stop(r); note(G, 'stow', { tool: j.had }); j.ph = t.tool ? 'take' : 'clear'; j.pt = 0; } return; }
+    if (j.ph === 'take') { b.hand = { box: t.tool }; if (j.pt >= C.T.reach && there(t.tool)) { const r = takeTool(G, t.tool); if (!r.ok) return stop(r); note(G, 'tool', { tool: t.tool }); j.ph = 'clear'; j.pt = 0; } return; }
+    if (j.ph === 'clear') { b.hand = { park: true }; if (j.pt >= C.T.clear) { j.ph = 'close'; j.pt = 0; D.want = 0; } return; }
+    b.hand = { park: true }; D.want = 0; if (D.open <= 0) { note(G, 'doors_shut'); done(G, b); } return; }
   if (t.k === 'load') { b.working = true; b.hand = { rack: true }; if (j.t >= C.T.load * .6 && !j.did) { j.did = true; loadDrill(G, t.row); } if (j.t >= C.T.load) done(G, b); return; }
   if (t.k === 'unload') { unloadDrill(G); done(G, b); return; }
   if (t.k === 'hose') { b.working = true; b.hand = { rack: true }; if (j.t >= C.T.hose * .7 && !j.did) { j.did = true; connectHose(G); } if (j.t >= C.T.hose) done(G, b); return; }
@@ -253,6 +276,7 @@ function step1(G, dt) {
   G.t += dt; const b = G.bot, busy = b && b.here && (G.tasks.length > 0 || !b.onLane);
   if (G.ff) { const h = Math.min(G.ff.to - G.clock, C.FF * dt); grow(G, h); if (G.clock >= G.ff.to - 1e-9) { G.clock = G.ff.to; G.ff = null; morning(G); } }
   else { const m = nextMorning(G); grow(G, dt / C.HOUR_S); if (G.clock >= m - 1e-9 && G.phase === 'tending') morning(G); }
+  if (b && b.here && (G.phase === 'working' || G.phase === 'tending') && !G.ff) { const D = doorsOf(G), m = dt / C.T.door; D.open = D.want >= 1 ? Math.min(1, D.open + m) : Math.max(0, D.open - m); if (D.open > 1 - 1e-9) D.open = 1; if (D.open < 1e-9) D.open = 0; }
   if (b && b.here && (G.phase === 'working' || G.phase === 'tending') && !G.ff) { if (busy || G.tasks.length) botStep(G, b, dt); else { b.moving = false; b.working = false; b.spraying = false; b.st = 'rest'; } }
   else if (b) { b.moving = false; b.spraying = false; }
 }
@@ -280,7 +304,10 @@ function say(G) {
   if (!b.onLane) return 'The ' + n + ' drives to the plot' + (G.team.trailer ? ', the water tank on its trailer.' : ', the water tank on its back.');
   if (t) {
     const row = t.row === undefined ? '' : t.row === 0 ? 'the corn row' : 'the flower row';
-    if (t.k === 'tool') return 'Step ' + ({ stake_reel: '1 of 5: it takes the stake reel', soil_tiller: '2 of 5: it takes the soil tiller', seed_drill: '3 of 5: it takes the seed drill', spray_head: (G.phase === 'tending' ? 'Tending' : '4 of 5') + ': it takes the spray head' })[t.tool] + ' from the rack.';
+    if (t.k === 'tool') { const ph = G.job && G.job.ph, had = G.job && G.job.had, nm = id => PARTS[id].name.toLowerCase(), tend = G.phase === 'tending';
+      const head = tend ? 'Tending: ' : 'Step ' + (({ stake_reel: 1, soil_tiller: 2, seed_drill: 3, spray_head: 4 })[t.tool] || 5) + ' of 5: ';
+      if (ph === 'stow') return head + 'it puts the ' + nm(had) + ' back in its toolbox.'; if (ph === 'take') return head + 'it takes the ' + nm(t.tool) + ' from its toolbox.';
+      if (ph === 'clear' || ph === 'close') return head + 'its wing cases close over the toolbox' + (t.tool ? ', the ' + nm(t.tool) + ' on its wrist.' : '.'); return head + 'its wing cases lift from the front. The toolbox is under them.'; }
     if (t.k === 'lane') return 'The ' + n + ' drives to the start of the rows.';
     if (t.k === 'load') return 'Step 3 of 5: seed for ' + row + ' goes from the box into the drill.';
     if (t.k === 'hose') return (G.phase === 'tending' ? 'Tending' : 'Step 4 of 5') + ': the tank hose is connected to the spray head.';
@@ -302,12 +329,13 @@ function save(G) { return JSON.stringify({ garden: 1, G }); }
 function load(str) {
   let o = null; try { o = JSON.parse(str); } catch (e) { return no('bad_save', 'the save cannot be read'); } const G = o && o.garden === 1 && o.G; if (!G || G.v !== 1 || !Array.isArray(G.rows) || G.rows.length !== C.CROPS.length || !G.seed || !G.water || !G.W) return no('bad_save', 'the save is not a garden plot');
   if (audit(G).length) return no('bad_count', 'the save does not add up: ' + audit(G)[0]);
-  if (G.bot) { G.bot.here = false; G.bot.onLane = false; G.bot.legs = []; G.bot.moving = false; G.bot.working = false; G.bot.spraying = false; G.bot.toolDown = false; }
+  if (G.bot) { G.bot.here = false; G.bot.onLane = false; G.bot.legs = []; G.bot.moving = false; G.bot.working = false; G.bot.spraying = false; G.bot.toolDown = false; delete G.bot.arm; }
+  G.doors = { open: 0, want: 0 };   /* (the wing cases are shut when the robot comes back; a tool change that was cut short begins again) */
   if (G.valve) G.valve = false; if (G.job && G.tasks[0] && G.tasks[0].k === 'pass') { const j = G.job; if (j.ph === 'go' || j.ph === 'at') { j.ph = 'seek'; j.staked = false; } } else G.job = null;   /* the robot comes back to where it was and takes the task up again; what was done stays done */
   G.acc = 0; return { ok: true, G };
 }
 
-const API = { C, PARTS, TOOLS, tankPlan, at, cellS, checkPlot, corners, create, approve, arrive, lose, step, grow, skipToMorning, nextMorning, setTool, toolOf, stake, mark, till, loadDrill, unloadDrill, sow, connectHose, openValve, pour, spray,
+const API = { C, PARTS, TOOLS, BOX, doors, whereIs, inBox, takeTool, stowTool, tankPlan, at, cellS, checkPlot, corners, create, approve, arrive, lose, step, grow, skipToMorning, nextMorning, setTool, toolOf, stake, mark, till, loadDrill, unloadDrill, sow, connectHose, openValve, pour, spray,
   seeds, water, audit, stageOf, stageFrac, allGrown, thirsty, needWater, busy, say, seedLine, waterLine, clockText, progress, save, load, dayOf, hourOf };
 root.LI_GARDEN_MODEL = API; if (NODE) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

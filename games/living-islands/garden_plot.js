@@ -11,8 +11,16 @@
      SAVE         the model's state is kept in the browser (its own key) every few seconds from the first tap. A reload gives the same plot back: no seed is sown twice.
                   "Clear the plot" (shown when everything is grown) forgets it. &gardennew=1 starts fresh; &gardentank=N gives an N litre tank (to see an empty tank stop the flow).
      DEVICE       the page may drop its picture quality a few seconds in: a new scene and new robot nodes. Everything here hangs under road.js's world group, which is moved to the new
-                  scene; the tank and its rack are drawn again on the collector's new node; the model is not touched.
-   HONEST: the arm is road.js's demo arm: a posed reach, not checked against the robot's body, the tank or the plants. A tool changes hands at the rack from one moment to the next.
+                  scene; the tank, the toolbox and the wing-case hinges are drawn again on the collector's new node; the model is not touched.
+     WINGS        (owner, 6 December) the collector's two wing cases (the domed halves with the solar cells, shell_l and shell_r of its model) open like scissor doors: each turns on ONE hinge
+                  at the front, beside the head, its rear swinging up and a little outward. Under them is the toolbox: the four garden tools lie in cradles, two under each case, hidden when
+                  the cases are shut. A tool change is the model's: the arm comes over the back, the cases lift (2 s), the arm reaches down to the cradle, the tool changes hands there, the arm
+                  lifts clear, the cases shut. A tool lifted by its socket tips up from lying to hanging as it rises (its far end stays in the cradle until it hangs free).
+                  Only with &garden=1: the hinges, the lining of the cases, the toolbox and the tools are drawn by this file on the collector's own model, which is not changed.
+   HONEST: the arm is road.js's demo arm: a posed reach; its hand is led along a path that keeps clear of the body (up, across, down) and wingInfo() measures how near the arm and the
+           lifted cases come to the head, the tank, the arm and each other, but nothing stops them by itself. A tool changes hands in one moment, when the wrist is at its cradle.
+           The tools are drawn at the size of the robot they live in (the page draws the collector smaller at low quality: the tools are then smaller too, on the wrist as in the box).
+           The collector's own small orange arm (part of its model) stays folded in the slot between the cases during a tool change.
            Fitting the tank is not acted (it is on the robot when the robot sets off). The hose is a drawn curve between the tank's tap and the wrist, not a simulated rope.
            The drops are drawn, not counted one by one (the litres are). The string is not a physical line. A plant changes shape at a stage, and grows smoothly between.
            "Next morning" moves only the plot's clock: the sky, the crew and the rest of the camp keep their own time. The robot does not avoid other robots on its way.
@@ -28,7 +36,7 @@ const PI = Math.PI, hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b
 const KIT = () => root.LI_ROAD && root.LI_ROAD.kit;
 const SKEY = 'li.gift.garden1.v1';
 let G = null, T = null, K = null;
-const S = { ready: false, failed: null, errs: [], t: 0, sim: null, cam3: null, grp: null, ui: null, soil: null, soilKey: '', stakeKey: '', rowKey: '', plants: [], seedFall: {}, logSeen: 0, tank: null, tankNode: null, rebuilds: 0, tierEvents: [],
+const S = { ready: false, failed: null, errs: [], t: 0, sim: null, cam3: null, grp: null, ui: null, soil: null, soilKey: '', stakeKey: '', rowKey: '', plants: [], seedFall: {}, logSeen: 0, tank: null, tankNode: null, rebuilds: 0, tierEvents: [], wing: null, hp: null, swaps: [], lastTool: null, wingMin: null,
   gone: 0, released: false, restT: 0, saveT: 0, saves: 0, restored: false, looks: 0, focusN: 0, autoLook: 0, refuse: null, refuseT: 0, taps: 0, sprayN: 0, lastNode: null, relent: 0 };
 const ERR = (tag, e) => { if (S.errs.length < 30) S.errs.push(tag + ' ' + (e && e.message || e)); };
 const gift = () => root.__gift, li = () => root.__li;
@@ -65,7 +73,7 @@ function setup(sim) {
   const Gd = LM.makeGround({ x0: yard.x - 24, z0: yard.z - 24, w: 16, h: 16, H: (x, z) => li().H(x, z), blocked }), ground = { ok: (x, z) => LM.drivable(Gd, x, z) }; S.ground = ground;
   const tankQ = Q0.get('gardentank'), opt = tankQ !== null && tankQ !== '' ? { tankL: Number(tankQ) } : {};
   if (Q0.get('gardennew') === '1') { try { localStorage.removeItem(SKEY); } catch (e) { /* no storage */ } }
-  else { let str = null; try { str = localStorage.getItem(SKEY); } catch (e) { str = null; } if (str) { const r = M.load(str); if (r.ok && M.checkPlot(ground, r.G.plot).ok) { G = r.G; S.restored = true; S.logSeen = G.log.length; } else S.badSave = r.ok ? 'the ground has changed' : r.text; } }
+  else { let str = null; try { str = localStorage.getItem(SKEY); } catch (e) { str = null; } if (str) { const r = M.load(str); if (r.ok && M.checkPlot(ground, r.G.plot).ok) { G = r.G; S.restored = true; S.logSeen = G.log.length; S.lastTool = M.toolOf(G); } else S.badSave = r.ok ? 'the ground has changed' : r.text; } }
   if (!G) { const f = findPlot(sim, ground, obs); if (!f) { S.failed = 'no open, level, dry ground beside the camp'; return; } G = M.create(Object.assign({ x: f.P.x, z: f.P.z, yaw: f.P.yaw, ground }, opt)); if (G.phase === 'refused') S.failed = G.why; }
   S.grp = K.group('garden', K.world());
   buildCorners(); buildSoil(); buildSeeds(); buildSpray(); buildUi(); S.ready = true; root.LI_GARDEN.on = true;
@@ -158,8 +166,8 @@ function plantsFrame(dt) {
   S.seeds.instanceMatrix.needsUpdate = true; S.plantInfo = info;
 }
 function sprayFrame() {
-  const b = G.bot, me = S.spray, D = K.DM; if (!b || !b.spraying || !D.tool || !D.tool.visible) { if (me.count) { me.count = 0; me.instanceMatrix.needsUpdate = true; } S.sprayN = 0; return; }
-  const o = K.lw(D.tool, 0, -.34, .1), gy = H(o.x, o.z) + .08, n = 48; for (let i = 0; i < n; i++) { const ph = (S.t * 1.9 + K.hash3(i, 1, 5)) % 1, ang = K.hash3(i, 2, 5) * 6.283, rad = (.05 + .2 * Math.sqrt(K.hash3(i, 3, 5))) * ph;
+  const b = G.bot, me = S.spray, tm = S.tools && S.tools.spray_head; if (!b || !b.spraying || !tm || !tm.visible || M.toolOf(G) !== 'spray_head') { if (me.count) { me.count = 0; me.instanceMatrix.needsUpdate = true; } S.sprayN = 0; return; }
+  tm.updateMatrixWorld(true); const o = K.lw(tm, 0, -.34, .1), gy = H(o.x, o.z) + .08, n = 48; for (let i = 0; i < n; i++) { const ph = (S.t * 1.9 + K.hash3(i, 1, 5)) % 1, ang = K.hash3(i, 2, 5) * 6.283, rad = (.05 + .2 * Math.sqrt(K.hash3(i, 3, 5))) * ph;
     S.s3.set(.014, .06, .014); me.setMatrixAt(i, S.m4.compose(S.v3.set(o.x + Math.cos(ang) * rad, o.y + (gy - o.y) * ph * ph, o.z + Math.sin(ang) * rad), S.q4, S.s3)); }
   me.count = n; me.instanceMatrix.needsUpdate = true; S.sprayN = n;
 }
@@ -174,9 +182,10 @@ const TOOLDRAW = {
 function ensureArm() {
   const D = K.DM, host = K.RB[G.bot.kind]; if (!host || !host.node) return false;
   if (!D.boom) K.buildBoom();
-  if (!S.tools) { for (const ch of D.tool.children) ch.visible = false; S.tools = {}; for (const id of M.TOOLS) { const m = K.part('garden_tool_' + id, TOOLDRAW[id]); m.visible = false; D.tool.add(m); S.tools[id] = m; }
+  if (!S.hose) { for (const ch of D.tool.children) ch.visible = false;   /* (the road's scoop is not on this wrist; the garden tools are drawn by toolsFrame, in the toolbox or at the wrist) */
     S.hose = []; for (let i = 0; i < 12; i++) { const m = K.part('garden_hose', a => a.box(.045, .045, 1, 0, 0, .5, i % 4 === 3 ? 'brass' : 'hose')); m.visible = false; S.grp.add(m); S.hose.push(m); } }
-  if (D.host !== host) { D.host = host; D.f = 1; D.fT = 1; D.curl = 0; D.curlT = 0; D.hand.copy(K.lw(host.node, 0, .5, .2)); D.handT.copy(D.hand); }
+  if (D.host !== host) { D.host = host; D.f = 1; D.fT = 1; D.curl = 0; D.curlT = 0; D.hand.copy(K.lw(host.par, FOLD[0], FOLD[1], FOLD[2])); D.handT.copy(D.hand); S.hp = null; }
+  host.sh = null;   /* (road.js would roll the two shell halves sideways whenever its boom is unfolded: here they are the wing cases, moved by wingsFrame alone) */
   /* the arm stands on the collector's tool deck: the point is given in the body's own units and turned into the node's (road.js poses the arm from the node) */
   host.node.updateMatrixWorld(true); const w = K.lw(host.par, 0, .6, .12); D.mount = host.node.worldToLocal(w).toArray();
   return true;
@@ -187,23 +196,21 @@ function buildTank() {
   const m = RM.mountOf(G.bot.kind, G.team.tankMount), host = K.group('garden_seat_' + G.team.tankMount, rb.par); host.position.set(m.seat[0], m.seat[1], m.seat[2]); host.scale.setScalar(1 / rb.k);
   const cream = ['cream', .2], R = .27, L = .84;
   host.add(K.part('garden_tank', a => {
-    for (const sx of [-1, 1]) { for (const sz of [-1, 1]) a.box(.05, .5, .05, sx * .3, -.25, sz * .2, 'iron'); a.span([sx * .3, .02, -.2], [sx * .3, -.46, .5], .06, .05, 'yellow'); a.span([sx * .3, .02, .2], [sx * .3, -.46, .5], .05, .04, 'rust'); a.box(.03, .16, .2, sx * .32, -.46, .5, 'yellow'); }   /* the bracket down to the chassis socket (as the hopper's) */
+    for (const sx of [-1, 1]) { for (const sz of [-1, 1]) a.box(.05, .5, .05, sx * .3, -.25, sz * .2, 'iron'); a.span([sx * .3, .02, -.2], [sx * .3, -.46, .3], .06, .05, 'yellow'); a.span([sx * .3, .02, .2], [sx * .3, -.46, .3], .05, .04, 'rust'); a.box(.03, .16, .1, sx * .32, -.46, .31, 'yellow'); }   /* the bracket down to the chassis socket (as the hopper's); it ends 0.36 m ahead of the seat, behind the wing cases: the longer one stood in their way */
     a.box(.7, .04, .05, 0, -.02, -.2, 'iron'); a.box(.7, .04, .05, 0, -.02, .2, 'iron'); for (const sx of [-1, 1]) { a.box(.06, .1, .5, sx * .26, .05, 0, 'blue'); }                                      /* two saddles */
     a.cyl(R, R, L, 14, 0, .1 + R, 0, cream, 'x'); for (const sx of [-1, 1]) { a.cyl(R * .8, R, .05, 14, sx * (L / 2 + .025), .1 + R, 0, 'blue', 'x'); a.cyl(R + .012, R + .012, .06, 14, sx * .2, .1 + R, 0, 'yellow', 'x'); }
     a.cyl(.09, .09, .06, 10, 0, .1 + 2 * R + .02, 0, 'blue'); a.cyl(.07, .07, .03, 10, 0, .1 + 2 * R + .06, 0, 'rust');                                                                                      /* the filler cap */
     a.cyl(.035, .035, .1, 8, L / 2 + .09, .2, 0, 'brass', 'x'); a.box(.03, .08, .03, L / 2 + .1, .26, 0, 'yellow');                                                                                         /* the tap, at the rows' side */
     a.box(.012, .4, .05, L / 2 + .056, .1 + R, .14, 'iron');                                                                                                                                              /* the sight gauge's back */
-    a.box(.04, .04, .9, -L / 2 - .1, .36, 0, 'iron'); for (let k = 0; k < 4; k++) a.box(.05, .05, .03, -L / 2 - .1, .34, -.33 + k * .22, 'steel');                                                           /* the tool rack on the far end */
     a.bin(.0, .14, .2, .3, .22, .32, .014, -L / 2 - .2, 0, ['wood2', 0]); a.box(.19, .1, .012, -L / 2 - .2, .07, 0, 'wood');                                                                                /* the seed box: two compartments */
   }));
   const gauge = K.part('garden_tank_gauge', a => a.box(.02, 1, .034, 0, .5, 0, 'water')); gauge.position.set(L / 2 + .066, .1 + R - .19, .14); host.add(gauge);
-  const rack = {}; M.TOOLS.forEach((id, k) => { const g = K.group('garden_rack_' + id, host), mm = K.part('garden_rack_tool', TOOLDRAW[id]); mm.scale.setScalar(.8); g.add(mm); g.position.set(-L / 2 - .1, .34, -.33 + k * .22); rack[id] = g; });
   const seeds = {}; C.CROPS.forEach((crop, k) => { const me = new T.InstancedMesh(new T.IcosahedronGeometry(.5, 0), S.seeds.material, C.SEED_BOX); me.name = 'garden_box_seeds'; me.frustumCulled = false; const col = new T.Color(); for (let i = 0; i < C.SEED_BOX; i++) { me.setColorAt(i, col.setHex(crop === 'corn' ? 0xe2b93b : 0x3a2c22).convertSRGBToLinear()); S.s3.set(.045, .035, .045); me.setMatrixAt(i, S.m4.compose(S.v3.set(-L / 2 - .2 + ((i % 2) - .5) * .07, .03 + Math.floor(i / 4) * .035, (k ? .08 : -.08) + ((Math.floor(i / 2) % 2) - .5) * .06), S.q4, S.s3)); } host.add(me); seeds[crop] = me; });
-  S.tank = { host, gauge, rack, seeds, L, R }; S.tankNode = rb.node;
+  S.tank = { host, gauge, seeds, L, R }; S.tankNode = rb.node;
 }
 function onRobotFrame() {
   if (!G.bot || !S.tank) return; const tool = M.toolOf(G), w = M.water(G), sd = M.seeds(G);
-  S.tank.gauge.scale.y = Math.max(.001, .38 * w.tank / (C.TANK_L * 1000)); for (const id of M.TOOLS) { S.tank.rack[id].visible = tool !== id; if (S.tools) S.tools[id].visible = tool === id; }
+  S.tank.gauge.scale.y = Math.max(.001, .38 * w.tank / (C.TANK_L * 1000));
   for (const crop of C.CROPS) S.tank.seeds[crop].count = sd[crop].box;
   /* the hose: from the tank's tap to the wrist, with slack that lies on the ground when the arm is near */
   const D = K.DM, on = G.hose && tool === 'spray_head' && D.tool && D.boom; if (!S.hose) return; if (!on) { for (const m of S.hose) m.visible = false; return; }
@@ -211,12 +218,136 @@ function onRobotFrame() {
   for (let i = 1; i <= n; i++) { const f = i / n, p = A.clone().lerp(B, f); p.y -= Math.sin(f * PI) * slack * .75; p.y = Math.max(p.y, H(p.x, p.z) + .04); const m = S.hose[i - 1]; m.visible = true; m.position.copy(prev); m.lookAt(p); m.scale.z = Math.max(.01, prev.distanceTo(p)); prev = p; }
 }
 const HAND_UP = { stake_reel: .95, soil_tiller: .95, seed_drill: .9, spray_head: .95 }, HAND_DOWN = { stake_reel: .56, soil_tiller: .44, seed_drill: .5, spray_head: .95 };
-function armTick() {
-  const D = K.DM; if (!D.boom || !D.host || !D.host.node || !G.bot) return; const b = G.bot, node = D.host.node, h = b.here && !G.ff ? b.hand : null, tool = M.toolOf(G);
-  if (!h) { D.fT = 1; D.curlT = 0; K.handAt(K.lw(D.host.par, 0, .9, .5)); return; }
-  D.fT = 0; D.curlT = 0;
-  if (h.rack) { K.handAt(S.tank ? K.lw(S.tank.host, -S.tank.L / 2 - .1, .95, 0) : K.lw(node, 0, 1, -.4)); return; }
-  const row = G.rows[h.row], q = M.at(G.plot, h.s, row.u); K.handAt(new T.Vector3(q.x, H(q.x, q.z) + (h.down ? HAND_DOWN[tool] || .6 : HAND_UP[tool] || .9), q.z));
+/* THE HAND'S WAY (all in the collector's own units, x to its left, y up, z forward): FOLD where the folded boom's hand lies, over the back; PARK above the slot between the wing cases,
+   behind their reach; CARRY beside the robot on the rows' side, where a tool hangs clear of the track while it drives. Over the body the hand goes up to a height, across, and down:
+   GATE under the lifted cases (above the tools lying in the box), OVER above the shut cases with a tool hanging from the wrist. */
+const FOLD = [0, .74, -.2], PARK = [0, .76, -.27], CARRY = [-.5, .66, .12], GATE = .66, OVER = .78;
+const overBody = p => Math.abs(p.x) < .42 && p.z > -.8 && p.z < .55;
+function armTick(dt) {
+  const D = K.DM; if (!D.boom || !D.host || !D.host.node || !G.bot) return; const b = G.bot, rb = D.host, par = rb.par, h = b.here && !G.ff ? b.hand : null, tool = M.toolOf(G), tau = toolScale(rb);
+  par.updateMatrixWorld(true); D.curlT = 0;
+  if (!h && !tool) { D.fT = 1; K.handAt(K.lw(par, FOLD[0], FOLD[1], FOLD[2])); S.hp = null; return; }   /* nothing to do and nothing held: the boom folds over the back */
+  D.fT = 0; if (!S.hp) { S.hp = new T.Vector3(FOLD[0], FOLD[1], FOLD[2]); D.hand.copy(K.lw(par, FOLD[0], FOLD[1], FOLD[2])); }
+  let goal, slow = false;
+  if (!h) goal = new T.Vector3(CARRY[0], CARRY[1], CARRY[2]);
+  else if (h.park) goal = new T.Vector3(PARK[0], PARK[1], PARK[2]);
+  else if (h.box) { goal = socketAt(h.box); slow = true; }
+  else if (h.rack) goal = par.worldToLocal(S.tank ? K.lw(S.tank.host, -S.tank.L / 2 - .1, .95, 0) : K.lw(par, -.3, 1, -.5));
+  else { const row = G.rows[h.row], q = M.at(G.plot, h.s, row.u), up = h.down ? (HAND_DOWN[tool] || .6) - (tool === 'spray_head' ? 0 : (1 - tau) * .5) : HAND_UP[tool] || .9; goal = par.worldToLocal(new T.Vector3(q.x, H(q.x, q.z) + up, q.z)); }
+  const p = S.hp, open = M.doors(G).open > 0, Yc = open ? GATE : Math.max(OVER, goal.y);
+  for (let left = dt; left > 1e-6; left -= 1 / 30) {   /* (in thirtieths of a second, so the way is the same on a slow device) */
+    const v = (slow || open ? 1.5 : 2) / rb.k * Math.min(1 / 30, left), dxz = hyp(goal.x - p.x, goal.z - p.z), stepY = y => { const d = y - p.y; p.y += Math.abs(d) <= v ? d : Math.sign(d) * v; };
+    if (dxz > .012 && (overBody(p) || overBody(goal))) { if (Math.abs(p.y - Yc) > 1e-4) stepY(Yc); else { const m = Math.min(1, v / dxz); p.x += (goal.x - p.x) * m; p.z += (goal.z - p.z) * m; } }
+    else if (dxz > .012) { const d3 = hyp(dxz, goal.y - p.y), m = Math.min(1, v / d3); p.lerp(goal, m); }
+    else { p.x = goal.x; p.z = goal.z; stepY(goal.y); } }
+  K.handAt(K.lw(par, p.x, p.y, p.z));
+}
+
+/* ---------------------------------------------------------------- the wing cases and the toolbox under them ---------------------------------------------------------------- */
+/* PIV: the hinge, beside the head and above the deck (so the nose of a case does not dip into the body); PITCH: how far the rear swings up; SPLAY: how far the lifted case leans outward.
+   Both together are ONE turn about one fixed, slightly canted axis through the hinge. K0: the scale the page draws the collector at on high quality (the tools are made for that robot). */
+const WING = { PIV: [.068, .31, .285], PITCH: 58 * PI / 180, SPLAY: 14 * PI / 180, K0: 2.30445696, FLOOR: .272 };
+/* where each tool lies: its socket end (x from the middle, z), how high its axis lies over the tray floor (m), its length (m). All four point forward from the socket. */
+const CRADLE = { stake_reel: { x: .14, z: -.15, up: .105, len: .55 }, soil_tiller: { x: .14, z: -.095, up: .085, len: .5 }, seed_drill: { x: .135, z: -.31, up: .105, len: .46 }, spray_head: { x: .135, z: -.315, up: .07, len: .34 } };
+const toolScale = rb => Math.min(1, rb.k / WING.K0);
+const sideOf = id => M.BOX[id].wing === 'left' ? 1 : -1;
+const socketAt = id => { const c = CRADLE[id]; return new T.Vector3(sideOf(id) * c.x, WING.FLOOR + c.up / WING.K0, c.z); };
+const ease = t => t * t * (3 - 2 * t);
+function buildWings() {
+  const rb = K.RB[G.bot.kind]; if (!rb || !rb.node) return; if (S.wing && S.wing.node === rb.node) return;
+  if (S.wing) { try { S.wing.host.traverse(o => { if (o.geometry) o.geometry.dispose(); }); if (S.wing.host.parent) S.wing.host.parent.remove(S.wing.host); for (const w of S.wing.sides) { w.hinge.geometry.dispose(); w.liner.geometry.dispose(); for (const o of [w.hinge, w.liner]) if (o.parent) o.parent.remove(o); } } catch (e) { /* gone with its scene */ } S.tierEvents.push('wings drawn again'); }
+  if (!S.tools) { S.tools = {}; for (const id of M.TOOLS) { const m = K.part('garden_tool_' + id, TOOLDRAW[id]); m.visible = false; S.grp.add(m); S.tools[id] = m; } S.linerMat = new T.MeshStandardMaterial({ color: new T.Color(0xc9bd9c).convertSRGBToLinear(), roughness: .9, metalness: .05, side: T.DoubleSide, flatShading: true }); }
+  const host = K.group('garden_toolbox', rb.par), W = S.wing = { node: rb.node, host, sides: [] }, F = WING.FLOOR, u = 1 / WING.K0;
+  host.add(K.part('garden_toolbox_tray', a => {
+    for (const sx of [-1, 1]) { a.box(.125, .01, .43, sx * .148, F - .005, -.055, 'cream'); a.box(.06, .01, .05, sx * .118, F - .005, -.295, 'cream');                                         /* the tray floor, on the deck */
+      a.box(.008, .022, .49, sx * .083, F + .006, -.085, 'blue'); a.box(.008, .018, .4, sx * .213, F + .004, -.06, 'blue'); a.box(.12, .018, .008, sx * .15, F + .004, .158, 'blue');     /* its lips */
+      for (const id of M.TOOLS) if (sideOf(id) === sx) { const c = CRADLE[id], x = sx * c.x, y = F + c.up * u; a.box(.05, c.up * u * .9, .012, x, F + c.up * u * .45 - .012, c.z + .02, 'yellow'); a.box(.012, .02, .012, x - .02, y, c.z + .02, 'yellow'); a.box(.012, .02, .012, x + .02, y, c.z + .02, 'yellow');   /* a saddle and two clips under each socket */
+        a.box(.07, .014, .012, x, F + .007, c.z + c.len * u * .8, 'wood'); } }                                                                                                              /* a rest for the far end */
+  }));
+  host.add(K.part('garden_wing_post', a => { a.box(.05, WING.PIV[1] - .24, .03, 0, (WING.PIV[1] + .26) / 2, WING.PIV[2], 'iron'); a.cyl(.011, .011, .15, 8, 0, WING.PIV[1], WING.PIV[2], 'steel', 'x'); for (const sx of [-1, 1]) a.cyl(.016, .016, .012, 8, sx * .05, WING.PIV[1], WING.PIV[2], 'yellow', 'x'); }));   /* the hinge post between the noses of the cases, just behind the head, and its pin */
+  const a = rb.node.getObjectByName('shell_l'), b = rb.node.getObjectByName('shell_r');
+  if (a && b) for (const [sh, sx] of [[a, 1], [b, -1]]) {
+    if (!sh.userData.gardenPos0) sh.userData.gardenPos0 = sh.position.clone(); const p0 = sh.userData.gardenPos0, piv = new T.Vector3(sx * WING.PIV[0], WING.PIV[1], WING.PIV[2]), L = (x, y, z) => [sx * x - p0.x, y - p0.y, z - p0.z];
+    const liner = new T.Mesh(linerGeo(sh.geometry, new T.Vector3(sx * .15 - p0.x, .3 - p0.y, -.04 - p0.z)), S.linerMat); liner.name = 'garden_wing_liner'; liner.frustumCulled = false; sh.add(liner);   /* the inside of the case, painted pale (the model's own inside is baked nearly black) */
+    const hinge = K.part('garden_wing_hinge', q => { const P = L(WING.PIV[0], WING.PIV[1], WING.PIV[2]), A = L(.082, .35, .235), B = L(.088, .392, .19);
+      q.cyl(.017, .017, .03, 8, P[0], P[1], P[2], 'rust', 'x'); q.span(P, A, .022, .022, 'iron'); q.span(A, B, .03, .012, 'yellow'); });   /* the knuckle on the pin and the arm that carries the case */
+    sh.add(hinge);
+    const strut = K.part('garden_wing_strut', q => q.box(.011, .011, 1, 0, 0, .5, 'steel')), body = K.part('garden_wing_strut', q => q.box(.02, .02, .12, 0, 0, .06, 'blue')); host.add(strut); host.add(body);   /* a gas strut from the deck to the case */
+    W.sides.push({ sh, sx, p0, piv, liner, hinge, strut, body, foot: new T.Vector3(sx * .074, F + .004, .1), eye: new T.Vector3(sx * .074 - p0.x, .33 - p0.y, -.02 - p0.z),
+      qOpen: new T.Quaternion().setFromEuler(new T.Euler(WING.PITCH, 0, -sx * WING.SPLAY, 'ZXY')), t: 0 }); }
+}
+/* the faces of a case that look into its hollow (toward c), lifted a few millimetres off the model's own inside */
+function linerGeo(g, c) {
+  const pa = g.attributes.position, ix = g.index, n = ix ? ix.count : pa.count, P = [], a = new T.Vector3(), b = new T.Vector3(), d = new T.Vector3(), nn = new T.Vector3(), m = new T.Vector3();
+  for (let i = 0; i < n; i += 3) { a.fromBufferAttribute(pa, ix ? ix.getX(i) : i); b.fromBufferAttribute(pa, ix ? ix.getX(i + 1) : i + 1); d.fromBufferAttribute(pa, ix ? ix.getX(i + 2) : i + 2); nn.copy(b).sub(a).cross(m.copy(d).sub(a)); if (nn.lengthSq() < 1e-12) continue; nn.normalize(); m.copy(a).add(b).add(d).multiplyScalar(1 / 3);
+    if (nn.dot(m.sub(c).negate().normalize()) < .12) continue; for (const v of [a, b, d]) P.push(v.x + nn.x * .004, v.y + nn.y * .004, v.z + nn.z * .004); }
+  const o = new T.BufferGeometry(); o.setAttribute('position', new T.Float32BufferAttribute(P, 3)); o.computeVertexNormals(); return o;
+}
+const wingT = (w, o) => ease(clamp(o * 1.1 - (w.sx < 0 ? .1 : 0), 0, 1));   /* the right case follows the left a moment later */
+function poseWing(w, t) { const q = (S.q1 || (S.q1 = new T.Quaternion())).identity().slerp(w.qOpen, t); w.sh.quaternion.copy(q); w.sh.position.copy(w.p0).sub(w.piv).applyQuaternion(q).add(w.piv); w.t = t; }
+function wingsFrame() {
+  const W = S.wing; if (!W) return; const b = G.bot, o = M.doors(G).open, mine = !!(b && (b.here || o > 0)), rb = K.RB[b.kind]; if (rb) rb.sh = null;
+  for (const w of W.sides) { if (mine) poseWing(w, wingT(w, o)); else { w.sh.position.copy(w.p0); w.t = 0; }
+    const e = w.eye.clone().applyQuaternion(w.sh.quaternion).add(w.sh.position), d = e.clone().sub(w.foot), len = d.length(); d.normalize(); const q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 0, 1), d);
+    w.strut.position.copy(w.foot); w.strut.quaternion.copy(q); w.strut.scale.z = len; w.body.position.copy(w.foot); w.body.quaternion.copy(q); }
+  if (o > 0) wingWatch();
+}
+/* the tools: each lies in its cradle, or hangs from the wrist. Lifted by its socket out of the cradle it tips up as it rises, its far end resting until it hangs free. */
+function toolsFrame() {
+  if (!S.tools) return; const b = G.bot, rb = b && K.RB[b.kind], D = K.DM; if (!rb || !rb.node || !S.wing || S.wing.node !== rb.node) { for (const id of M.TOOLS) S.tools[id].visible = false; return; }
+  const par = rb.par; par.updateMatrixWorld(true); const pq = par.getWorldQuaternion(new T.Quaternion()), tau = toolScale(rb), held = M.toolOf(G), open = M.doors(G).open > 0;
+  for (const id of M.TOOLS) { const m = S.tools[id], sl = socketAt(id), soc = K.lw(par, sl.x, sl.y, sl.z), lie = pq.clone().multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), -PI / 2));
+    m.visible = true; m.scale.setScalar(tau);
+    if (id !== held || !D.boom) { m.position.copy(soc); m.quaternion.copy(lie); continue; }
+    const wl = par.worldToLocal(D.wrist.clone()), r = hyp(wl.x - sl.x, wl.z - sl.z), hgt = D.wrist.y - soc.y, len = CRADLE[id].len * tau, hang = new T.Quaternion().setFromEuler(new T.Euler(0, D.P || 0, 0));
+    m.position.copy(D.wrist);
+    if (open && r < .05 && hgt < len + .22 * tau) { const phi = Math.asin(clamp(hgt / len, 0, 1)), q = pq.clone().multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), phi - PI / 2)); m.quaternion.copy(q.slerp(hang, clamp((hgt - len) / (.2 * tau), 0, 1))); }
+    else m.quaternion.copy(hang); }
+}
+/* the model is told where the wrist really is: at which tool's cradle, if any (a reach into the toolbox ends only when the wrist is there) */
+function armReport() { const b = G.bot, D = K.DM, rb = b && K.RB[b.kind]; if (!b) return; let at = null; if (D.boom && rb && rb.node && D.host === rb && D.f < .1) for (const id of M.TOOLS) { const sl = socketAt(id); if (D.wrist.distanceTo(K.lw(rb.par, sl.x, sl.y, sl.z)) < .05) at = id; } b.arm = { at }; }
+/* a tool has changed hands in the model: how far was the wrist from that tool's cradle, and were the cases lifted? (kept for the test: no tool comes to the wrist without the reach) */
+function swapWatch() {
+  const tool = M.toolOf(G); if (tool === S.lastTool) return; const id = tool || S.lastTool, D = K.DM, rb = K.RB[G.bot.kind]; let dist = null;
+  if (D.boom && rb && rb.node && G.bot.here) { const sl = socketAt(id); dist = +D.wrist.distanceTo(K.lw(rb.par, sl.x, sl.y, sl.z)).toFixed(3); }
+  S.swaps.push({ from: S.lastTool, to: tool, dist, open: M.doors(G).open, t: +G.t.toFixed(2) }); S.lastTool = tool;
+}
+/* MEASURED, not prevented: with the cases off their seats, how near do they come to the arm (its two links and the tool on the wrist)? The smallest gap seen is kept. */
+const segDist = (p, a, b) => { const ab = b.clone().sub(a), t = clamp(p.clone().sub(a).dot(ab) / Math.max(1e-9, ab.lengthSq()), 0, 1); return p.distanceTo(a.clone().addScaledVector(ab, t)); };
+function wingWatch() {
+  const W = S.wing, D = K.DM; if (!W || !W.sides.length || !D.boom || !D.host || D.f > .5) return; const u = D.boom.userData, Mb = u.base.position, E = u.el.position, Wp = D.wrist, v = new T.Vector3(), held = M.toolOf(G), tm = held && S.tools[held];
+  let arm = 1e9, tool = 1e9; if (tm) tm.updateMatrixWorld(true); const tip = tm ? K.lw(tm, 0, -CRADLE[held].len, 0) : null;
+  for (const w of W.sides) { w.sh.updateMatrixWorld(true); const pa = w.sh.geometry.attributes.position; for (let i = 0; i < pa.count; i += 2) { v.fromBufferAttribute(pa, i).applyMatrix4(w.sh.matrixWorld);
+      arm = Math.min(arm, segDist(v, Mb, E) - .06, segDist(v, E, Wp) - .055); if (tip) tool = Math.min(tool, segDist(v, Wp, tip)); } }
+  const m = S.wingMin || (S.wingMin = { arm: 1e9, tool: 1e9, n: 0 }); m.n++; if (arm < m.arm) { m.arm = +arm.toFixed(3); m.armAt = (G.job && G.job.ph) + ' ' + M.doors(G).open.toFixed(2); } if (tool < m.tool) { m.tool = +tool.toFixed(3); m.toolAt = (G.job && G.job.ph) + ' ' + M.doors(G).open.toFixed(2); }
+}
+/* the cases against the rest of the robot, through the whole swing (eleven steps): corners of a case found inside the head, the lamp, the hopper, the tank and its bracket, the boom's foot,
+   the other case; and how far the lowest corner goes under the deck. Also: is every corner of every tool and of the tray under a shut case (a ray straight up must meet the lining)? */
+function wingInfo(full) {
+  const W = S.wing, b = G && G.bot, rb = b && K.RB[b.kind]; if (!W || !rb || !rb.node) return null; const par = rb.par, o = M.doors(G).open; par.updateMatrixWorld(true); const inv = new T.Matrix4().copy(par.matrixWorld).invert(), v = new T.Vector3();
+  const out = { open: o, sides: W.sides.length, t: W.sides.map(w => +w.t.toFixed(3)), min: S.wingMin, swaps: S.swaps.slice(), toolbox: !!W.host.parent, liners: W.sides.filter(w => w.liner.parent === w.sh && w.liner.geometry.attributes.position.count > 60).length, linerTris: W.sides.map(w => w.liner.geometry.attributes.position.count / 3), scale: +toolScale(rb).toFixed(3) }; if (!W.sides.length) return out;
+  for (const w of W.sides) w.qOpen.setFromEuler(new T.Euler(WING.PITCH, 0, -w.sx * WING.SPLAY, 'ZXY')), w.piv.set(w.sx * WING.PIV[0], WING.PIV[1], WING.PIV[2]);   /* (a probe may change WING to try another hinge) */
+  const local = (w, t) => { poseWing(w, t); w.sh.updateMatrixWorld(true); const pa = w.sh.geometry.attributes.position, m = new T.Matrix4().multiplyMatrices(inv, w.sh.matrixWorld), P = []; for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i).applyMatrix4(m); P.push(v.x, v.y, v.z); } return P; };
+  /* the motion, measured on the left case: which corner moves least (the hinge end) and which most, and where to */
+  { const w = W.sides[0], A = local(w, 0), B = local(w, 1); let lo = 1e9, hi = -1, li = 0, hiI = 0, zmin = 1e9, zmax = -1e9; for (let i = 0; i < A.length; i += 3) { const d = hyp(B[i] - A[i], B[i + 1] - A[i + 1], B[i + 2] - A[i + 2]); if (d < lo) { lo = d; li = i; } if (d > hi) { hi = d; hiI = i; } zmin = Math.min(zmin, A[i + 2]); zmax = Math.max(zmax, A[i + 2]); }
+    const head = rb.node.getObjectByName('head'), hp = head ? v.setFromMatrixPosition(head.matrixWorld).applyMatrix4(inv).clone() : null, ax = new T.Vector3(w.qOpen.x, w.qOpen.y, w.qOpen.z).normalize();
+    out.motion = { still: [A[li], A[li + 1], A[li + 2]].map(x => +x.toFixed(3)), stillMoved: +(lo * rb.k).toFixed(3), most: [A[hiI], A[hiI + 1], A[hiI + 2]].map(x => +x.toFixed(3)), mostTo: [B[hiI], B[hiI + 1], B[hiI + 2]].map(x => +x.toFixed(3)), rise: +((B[hiI + 1] - A[hiI + 1]) * rb.k).toFixed(3), outward: +((B[hiI] - A[hiI]) * rb.k).toFixed(3),
+      front: +zmax.toFixed(3), rear: +zmin.toFixed(3), hinge: w.piv.toArray(), headAt: hp ? hp.toArray().map(x => +x.toFixed(3)) : null, angle: +(2 * Math.acos(clamp(w.qOpen.w, -1, 1)) * 180 / PI).toFixed(1), axis: ax.toArray().map(x => +x.toFixed(3)) }; }
+  if (full) { const boxes = {}, boxOf = (root, skip) => { const bb = new T.Box3(); root.updateMatrixWorld(true); root.traverse(m => { if (m.isMesh && !skip.test(m.name)) { const pa = m.geometry.attributes.position, mm = new T.Matrix4().multiplyMatrices(inv, m.matrixWorld); for (let i = 0; i < pa.count; i++) bb.expandByPoint(v.fromBufferAttribute(pa, i).applyMatrix4(mm)); } }); return bb; };
+    const clouds = {}, cloudOf = root => { const P = []; root.traverse(m => { if (m.isMesh && !/^garden/.test(m.name)) { const pa = m.geometry.attributes.position, mm = new T.Matrix4().multiplyMatrices(inv, m.matrixWorld); for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i).applyMatrix4(mm); P.push(v.x, v.y, v.z); } } }); return P; };
+    for (const nm of ['head', 'lamp', 'hopper', 'hopper_lid', 'quirk_antenna']) { const n = rb.node.getObjectByName(nm); if (n) { boxes[nm] = boxOf(n, /^garden/); if (nm !== 'lamp') clouds[nm] = cloudOf(n); } } if (S.tank) boxes.tank = boxOf(S.tank.host, /^garden_box_seeds$/);
+    const near = {}; for (const k in clouds) near[k] = 1e9;
+    const D = K.DM, foot = D.mount ? par.worldToLocal(K.lw(rb.node, D.mount[0], D.mount[1], D.mount[2])) : null, hits = { foot: 0, other: 0 }, gaps = { deck: 1e9, foot: 1e9, other: 1e9 }; for (const k in boxes) { hits[k] = 0; gaps[k] = 1e9; }
+    for (let s = 0; s <= 10; s++) for (const w of W.sides) { const P = local(w, s / 10); for (let i = 0; i < P.length; i += 3) { v.set(P[i], P[i + 1], P[i + 2]); gaps.deck = Math.min(gaps.deck, v.y - .26); if (v.x * w.sx < .02) hits.other++; gaps.other = Math.min(gaps.other, v.x * w.sx);
+          for (const k in boxes) { const d = boxes[k].distanceToPoint(v); if (d <= 0) hits[k]++; gaps[k] = Math.min(gaps[k], d); if (d < .03 && clouds[k] && s > 0) { const Q = clouds[k]; let m = near[k]; for (let j = 0; j < Q.length; j += 3) { const dd = hyp(Q[j] - v.x, Q[j + 1] - v.y, Q[j + 2] - v.z); if (dd < m) m = dd; } near[k] = m; } }
+          if (foot) { const d = hyp(v.x - foot.x, v.z - foot.z) - .14 / rb.k; if (v.y > foot.y - .13 / rb.k && v.y < foot.y + .07 / rb.k) { if (d < 0) hits.foot++; gaps.foot = Math.min(gaps.foot, d); } } } }
+    for (const k in gaps) gaps[k] = +(gaps[k] * rb.k).toFixed(3); for (const k in near) near[k] = near[k] > 1e8 ? null : +(near[k] * rb.k).toFixed(3); out.hits = hits; out.gaps = gaps; out.near = near;
+    /* hidden when shut */
+    for (const w of W.sides) { poseWing(w, 0); w.sh.updateMatrixWorld(true); w.liner.updateMatrixWorld(true); } const up = new T.Vector3(0, 1, 0).applyQuaternion(par.getWorldQuaternion(new T.Quaternion())).normalize(), ray = new T.Raycaster(), liners = W.sides.map(w => w.sh), hid = {}; toolsFrame();
+    const test = (name, mesh) => { mesh.updateMatrixWorld(true); const pa = mesh.geometry.attributes.position; let n = 0, bad = 0; const worst = []; for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i).applyMatrix4(mesh.matrixWorld); if (name === 'tray' && Math.abs(par.worldToLocal(v.clone()).x) < .062) continue; n++; ray.set(v, up); ray.far = 3; if (!ray.intersectObjects(liners, false).some(h => h.object === W.sides[0].sh || h.object === W.sides[1].sh)) { bad++; { const q = par.worldToLocal(v.clone()).toArray().map(x => +x.toFixed(2)); if (worst.length < 40 && !worst.some(o => o.join() === q.join())) worst.push(q); } } } hid[name] = { n, out: bad, at: worst }; };
+    const held = M.toolOf(G), sides0 = liners.map(m => m.material.side); liners.forEach(m => { m.material.side = T.DoubleSide; });   /* the ray meets a case from below: count either face of it */
+    for (const id of M.TOOLS) if (id !== held) test(id, S.tools[id]); W.host.traverse(m => { if (m.isMesh && m.name === 'garden_toolbox_tray') test('tray', m); }); liners.forEach((m, i) => { m.material.side = sides0[i]; }); out.hidden = hid; }
+  wingsFrame(); toolsFrame(); return out;
 }
 
 /* ---------------------------------------------------------------- the robot: lent by the camp, seated where the model says ---------------------------------------------------------------- */
@@ -231,7 +362,7 @@ function robotTick(sim, dt) {
 }
 function seatBot(sim) {
   const b = G.bot; if (!b || !b.here) return; const rb = K.RB[b.kind]; if (!rb || !rb.node || rb.gone) return; const q = simOf(sim, b.kind); if (!q || q.r.state !== 'task') return; rb.ri = q.i;
-  rb.x = b.x; rb.z = b.z; rb.yaw = b.yaw; K.seat(rb, sim); const sr = q.r; sr.tmove = !!b.moving; sr.twork = !!b.working; sr.tstall = false; sr.why = null; sr.at = 'at the garden plot';
+  rb.x = b.x; rb.z = b.z; rb.yaw = b.yaw; K.seat(rb, sim); const sr = q.r; sr.tmove = !!b.moving; sr.twork = !!b.working && b.st !== 'tool'; sr.tstall = false;   /* (during a tool change the collector's own small arm stays folded in the slot between the cases) */ sr.why = null; sr.at = 'at the garden plot';
 }
 function release(sim) { if (S.released || !G.bot) return; S.released = true; const q = simOf(sim, G.bot.kind); if (q && q.r.state === 'task') { q.r.treturn = true; q.r.tmove = false; q.r.twork = false; } G.bot.here = false; G.bot.onLane = false; G.bot.legs = []; }
 
@@ -240,8 +371,8 @@ function release(sim) { if (S.released || !G.bot) return; S.released = true; con
 function tick(dt, sim) {
   if (!S.ready || !G) return; S.sim = sim; S.t += dt; if (S.refuseT > 0) { S.refuseT -= dt; if (S.refuseT <= 0) S.refuse = null; }
   if (G.phase === 'working' || G.phase === 'tending') {
-    robotTick(sim, dt); if (G.phase === 'stopped') return; M.step(G, dt);
-    if (G.bot) { buildTank(); ensureArm(); seatBot(sim); armTick(); }
+    robotTick(sim, dt); if (G.phase === 'stopped') return; armReport(); M.step(G, dt);
+    if (G.bot) { buildTank(); buildWings(); ensureArm(); seatBot(sim); armTick(dt); swapWatch(); }
     for (; S.logSeen < G.log.length; S.logSeen++) { const e = G.log[S.logSeen]; if (e.type === 'sow') S.seedFall[e.row * C.N + e.i] = 0; }
     /* when everything is grown the collector goes back to the camp's work; it is called again on a morning the rows have dried */
     if (G.phase === 'tending' && M.allGrown(G) && !G.tasks.length && !G.ff && G.bot.here) { S.restT += dt; if (S.restT > 6) release(sim); } else S.restT = 0;
@@ -299,7 +430,7 @@ function frame(dt, cam3, sim) {
     S.cam3 = cam3 || S.cam3; S.sim = sim; if (root.LI_DEVSTART) root.LI_DEVSTART.mendCrew(sim);
     if (S.failed && !S.ready) return; if (!S.ready) { const k = KIT(); if (!k || !root.__road || !root.__road.ready() || !k.RB.family || !gift() || !li() || !li().ready) return; try { setup(sim); } catch (e) { S.failed = 'set-up: ' + e.message; ERR('setup', e); } if (!S.ready) return; }
     if (S.grp && S.grp.parent !== K.world()) K.world().add(S.grp);
-    const rb = G.bot && K.RB[G.bot.kind]; if (rb && rb.node && S.lastNode && S.lastNode !== rb.node) S.tierEvents.push('new node ' + G.bot.kind); if (rb && rb.node) S.lastNode = rb.node; if (G.bot) buildTank();
+    const rb = G.bot && K.RB[G.bot.kind]; if (rb && rb.node && S.lastNode && S.lastNode !== rb.node) S.tierEvents.push('new node ' + G.bot.kind); if (rb && rb.node) S.lastNode = rb.node; if (G.bot) { buildTank(); buildWings(); wingsFrame(); toolsFrame(); }
     rowStakes(); updateSoil(); plantsFrame(dt); onRobotFrame(); sprayFrame();
     const ui = S.ui, card = (() => { try { return !!gift().card(); } catch (e) { return false; } })(); ui.p.style.display = card ? 'none' : '';
     /* the camera turns to the suggested plot once, when the page has settled and no card is in the way (the player may turn it away again) */
@@ -328,9 +459,10 @@ root.__garden = {
   soil: () => S.soil ? Object.assign({ inScene: inScene(S.soil) }, S.soilInfo) : null, plants: () => ({ stages: (S.plantInfo || []).slice(), drawn: S.plants.filter(p => p && p.mesh && inScene(p.mesh)).length, scale: S.plants.map(p => p && p.mesh ? +p.sc.toFixed(3) : 0) }),
   spray: () => S.sprayN, stakes: () => ({ corners: !!S.corners && inScene(S.corners), rows: !!S.rowMesh && inScene(S.rowMesh), key: S.rowKey }),
   bot: () => { if (!G || !G.bot) return null; const b = G.bot, rb = K.RB[b.kind], q = S.sim && simOf(S.sim, b.kind); return { st: b.st, here: b.here, onLane: b.onLane, x: b.x, z: b.z, yaw: b.yaw, moving: b.moving, working: b.working, spraying: b.spraying, toolDown: b.toolDown, tool: M.toolOf(G), node: rb && rb.node ? { x: rb.B.x, z: rb.B.z, inScene: inScene(rb.node) } : null, sim: q ? { i: q.i, state: q.r.state, x: q.r.x, z: q.r.z, fault: q.r.fault || null } : null }; },
-  tank: () => { if (!S.tank) return null; let under = false; const rb = K.RB[G.bot.kind]; for (let p = S.tank.host; p; p = p.parent) if (rb && p === rb.node) under = true; return { underRobot: under, inScene: inScene(S.tank.host), gauge: S.tank.gauge.scale.y, rack: M.TOOLS.filter(id => S.tank.rack[id].visible), boxSeeds: { corn: S.tank.seeds.corn.count, flower: S.tank.seeds.flower.count } }; },
-  arm: () => { const D = K.DM; return D.boom ? { fold: D.f, shown: D.tool.visible, wrist: D.wrist.toArray(), tool: M.TOOLS.filter(id => S.tools && S.tools[id].visible), hose: S.hose ? S.hose.filter(m => m.visible).length : 0, inScene: inScene(D.boom) } : null; },
+  tank: () => { if (!S.tank) return null; let under = false; const rb = K.RB[G.bot.kind]; for (let p = S.tank.host; p; p = p.parent) if (rb && p === rb.node) under = true; return { underRobot: under, inScene: inScene(S.tank.host), gauge: S.tank.gauge.scale.y, boxSeeds: { corn: S.tank.seeds.corn.count, flower: S.tank.seeds.flower.count } }; },
+  arm: () => { const D = K.DM; return D.boom ? { fold: D.f, shown: D.tool.visible, wrist: D.wrist.toArray(), tool: M.TOOLS.filter(id => S.tools && S.tools[id].visible && M.toolOf(G) === id && S.tools[id].position.distanceTo(D.wrist) < .01), hose: S.hose ? S.hose.filter(m => m.visible).length : 0, inScene: inScene(D.boom) } : null; },
   project: (x, z, up) => { const c = S.cam3; if (!c) return null; const v = new T.Vector3(x, H(x, z) + (up || 0), z).project(c); return { x: (v.x * .5 + .5) * innerWidth, y: (-v.y * .5 + .5) * innerHeight, front: v.z < 1 }; },
+  wings: full => wingInfo(full), toolbox: () => S.tools && S.wing ? M.TOOLS.filter(id => S.tools[id].visible && M.toolOf(G) !== id) : [], tools: () => S.tools ? M.TOOLS.map(id => ({ id, where: M.whereIs(G, id), visible: S.tools[id].visible, inScene: inScene(S.tools[id]), at: S.tools[id].position.toArray() })) : [], WING, CRADLE, watch: on => { S.wingWatch = !!on; },
   approve: () => approve(), nextMorning: () => nextMorning(), look: () => look(), lookInfo: () => ({ looks: S.looks, focusN: S.focusN, auto: S.autoLook, autoDone: !!S.autoDone, fixing: !!S.lookFix }), save: () => { save(); return S.saves; },
   /* run the work on by n steps of dt with no drawing between (the same small steps a frame is cut into) */
   step: (dt, n) => { const sim = root.__li.campstart.rt().sim(); for (let i = 0; i < n; i++) K.tick(dt, sim); return G.phase; },
