@@ -64,7 +64,7 @@ if (MODE === 'play') {
   /* the game's own camera is turned to a point of the lane (where the robot will stand for the change), and nudged until that point is in the middle of the free screen */
   const cam = async (pt, d, th, ph) => { let off = [0, 0]; for (let it = 0; it < 4; it++) { await p.evaluate(a => __gift.focus(a[0].x + a[4][0], a[0].z + a[4][1], a[1], a[2], a[3]), [pt, d, th, ph, off]); await p.waitForTimeout(it ? 2200 : 4000);
       off = await p.evaluate(a => { const P = (x, z) => __garden.project(x, z, 1.1), q = a[0], o = a[1], c0 = P(q.x, q.z), ax = P(q.x + 1, q.z), az = P(q.x, q.z + 1), A = ax.x - c0.x, B = az.x - c0.x, Cc = ax.y - c0.y, D = az.y - c0.y, ex = 349 - c0.x, ey = 350 - c0.y, det = A * D - B * Cc; if (Math.abs(det) < 1e-6) return o; return [o[0] - (ex * D - B * ey) / det, o[1] - (A * ey - Cc * ex) / det]; }, [pt, off]); } };
-  const V = JSON.parse(process.env.VIEWS || '[[9.5,-0.6,0.42],[9.5,0.7,0.42],[10,1.5708,0.36]]'), yaw = pl.yaw;
+  const V = JSON.parse(process.env.VIEWS || '[[9.5,-0.6,0.6],[9.5,0.7,0.6],[10,1.5708,0.55]]'), yaw = pl.yaw;
   await cam(pl.a, V[0][0], yaw + Math.PI + V[0][1], V[0][2]); await change(p, 'close-rear-', 'take');
   await cam(pl.b, V[1][0], yaw + V[1][1], V[1][2]); await change(p, 'close-front-', 'both');
   await cam(pl.b, V[2][0], yaw + V[2][1], V[2][2]); await change(p, 'close-side-', 'both');

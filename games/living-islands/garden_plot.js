@@ -345,7 +345,8 @@ function wingInfo(full) {
     /* hidden when shut */
     for (const w of W.sides) { poseWing(w, 0); w.sh.updateMatrixWorld(true); w.liner.updateMatrixWorld(true); } const up = new T.Vector3(0, 1, 0).applyQuaternion(par.getWorldQuaternion(new T.Quaternion())).normalize(), ray = new T.Raycaster(), liners = W.sides.map(w => w.sh), hid = {}; toolsFrame();
     const test = (name, mesh) => { mesh.updateMatrixWorld(true); const pa = mesh.geometry.attributes.position; let n = 0, bad = 0; const worst = []; for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i).applyMatrix4(mesh.matrixWorld); if (name === 'tray' && Math.abs(par.worldToLocal(v.clone()).x) < .062) continue; n++; ray.set(v, up); ray.far = 3; if (!ray.intersectObjects(liners, false).some(h => h.object === W.sides[0].sh || h.object === W.sides[1].sh)) { bad++; { const q = par.worldToLocal(v.clone()).toArray().map(x => +x.toFixed(2)); if (worst.length < 40 && !worst.some(o => o.join() === q.join())) worst.push(q); } } } hid[name] = { n, out: bad, at: worst }; };
-    const held = M.toolOf(G); for (const id of M.TOOLS) if (id !== held) test(id, S.tools[id]); W.host.traverse(m => { if (m.isMesh && m.name === 'garden_toolbox_tray') test('tray', m); }); out.hidden = hid; }
+    const held = M.toolOf(G), sides0 = liners.map(m => m.material.side); liners.forEach(m => { m.material.side = T.DoubleSide; });   /* the ray meets a case from below: count either face of it */
+    for (const id of M.TOOLS) if (id !== held) test(id, S.tools[id]); W.host.traverse(m => { if (m.isMesh && m.name === 'garden_toolbox_tray') test('tray', m); }); liners.forEach((m, i) => { m.material.side = sides0[i]; }); out.hidden = hid; }
   wingsFrame(); toolsFrame(); return out;
 }
 
