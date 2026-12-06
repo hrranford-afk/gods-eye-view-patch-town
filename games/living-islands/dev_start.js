@@ -10,9 +10,12 @@
 if (typeof window === 'undefined' || typeof document === 'undefined') return;
 const AS_FOUND = /[?&]roadcrew=asfound(&|$)/.test(root.location ? root.location.search : '');
 const D = { hintOff: false, mended: 0, errs: [] };
+/* the first-day hint ("Tap the spares crate on the dock") would send the player hunting for a part the preview does not need: it is hidden from the first moment the page is read, before anything is drawn */
+function hideHint() { if (D.hintOff || AS_FOUND) return; D.hintOff = true; const st = document.createElement('style'); st.textContent = '#gd-hint{display:none!important}'; document.documentElement.appendChild(st); }
+try { hideHint(); } catch (e) { /* tried again at the first frame */ }
 function mendCrew(sim) {
   if (AS_FOUND || !sim || !sim.robots || !root.__giftUi || !root.__gift || !root.__gift.startFit) return false;
-  if (!D.hintOff && root.document) { D.hintOff = true; const st = root.document.createElement('style'); st.textContent = '#gd-hint{display:none!important}'; root.document.head.appendChild(st); }   /* the first-day hint would send the player hunting for a part the preview does not need */
+  try { hideHint(); } catch (e) { /* no page yet */ }
   try { const st = root.__giftUi.state(); if (!st) return false; const n = Math.max((st.fault || []).length, sim.robots.length); let did = false;
     for (let i = 0; i < n; i++) { const q = sim.robots[i], bad = (st.fault && st.fault[i]) || (q && (q.fault || q.off)) || (q && !(st.robots || [])[i]); if (!bad) continue; did = true;   /* faulty, or never started (held in its bay), or switched off: all count */
       if (st.fault) st.fault[i] = null; st.robots = st.robots || []; while (st.robots.length <= i) st.robots.push(false); st.robots[i] = true;
