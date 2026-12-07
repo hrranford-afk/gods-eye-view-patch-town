@@ -356,3 +356,4 @@ Close-up camera moments so the eyes show on the iPad.
 - Robot-eye close-ups: cut to what a robot's eye sees (the crab's eye stalks on the screw, the collector bringing the board).
 - Watch mode for background viewing: lean back, the crew directs itself, cuts timed to the work steps (and the owner's music).
 - Detail props (Blender, job L6) load only when the camera is close; simple versions far away.
+- 7 Dec 17:45 owner, addition: the film crew GROWS with progress (earned upgrades): first the robots' own onboard cameras (FPV from the little eyeballs), then a small ground camera robot, then flying drones, then an underwater drone for jetty/reef/barge work. Each is a real robot with a body, battery and spot it must travel to.
