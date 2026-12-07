@@ -1,4 +1,4 @@
-/* DEVELOPER START for a preview flag (The Gift): shared by the first real road (&road=1, road_lay.js) and the first garden plot (&garden=1, garden_plot.js).
+/* DEVELOPER START for a preview flag (The Gift): shared by the first real road (&road=1, road_lay.js) and the first garden plot (&garden=1, garden_plot.js); also the workbench (&bench=1) and the stone bin (&store=1, store_build.js).
    Owner's rule, 6 December: a preview flag is DEVELOPER MODE; it must never make him play other parts of the game first.
    Loaded only by those flags' loader lines in islands_look.html; with no flag this file is never fetched.
    mendCrew(sim): direct and repeatable. Whatever the saved game or the quality setting says, any robot marked faulty, switched off or never started (in the day's state or on the page) is set working, every frame it is asked.
