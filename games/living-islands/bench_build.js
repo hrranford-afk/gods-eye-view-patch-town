@@ -151,17 +151,17 @@ function obstaclesFor(sim, scene, noShrub) {
 }
 /* a place for the new bench beside the camp: open, level, dry ground, clear of the yard (bays, apron, door), of the old bench and of whatever stands in the scene */
 function findSite(sim, scene, P) {
-  const yard = sim.pl.yard, YP = sim.YP || {}, rect = yard.rect || { left: 6.2, right: 6.8, back: 3.5, front: 4.7 }, ob = YP.bench || { x: yard.x, z: yard.z };
+  const yard = sim.pl.yard, YP = sim.YP || {}, rect = yard.rect || { left: 6.2, right: 6.8, back: 3.5, front: 4.7 }, ob0 = YP.bench || { x: yard.x, z: yard.z }, ob = P.anchor || ob0;
   let F = null; try { F = root.__li.world.camp(); } catch (e) { F = null; }
-  const obs = obstaclesFor(sim, scene, P.noShrub);
+  const obs = obstaclesFor(sim, scene, P.noShrub).concat(P.extra || []);
   const cy = Math.cos(yard.yaw), sy = Math.sin(yard.yaw), toLocal = (x, z) => { const dx = x - yard.x, dz = z - yard.z; return [dx * cy - dz * sy, dx * sy + dz * cy]; };
   const pts = []; for (let x = GRID.x0; x <= GRID.x1 + 1e-6; x += .7) for (let z = GRID.z0; z <= GRID.z1 + 1e-6; z += .7) pts.push([x, z]);
   const feet = V.heads.map(h => [h.x, -h.y]), TC = [V.heads.reduce((q, h) => q + h.x, 0) / V.heads.length, -V.heads.reduce((q, h) => q + h.y, 0) / V.heads.length];
   let best = null; const dbg = V.findInfo = { tried: 0, ground: 0, obs: 0, yard: 0, frame: 0, obstacles: obs.length, level: P.name, dist: null, why: {} };
   const spread = P.spread, fspread = P.fspread, margin = P.margin, ym = P.ym, obR = P.obR;
-  for (let ox = ob.x - 34; ox <= ob.x + 34; ox += P.step) for (let oz = ob.z - 34; oz <= ob.z + 34; oz += P.step) {
-    for (let k = 0; k < P.ny; k++) { const yaw = k * 2 * PI / P.ny, c = Math.cos(yaw), s = Math.sin(yaw), W = (x, z) => ({ x: ox + x * c + z * s, z: oz - x * s + z * c });
-      const tw = W(TC[0], TC[1]), dOb = hyp(tw.x - ob.x, tw.z - ob.z); if (dOb > 36 || (best && dOb > best.sc)) continue;
+  const RG = P.range || 34; for (let ox = ob.x - RG; ox <= ob.x + RG; ox += P.step) for (let oz = ob.z - RG; oz <= ob.z + RG; oz += P.step) {
+    for (let k = 0; k < (P.anchor ? 1 : P.ny); k++) { const yaw = P.anchor ? P.yaw : k * 2 * PI / P.ny, c = Math.cos(yaw), s = Math.sin(yaw), W = (x, z) => ({ x: ox + x * c + z * s, z: oz - x * s + z * c });
+      const tw = W(TC[0], TC[1]), dOb = hyp(tw.x - ob.x, tw.z - ob.z); if (dOb > 36 || (P.anchor ? dOb < 4.5 || (best && Math.abs(dOb - 6) > best.sc) : best && dOb > best.sc)) continue;
       const why = r => { const b = dOb < 8 ? '<8' : dOb < 12 ? '<12' : '<16'; const o = dbg.why[b] || (dbg.why[b] = {}); o[r] = (o[r] || 0) + 1; }; dbg.tried++;
       if (H(ox, oz) < 1.0) { why('sea'); continue; }
       let lo = 1e9, hi = -1e9, bad = false;
@@ -169,11 +169,12 @@ function findSite(sim, scene, P) {
       if (bad) continue;
       for (const p of pts) { const w = W(p[0], p[1]), l = toLocal(w.x, w.z);
         if (Math.max(-rect.left - ym - l[0], 0, l[0] - rect.right - ym) === 0 && Math.max(-rect.back - ym - l[1], 0, l[1] - rect.front - ym) === 0) { bad = true; dbg.yard++; why('yard'); break; }
-        if (hyp(w.x - ob.x, w.z - ob.z) < obR) { bad = true; dbg.yard++; why('oldbench'); break; } if (F && hyp(w.x - F.x, w.z - F.z) < 3.5) { bad = true; dbg.yard++; why('fire'); break; }
+        if (hyp(w.x - ob0.x, w.z - ob0.z) < obR) { bad = true; dbg.yard++; why('oldbench'); break; } if (P.occ) { const oc = occClear(P.occ, [w], .7); if (oc[0] < .6) { bad = true; dbg.obs++; why('occ'); break; } } if (false) { bad = true; dbg.yard++; why('oldbench'); break; } if (F && hyp(w.x - F.x, w.z - F.z) < 3.5) { bad = true; dbg.yard++; why('fire'); break; }
         for (const o of obs) if (hyp(o[0] - w.x, o[1] - w.z) < o[2] + margin) { bad = true; dbg.obs++; why(String(o[3]).replace(/[0-9]+/g, '')); break; } if (bad) break; }
       if (bad) continue;
+      if (P.colW) { const cs = W(-1.05, 2.45), n = Math.ceil(hyp(cs.x - P.colW.x, cs.z - P.colW.z) / .5); for (let i = 0; i <= n && !bad; i++) { const x = P.colW.x + (cs.x - P.colW.x) * i / n, z = P.colW.z + (cs.z - P.colW.z) * i / n; if (occClear(P.occ, [{ x: x - .65, z: z - .65 }, { x: x + .65, z: z + .65 }], 1)[0] < .35) bad = true; } if (bad) { why('path'); continue; } }
       let fl = 1e9, fh = -1e9; for (const f of feet) { const w = W(f[0], f[1]), h = H(w.x, w.z); fl = Math.min(fl, h); fh = Math.max(fh, h); } if (fh - fl > fspread) { dbg.frame++; why('feet'); continue; }
-      const toOb = Math.atan2(ob.x - tw.x, ob.z - tw.z), face = .6 * (1 - Math.cos(wrap(yaw - toOb))), sc = (hi - lo) * 3 + (fh - fl) * 6 + dOb + face;
+      const toOb = Math.atan2(ob.x - tw.x, ob.z - tw.z), face = .6 * (1 - Math.cos(wrap(yaw - toOb))), sc = (hi - lo) * 3 + (fh - fl) * 6 + (P.anchor ? Math.abs(dOb - 6) : dOb + face);
       if (!best || sc < best.sc) best = { sc, ox, oz, yaw, lo, hi, fl, fh, dOb };
     } }
   if (best) dbg.dist = best.dOb;
@@ -181,28 +182,83 @@ function findSite(sim, scene, P) {
 }
 const REACH = 6;
 const LADDER = [{ name: 'strict', spread: .55, fspread: .16, margin: .7, ym: 1.8, obR: 2.6, noShrub: false, step: 1, ny: 16 }, { name: 'close', spread: .7, fspread: .2, margin: .45, ym: 1.4, obR: 2.3, noShrub: true, step: 1, ny: 16 }];
-function chooseSite(sim, scene) {
+function chooseSite(sim, scene, anchor) {
   const alts = []; let pick = null;
-  for (const P of LADDER) { const s = findSite(sim, scene, P); alts.push({ level: P.name, dist: s ? +s.dOb.toFixed(2) : null }); if (s && (!pick || s.dOb < pick.dOb - 2)) pick = s; if (s && s.dOb <= REACH) break; }
+  for (const P0 of LADDER) { const P = Object.assign({}, P0, anchor || {}); const s = findSite(sim, scene, P); alts.push({ level: P.name, dist: s ? +s.dOb.toFixed(2) : null }); if (anchor) { if (s && (!pick || Math.abs(s.dOb - 6) < Math.abs(pick.dOb - 6) - .5)) pick = s; if (s && Math.abs(s.dOb - 6) < 1) break; continue; } if (s && (!pick || s.dOb < pick.dOb - 2)) pick = s; if (s && s.dOb <= REACH) break; }
   if (pick && V.findInfo) { V.findInfo.alts = alts; V.findInfo.dist = pick.dOb; V.findInfo.reach = REACH; } return pick;
 }
-/* THE CAMP CORNER: the saw, the stock and the collector's parking place, beside the camp's old workbench (the cutting is done at camp). Its layout is the old site's, moved as one piece
-   to the nearest clear, level ground within 9 m of the old bench (the old bench itself and the yard's bays and apron kept clear). All in the bench's frame (axes turned with the site). */
-const CAMPREL = { SAW: [0, 0], POST: -1.0, PILE: [2.1, -2.45], LC: [2.1, -.4], COL: [2.85, 1.15], OFFS: [.6, 1.2], SCRAP: [1.3, 1.2] };
-function chooseCamp(sim, scene) {
-  const YP = sim.YP, ob = YP.bench, obs = obstaclesFor(sim, scene, true).filter(o => !/corridor|pad|work/.test(o[3])), bl = w2g(ob.x, ob.z); V.campBench = bl;
-  for (const b of YP.bays || []) obs.push([b.x, b.z, 1.2, 'bay']); if (YP.apron) obs.push([YP.apron.x, YP.apron.z, 1.6, 'apron']); obs.push([ob.x, ob.z, 1.5, 'oldbench']);
-  const fp = []; for (let x = -1.3; x <= 3.7; x += .5) for (let z = -2.6; z <= 2.0; z += .5) fp.push([x, z]);
-  const yard = sim.pl.yard, rect = yard.rect || { left: 6.2, right: 6.8, back: 3.5, front: 4.7 }, cy = Math.cos(yard.yaw), sy = Math.sin(yard.yaw), inYard = (x, z) => { const dx = x - yard.x, dz = z - yard.z, lx = dx * cy - dz * sy, lz = dx * sy + dz * cy; return lx > -rect.left - .3 && lx < rect.right + .3 && lz > -rect.back - .3 && lz < rect.front + .3; };
-  let best = null; const info = V.campInfo = { tried: 0 };
-  for (let r = 2.5; r <= 16.01; r += .5) for (let k = 0; k < 32; k++) { const a = k * 2 * PI / 32, cx = bl.x + Math.cos(a) * r, cz = bl.z + Math.sin(a) * r; info.tried++;
-    let lo = 1e9, hi = -1e9, bad = false, clr = 1e9;
-    for (const p of fp) { const w = g2w(cx + p[0], cz + p[1]), h = H(w.x, w.z); lo = Math.min(lo, h); hi = Math.max(hi, h); if (lo < 1.05 || hi - lo > .8 || inYard(w.x, w.z)) { bad = true; break; }
-      for (const o of obs) { const d = hyp(o[0] - w.x, o[1] - w.z) - o[2]; clr = Math.min(clr, d); if (d < .1) { bad = true; break; } } if (bad) break; }
-    if (bad) continue; const sc = r + (hi - lo) * 4 - Math.min(clr, 1) * .5; if (!best || sc < best.sc) best = { sc, x: cx, z: cz, r, lo, hi, clr };
-    if (best && r > best.r + 1) break; }
-  if (!best) { const a = Math.atan2(-bl.z, -bl.x); best = { x: bl.x + Math.cos(a) * 4, z: bl.z + Math.sin(a) * 4, r: 4, fallback: true }; }
-  info.pick = best; return best;
+/* g-bench-5: THE CAMP WORK AREA. The old camp bench is baked into the camp's one big mesh (against the hut), so the bounding-sphere obstacle list never saw it or the hut.
+   Here every triangle of the scene that stands 0.2..12 m above the ground marks the 0.25 m cells under it (a roof marks the ground beneath it: nothing parks under it).
+   The camp work area (the crab's own camp table with the tools, the saw station with the stock and the offcut rack, the crab's parking place, the collector's parking place)
+   is laid out as one piece on open, level ground clear of every marked cell, and turned with the build site; the site then goes about 6 m from the camp table. */
+const OCC = { c: .25, m: null };
+function occGrid(scene) {
+  const m = new Map(), C = OCC.c, a = new T.Vector3(), b = new T.Vector3(), d = new T.Vector3(), m4 = new T.Matrix4(), bb = new T.Box3();
+  const mark = (x0, x1, z0, z1, tag) => { for (let i = Math.floor(x0 / C); i <= Math.floor(x1 / C); i++) for (let j = Math.floor(z0 / C); j <= Math.floor(z1 / C); j++) { const k = i + ',' + j; if (!m.has(k)) m.set(k, tag); } };
+  const rel = v => v.y - H(v.x, v.z), up = r => r > .4 && r < 12;
+  const own = o => { for (let p = o; p; p = p.parent) if (/^bench_/.test(p.name)) return true; return false; };
+  try { scene.updateMatrixWorld(true); scene.traverse(o => { if (!o.isMesh || !o.geometry || !o.visible || own(o) || (o.material && (o.material.transparent || o.material.colorWrite === false))) return; const g = o.geometry, pos = g.attributes.position; if (!pos) return; const tag = o.name || (o.parent && o.parent.name) || ('mesh' + pos.count + (o.material && o.material.name ? ':' + o.material.name : '') + (o.material && o.material.transparent ? ':tr' : ''));
+    if (o.isInstancedMesh) { if (/grass|thrift/.test(tag)) return; if (!g.boundingBox) g.computeBoundingBox(); for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m4); m4.premultiply(o.matrixWorld); bb.copy(g.boundingBox).applyMatrix4(m4); const cy = H((bb.min.x + bb.max.x) / 2, (bb.min.z + bb.max.z) / 2);
+      if (bb.max.y - Math.max(bb.min.y, cy) > .5 && bb.max.x - bb.min.x < 10 && bb.min.y < cy + 12) mark(bb.min.x, bb.max.x, bb.min.z, bb.max.z, 'inst:' + tag); } return; }
+    const idx = g.index, n = idx ? idx.count : pos.count, M = o.matrixWorld;
+    for (let t = 0; t + 2 < n; t += 3) { const i0 = idx ? idx.getX(t) : t, i1 = idx ? idx.getX(t + 1) : t + 1, i2 = idx ? idx.getX(t + 2) : t + 2;
+      a.fromBufferAttribute(pos, i0).applyMatrix4(M); b.fromBufferAttribute(pos, i1).applyMatrix4(M); d.fromBufferAttribute(pos, i2).applyMatrix4(M);
+      const x0 = Math.min(a.x, b.x, d.x), x1 = Math.max(a.x, b.x, d.x), z0 = Math.min(a.z, b.z, d.z), z1 = Math.max(a.z, b.z, d.z); if (x1 - x0 > 10 || z1 - z0 > 10) continue;
+      if (up(rel(a)) || up(rel(b)) || up(rel(d))) mark(x0, x1, z0, z1, tag); } }); } catch (e) { ERR('occ', e); }
+  return m;
+}
+/* the clearance from a set of world points (their bounding rectangle) to the nearest marked cell: [metres, what] */
+function occClear(m, wpts, reach) {
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of wpts) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
+  const C = OCC.c; let best = 1e9, tag = '';
+  for (let i = Math.floor((x0 - reach) / C); i <= Math.floor((x1 + reach) / C); i++) for (let j = Math.floor((z0 - reach) / C); j <= Math.floor((z1 + reach) / C); j++) { const t = m.get(i + ',' + j); if (!t) continue;
+    const cx0 = i * C, cz0 = j * C, dx = Math.max(cx0 - x1, 0, x0 - (cx0 + C)), dz = Math.max(cz0 - z1, 0, z0 - (cz0 + C)), dd = hyp(dx, dz); if (dd < best) { best = dd; tag = t; } }
+  return [best, tag];
+}
+/* the collector's drive (bench frame points): its least clearance to the scene, 1.3 m wide, sampled every 0.25 m: [metres, what] */
+function routeClear(m, pts) { let pc = 1e9, pt = '';
+  for (let k = 0; k + 1 < pts.length; k++) { const A = pts[k], Z = pts[k + 1], n = Math.max(1, Math.ceil(hyp(Z.x - A.x, Z.z - A.z) / .25));
+    for (let i = 0; i <= n; i++) { const x = A.x + (Z.x - A.x) * i / n, z = A.z + (Z.z - A.z) * i / n, oc = occClear(m, [g2w(x - .65, z - .65), g2w(x + .65, z + .65), g2w(x - .65, z + .65), g2w(x + .65, z - .65)], 1); if (oc[0] < pc) { pc = oc[0]; pt = oc[1]; } } }
+  return [pc, pt]; }
+/* a drive from A to B (bench frame) that keeps NEED clear of the scene: straight if it can, else through one or two waypoints round the obstacle (the shortest clear one) */
+function findVia(A, B, NEED) {
+  const m = OCC.m, len = p => { let l = 0; for (let k = 0; k + 1 < p.length; k++) l += hyp(p[k + 1].x - p[k].x, p[k + 1].z - p[k].z); return l; }, dry = w => { const q = g2w(w.x, w.z); return H(q.x, q.z) > 1.05; };
+  if (!m) return { via: [], clear: null }; const direct = routeClear(m, [A, B]); if (direct[0] >= NEED) return { via: [], clear: +direct[0].toFixed(2), direct: +direct[0].toFixed(2) };
+  const cx = (A.x + B.x) / 2, cz = (A.z + B.z) / 2, R = Math.max(10, hyp(B.x - A.x, B.z - A.z) * .6), cand = []; for (let dx = -R; dx <= R + .01; dx += R / 20) for (let dz = -R; dz <= R + .01; dz += R / 20) cand.push({ x: cx + dx, z: cz + dz });
+  const okLeg = (p, q) => routeClear(m, [p, q])[0] >= NEED, firstOk = cand.filter(w => dry(w) && okLeg(A, w));
+  let best = null; for (const w of firstOk) if (okLeg(w, B)) { const l = len([A, w, B]); if (!best || l < best.l) best = { l, via: [w] }; }
+  if (!best) { const by = p => (q, r) => hyp(q.x - p.x, q.z - p.z) - hyp(r.x - p.x, r.z - p.z), f1 = firstOk.sort(by(B)).slice(0, 60), second = cand.filter(dry).sort(by(A)).filter(w => okLeg(w, B)).slice(0, 60);
+    for (const w of f1) for (const v of second) { const l = len([A, w, v, B]); if (best && l >= best.l) continue; if (okLeg(w, v)) best = { l, via: [w, v] }; } }
+  const via = best ? best.via : []; return { via, clear: +routeClear(m, [A, ...via, B])[0].toFixed(2), direct: +direct[0].toFixed(2) };
+}
+/* the collector's drive camp -> site (to the approach beside the site), and the crab's walk from its parking place to the old camp bench */
+function colRoute() {
+  const Z = L3.COLSITE, pre = { x: Z.x - 1.2, z: Z.z + .2 }, r = findVia({ x: L3.COLCAMP.x, z: L3.COLCAMP.z }, pre, .45); L3.COLVIA = r.via;
+  V.colRouteInfo = { direct: r.direct, clear: r.clear, via: r.via.map(p => [+p.x.toFixed(2), +p.z.toFixed(2)]) };
+  const C = L3.CBAPP, c = findVia({ x: L3.START[0], z: L3.START[1] }, { x: C[0], z: C[1] }, .3); L3.CBVIA = c.via; V.crabRouteInfo = { direct: c.direct, clear: c.clear, via: c.via.map(p => [+p.x.toFixed(2), +p.z.toFixed(2)]) };
+}
+/* the camp's places, in the bench frame relative to the saw's centre */
+const CAMPREL = { SAW: [0, 0], POST: -1.0, PILE: [2.1, -2.45], LC: [2.1, -.4], COL: [3.45, 1.15], OFFS: [.6, 1.2], SCRAP: [1.3, 1.2], ANCHOR: [-3.05, -1.85], START: [-3.05, .3] };   /* ANCHOR: the point the build site is kept about 6 m from (no object stands there) */
+/* their footprints (estimates for the search; the page test measures the real boxes): [name, x0, x1, z0, z1] */
+const CAMPBOX = [['crab parking', -4.3, -1.8, -.7, 1.3], ['saw station', -1.2, .35, -2.7, 1.65], ['stock pile', .8, 3.55, -2.7, -1.95],
+  ['offcut rack', .3, 1.5, .9, 1.65], ['collector parking', 2.15, 4.5, .15, 1.75], ['crab loading stand', 1.1, 3.1, -1.6, .8]];
+function campPts(cx, cz, yaw, x0, x1, z0, z1) { const c = Math.cos(yaw), s = Math.sin(yaw), out = []; for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1], [(x0 + x1) / 2, (z0 + z1) / 2], [x0, (z0 + z1) / 2], [x1, (z0 + z1) / 2]]) out.push({ x: cx + x * c + z * s, z: cz - x * s + z * c }); return out; }
+function chooseCamp2(sim, scene) {
+  const YP = sim.YP, ob = YP.bench, m = OCC.m = occGrid(scene), yard = sim.pl.yard, rect = yard.rect || { left: 6.2, right: 6.8, back: 3.5, front: 4.7 }, cy = Math.cos(yard.yaw), sy = Math.sin(yard.yaw);
+  const inYard = (x, z) => { const dx = x - yard.x, dz = z - yard.z, lx = dx * cy - dz * sy, lz = dx * sy + dz * cy; return lx > -rect.left - .6 && lx < rect.right + .6 && lz > -rect.back - .6 && lz < rect.front + .6; };
+  const disc = []; for (const q of sim.pl.clearAll || []) if (q.corridor) disc.push([q.x, q.z, q.r || 1]); for (const b of YP.bays || []) disc.push([b.x, b.z, 2.2], [b.fx, b.fz, 1.6]); if (YP.apron) disc.push([YP.apron.x, YP.apron.z, (YP.apron.r || 2.4) + .6]); for (const q of YP.drops || []) disc.push([q.x, q.z, 1.4]); disc.push([YP.heap.x, YP.heap.z, 2]);
+  const info = V.campInfo = { tried: 0, cells: m.size, near: {}, all: [] }; let best = null;
+  for (const [k, t] of m) { const [i, j] = k.split(',').map(Number); if (hyp(i * OCC.c - ob.x, j * OCC.c - ob.z) < 30) info.near[t] = (info.near[t] || 0) + 1; }
+  for (let r = 4; r <= 40.01; r += .5) { const NK = Math.max(24, Math.ceil(2 * PI * r / .8)); for (let k = 0; k < NK; k++) { const a = k * 2 * PI / NK, cx = ob.x + Math.cos(a) * r, cz = ob.z + Math.sin(a) * r; if (H(cx, cz) < 1.1) continue;
+      for (let ky = 0; ky < 16; ky++) { const yaw = ky * PI / 8; info.tried++; let bad = false, lo = 1e9, hi = -1e9, clr = 1e9;
+        for (const B of CAMPBOX) { const pts = campPts(cx, cz, yaw, B[1], B[2], B[3], B[4]);
+          for (const p of pts) { const h = H(p.x, p.z); lo = Math.min(lo, h); hi = Math.max(hi, h); if (h < 1.05) { bad = true; info.w = (info.w || 0) + 1; break; } for (const q of disc) if (hyp(q[0] - p.x, q[1] - p.z) < q[2]) { bad = true; info.d = (info.d || 0) + 1; break; } if (bad) break; }
+          if (!bad && hi - lo > .8) info.s = (info.s || 0) + 1; if (bad || hi - lo > .8) { bad = true; break; } const oc = occClear(m, pts, 1.2); clr = Math.min(clr, oc[0]); if (oc[0] < .62) { bad = true; info.o = (info.o || 0) + 1; break; } }
+        if (bad) continue; const sc = r + (hi - lo) * 6; info.all.push({ sc, x: cx, z: cz, yaw, r, lo, hi, clr }); if (!best || sc < best.sc) best = { sc, x: cx, z: cz, yaw, r, lo, hi, clr }; } }
+    if (best && r > best.r + 8) break; }
+  info.pick = best; const all = info.all.sort((a, b) => a.sc - b.sc); info.n = all.length; delete info.all;
+  /* keep candidates at least 1.5 m apart, best first */
+  const out = []; for (const c of all) if (!out.some(o => hyp(o.x - c.x, o.z - c.z) < 1.5 && o.yaw === c.yaw)) out.push(c); return out;
 }
 
 /* ---------------------------------------------------------------- the layout (bench frame: x right, y up from the base, z toward the viewer) ---------------------------------------------------------------- */
@@ -331,6 +387,9 @@ function colStep(dt) {
   else { const da = wrap(COL.tyaw - COL.yaw); if (Math.abs(da) > .01) { COL.walking = true; COL.yaw += clamp(da, -1.2 * dt, 1.2 * dt); } else { COL.yaw = COL.tyaw; COL.go = false; } }
 }
 function* colDrive(x, z, yaw) { COL.go = true; COL.tx = x; COL.tz = z; COL.tyaw = yaw; yield until(() => !COL.go); }
+/* camp -> site (or back) along the route colRoute() found: the waypoints, the approach beside the site, the parking place */
+function* colAlong(toSite) { const Z = L3.COLSITE, A = L3.COLCAMP, pre = { x: Z.x - 1.2, z: Z.z + .2 }, via = L3.COLVIA || [], P = toSite ? [...via, pre, Z] : [pre, ...via.slice().reverse(), A];
+  if (!toSite && hyp(COL.x - A.x, COL.z - A.z) < .1) return; for (let k = 0; k < P.length; k++) { const p = P[k], q = P[k + 1]; yield* colDrive(p.x, p.z, q ? Math.atan2(q.x - p.x, q.z - p.z) : (toSite ? Z.yaw : A.yaw)); } }
 
 /* ---------------------------------------------------------------- the pieces ---------------------------------------------------------------- */
 function buildScrews(g) {   /* every screw of both plans stands in the collector's block: the frame's 32 first, then the top's 10 */
@@ -469,7 +528,11 @@ function headFor(p, q) { const D = DM, rel = D.rel, rp = new T.Vector3(), rq = n
 /* carry the held piece high, turn it, bring it over its place, lower it */
 function* placeAt(p, q, opt) {
   const D = DM, o = opt || {}, H0 = headFor(p, q), lift = o.lift || .5, hover = Math.max(o.hover || 1.4, H0.w.y + lift);
-  yield* hand({ x: D.hand.x, y: Math.max(D.hand.y, hover), z: D.hand.z }, .9); D.hqT.copy(H0.hq);
+  yield* hand({ x: D.hand.x, y: Math.max(D.hand.y, hover), z: D.hand.z }, .9);
+  if (o.below !== undefined && CRAB.grp) {   /* a long piece turned in the hand (a post stood upright): it turns while lifted so high that its lowest end, turned, is 8 cm over the head lamp */
+    const G = W3.grp; G.updateMatrixWorld(true); const lt = G.worldToLocal(CRAB.grp.localToWorld(new T.Vector3(-.017, 1.106, .457))), ty = lt.y + .08 + o.below;
+    if (D.hand.y < ty) yield* hand({ x: D.hand.x, y: ty, z: D.hand.z }, .8); D.hqT.copy(H0.hq); yield until(() => D.hq.angleTo(D.hqT) < 1e-4); D.hq.copy(D.hqT); }
+  D.hqT.copy(H0.hq);
   const dir = o.from ? o.from : new T.Vector3(0, 1, 0), pre = H0.w.clone().addScaledVector(dir, o.from ? .25 : 0);
   yield* hand({ x: pre.x, y: Math.max(hover, pre.y + (o.from ? 0 : lift)), z: pre.z }, 1.1); yield until(() => D.hq.angleTo(D.hqT) < 1e-4); D.hq.copy(D.hqT);
   if (o.from) yield* hand(pre, .7); else yield* hand({ x: H0.w.x, y: H0.w.y + .06, z: H0.w.z }, .8);
@@ -501,14 +564,16 @@ function* doStep(n, body, view, warp) {   /* n: 1..35 on the card; 1..23 are the
 
 /* ---- frame step 1: the tools from the camp bench into the shell ---- */
 function* loadTools(commit) {
+  for (const w of L3.CBVIA || []) yield* walk(w.x, w.z); yield* walk(L3.CBAPP[0], L3.CBAPP[1]); yield* walkTo(L3.CB);   /* from its parking place in the work area, round what stands in the way, to the old camp bench by the hut */
   const order = ['probe', 'grip', 'driver', 'scoop', 'tamper'];
   for (let i = 0; i < order.length; i++) { const k = order[i]; if (i >= 2) V.warp = 3; const b = benchSpot(k);
     yield* headTo(yawQ(V.cbYaw)); yield* hand({ x: b.x, y: b.y + .3, z: b.z }); yield* hand(b, .5); TL[k].at = 'hand'; DM.tool = k; yield* wait(.15); yield* hand({ x: b.x, y: b.y + .3, z: b.z }, .7);
     yield* shell(BAY[k][0], true); yield* putInBay(k); yield* shell(BAY[k][0], false); }
   /* the two ledges: the grip comes out, takes each one from the bench into the left shell, and goes back */
   yield* changeTool('grip');
-  for (const k of SUPS) { const b = benchSpot(k), S = SUP[k]; yield* grasp(S, new T.Vector3(b.x, b.y, b.z), yawQ(V.cbYaw), S.W); S.at = 'grip'; yield* hand({ x: b.x, y: b.y + GRIP + .3, z: b.z }, .8); yield* shell('l', true); yield* putInBay(k, true); yield* shell('l', false); }
-  yield* handStow(); commit();
+  for (const k of SUPS) { const b = benchSpot(k), S = SUP[k]; yield* grasp(S, new T.Vector3(b.x, b.y, b.z), yawQ(V.cbYaw), S.W); S.at = 'grip'; yield* hand({ x: b.x, y: Math.max(b.y + GRIP + .3, bayW(k).y + GRIP + .6), z: b.z }, .8); yield* shell('l', true); yield* putInBay(k, true);   /* (lifted over the shell first: the old bench's top need not be level with the bays) */ yield* shell('l', false); }
+  yield* handStow(); yield* walk(L3.CBAPP[0], L3.CBAPP[1]); for (const w of (L3.CBVIA || []).slice().reverse()) yield* walk(w.x, w.z);   /* and back out to the open work area the way it came */
+  commit();
 }
 /* ---- the saw (as before) ---- */
 function* sawPass(T0) {
@@ -583,7 +648,7 @@ function* cutFrame(commit) {
 /* ---- frame step 3: crab and collector to the site ---- */
 function* travel(commit, toSite) {
   V.warp = 3; const C = toSite ? L3.COLSITE : L3.COLCAMP, X = toSite ? L3.COLSTANDs : L3.LCs; aim('travel', true);
-  const c = Q.side = { done: false }; Q.side.gen = (function* () { yield* colDrive(C.x + (toSite ? -1.2 : 1.2), C.z + .2, C.yaw); yield* colDrive(C.x, C.z, C.yaw); c.done = true; })();
+  const c = Q.side = { done: false }; Q.side.gen = (function* () { yield* colAlong(toSite); c.done = true; })();
   yield* handStow(); CRAB.go = true; CRAB.tx = X[0]; CRAB.tz = X[1]; CRAB.tyaw = X[2]; let ta = 0;
   yield until(dt => { ta += dt / Math.max(1, V.warp); if (ta > 1.2) { ta = 0; aim('travel', true); } return !CRAB.go && c.done; }); Q.side = null; if (commit) commit();
 }
@@ -640,7 +705,7 @@ function* standPost(i, commit) {
   yield* walkTo(L3.COLSTANDs); const P = PCS[L.id], hold = new T.Vector3(P.L / 2 - .1, 0, 0).applyQuaternion(post.root.quaternion).add(post.root.position);
   yield* grasp(post, hold.clone().setY(post.root.position.y), post.root.quaternion.clone(), P.W); post.state = 'grip'; yield* hand({ x: D.hand.x, y: D.hand.y + .5, z: D.hand.z }, .8);
   for (const e of ATT.get(L.id) || []) PC[e.id].state = 'grip';
-  yield* walkTo(legStand(i)); const f = finalM(L.id); yield* placeAt(f.p, f.q, { hover: 1.9, lift: .7 }); yield* wait(.3);
+  yield* walkTo(legStand(i)); const f = finalM(L.id), Hf = headFor(f.p, f.q); yield* placeAt(f.p, f.q, { hover: 1.9, lift: .7, below: Hf.w.y - f.p.y + P.L / 2 }); yield* wait(.3);
   yield* releaseHeld(); placeFinal(post); for (const e of ATT.get(L.id)) { const Q2 = PC[e.id]; Q2.att = false; placeFinal(Q2); } commit();   /* the post bears on the gravel and the jaws are open: the model is told in the same instant */
   yield* hand({ x: D.hand.x + (CRAB.x - D.hand.x) * .12, y: D.hand.y + .05, z: D.hand.z + (CRAB.z - D.hand.z) * .12 }, .5); yield* hand({ x: D.hand.x, y: D.hand.y + .5, z: D.hand.z }, .8); yield* headTo(hangQ()); yield* handStow();
 }
@@ -719,7 +784,7 @@ function* driveScrews(host, commit) {
 /* the closing step: the collector goes home, the crab unpacks its shell onto its own bench: this is the crab's workshop now */
 function* workshop() {
   V.stepNo = V.nSteps + 1; V.say = 'The bench top is built. This is the crab\'s workshop now: its tools live here.'; V.workshop = true; V.warp = 2.5; aim('bench', true);
-  const c = Q.side = { done: false }; Q.side.gen = (function* () { yield* colDrive(L3.COLCAMP.x, L3.COLCAMP.z, PI / 2); c.done = true; })();
+  const c = Q.side = { done: false }; Q.side.gen = (function* () { yield* colAlong(false); c.done = true; })();
   yield* walkTo(L3.Ws); yield* changeTool('grip');
   for (const k of SUPS) { const S = SUP[k], b = bayW(k), h = homeSpot(k); yield* shell('l', true); yield* grasp(S, b, yawQ(CRAB.yaw), S.W); S.at = 'grip'; yield* hand({ x: b.x, y: b.y + GRIP + .35, z: b.z }, .7); yield* shell('l', false);
     yield* placeAt(new T.Vector3(h.x, h.y, h.z), yawQ(0), { hover: 1.5 }); yield* releaseHeld(); S.at = 'home'; yield* hand({ x: DM.hand.x, y: DM.hand.y + .4, z: DM.hand.z }, .8); }
@@ -863,17 +928,32 @@ function tap() {
 /* ---------------------------------------------------------------- the page's frame ---------------------------------------------------------------- */
 function init() { T = root.THREE; MAT = new T.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .88, metalness: .06 }); DM.hand = new T.Vector3(); DM.handT = new T.Vector3(); DM.hq = new T.Quaternion(); DM.hqT = new T.Quaternion(); }
 function setup(sim, scene) {
-  V.sim = sim; const s = chooseSite(sim, scene); if (!s) { V.failed = 'no open, level, dry ground beside the old bench'; return; }
+  V.sim = sim; V.setupFrame = V.frames; const cands = chooseCamp2(sim, scene); if (!cands.length) { V.failed = 'no open, level ground for the camp work area'; return; }
+  /* the camp spots in order: the first with a clear build site about 6 m from its table wins (else the one whose site is nearest to 6 m) */
+  const R = CAMPREL; let cw = null, s = null, tw = null, cW = null, tries = 0;
+  for (const c of cands.slice(0, 14)) { tries++; const cc = Math.cos(c.yaw), cs = Math.sin(c.yaw), f = a => ({ x: c.x + a[0] * cc + a[1] * cs, z: c.z - a[0] * cs + a[1] * cc }), t = f(R.ANCHOR);
+    const extra = CAMPBOX.map(B => { const q = f([(B[1] + B[2]) / 2, (B[3] + B[4]) / 2]); return [q.x, q.z, hyp(B[2] - B[1], B[4] - B[3]) / 2 + .1, 'camp ' + B[0]]; });
+    const si = chooseSite(sim, scene, { anchor: t, yaw: c.yaw, extra, occ: OCC.m, colW: f(R.COL), range: 9 }); if (!si) continue;
+    if (!s || Math.abs(si.dOb - 6) < Math.abs(s.dOb - 6)) { s = si; cw = c; tw = t; cW = f; } if (Math.abs(si.dOb - 6) < 1.2) break; }
+  if (!s) for (const c of cands.slice(0, 4)) { const cc = Math.cos(c.yaw), cs = Math.sin(c.yaw), f = a => ({ x: c.x + a[0] * cc + a[1] * cs, z: c.z - a[0] * cs + a[1] * cc }), t = f(R.ANCHOR);   /* none near: the nearest clear site, wider, the collector's path not required */
+    const extra = CAMPBOX.map(B => { const q = f([(B[1] + B[2]) / 2, (B[3] + B[4]) / 2]); return [q.x, q.z, hyp(B[2] - B[1], B[4] - B[3]) / 2 + .1, 'camp ' + B[0]]; }); const si = chooseSite(sim, scene, { anchor: t, yaw: c.yaw, extra, occ: OCC.m, range: 20 }); if (si && (!s || Math.abs(si.dOb - 6) < Math.abs(s.dOb - 6))) { s = si; cw = c; tw = t; V.campInfo.wide = true; } }
+  if (!s) { V.failed = 'no open, level, dry ground near the camp work area'; return; }
+  V.campAnchorW = tw; V.campInfo.tries = tries; V.campInfo.pick = cw;
   V.ox = s.ox; V.oz = s.oz; V.yaw = s.yaw; V.base = Math.max(s.fh, H(V.ox, V.oz)); V.site = s;
-  const cp = chooseCamp(sim, scene), R = CAMPREL, at = a => [cp.x + a[0], cp.z + a[1]];
+  const cp = w2g(cw.x, cw.z), at = a => [cp.x + a[0], cp.z + a[1]];
   L3.SAW = { x: cp.x, z: cp.z, post: cp.x + R.POST, bed: .75 }; { const p = at(R.PILE); L3.PILE = { x: p[0], z: p[1] }; } L3.LC = at(R.LC); L3.LCs = [L3.LC[0], L3.LC[1], PI];
   { const p = at(R.OFFS); L3.OFFS = { x: p[0], z: p[1] }; L3.SCRAP = at(R.SCRAP); } { const p = at(R.COL); L3.COLCAMP = { x: p[0], z: p[1], yaw: PI / 2 }; }
   L3.COLSTANDs = [L3.COLSTAND[0], L3.COLSTAND[1], 0]; L3.Ws = [L3.W[0], L3.W[1], PI];
-  /* the old bench's top in the bench frame: its centre, its long axis (a), its front (f) */
+  /* the old camp bench by the hut (baked into the camp's scene mesh): its top in the bench frame: its centre, its long axis (a), its front (f). The tools and ledges start on it;
+     the crab starts at its parking place in the open work area, walks to the bench front (L3.CB), loads its shell there, then goes out to the saw */
   { const YP = sim.YP, yard = sim.pl.yard, ob = YP.bench, l = w2g(ob.x, ob.z), wy = yard.yaw - .38, ax = { x: Math.cos(wy), z: -Math.sin(wy) }, fz = { x: Math.sin(wy), z: Math.cos(wy) }, la = w2g(ob.x + ax.x, ob.z + ax.z), lf = w2g(ob.x + fz.x, ob.z + fz.z);
-    V.cbTop = { x: l.x, z: l.z, y: H(ob.x, ob.z) - V.base + .965, ax: la.x - l.x, az: la.z - l.z, fx: lf.x - l.x, fz: lf.z - l.z }; V.cbYaw = V.yaw === undefined ? 0 : wy - V.yaw;
+    V.cbTop = { x: l.x, z: l.z, y: H(ob.x, ob.z) - V.base + .965, ax: la.x - l.x, az: la.z - l.z, fx: lf.x - l.x, fz: lf.z - l.z }; V.cbYaw = wy - V.yaw;
     const toO = Math.atan2(cp.x - l.x, cp.z - l.z), fs = (lf.x - l.x) * Math.sin(toO) + (lf.z - l.z) * Math.cos(toO) >= 0 ? 1 : -1; const sx = l.x + (lf.x - l.x) * fs * 1.45, sz = l.z + (lf.z - l.z) * fs * 1.45;
-    V.cbTop.fx *= fs; V.cbTop.fz *= fs; L3.START = [sx, sz, Math.atan2(l.x - sx, l.z - sz)]; L3.CB = L3.START; }
+    V.cbTop.fx *= fs; V.cbTop.fz *= fs; L3.CB = [sx, sz, Math.atan2(l.x - sx, l.z - sz)]; 
+    const st = at(R.START); L3.START = [st[0], st[1], PI]; { const an = at(R.ANCHOR); V.campAnchor = { x: an[0], z: an[1] }; }
+    /* the crab's approach to the bench: straight out from its front, the first point 0.3 m clear of the scene (the bench stands in the hut's corner) */
+    L3.CBAPP = null; for (let d = 2.6; d <= 9.01 && !L3.CBAPP; d += .2) { const q = [l.x + (lf.x - l.x) * fs * d, l.z + (lf.z - l.z) * fs * d], w = g2w(q[0], q[1]); if (OCC.m && occClear(OCC.m, [g2w(q[0] - .6, q[1] - .6), g2w(q[0] + .6, q[1] + .6)], 1)[0] >= .3) L3.CBAPP = q; } if (!L3.CBAPP) L3.CBAPP = [l.x + (lf.x - l.x) * fs * 2.6, l.z + (lf.z - l.z) * fs * 2.6]; }
+  colRoute();
   const g = W3.grp = group('bench_world', null); g.position.set(V.ox, V.base, V.oz); g.rotation.y = V.yaw;
   buildPad(g); buildSaw(g); buildPile(g); buildOffs(g); buildTools(g); buildBoom(g); buildJig(g);
   COL.x = L3.COLCAMP.x; COL.z = L3.COLCAMP.z; COL.yaw = PI / 2; COL.y = gy(COL.x, COL.z) + .02; makeHoles(); buildScrews(g);
@@ -890,7 +970,8 @@ function frame(dt, scene, camera3, cam) {
     if (!T) init(); SCENE = scene || SCENE; V.cam3 = camera3 || V.cam3; V.camArg = cam || V.camArg; V.frames++;
     if (root.LI_DEVSTART) root.LI_DEVSTART.mendCrew(sim);
     if (!M || !MF) { loadModel('a', 'bench/bench_model.js', 'LI_BENCH_BP_TEXT', '/bench'); loadModel('f', 'frame/frame_model.js', 'LI_FRAME_BP_TEXT', '/frame'); if (!pollModels()) return; readBlueprints(); }
-    if (!V.ready) { if (V.failed || !SCENE) return; try { setup(sim, SCENE); } catch (e) { V.failed = 'set-up: ' + (e && e.message); ERR('setup', e); } if (!V.ready) return; }
+    if (!V.ready) { if (V.failed || !SCENE) return; { let nm = 0; SCENE.traverse(o => { if (o.isMesh) nm++; }); if (nm !== V.nMesh) { V.nMesh = nm; V.stillN = 0; } else V.stillN = (V.stillN || 0) + 1; if (V.stillN < 8) return; }   /* g-bench-5: the camp is laid out once the scene has stopped growing (the dress is built over the first frames) */
+      try { setup(sim, SCENE); } catch (e) { V.failed = 'set-up: ' + (e && e.message); ERR('setup', e); } if (!V.ready) return; }
     if (W3.grp && SCENE) { let o = W3.grp; while (o.parent) o = o.parent; if (o !== SCENE) { SCENE.add(W3.grp); V.rebuilds++; } }
     hideCrewCrab(rt, sim);
     if (dt > 0) { const full = Math.min(.1, dt) * RATE; tick(full); } else tick(0);
@@ -943,13 +1024,34 @@ function toolsWhere() { return TLS.map(k => { const t = TL[k], b = spotOf(k, t.a
 /* everything that is inside the site's work area (the pad and a metre round it): only what the crab or the collector brought may be there */
 function siteCheck() { const P = L3.PAD, inSite = p => p.x > P.x0 - 1 && p.x < P.x1 + 1 && p.z > P.z0 - 1 && p.z < P.z1 + 1, bad = [], here = [];
   const brought = new Set(['installed', 'fixed', 'grip', 'driver', 'magazine', 'ledges', 'staged']);
-  for (const id in PC) { const Q2 = PC[id]; if (!Q2.root || !Q2.root.parent) continue; if (!inSite(Q2.root.position)) continue; here.push(id); const onCol = COL.cargo.has(Q2.root) && hyp(COL.x - L3.COLSITE.x, COL.z - L3.COLSITE.z) < 4; if (!((brought.has(Q2.state) || Q2.state === 'block') && ((Q2.state !== 'staged' && Q2.state !== 'block') || onCol || Q2.att))) bad.push(id + ':' + Q2.state); }
+  for (const id in PC) { const Q2 = PC[id]; if (!Q2.root || !Q2.root.parent) continue; if (!inSite(Q2.root.position)) continue; here.push(id); const onCol = COL.cargo.has(Q2.root);   /* (g-bench-5: on the collector = brought by it, wherever it is on its drive; the camp is now on the far side of the site) */ if (!((brought.has(Q2.state) || Q2.state === 'block') && ((Q2.state !== 'staged' && Q2.state !== 'block') || onCol || Q2.att))) bad.push(id + ':' + Q2.state); }
   for (const k in STOCK) { const S = STOCK[k]; if (S.root.parent && inSite(S.root.position) && S.state !== 'grip') bad.push(k + ':stock ' + S.state); }
   for (const k of TLS) if (inSite(TL[k].grp.position) && TL[k].at === 'bench') bad.push('tool ' + k + ' on the bench at the site');
   if (inSite(COL) && !V.started) bad.push('collector'); if (inSite(CRAB) && !V.started) bad.push('crab');
   return { here: here.length, bad }; }
 const WHERE = P => ({ stock: 'stock pile', pile: 'stock pile', block: 'screw block', bed: 'saw', grip: 'grip', staged: 'staged', installed: 'installed', driver: 'driver', fixed: 'installed (screw in the wood, step not finished)', offcut: 'offcut stack', magazine: 'magazine', ledges: 'on its ledges' }[P.state] || P.state);
-root.__bench = { clash, armInfo, drawnCount, dirt, toolsWhere, siteCheck,
+/* g-bench-5, for the page test: the camp work area measured. Each object's real box (from its meshes' own boxes, in the bench frame); every pair of camp objects and the site
+   at least 0.6 m apart; each one at least 0.6 m from every scene triangle standing over the ground (so nothing is under a roof); the collector's straight path camp to site clear */
+function layoutCheck() {
+  const out = { boxes: {}, pairs: [], bad: [], scene: {}, minPair: 1e9, minScene: 1e9 }; if (!V.ready || !W3.grp || !SCENE) return out;
+  const g = W3.grp; g.updateMatrixWorld(true); const inv = new T.Matrix4().copy(g.matrixWorld).invert(), v = new T.Vector3();
+  const boxOf = objs => { const b = new T.Box3(); for (const o of objs) if (o) { o.updateMatrixWorld(true); o.traverse(m => { if (!m.isMesh || !m.visible || !m.geometry) return; const gg = m.geometry; if (!gg.boundingBox) gg.computeBoundingBox(); const bb = gg.boundingBox;
+    for (let i = 0; i < 8; i++) { v.set(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z).applyMatrix4(m.matrixWorld).applyMatrix4(inv); b.expandByPoint(v); } }); } return b; };
+  const B = out.boxes, Bx = { 'saw station': boxOf([FIX.saw, FIX.sawArm]), 'stock pile': boxOf([FIX.pile, ...Object.values(STOCK).map(o => o.root)]), 'offcut rack': boxOf([FIX.offs]),
+    'crab parking': boxOf([CRAB.grp, BOOM.base, BOOM.l1, BOOM.el, BOOM.l2, BOOM.wr]), 'collector parking': boxOf([COL.grp, SUP.jig && SUP.jig.root]), 'build site': boxOf([FIX.pad]) };
+  for (const k in Bx) B[k] = [Bx[k].min.x, Bx[k].max.x, Bx[k].min.z, Bx[k].max.z].map(x => +x.toFixed(2));
+  const ks = Object.keys(Bx); for (let i = 0; i < ks.length; i++) for (let j = i + 1; j < ks.length; j++) { if (/saw|stock|offcut/.test(ks[i]) && /saw|stock|offcut/.test(ks[j])) continue; const a = Bx[ks[i]], b = Bx[ks[j]], dx = Math.max(a.min.x - b.max.x, 0, b.min.x - a.max.x), dz = Math.max(a.min.z - b.max.z, 0, b.min.z - a.max.z), d = hyp(dx, dz);
+    out.pairs.push([ks[i], ks[j], +d.toFixed(2)]); out.minPair = Math.min(out.minPair, d); if (d < .6) out.bad.push(ks[i] + ' / ' + ks[j] + ' ' + d.toFixed(2) + ' m'); }
+  const m = OCC.m = occGrid(SCENE), corners = b => [[b.min.x, b.min.z], [b.max.x, b.min.z], [b.min.x, b.max.z], [b.max.x, b.max.z]].map(p => g2w(p[0], p[1]));
+  for (const k of ks) { const oc = occClear(m, corners(Bx[k]), 1.5); out.scene[k] = [+Math.min(oc[0], 9).toFixed(2), oc[1]]; out.minScene = Math.min(out.minScene, oc[0]); if (oc[0] < .6) out.bad.push(k + ' / scene ' + oc[1] + ' ' + oc[0].toFixed(2) + ' m'); }
+  /* the collector's path: straight from its camp place to its site place, 1.3 m wide, sampled every 0.25 m */
+  const Z = L3.COLSITE, rc = routeClear(m, [L3.COLCAMP, ...(L3.COLVIA || []), { x: Z.x - 1.2, z: Z.z + .2 }, Z]), pc = rc[0], pt = rc[1]; out.route = V.colRouteInfo; out.crabRoute = V.crabRouteInfo;
+  out.path = [+Math.min(pc, 9).toFixed(2), pt]; out.cells = m.size; out.frames = V.frames; out.setupFrame = V.setupFrame; if (pc < .3) out.bad.push('collector path / scene ' + pt + ' ' + pc.toFixed(2) + ' m');
+  const tb = V.campAnchor, tc = V.heads.reduce((q, h) => q + h.x, 0) / V.heads.length, tz = -V.heads.reduce((q, h) => q + h.y, 0) / V.heads.length; out.siteDist = +hyp(tc - tb.x, tz - tb.z).toFixed(2);
+  return out;
+}
+function occMap() { const m = OCC.m, ob = V.sim.YP.bench, rows = []; if (!m) return ''; for (let z = -30; z <= 30; z++) { let r = ''; for (let x = -30; x <= 30; x++) { const wx = ob.x + x, wz = ob.z + z; let o = 0; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if (m.has(Math.floor(wx / OCC.c + i) + ',' + Math.floor(wz / OCC.c + j))) o++; r += x === 0 && z === 0 ? 'B' : H(wx, wz) < 1.05 ? '~' : o ? '#' : '.'; } rows.push(r); } return rows.join('\n'); }
+root.__bench = { clash, armInfo, layoutCheck, occMap, drawnCount, dirt, toolsWhere, siteCheck,
   ready: () => V.ready, failed: () => V.failed, errs: () => V.errs.slice(), say: () => V.say, countLine, uiText: () => ({ say: UI.text, count: UI.countText }), stepNo: () => V.stepNo, done: () => V.done, finished: () => !!V.finished, started: () => V.started, tap, aim, view: () => V.view,
   M: () => M, MF: () => MF, bp: () => BP, fbp: () => FBP, state: () => JSON.parse(JSON.stringify(ST)), fstate: () => JSON.parse(JSON.stringify(FST)), installed: () => M.installed(ST), offcuts: () => M.offcuts(ST), audit: () => M.audit(ST), modelDone: () => M.done(ST),
   finstalled: () => MF.installed(FST), fstaged: () => MF.staged(FST), foffcuts: () => MF.offcuts(FST), faudit: () => MF.audit(FST), fdone: () => MF.done(FST), readings: () => Object.assign({}, V.readings), next: () => ST.next, fnext: () => FST.next, log: () => V.log.slice(), refusal: () => V.refusal,
