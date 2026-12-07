@@ -130,6 +130,7 @@ function findSite(sim, scene, relax) {
   const yard = sim.pl.yard, YP = sim.YP || {}, rect = yard.rect || { left: 6.2, right: 6.8, back: 3.5, front: 4.7 }, ob = YP.bench || { x: yard.x, z: yard.z }, items = (() => { try { return root.__li.world.items(); } catch (e) { return null; } })();
   let F = null; try { F = root.__li.world.camp(); } catch (e) { F = null; }
   const obs = sceneObstacles(scene); if (items) { for (const t of items.trees || []) obs.push([t[0], t[1], 1.4]); for (const t of items.shrubs || []) obs.push([t[0], t[1], .6]); for (const t of items.tents || []) obs.push([t[0], t[1], 3.2]); for (const t of items.rocks || []) obs.push([t[0], t[1], 1.4]); }
+  { const pl = sim.pl || {}; for (const p of pl.pieces || []) obs.push([p.x, p.z, Math.max(p.padR || 0, 3.4)]); for (const w of pl.work || []) obs.push([w.x, w.z, 2.6]); for (const c of pl.clearAll || []) obs.push([c.x, c.z, c.r || 2]); }   /* the camp kit and the shore work sites are planned, and drawn later: keep off them too */
   const cy = Math.cos(yard.yaw), sy = Math.sin(yard.yaw), toLocal = (x, z) => { const dx = x - yard.x, dz = z - yard.z; return [dx * cy - dz * sy, dx * sy + dz * cy]; };   /* the yard's own frame (camp_start.js toWorld, turned back) */
   const pts = []; for (let x = GRID.x0; x <= GRID.x1 + 1e-6; x += .7) for (let z = GRID.z0; z <= GRID.z1 + 1e-6; z += .7) pts.push([x, z]);
   const feet = V.heads.map(h => [h.x, -h.y]); let best = null; const dbg = V.findInfo = { tried: 0, ground: 0, obs: 0, yard: 0, frame: 0, obstacles: obs.length, relax: !!relax, dist: null };
@@ -394,7 +395,7 @@ function* putOn(id, commit) {
   yield* hand({ x: c.x, y: c.y + GRIP + .5, z: c.z }, .9);
 }
 function* driveScrews(host, commit) {
-  yield* changeTool('driver'); const D = DM;
+  yield* changeTool('driver'); const D = DM; { const hs = V.screwsOf[host].map(k => finalPose(k)); V.closeC = [hs.reduce((q, h) => q + h.x, 0) / hs.length, hs.reduce((q, h) => q + h.z, 0) / hs.length + .1]; aim('close', true); }
   for (const sid of V.screwsOf[host]) {
     const S = PC[sid], P = PCS[sid], f = finalPose(sid), h = V.holes[S.hole], top0 = V.blockTop + S.L - .014, e = .09;
     yield* hand({ x: h.x, y: top0 + .004 + Q_BASE + e + .3, z: h.z }); D.quillT = e; yield until(() => D.quill === e); yield* hand({ x: h.x, y: top0 + .004 + Q_BASE + e, z: h.z }, .4);   /* the socket slides over the head */
@@ -434,10 +435,10 @@ function tick1(dt) {
 function tick(dt) { const n = Math.max(1, Math.ceil(dt / (1 / 30) - 1e-6)); for (let i = 0; i < n; i++) tick1(dt / n); }
 
 /* ---------------------------------------------------------------- the camera: the page's own, turned to the work with the game's focus (as the garden's Look button) ---------------------------------------------------------------- */
-const VIEWS = { all: { c: [-.9, 1.3], w: 9.4, d: 5.2, h: 1.4 }, bench: { c: [1.2, 1.2], w: 5.4, d: 4.5, h: 1.6 }, saw: { c: [-2.5, 1.5], w: 6.2, d: 4.6, h: 1.6 } };
+const VIEWS = { all: { c: [-.6, 1.3], w: 10.6, d: 5.2, h: 1.4 }, bench: { c: [1.5, 1.3], w: 6.8, d: 5, h: 1.6 }, saw: { c: [-2.5, 1.5], w: 6.2, d: 4.6, h: 1.6 } };
 function camFor(view) {
-  const v = VIEWS[view] || VIEWS.all, c3 = V.cam3, fov = ((c3 && c3.fov) || 30) * PI / 180, asp = (c3 && c3.aspect) || innerWidth / Math.max(1, innerHeight), th = V.yaw - .55, phi = .95, tv = Math.tan(fov / 2);
-  const dW = v.w / (2 * tv * asp), dV = (v.d * Math.sin(phi) + v.h * Math.cos(phi)) / (2 * tv * .66), dist = clamp(Math.max(dW, dV) * 1.04, 9.5, 60), w = g2w(v.c[0], v.c[1]), sh = dist * .1;
+  const v = view === 'close' ? { c: V.closeC || [1, 1], w: 2.6, d: 2.4, h: 1.1 } : (VIEWS[view] || VIEWS.all), c3 = V.cam3, fov = ((c3 && c3.fov) || 30) * PI / 180, asp = (c3 && c3.aspect) || innerWidth / Math.max(1, innerHeight), th = V.yaw - .55, phi = .95, tv = Math.tan(fov / 2);
+  const dW = v.w / (2 * tv * asp), dV = (v.d * Math.sin(phi) + v.h * Math.cos(phi)) / (2 * tv * .66), dist = clamp(Math.max(dW, dV) * 1.04, view === 'close' ? 5 : 9.5, 60), w = g2w(v.c[0], v.c[1]), sh = dist * .02;
   const hy = (V.base || 0) + .5, bk = hy / Math.tan(phi);   /* the page looks at the ground (y=0): slide the target so the sight line passes through the work, at its real height */
   return { x: w.x + Math.sin(th) * (sh - bk), z: w.z + Math.cos(th) * (sh - bk), dist, theta: th, phi };
 }
