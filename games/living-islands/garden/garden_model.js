@@ -96,9 +96,10 @@ function create(o) {
   o = o || {}; const tankL = o.tankL === undefined ? C.TANK_L : clamp(Math.round(o.tankL), 0, C.TANK_L), box = o.seedBox === undefined ? C.SEED_BOX : Math.max(0, Math.round(o.seedBox));
   const G = { v: 1, phase: 'suggested', why: null, t: 0, acc: 0, clock: C.START_H, ff: null, plot: { x: o.x || 0, z: o.z || 0, yaw: o.yaw || 0 },
     rows: C.CROPS.map((crop, r) => ({ crop, u: C.ROW_U[r], stakes: 0, string: 0, cells: Array.from({ length: C.N }, () => ({ marked: false, tilled: false, seed: 0, water: 0, g: 0, da: 0, ya: 0 })) })),
-    seed: {}, stakes: { reel: C.STAKES, ground: 0, origin: C.STAKES }, water: { filled: tankL * 1000, tank: tankL * 1000, spilt: 0, drunk: 0, dried: 0, fa: 0 },
+    seed: {}, crate: {}, stakes: { reel: C.STAKES, ground: 0, origin: C.STAKES }, water: { filled: tankL * 1000, tank: tankL * 1000, spilt: 0, drunk: 0, dried: 0, fa: 0 },
     hose: false, valve: false, doors: { open: 0, want: 0 }, W: RM.create(), team: null, bot: null, tasks: [], job: null, log: [], waterings: 0, mornings: 0 };
   for (const c of C.CROPS) G.seed[c] = { origin: box, box, drill: 0, ground: 0 };
+  for (const c of C.CROPS) G.crate[c] = 0;   /* the crate starts empty: nothing has been picked yet */
   if (o.ground) { const r = checkPlot(o.ground, G.plot); if (!r.ok) { G.phase = 'refused'; G.why = r.text; } }
   return G;
 }
@@ -112,8 +113,9 @@ function water(G) { const w = G.water, soil = soilSum(G); return { tank: w.tank,
 function audit(G) {
   const bad = [], int = n => Number.isInteger(n) && n >= 0;
   for (const r of G.rows) { const s = G.seed[r.crop]; let inG = 0; for (const c of r.cells) { if (c.seed !== 0 && c.seed !== 1) bad.push(r.crop + ': a place holds ' + c.seed + ' seeds'); inG += c.seed; if (!int(c.water)) bad.push(r.crop + ': soil water ' + c.water); if (c.water > C.CAP) bad.push(r.crop + ': soil over its fill'); if (c.g > 0 && !c.seed) bad.push(r.crop + ': growth with no seed'); }
+    const inC = G.crate ? (G.crate[r.crop] || 0) : 0; if (!int(inC)) bad.push(r.crop + ': the crate holds ' + inC);
     if (!int(s.box) || !int(s.drill) || !int(s.ground)) bad.push(r.crop + ': a seed count is not a whole number'); if (inG !== s.ground) bad.push(r.crop + ': ' + inG + ' seeds lie in the row, the count says ' + s.ground);
-    if (s.box + s.drill + s.ground !== s.origin) bad.push(r.crop + ' seed: ' + (s.box + s.drill + s.ground) + ' is not the ' + s.origin + ' the box held'); }
+    if (s.box + s.drill + s.ground + inC !== s.origin) bad.push(r.crop + ' seed: ' + (s.box + s.drill + s.ground + inC) + ' is not the ' + s.origin + ' the box held'); }
   const w = water(G); for (const k of ['tank', 'soil', 'spilt', 'drunk', 'dried']) if (!int(w[k])) bad.push('water ' + k + ' is ' + w[k]); if (w.all !== w.filled) bad.push('water: ' + w.all + ' mL is not the ' + w.filled + ' mL filled');
   if (G.stakes.reel + G.stakes.ground !== G.stakes.origin) bad.push('stakes: ' + (G.stakes.reel + G.stakes.ground) + ' is not ' + G.stakes.origin);
   return bad;
@@ -152,6 +154,19 @@ function unloadDrill(G) { let n = 0; for (const k in G.seed) { n += G.seed[k].dr
 function sow(G, r, i) { const row = rowOf(G, r), c = cellOf(G, r, i); if (!c) return no('no_place', 'there is no such place'); if (toolOf(G) !== 'seed_drill') return no('no_drill', 'the seed drill is not on the wrist');
   if (!c.tilled) return no('not_tilled', 'till the soil first'); if (c.seed) return no('already_sown', 'a seed already lies there'); const s = G.seed[row.crop]; if (s.drill < 1) return no('no_seed', 'the drill has no ' + row.crop + ' seed');
   s.drill--; s.ground++; c.seed = 1; c.g = 0; note(G, 'sow', { crop: row.crop, row: r, i }); return { ok: true }; }
+/* THE HARVEST. A grown plant is picked by the robot that is at the plot; what is picked goes into the crate, counted by the crop.
+   The plant that is picked still holds the seed it grew from, so that seed is counted in the crate beside the seeds still in the ground:
+   box + drill + in the ground + in the crate = what the box held, for each crop. Nothing appears, nothing vanishes.
+   The water stays where it was: the plant drank its share while it grew (counted as drunk) and what is left in the soil is soil water. */
+function harvest(G, r, i) { const row = rowOf(G, r), c = cellOf(G, r, i); if (!c) return no('no_place', 'there is no such place');
+  if (!G.bot || !G.bot.here) return no('no_robot', 'no robot is at the plot to pick it'); if (G.phase === 'refused') return no('not_now', 'the plot cannot lie there: ' + G.why);
+  if (!c.seed) return no('not_sown', 'nothing is growing there: the place is empty');
+  if (c.g < GROWN) return no('not_grown', 'the ' + row.crop + ' is only a ' + C.STAGES[stageOf(c.g)].name + ' yet: it is not grown');
+  G.crate[row.crop] = (G.crate[row.crop] || 0) + 1; c.seed = 0; c.g = 0; c.da = 0; c.ya = 0; note(G, 'harvest', { crop: row.crop, row: r, i });
+  return { ok: true, crop: row.crop, row: r, i, crate: G.crate[row.crop] }; }
+/* what the crate holds, by the crop (a new plot starts with an empty crate) */
+const crate = G => { const o = {}; for (const r of G.rows) o[r.crop] = G.crate[r.crop] || 0; return o; };
+const crateLine = G => { const c = crate(G); return 'Crate: ' + C.CROPS.map(k => c[k] + ' ' + (k === 'corn' ? 'corn' : 'flowers')).join(', ') + '.'; };
 function connectHose(G) { if (toolOf(G) !== 'spray_head') return no('no_spray', 'the spray head is not on the wrist'); G.hose = true; note(G, 'hose'); return { ok: true }; }
 function openValve(G, on) { if (on && !G.hose) return no('no_hose', 'connect the tank hose first'); if (on && G.water.tank <= 0) return no('tank_empty', 'the tank is empty: no water flows'); G.valve = !!on; return { ok: true }; }
 /* water falls on a place: what the soil cannot hold runs off and is counted as spilt */
@@ -328,6 +343,7 @@ function progress(G) { const cells = [].concat(...G.rows.map(r => r.cells)); ret
 function save(G) { return JSON.stringify({ garden: 1, G }); }
 function load(str) {
   let o = null; try { o = JSON.parse(str); } catch (e) { return no('bad_save', 'the save cannot be read'); } const G = o && o.garden === 1 && o.G; if (!G || G.v !== 1 || !Array.isArray(G.rows) || G.rows.length !== C.CROPS.length || !G.seed || !G.water || !G.W) return no('bad_save', 'the save is not a garden plot');
+  G.crate = G.crate || {}; for (const c of C.CROPS) if (!Number.isInteger(G.crate[c]) || G.crate[c] < 0) G.crate[c] = 0;   /* (a save from before the crate had no crate: it starts empty, and the seed total still adds up) */
   if (audit(G).length) return no('bad_count', 'the save does not add up: ' + audit(G)[0]);
   if (G.bot) { G.bot.here = false; G.bot.onLane = false; G.bot.legs = []; G.bot.moving = false; G.bot.working = false; G.bot.spraying = false; G.bot.toolDown = false; delete G.bot.arm; }
   G.doors = { open: 0, want: 0 };   /* (the wing cases are shut when the robot comes back; a tool change that was cut short begins again) */
@@ -336,6 +352,6 @@ function load(str) {
 }
 
 const API = { C, PARTS, TOOLS, BOX, doors, whereIs, inBox, takeTool, stowTool, tankPlan, at, cellS, checkPlot, corners, create, approve, arrive, lose, step, grow, skipToMorning, nextMorning, setTool, toolOf, stake, mark, till, loadDrill, unloadDrill, sow, connectHose, openValve, pour, spray,
-  seeds, water, audit, stageOf, stageFrac, allGrown, thirsty, needWater, busy, say, seedLine, waterLine, clockText, progress, save, load, dayOf, hourOf };
+  seeds, water, crate, audit, harvest, stageOf, stageFrac, allGrown, thirsty, needWater, busy, say, seedLine, waterLine, crateLine, clockText, progress, save, load, dayOf, hourOf };
 root.LI_GARDEN_MODEL = API; if (NODE) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

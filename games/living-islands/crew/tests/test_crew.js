@@ -327,6 +327,21 @@ function fullRun(sc, opt) {
   pass('beam way blocked after the lift: ' + T0.refused + ' refusals (bounded), set down on the ground through team.js abortJob, robots freed, carried again when the way opened: 24 of 24');
 }
 {
+  // ---------------- NIGHT3-J4: a team whose way stays blocked is stopped, and its piece is on the ground ----------------
+  let shut = false, T0 = null; const box = (x, z) => shut && x > -9.5 && x < -4.5 && z > 12 && z < 14;
+  const j = M.create(scene({ walkable: (x, z) => !box(x, z) }));
+  for (let t = 0; t < 700 && !T0; t += .1) { M.step(j, .1); M.audit(j);
+    const T = j.teams.find(q => q.phase === 'carry' && q.s > 1 && q.s < 4 && q.piece === 'j01');
+    if (T && j.robots.every(r => !(r.z > 11 && r.z < 15))) { shut = true; T0 = T; } }
+  check(T0, 'NIGHT3-J4: the way was shut while a team carried j01');
+  for (let t = 0; t < 400 && !T0.done; t += .1) { M.step(j, .1); M.audit(j); }
+  const p = M.pieceOf(j, 'j01');
+  check(T0.done && T0.aborted, 'NIGHT3-J4: a team whose way stays blocked is stopped, not left waiting for ever (phase ' + T0.phase + ', waited ' + (T0.waitedRoute || 0).toFixed(0) + ' s of ' + M.C.TEAM_WALK_MAX + ')');
+  check(p.place === 'shore' && p.site && /^ground_/.test(p.site) && p.lift === 0, 'NIGHT3-J4: its piece is on the ground where the team stood: ' + p.place + ' ' + p.site);
+  check(j.log.some(e => e.type === 'team_stop'), 'NIGHT3-J4: the log says the team stopped and why');
+  pass('NIGHT3-J4: a blocked way stops the team (after ' + M.C.TEAM_WALK_MAX + ' s) and the piece lies on the ground (' + p.site + ')');
+}
+{
   // the plan and the carry use ONE measure: beamWay() is the corridor() of the team
   const w = (x, z) => !(x > -8.5 && x < -5.5 && z > 12 && z < 14);
   check(M.beamWay(w, { x: -7, z: 20 }, { x: -7, z: 10 }) === 0 && M.beamWay(() => true, { x: -7, z: 20 }, { x: -7, z: 10 }) === 3, 'beamWay measures the blocked way as 0 and the open way as 3');
