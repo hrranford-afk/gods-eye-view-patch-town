@@ -341,3 +341,8 @@ Close-up camera moments so the eyes show on the iPad.
 - Front claws and the arm stay free to work at the bench while it powers the tool.
 - Must check: the rear output sits low, under the arm's post, with no clash; the crab must reverse in straight (the eyes watch behind it); feet lock while the drive runs.
 - Overrides ChatGPT's "front-left output" in atlas/workshop/ChatGPT_Workshop_Power_Guide_7dec.pdf.
+
+## 7 Dec 15:50, owner: big power belongs to the big, slow robots
+- Crab keeps only a LITTLE rear PTO: drill, rope drum, small grinder.
+- The heavy PTO is a later adaptation for the larger, slower robots (idea: a tortoise-like puller) and for a barge, which can carry or be the power unit for saw, air pump, oil pump, winch, and move heavy loads by water.
+- Same coupling everywhere (guides, stop, locking sleeve) so any robot can dock to any workshop tool. Owner's idea; nothing measured yet.
