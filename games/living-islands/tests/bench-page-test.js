@@ -37,6 +37,14 @@ async function open(c, qs, bench) {
 }
 const frames = async (p, k) => { const f0 = await p.evaluate(() => window.__liFrames); await p.waitForFunction(a => window.__liFrames >= a, f0 + k, { timeout: 900000 }); };
 
+/* g-bench-3 (owner, iPad, 7 Dec: "the arm's not connected"): the arm is one chain and the hand holds what it carries, at every small step */
+function armAcc() { const A = { gap: 0, gapAt: '', hold: 0, holdWhat: '', holdN: 0, body: 0, bodyWhat: '', twice: 0, twiceWhat: '', n: 0 };
+  return { add: r => { if ((r.gap || 0) > A.gap) { A.gap = r.gap; A.gapAt = r.gapAt; } if ((r.hold || 0) > A.hold) { A.hold = r.hold; A.holdWhat = r.holdWhat; } A.holdN += r.holdN || 0; if ((r.body || 0) > A.body) { A.body = r.body; A.bodyWhat = r.bodyWhat; } A.twice += r.twice || 0; if (r.twiceWhat) A.twiceWhat = r.twiceWhat; A.n += r.n || 0; },
+    report: tag => { ok(A.n > 1000 && A.gap < .01, tag + ' every joint of the arm meets (mount to shoulder, links, elbow, wrist, head): largest gap ' + (A.gap * 1000).toFixed(2) + ' mm over ' + A.n + ' small steps ' + (A.gap >= .01 ? A.gapAt : ''));
+      ok(A.holdN > 500 && A.hold < .02, tag + ' the hand holds what it carries: the jaw pads / socket within ' + (A.hold * 1000).toFixed(1) + ' mm of the held board, batten or screw (' + A.holdN + ' holding steps; worst ' + A.holdWhat + ')');
+      ok(A.body < .005, tag + ' no carried piece goes into the crab\'s body or dome (deepest ' + (A.body * 1000).toFixed(1) + ' mm ' + (A.bodyWhat || '') + ')');
+      ok(A.twice === 0, tag + ' every installed piece is drawn exactly once (' + A.twice + ' bad steps ' + A.twiceWhat + ')'); } }; }
+
 if (want(1)) {
   const c = await ctx(false), { p, errs, reqs } = await open(c, '?game=gift&level=1&q=low', false);
   const RF = /bench_build\.js|bench_blueprint\.js|bench_model\.js|dev_start\.js|\/road\.js|garden_plot\.js/;
@@ -66,7 +74,7 @@ if (want(2)) {
   await p.evaluate(() => __bench.resetJump());
   await p.waitForFunction(() => __bench.tapInfo().moveAt, null, { timeout: 60000 });
   const ti = await p.evaluate(() => __bench.tapInfo()); ok(ti.firstMoveMs !== null && ti.firstMoveMs < 15000, '2 work starts ' + Math.round(ti.firstMoveMs) + ' ms after the tap (limit 15000)');
-  const seq = []; let mism = 0, auditBad = 0, centreBad = [], lastSet = '', lowDone = false, checked = 0, uiMis = 0, maxJump = 0, lowInfo = null, lastNo = 0;
+  const AR = armAcc(); const seq = []; let mism = 0, auditBad = 0, centreBad = [], lastSet = '', lowDone = false, checked = 0, uiMis = 0, maxJump = 0, lowInfo = null, lastNo = 0;
   for (let it = 0; it < 900; it++) {
     const r = await p.evaluate(() => {
       const o = { mism: 0, auditBad: 0, nos: [], sets: [], jump: 0 };
@@ -76,11 +84,13 @@ if (want(2)) {
         if (!__bench.audit().ok) o.auditBad++;
         const m = /^Step (\d+) of 12/.exec(__bench.say()); const no = m ? +m[1] : (/built/.test(__bench.say()) ? 13 : 0); if (!o.nos.length || o.nos[o.nos.length - 1] !== no) o.nos.push(no);
         if (!o.sets.length || o.sets[o.sets.length - 1] !== mi) { o.sets.push(mi); }
+        const a = __bench.armInfo(); if (a.maxGap > (o.gap || 0)) { o.gap = a.maxGap; o.gapAt = JSON.stringify(a.gaps); } if (a.hold !== null && a.hold > (o.hold || 0)) { o.hold = a.hold; o.holdWhat = a.holdWhat; } if (a.hold !== null) o.holdN = (o.holdN || 0) + 1;
+        if (a.body > (o.body || 0)) { o.body = a.body; o.bodyWhat = a.holdWhat + ' in ' + a.bodyWhat; } const dc = __bench.drawnCount(); for (const id of __bench.installed()) if (dc[id] !== 1) { o.twice = (o.twice || 0) + 1; o.twiceWhat = id + ' x' + dc[id]; } o.n = (o.n || 0) + 1;
       }
       o.jump = __bench.jump().max; o.what = __bench.jump().what; o.fin = __bench.finished(); o.d = __bench.drawn(); o.inst = __bench.installed(); o.ui = __bench.uiText(); o.say = __bench.say(); o.err = __bench.errs(); o.ref = __bench.refusal();
       return o;
     });
-    mism += r.mism; auditBad += r.auditBad; maxJump = Math.max(maxJump, r.jump);
+    AR.add(r); mism += r.mism; auditBad += r.auditBad; maxJump = Math.max(maxJump, r.jump);
     for (const no of r.nos) if (no && seq[seq.length - 1] !== no) seq.push(no);
     const key = r.inst.slice().sort().join(',');
     if (key !== lastSet) { lastSet = key; checked++;
@@ -107,8 +117,23 @@ if (want(2)) {
   ok(fin.reach === 0, '2 the hand always reached what it was sent to (reach errors ' + fin.reach + ')');
   ok(fin.key === SENT, '2 the saved game li.gift.day1 is byte for byte the sentinel');
   ok(!reqs.some(u => /\/road\.js/.test(u)) && errs.length === 0 && fin.errs.length === 0, '2 no page errors: ' + errs.concat(fin.errs).slice(0, 3).join(' | '));
+  AR.report('2 (high, then low from the middle)');
   console.log('INFO crew crab nodes hidden while the flag is on: ' + fin.crabHidden + '; uiMismatch samples ' + uiMis);
   await c.close();
+}
+if (want(3)) {   /* the whole build on the low tier (the iPad's usual), the arm and the hand checked at every small step */
+  const c = await ctx(true), { p, errs } = await open(c, '?game=gift&level=1&bench=1', true);
+  await p.evaluate(() => __li.setQuality('low')); await frames(p, 8); await p.tap('#bn-go'); await p.waitForFunction(() => __bench.started(), null, { timeout: 60000 });
+  const AR = armAcc(); let fin = false;
+  for (let it = 0; it < 900 && !fin; it++) {
+    const r = await p.evaluate(() => { const o = {}; for (let i = 0; i < 90 && !__bench.finished(); i++) { __bench.step(1 / 30, 1);
+        const a = __bench.armInfo(); if (a.maxGap > (o.gap || 0)) { o.gap = a.maxGap; o.gapAt = JSON.stringify(a.gaps); } if (a.hold !== null && a.hold > (o.hold || 0)) { o.hold = a.hold; o.holdWhat = a.holdWhat; } if (a.hold !== null) o.holdN = (o.holdN || 0) + 1;
+        if (a.body > (o.body || 0)) { o.body = a.body; o.bodyWhat = a.holdWhat + ' in ' + a.bodyWhat; } const dc = __bench.drawnCount(); for (const id of __bench.installed()) if (dc[id] !== 1) { o.twice = (o.twice || 0) + 1; o.twiceWhat = id + ' x' + dc[id]; } o.n = (o.n || 0) + 1;
+      } o.fin = __bench.finished(); return o; });
+    AR.add(r); fin = r.fin; await frames(p, 1); }
+  const q = await p.evaluate(() => ({ tier: __li.stats().quality, inst: __bench.installed().length, key: localStorage.getItem('li.gift.day1') }));
+  ok(fin && q.tier === 'low' && q.inst === 15 && q.key === SENT && errs.length === 0, '3 the whole build ran on the low tier: ' + q.inst + ' of 15, tier ' + q.tier + ', save untouched ' + (q.key === SENT) + ', errors ' + errs.length);
+  AR.report('3 (low, whole build)'); await c.close();
 }
 await browser.close();
 console.log(n + ' checks, ' + fails + ' failed'); process.exit(fails ? 1 : 0);
