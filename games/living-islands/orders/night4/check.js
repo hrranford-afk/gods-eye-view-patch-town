@@ -48,6 +48,25 @@ const jobs = {
     if (!failed(without)) return 'your NIGHT3-J4 checks do NOT BITE: with the old line put back, test_crew.js still passes.\n          The team is being stopped by some other limit. Check WHY it stopped (T0.stopWhy) and HOW LONG it waited (T0.waitedRoute), not only that it stopped.\n          Read orders/night3/answers/J4_bite_proposal_by_4bit.md';
     if (!/^FAIL.*NIGHT3-J4/m.test(without)) return 'with the old line back the test fails, but not on a NIGHT3-J4 check: ' + (without.split('\n').find(l => /^FAIL/.test(l)) || last(without)).slice(0, 200);
     return null; },
+  K4() { const mf = path.join(ROOT, 'bin/bin_model.js'); if (!fs.existsSync(mf)) return 'no bin/bin_model.js yet';
+    if (!fs.existsSync(path.join(ROOT, 'bin/package.json'))) return 'bin/package.json is missing: one line, { "type": "commonjs" }';
+    const M = require(mf); for (const k of ['create', 'step', 'installed', 'staged', 'offcuts', 'audit', 'done']) if (typeof M[k] !== 'function') return 'bin_model.js does not export a function called ' + k;
+    if (!/readFileSync/.test(fs.readFileSync(mf, 'utf8'))) return 'bin_model.js must READ atlas/blueprints/B1_Stone_Bin.json, not copy its numbers';
+    const BP = JSON.parse(fs.readFileSync(path.join(ROOT, 'atlas/blueprints/B1_Stone_Bin.json'), 'utf8'));
+    const s = M.create(); if (M.done(s) || M.installed(s).length || M.offcuts(s).length) return 'a new bin must have nothing installed, no offcuts, not done';
+    let r = M.step(s, 2); if (!r || r.ok !== false || !r.why) return 'step 2 before step 1 must be refused: { ok: false, why }';
+    let exp = [];
+    for (const st of BP.steps) { const b = JSON.stringify(s); for (const k of [st.n + 1, st.n - 1, 0, 99]) { if (k === st.n) continue; const rr = M.step(s, k); if (rr && rr.ok) return 'step ' + k + ' was accepted when step ' + st.n + ' is next'; if (JSON.stringify(s) !== b) return 'a refused step changed the bin'; }
+      r = M.step(s, st.n); if (!r || r.ok !== true) return 'step ' + st.n + ' in order was refused: ' + (r && r.why); exp = exp.concat(st.installs);
+      const got = M.installed(s).slice().sort().join(); if (got !== exp.slice().sort().join()) return 'after step ' + st.n + ' installed() should be [' + exp.join(', ') + '] but is [' + got + ']';
+      const a = M.audit(s); if (!a || a.ok !== true) return 'audit fails after step ' + st.n + ': ' + (a && a.why);
+      if (st.n >= 2 && M.staged(s).indexOf('shelf') < 0) return 'after the cutting the shelf must be in staged() (cut and kept for the shed), it is not';
+      if (M.done(s) !== (st.n === BP.steps.length)) return 'done() is wrong after step ' + st.n; }
+    const oc = M.offcuts(s).map(o => (+o.length).toFixed(3)).sort().join(); const want = BP.cutting.map(c => (+c.offcut_LWT[0]).toFixed(3)).sort().join(); if (oc !== want) return 'offcuts should be ' + want + ' but are ' + oc;
+    if (M.installed(s).length !== BP.totals.installed_at_end) return 'at the end ' + BP.totals.installed_at_end + ' pieces must be installed, not ' + M.installed(s).length;
+    const t = JSON.parse(JSON.stringify(s)); t.installed = (t.installed || []).concat(['F68']); if (M.audit(t).ok) return 'audit must catch a screw counted twice (it did not)';
+    const f = 'bin/tests/test_bin.js'; if (!fs.existsSync(path.join(ROOT, f))) return 'the model works. Now write bin/tests/test_bin.js'; const o = run(f); if (failed(o) || !/^ALL PASS/.test(last(o))) return f + ' does not pass: ' + last(o);
+    const m = /\((\d+) checks\)/.exec(last(o)); if (!m || +m[1] < 20) return 'the bin test needs at least 20 checks and a last line like "ALL PASS (20 checks)"'; return null; },
   K3() { const f = 'reef/tests/test_reef.js'; if (!fs.existsSync(path.join(ROOT, f))) return 'no reef/tests/test_reef.js yet'; if (!fs.existsSync(path.join(ROOT, 'reef/package.json'))) return 'reef/package.json is missing';
     const o = run(f); if (failed(o) || !/^ALL PASS/.test(last(o))) return f + ' does not pass. First failing line: ' + (o.split('\n').find(l => /^FAIL/.test(l)) || last(o)).slice(0, 200);
     const n = +(/\((\d+) checks\)/.exec(last(o)) || [0, 0])[1]; if (n < 40) return 'the reef test needs at least 40 checks (it has ' + n + ')'; return null; }

@@ -56,3 +56,11 @@ Stuck notes are as welcome as passes. Do not touch `orders/night4/check.js`.
 ## What the game's Claude changed after night 3
 Two of your night-3 passes were false because my checker was too soft; that was my fault, not the model's.
 This checker picks a plant and runs the audit, loads the save, and tries the old crew line itself.
+
+---
+## Added 10:30, 7 Dec: K4, the stone bin (do it after K1, before K2 if K2 is stuck; like J8, which you did well)
+Blueprint: `atlas/blueprints/B1_Stone_Bin.json` (the bin part of ChatGPT's stone store; 25 pieces, 11 steps,
+each step lists exactly which pieces it `installs`). The shelf is cut in step 2 but NOT installed: it is kept staged for the shed later.
+Make `bin/package.json` (`{ "type": "commonjs" }`), `bin/bin_model.js` and `bin/tests/test_bin.js` (20+ checks), in the style of your own `bench/bench_model.js`.
+Exports: `create, step, installed, staged, offcuts, audit, done`. `staged(state)` = pieces cut and waiting (the shelf stays there at the end).
+Done when `node orders/night4/check.js K4` says PASS.
