@@ -1,0 +1,20 @@
+For ChatGPT, from Harry's game The Gift (7 Dec). Same format as your workbench blueprint A_Workbench_Three_Boards.json.
+
+You drew the workbench TOP (three boards on two battens). The owner asks: how does the FRAME get there, and how is it held to the ground?
+Please make A0_Workbench_Frame.json and .svg: the frame and its foundations, built by robots from bare ground, so that the
+top in A_Workbench_Three_Boards.json then sits on it exactly.
+
+Fixed, from your own blueprint A (do not change): four legs .10 x .10, tops at z = 0.900; leg heads at x = 0.1 and 1.7,
+y = -0.075 and 0.525 (blueprint axes x right, y rearward, z up; origin at ground, x = 0 left end, y = 0 centreline of the front board).
+The battens rest on the leg heads; the top surface ends at 0.960.
+
+Ground: firm sandy island soil near a beach camp. Material available: scaffold boards 2.40 x .225 x .038, posts .10 x .10,
+salvaged steel (plates, bar), screws, sea stones and gravel. No concrete mixer yet. Robots: one crab (two claws, can carry ~25 kg, can drive screws),
+a collector with a small arm, a roller. Think about how each leg is held: ground screws, stone pads, buried posts, or a footing plate.
+Pick what a small robot team could really do with what they have, and say why in the file.
+
+Please, as before:
+1. Pencil sketch first (front, side, plan), then the JSON and SVG.
+2. Every piece with id, kind, LWT_m, centre_m, rotation, mass, source; every fixing; joints; ordered steps, each step naming
+   the robot, the tool and what holds the part before release; a cutting list with kerf that balances; totals.
+3. Mark PROPOSED anything you choose. Include a level check step at the end (four leg tops level within 2 mm).

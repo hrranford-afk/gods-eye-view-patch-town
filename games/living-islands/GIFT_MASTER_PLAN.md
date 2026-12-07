@@ -309,3 +309,11 @@ Order proposed, one new ability per building:
 ## 7 Dec, owner on the wings (watched on the iPad)
 "Really impressed. Love the detail that goes into getting the right tools." Not liked: how it makes the soil.
 "It doesn't use the hoe or the rake properly." Later job: tilling with a real hoe stroke and a rake pass, soil visibly turned.
+
+## 7 Dec 12:05, owner on the workbench (watched on the iPad)
+"The rest of it is very, very good... the arms don't match up" (claws not holding the piece; builder g-bench-3 on it).
+1. FOUNDATIONS: "How do those original bits get there? How's it stuck to the ground?" The frame (legs, rails, feet)
+   must be BUILT too, from the ground up: set out, anchor each leg (ground screw / footing), legs, rails, braces, level check.
+   Blueprint A starts at "frame already present"; a frame-and-foundation blueprint is needed (ChatGPT brief: asks/CHATGPT_BRIEF_BENCH_FRAME_7DEC.txt).
+2. TOOLS: the tools belong under the crab's own shell (like the collector's wing toolbox), not on a rack at the site.
+   The crab goes to the camp workbench on the other part of the island, collects the tools into its shell, then comes to build.
