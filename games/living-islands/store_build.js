@@ -268,8 +268,8 @@ function* colDrive(pts, yaw) { for (const p of pts) { COL.go = true; COL.tx = p[
 const S = (a) => { const w = S2W(a[0], 0, a[1]); return [w.x, w.z, a[2] === undefined ? 0 : a[2] + V.syaw]; };
 const hangQ = () => yawQ(CRAB.yaw);
 function* shell(side, open) { const s = CRAB.sh[side]; if (!s) return; s.tT = open ? 1 : 0; yield until(() => s.t === s.tT); }
-function* toBay(k) { const b = bayW(k), side = BAY[k][0]; yield* shell(side, true); yield* turnTo(hangQ()); yield* hand(b.clone().add(new T.Vector3(0, .5, 0))); yield* hand(bayW(k).add(new T.Vector3(0, TLEN[k] * .2, 0)), .5); TL[k].at = 'shell'; DM.tool = null; yield* wait(.1); yield* hand(bayW(k).add(new T.Vector3(0, .5, 0))); yield* shell(side, false); }
-function* fromBay(k) { const side = BAY[k][0]; yield* shell(side, true); yield* turnTo(hangQ()); yield* hand(bayW(k).add(new T.Vector3(0, .5, 0))); yield* hand(bayW(k).add(new T.Vector3(0, TLEN[k] * .2, 0)), .5); TL[k].at = 'hand'; DM.tool = k; yield* wait(.1); yield* hand(bayW(k).add(new T.Vector3(0, .5, 0))); yield* shell(side, false); }
+function* toBay(k) { const b = bayW(k), side = BAY[k][0]; yield* shell(side, true); yield* turnTo(hangQ()); yield* hand(b.clone().add(new T.Vector3(0, .5, 0))); yield* hand(bayW(k), .5); TL[k].at = 'shell'; DM.tool = null; yield* wait(.1); yield* hand(bayW(k).add(new T.Vector3(0, .5, 0))); yield* shell(side, false); }
+function* fromBay(k) { const side = BAY[k][0]; yield* shell(side, true); yield* turnTo(hangQ()); yield* hand(bayW(k).add(new T.Vector3(0, .5, 0))); yield* hand(bayW(k), .5); TL[k].at = 'hand'; DM.tool = k; yield* wait(.1); yield* hand(bayW(k).add(new T.Vector3(0, .5, 0))); yield* shell(side, false); }
 function* change(k) { if (DM.tool === k) return; if (DM.tool) yield* toBay(DM.tool); yield* fromBay(k); }
 /* the grip takes a thing lying at its pose: the wrist comes down over its top, the thing is then rigid under the jaws until let go */
 function topOf(obj) { obj.updateMatrixWorld(true); const bb = new T.Box3().setFromObject(obj); return { c: bb.getCenter(new T.Vector3()), top: bb.max.y, hh: (bb.max.y - bb.min.y) / 2 }; }
@@ -305,7 +305,7 @@ function* cutRow(row) {
     const L = c.length, k = c.kerf; yield* sawPass(x0 + L + k / 2 - (LAY.SAW.x0 + LAY.SAW.x1) / 2);
     /* the piece now exists: it is the first L metres of the stock; the stock is what is left after the kerf */
     const P = PCS[c.piece], o = mkTimber('store_' + P.id, P.L, P.W, P.T, P.kind.includes('cleat') ? 'pine' : 'scaffold'); W3.grp.add(o.root); o.root.position.copy(S2W(x0 + L / 2, b.y + St.T / 2, LAY.SAW.z)); o.root.quaternion.copy(flat(0)); P.root = o.root; P.state = 'cut';
-    const nl = St.L - L - k; setLen(St, nl); x0 += L + k; St.root.position.copy(S2W(x0 + nl / 2, b.y + St.T / 2, LAY.SAW.z)); V.cuts++; V.kerf += k * St.W * St.T;
+    const nl = St.L - L - k; setLen(St, nl); prevPos.delete(St.root); /* (the rest of the board does not move; only its centre, now that a piece is off it) */ x0 += L + k; St.root.position.copy(S2W(x0 + nl / 2, b.y + St.T / 2, LAY.SAW.z)); V.cuts++; V.kerf += k * St.W * St.T;
     if (Math.abs(nl - c.remainder_after) > 1e-6) ERR('cut', c.piece + ' remainder ' + nl + ' not ' + c.remainder_after);
     const cleat = /cleat/.test(c.piece); yield* move(P.root, cleat ? pileSpot('small', P.T) : pileSpot('boards', P.T), flat(0)); P.state = 'staged'; yield* stowIfFar();
   }
@@ -358,7 +358,7 @@ function* script() {
     FIX.trayStones.visible = false; k = 1; yield until(dt => { k = Math.max(0, k - .5 * dt); c.lq.copy(q0).multiply(new T.Quaternion().setFromAxisAngle(ax, -1.0 * k)); return k <= 0; });
     const p = S(LAY.COLP); yield* colDrive([[p[0], p[1]]], p[2]);
   }, 'bin');
-  V.say = 'The stone bin is built: 24 pieces in place, the shelf kept on the dunnage for the shed. The first ' + V.stoneKg + ' kg of stone is in.'; V.finished = true; V.view = 'site'; aim('site', true);
+  V.say = 'The stone bin is built: 24 pieces in place, the shelf kept on the dunnage for the shed. The first ' + V.stoneKg + ' kg of stone is in.'; V.finished = true; V.view = 'bin'; aim('bin', true);
 }
 function runGen(S_, dt) { let guard = 0; while (S_.gen && guard++ < 80) { if (S_.wait) { if (!S_.wait.f(dt)) return; S_.wait = null; } let r; try { r = S_.gen.next(); } catch (e) { ERR('script', e); S_.gen = null; V.failed = 'the crab stopped: ' + (e && e.message); return; } if (r.done) { S_.gen = null; return; } S_.wait = r.value; } }
 const prevPos = new Map();
@@ -383,7 +383,7 @@ function viewPts(view) {
 }
 function aim(view, auto) {
   V.view = view; if (!V.ready || !CRAB.ready) return false; const g = root.__gift; if (!g || !g.focus) return false;
-  try { const sp = viewPts(view); let r = 0; for (const p of sp.P) r = Math.max(r, hyp(p.x - sp.A.x, p.z - sp.A.z)); const dist = clamp(r * 4 + 7, 13, 45), th = (V.syaw || 0) + PI / 2 + .55;
+  try { const sp = viewPts(view); let r = 0; for (const p of sp.P) r = Math.max(r, hyp(p.x - sp.A.x, p.z - sp.A.z)); const dist = clamp(r * 4 + 7, 13, 45), th = view === 'workshop' || view === 'travel' ? (V.syaw || 0) + PI / 2 + .55 : (V.syaw || 0) - PI / 2 + .55;   /* at the bin: from the far side, the bin in front of the crab */
     if (g.own) g.own('store look'); const c = V.camArg; if (c && 'theta' in c && false) { c.tx = sp.A.x; } else g.focus(sp.A.x, sp.A.z, dist, th, .9); if (!auto) { V.looks = (V.looks || 0) + 1; V.autoDone = true; } V.focusN = (V.focusN || 0) + 1; return true; } catch (e) { ERR('focus', e); return false; }
 }
 
