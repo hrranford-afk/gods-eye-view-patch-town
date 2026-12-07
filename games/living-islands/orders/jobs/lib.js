@@ -4,17 +4,23 @@
 const fs = require('fs'), path = require('path'), cp = require('child_process'), os = require('os');
 const ROOT = path.resolve(__dirname, '..', '..');           /* games/living-islands */
 
+/* write straight to the terminal (never lost when the checker exits) */
+function out(line) {
+  const b = Buffer.from(line + '\n'); let off = 0;
+  while (off < b.length) { try { off += fs.writeSync(1, b, off); } catch (e) { if (e.code !== 'EAGAIN') throw e; } }
+}
+
 function harness(job) {
   let n = 0, bad = 0;
   const shown = new Set();
   function check(cond, msg) {
     n++;
-    if (cond) { if (!shown.has(msg) && shown.size < 400) console.log('PASS ' + msg); shown.add(msg); return true; }
-    bad++; console.log('FAIL ' + msg); return false;
+    if (cond) { if (!shown.has(msg) && shown.size < 400) out('PASS ' + msg); shown.add(msg); return true; }
+    bad++; out('FAIL ' + msg); return false;
   }
   function finish() {
-    console.log(job + ': ' + n + ' checks, ' + bad + ' failed');
-    console.log(bad ? 'RESULT FAIL (' + bad + ')' : 'RESULT PASS');
+    out(job + ': ' + n + ' checks, ' + bad + ' failed');
+    out(bad ? 'RESULT FAIL (' + bad + ')' : 'RESULT PASS');
     process.exit(bad ? 1 : 0);
   }
   /* run one part; a crash inside a part is a FAIL, not a stop */
