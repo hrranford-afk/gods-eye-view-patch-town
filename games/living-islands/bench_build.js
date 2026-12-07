@@ -831,9 +831,23 @@ function buildUi() {
     '#bn-row #bn-go{background:#2f7d3a;border-color:#1f5a28;color:#fff;flex:1.7}#bn-row button:active{transform:scale(.97)}';
   document.documentElement.appendChild(st);
   const p = document.createElement('div'); p.id = 'bn-panel'; p.innerHTML = '<div id="bn-say"></div><div id="bn-sub"></div><div id="bn-count"></div><div id="bn-row"><button id="bn-go" type="button">Build the bench</button><button id="bn-look" type="button">Look at the work</button></div>'; document.body.appendChild(p);
+  /* MUSIC (preview only): Harry's own track "County file" (GarageBand, 2024, his to use). Starts on the first tap (iPad allows sound only after a tap), fades in, loops, quiet mute button. */
+  let song = null;
+  const music = () => {
+    if (song) return;
+    try {
+      song = new Audio('music/county_file.m4a'); song.loop = true; song.volume = 0;
+      const pr = song.play(); if (pr && pr.catch) pr.catch(() => {});
+      let v = 0; const up = setInterval(() => { v = Math.min(.45, v + .03); if (!song.muted) song.volume = v; if (v >= .45) clearInterval(up); }, 200);
+      const m = document.createElement('button'); m.id = 'bn-mute'; m.type = 'button'; m.textContent = 'Music on';
+      m.style.cssText = 'position:fixed;left:max(12px,env(safe-area-inset-left,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));z-index:60;font:600 14px system-ui;padding:8px 12px;border-radius:10px;border:1px solid #bbb;background:rgba(255,255,255,.85)';
+      m.addEventListener('click', () => { song.muted = !song.muted; m.textContent = song.muted ? 'Music off' : 'Music on'; });
+      document.body.appendChild(m);
+    } catch (e) {}
+  };
   Object.assign(UI, { p, say: p.querySelector('#bn-say'), sub: p.querySelector('#bn-sub'), count: p.querySelector('#bn-count'), go: p.querySelector('#bn-go'), look: p.querySelector('#bn-look'), ready: true });
   const stop = e => { e.stopPropagation(); }; for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'wheel', 'click']) p.addEventListener(ev, stop);
-  UI.go.addEventListener('click', () => tap()); UI.look.addEventListener('click', () => aim(V.view));
+  UI.go.addEventListener('click', () => { music(); tap(); }); UI.look.addEventListener('click', () => aim(V.view));
 }
 const fOffRows = () => V.frows.filter(r => r.offcut_LWT).length;
 const countLine = () => ST && FST ? 'Frame ' + MF.installed(FST).length + ' of ' + FBP.pieces.length + ' in place, offcuts ' + MF.offcuts(FST).length + ' of ' + fOffRows() + '. Top ' + M.installed(ST).length + ' of ' + BP.pieces.length + ', offcuts ' + M.offcuts(ST).length + ' of ' + V.rows.length + '.' : '';
