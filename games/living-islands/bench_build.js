@@ -21,8 +21,12 @@
      The kerf is drawn 3 mm. The saw's stroke and feed are drawn; the wood fibres are not. A screw is "driven" when it is down; no pilot hole or thread turn is drawn.
      The first screw of a step is in the wood while the model counts both at the end of the step (the model counts per step). The stock, staging, saw and rack lie within the boom's reach of the two
      places the crab stands (at the bench, 2.4 m to the right of the saw); the crab walks between them. The camp's other robots are not told to keep out of the work area.
+     SITE (g-bench-2): the camp's old bench stands at the sea end of the robot yard with the yard, the kit and the shore on its other sides, so a clear, level, dry 9 x 5 m patch does not exist within 6 m of it;
+       the finder (chooseSite) tries three rule sets, strictest first (clearances to trees, rocks, kit pieces, work sites, the yard's rectangle and the robots' lanes), and takes the bench top's nearest clear spot
+       (17 m on the default seed; the first version took 29 m). The page test prints the distance and checks that no bench object overlaps a camp object (clash()).
+     SAWING (g-bench-2): step 2 runs hurried (SAWK times the hands' speeds, in steps of 1/60 s), so it takes 38 s of the page's seconds, not 197; the others are as they were.
      Tool changes: each head hangs by a ring on a peg; the hand lifts it off and puts it back; the crab shuffles a little toward the rack for each change.
-     The building time is about 3.5 minutes at the default speed (&benchrate=N runs it N times faster for tests). */
+     The building time is about 3 minutes (177 s on a fast device) at the default speed (&benchrate=N runs it N times faster for tests). */
 (function (root) {
 'use strict';
 root.LI_BENCH = { on: false };
