@@ -53,6 +53,7 @@ if (want(2)) {
   const cl = await p.evaluate(() => { const c = __store2.clash(); return { n: c.n, bad: c.bad, minGap: c.minGap, benchGap: c.benchGap, site: __store2.site() }; });
   ok(cl.n > 20 && cl.bad.length === 0 && cl.minGap >= .6 && cl.benchGap >= .6, '2 nothing overlaps: the work area keeps ' + cl.minGap.toFixed(2) + ' m from the nearest of ' + cl.n + ' scene objects, ' + (cl.benchGap || 0).toFixed(2) + ' m from the workbench ' + cl.bad.slice(0, 4).join('; '));
   ok(cl.site.distBin < 30, '2 the store is near the stone bin site: ' + cl.site.distBin.toFixed(1) + ' m');
+  ok(cl.site.plotFit && cl.site.plotFit.fits, '2 the work area sits on the island plan\'s stone store plot: ' + JSON.stringify(cl.site.plotFit));
   await p.tap('#sb-go'); await p.waitForFunction(() => __store2.started(), null, { timeout: 60000 }); await p.evaluate(() => __store2.resetJump());
   await p.waitForFunction(() => __store2.tapInfo().moveAt, null, { timeout: 60000 });
   const ti = await p.evaluate(() => ({ t: __store2.tapInfo(), music: __store2.music() })); ok(ti.t.firstMoveMs < 15000, '2 work starts ' + Math.round(ti.t.firstMoveMs) + ' ms after the tap'); ok(ti.music, '2 the music player started on the tap');
@@ -84,7 +85,14 @@ if (want(2)) {
   let worst = 0, wid = '', plumb = 0, pid = ''; for (const id in e.d) { const o = e.d[id]; if (!o.centre) continue; const d = Math.hypot(o.centre[0] - o.want[0], o.centre[1] - o.want[1], o.centre[2] - o.want[2]); if (d > worst) { worst = d; wid = id; } if (o.tiltDeg !== undefined && o.tiltDeg > plumb) { plumb = o.tiltDeg; pid = id; } }
   ok(worst <= .005, '2 every piece within 5 mm of the blueprint (+20 mm footing rise): worst ' + (worst * 1000).toFixed(2) + ' mm (' + wid + ')');
   ok(plumb < .1, '2 the four posts are plumb: worst ' + plumb.toFixed(4) + ' deg (' + pid + ')');
-  ok(e.fr.R.ang === 0 && e.fr.F.ang === 0 && e.r.guys === 4, '2 both frames up, four guys fixed');
+  ok(e.fr.R.ang === 0 && e.fr.F.ang === 0 && e.r.guys === 4, '2 both frames up, four frame guys fixed');
+  const x = await p.evaluate(() => __store2.extra());
+  ok(x.reachBad === 0 && x.reachMax <= 2.0 + 1e-3, '2 the arm never reached past 2.0 m: longest ' + x.reachMax.toFixed(3) + ' m (' + x.reachWhat + ')');
+  ok(x.heavyGrip.length === 0 && x.blocksDelivered === 4 && x.holdBack.length === 4 && x.drags.length === 4, '2 no block or post lifted by the grip: 4 blocks down the skid ' + JSON.stringify(x.holdBack.map(h => h.slopeDeg + 'deg/' + h.kgf + 'kgf')) + ', 4 posts dragged');
+  ok(x.afCarried && x.afAt === 'F' && x.afState === 'erect' && x.backGuy && x.screwsPulled === 3, '2 the one A-frame moved to the front by the collector and stands guyed (5 guy lines), 3 anchors pulled and re-driven');
+  ok(x.colThru === 0, '2 the crab never went through the collector (' + x.colThruWhat + ')');
+  const E = x.ext; ok(E && E.x1 - E.x0 <= 10 && E.y1 - E.y0 <= 11, '2 the work area used: ' + (E.x1 - E.x0).toFixed(2) + ' x ' + (E.y1 - E.y0).toFixed(2) + ' m (robots and build), low kit to ' + JSON.stringify(E.low && [E.low.x0, E.low.x1, E.low.y0, E.low.y1].map(v => +v.toFixed(2))));
+  console.log('INFO extra ' + JSON.stringify({ reachMax: x.reachMax, momMax: x.momMax, holdBack: x.holdBack, drags: x.drags, ext: x.ext }));
   ok(e.r.brakeBad === 0 && e.r.brakeChecks > 1000, '2 brake on whenever the drive stopped (' + e.r.brakeChecks + ' checks, ' + e.r.brakeBad + ' bad ' + e.r.brakeWhat + ')');
   ok(e.r.slingBad === 0 && e.r.slingChecks > 100, '2 no sling released while a frame was off the dunnage and not held (' + e.r.slingChecks + ' checks, ' + e.r.slingBad + ' bad ' + e.r.slingWhat + ')');
   ok(e.r.trials.length === 2 && e.r.trials.every(t => t.mm >= 49 && t.mm <= 60 && t.paused >= 1 && t.anchorsMoved < .002), '2 a 50 mm trial lift and pause before each frame lift: ' + JSON.stringify(e.r.trials.map(t => [t.frame, t.mm])));

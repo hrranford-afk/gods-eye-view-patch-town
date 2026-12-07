@@ -13,7 +13,7 @@ if (process.argv.includes('run')) {
   for (let i = 0; i < 20000; i++) { const r = await p.evaluate(() => { for (let k = 0; k < 300 && !__store2.finished() && !__store2.failed(); k++) __store2.step(1 / 30, 1); return { n: __store2.stepNo(), say: __store2.say(), fin: __store2.finished(), failed: __store2.failed(), t: __store2.simT() }; });
     if (r.n !== last) { console.log('step', r.n, Math.round((Date.now() - t1) / 1000) + 's', 'sim', Math.round(r.t)); last = r.n; }
     if (r.say !== lastSay && process.argv.includes('v')) { console.log('   ', r.say.slice(0, 160)); lastSay = r.say; }
-    if (r.fin || r.failed) { console.log(JSON.stringify(r)); break; } }
+    if (r.fin || r.failed || (i > 30 && r.n === 0)) { console.log(JSON.stringify(r)); break; } }
   console.log(JSON.stringify(await p.evaluate(() => ({ rules: __store2.rules(), jump: __store2.jump(), inst: __store2.installed().length, n: __store2.nPieces(), count: __store2.countLine(), extra: __store2.extra ? __store2.extra() : null }))));
 }
 console.log('errs', errs.slice(0, 5));
