@@ -831,18 +831,23 @@ function buildUi() {
     '#bn-row #bn-go{background:#2f7d3a;border-color:#1f5a28;color:#fff;flex:1.7}#bn-row button:active{transform:scale(.97)}';
   document.documentElement.appendChild(st);
   const p = document.createElement('div'); p.id = 'bn-panel'; p.innerHTML = '<div id="bn-say"></div><div id="bn-sub"></div><div id="bn-count"></div><div id="bn-row"><button id="bn-go" type="button">Build the bench</button><button id="bn-look" type="button">Look at the work</button></div>'; document.body.appendChild(p);
-  /* MUSIC (preview only): Harry's own track "County file" (GarageBand, 2024, his to use). Starts on the first tap (iPad allows sound only after a tap), fades in, loops, quiet mute button. */
+  /* MUSIC (preview only): Harry's own tracks, played in turn after the first tap (iPad allows sound only after a tap), fade in, mute button shows the track. */
   let song = null;
+  const SONGS = [['county_file','County file'],['cheeky_plucker','Cheeky plucker'],['crossing_over','Crossing over'],['my_song_3','My Song 3'],['smokers_delight','Smokers delight'],['trapdoor_techno','Trapdoor techno'],['a_bent_ugly','A bent ugly']];
+  let track = 0, btn = null, vol = 0;
+  const label = () => { if (btn) btn.textContent = (song.muted ? 'Music off' : 'Music on') + ' \u00b7 ' + SONGS[track][1]; };
   const music = () => {
     if (song) return;
     try {
-      song = new Audio('music/county_file.m4a'); song.loop = true; song.volume = 0;
-      const pr = song.play(); if (pr && pr.catch) pr.catch(() => {});
-      let v = 0; const up = setInterval(() => { v = Math.min(.45, v + .03); if (!song.muted) song.volume = v; if (v >= .45) clearInterval(up); }, 200);
-      const m = document.createElement('button'); m.id = 'bn-mute'; m.type = 'button'; m.textContent = 'Music on';
-      m.style.cssText = 'position:fixed;left:max(12px,env(safe-area-inset-left,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));z-index:60;font:600 14px system-ui;padding:8px 12px;border-radius:10px;border:1px solid #bbb;background:rgba(255,255,255,.85)';
-      m.addEventListener('click', () => { song.muted = !song.muted; m.textContent = song.muted ? 'Music off' : 'Music on'; });
-      document.body.appendChild(m);
+      song = new Audio(); song.volume = 0;
+      const playIt = () => { song.src = 'music/' + SONGS[track][0] + '.m4a'; const pr = song.play(); if (pr && pr.catch) pr.catch(() => {}); label(); };
+      song.addEventListener('ended', () => { track = (track + 1) % SONGS.length; playIt(); });
+      playIt();
+      const up = setInterval(() => { vol = Math.min(.45, vol + .03); song.volume = vol; if (vol >= .45) clearInterval(up); }, 200);
+      btn = document.createElement('button'); btn.id = 'bn-mute'; btn.type = 'button';
+      btn.style.cssText = 'position:fixed;left:max(12px,env(safe-area-inset-left,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));z-index:60;font:600 14px system-ui;padding:8px 12px;border-radius:10px;border:1px solid #bbb;background:rgba(255,255,255,.85);max-width:60vw';
+      btn.addEventListener('click', () => { song.muted = !song.muted; label(); });
+      document.body.appendChild(btn); label();
     } catch (e) {}
   };
   Object.assign(UI, { p, say: p.querySelector('#bn-say'), sub: p.querySelector('#bn-sub'), count: p.querySelector('#bn-count'), go: p.querySelector('#bn-go'), look: p.querySelector('#bn-look'), ready: true });
