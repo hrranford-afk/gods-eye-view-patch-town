@@ -9,7 +9,7 @@ function harness(job) {
   const shown = new Set();
   function check(cond, msg) {
     n++;
-    if (cond) { if (!shown.has(msg)) console.log('PASS ' + msg); shown.add(msg); return true; }
+    if (cond) { if (!shown.has(msg) && shown.size < 400) console.log('PASS ' + msg); shown.add(msg); return true; }
     bad++; console.log('FAIL ' + msg); return false;
   }
   function finish() {
@@ -59,7 +59,7 @@ function load(H, rel, names) {
 
 /* run a node file from a directory; returns text + exit code */
 function run(file, cwd) {
-  try { const out = cp.execFileSync('node', [file], { cwd: cwd || ROOT, encoding: 'utf8', timeout: 300000, stdio: ['ignore', 'pipe', 'pipe'] }); return { out, code: 0 }; }
+  try { const out = cp.execFileSync('node', [file], { cwd: cwd || ROOT, encoding: 'utf8', timeout: 300000, maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] }); return { out, code: 0 }; }
   catch (e) { return { out: (e.stdout || '') + (e.stderr || ''), code: e.status == null ? 1 : e.status }; }
 }
 
