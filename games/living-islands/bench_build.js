@@ -193,10 +193,11 @@ function chooseCamp(sim, scene) {
   const YP = sim.YP, ob = YP.bench, obs = obstaclesFor(sim, scene, true).filter(o => !/corridor|pad|work/.test(o[3])), bl = w2g(ob.x, ob.z); V.campBench = bl;
   for (const b of YP.bays || []) obs.push([b.x, b.z, 1.2, 'bay']); if (YP.apron) obs.push([YP.apron.x, YP.apron.z, 1.6, 'apron']); obs.push([ob.x, ob.z, 1.5, 'oldbench']);
   const fp = []; for (let x = -1.3; x <= 3.7; x += .5) for (let z = -2.6; z <= 2.0; z += .5) fp.push([x, z]);
+  const yard = sim.pl.yard, rect = yard.rect || { left: 6.2, right: 6.8, back: 3.5, front: 4.7 }, cy = Math.cos(yard.yaw), sy = Math.sin(yard.yaw), inYard = (x, z) => { const dx = x - yard.x, dz = z - yard.z, lx = dx * cy - dz * sy, lz = dx * sy + dz * cy; return lx > -rect.left - .3 && lx < rect.right + .3 && lz > -rect.back - .3 && lz < rect.front + .3; };
   let best = null; const info = V.campInfo = { tried: 0 };
-  for (let r = 2.5; r <= 9.01; r += .5) for (let k = 0; k < 32; k++) { const a = k * 2 * PI / 32, cx = bl.x + Math.cos(a) * r, cz = bl.z + Math.sin(a) * r; info.tried++;
+  for (let r = 2.5; r <= 16.01; r += .5) for (let k = 0; k < 32; k++) { const a = k * 2 * PI / 32, cx = bl.x + Math.cos(a) * r, cz = bl.z + Math.sin(a) * r; info.tried++;
     let lo = 1e9, hi = -1e9, bad = false, clr = 1e9;
-    for (const p of fp) { const w = g2w(cx + p[0], cz + p[1]), h = H(w.x, w.z); lo = Math.min(lo, h); hi = Math.max(hi, h); if (lo < 1.05 || hi - lo > .5) { bad = true; break; }
+    for (const p of fp) { const w = g2w(cx + p[0], cz + p[1]), h = H(w.x, w.z); lo = Math.min(lo, h); hi = Math.max(hi, h); if (lo < 1.05 || hi - lo > .8 || inYard(w.x, w.z)) { bad = true; break; }
       for (const o of obs) { const d = hyp(o[0] - w.x, o[1] - w.z) - o[2]; clr = Math.min(clr, d); if (d < .1) { bad = true; break; } } if (bad) break; }
     if (bad) continue; const sc = r + (hi - lo) * 4 - Math.min(clr, 1) * .5; if (!best || sc < best.sc) best = { sc, x: cx, z: cz, r, lo, hi, clr };
     if (best && r > best.r + 1) break; }
