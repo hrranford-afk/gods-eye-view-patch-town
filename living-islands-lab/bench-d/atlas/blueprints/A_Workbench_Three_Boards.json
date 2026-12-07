@@ -1,0 +1,805 @@
+{
+  "name": "A_Workbench_Three_Boards",
+  "origin": "Original plate-20 datum at ground, x=0 left end and y=0 centreline of the new front board. True new front-left corner (- in y) = (0,-.1125,0).",
+  "axes": "x right, y rearward, z up. Box local axes length,width,thickness. Rotation in degrees, intrinsic orientation represented by Rz(yaw) Ry(pitch) Rx(roll).",
+  "status": "PROPOSED game design for every value except explicit inputs in provenance. Derived values inherit their inputs. Model masses, including hardware, are gameplay estimates.",
+  "pieces": [
+    {
+      "id": "batL",
+      "kind": "end batten",
+      "material": "pine",
+      "LWT_m": [
+        0.7,
+        0.1,
+        0.022
+      ],
+      "centre_m": [
+        0.1,
+        0.225,
+        0.911
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 0.8008,
+      "source": "camp cut NEW dressed strip"
+    },
+    {
+      "id": "F1",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.07,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        0.1,
+        -0.075,
+        0.887
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -90,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.015537,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F2",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.07,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        0.1,
+        0.525,
+        0.887
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -90,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.015537,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "batR",
+      "kind": "end batten",
+      "material": "pine",
+      "LWT_m": [
+        0.7,
+        0.1,
+        0.022
+      ],
+      "centre_m": [
+        1.7,
+        0.225,
+        0.911
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 0.8008,
+      "source": "camp cut NEW dressed strip"
+    },
+    {
+      "id": "F3",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.07,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        1.7,
+        -0.075,
+        0.887
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -90,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.015537,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F4",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.07,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        1.7,
+        0.525,
+        0.887
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -90,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.015537,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "board1",
+      "kind": "top board",
+      "material": "pine",
+      "LWT_m": [
+        1.8,
+        0.225,
+        0.038
+      ],
+      "centre_m": [
+        0.9,
+        0,
+        0.941
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 8.0028,
+      "source": "camp cut scaffold board"
+    },
+    {
+      "id": "F5",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.055,
+        0.005,
+        0.005
+      ],
+      "centre_m": [
+        0.1,
+        0,
+        0.9325
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -90,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.008477,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F6",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.055,
+        0.005,
+        0.005
+      ],
+      "centre_m": [
+        1.7,
+        0,
+        0.9325
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -90,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.008477,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "board2",
+      "kind": "top board",
+      "material": "pine",
+      "LWT_m": [
+        1.8,
+        0.225,
+        0.038
+      ],
+      "centre_m": [
+        0.9,
+        0.225,
+        0.941
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 8.0028,
+      "source": "camp cut scaffold board"
+    },
+    {
+      "id": "F7",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.055,
+        0.005,
+        0.005
+      ],
+      "centre_m": [
+        0.1,
+        0.225,
+        0.9325
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -90,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.008477,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F8",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.055,
+        0.005,
+        0.005
+      ],
+      "centre_m": [
+        1.7,
+        0.225,
+        0.9325
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -90,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.008477,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "board3",
+      "kind": "top board",
+      "material": "pine",
+      "LWT_m": [
+        1.8,
+        0.225,
+        0.038
+      ],
+      "centre_m": [
+        0.9,
+        0.45,
+        0.941
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 8.0028,
+      "source": "camp cut scaffold board"
+    },
+    {
+      "id": "F9",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.055,
+        0.005,
+        0.005
+      ],
+      "centre_m": [
+        0.1,
+        0.45,
+        0.9325
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -90,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.008477,
+      "source": "scavenged hardware"
+    },
+    {
+      "id": "F10",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.055,
+        0.005,
+        0.005
+      ],
+      "centre_m": [
+        1.7,
+        0.45,
+        0.9325
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -90,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.008477,
+      "source": "scavenged hardware"
+    }
+  ],
+  "joints": [
+    {
+      "id": "J1",
+      "pieces": [
+        "batL",
+        "existing_Lfront"
+      ],
+      "kind": "face fixing",
+      "fixing": "F1",
+      "diameter_m": 0.006,
+      "length_m": 0.07,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J2",
+      "pieces": [
+        "batL",
+        "existing_Lrear"
+      ],
+      "kind": "face fixing",
+      "fixing": "F2",
+      "diameter_m": 0.006,
+      "length_m": 0.07,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J3",
+      "pieces": [
+        "batR",
+        "existing_Rfront"
+      ],
+      "kind": "face fixing",
+      "fixing": "F3",
+      "diameter_m": 0.006,
+      "length_m": 0.07,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J4",
+      "pieces": [
+        "batR",
+        "existing_Rrear"
+      ],
+      "kind": "face fixing",
+      "fixing": "F4",
+      "diameter_m": 0.006,
+      "length_m": 0.07,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J5",
+      "pieces": [
+        "board1",
+        "batL"
+      ],
+      "kind": "face fixing",
+      "fixing": "F5",
+      "diameter_m": 0.005,
+      "length_m": 0.055,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J6",
+      "pieces": [
+        "board1",
+        "batR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F6",
+      "diameter_m": 0.005,
+      "length_m": 0.055,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J7",
+      "pieces": [
+        "board2",
+        "batL"
+      ],
+      "kind": "face fixing",
+      "fixing": "F7",
+      "diameter_m": 0.005,
+      "length_m": 0.055,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J8",
+      "pieces": [
+        "board2",
+        "batR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F8",
+      "diameter_m": 0.005,
+      "length_m": 0.055,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J9",
+      "pieces": [
+        "board3",
+        "batL"
+      ],
+      "kind": "face fixing",
+      "fixing": "F9",
+      "diameter_m": 0.005,
+      "length_m": 0.055,
+      "count": 1,
+      "tool": "small socket driver"
+    },
+    {
+      "id": "J10",
+      "pieces": [
+        "board3",
+        "batR"
+      ],
+      "kind": "face fixing",
+      "fixing": "F10",
+      "diameter_m": 0.005,
+      "length_m": 0.055,
+      "count": 1,
+      "tool": "small socket driver"
+    }
+  ],
+  "steps": [
+    {
+      "n": 1,
+      "action": "Frame already present beside old bench. Identify and check four level, anchored leg heads; reserve new materials.",
+      "robot": "crab",
+      "tool": "probe",
+      "requires": "bare anchored frame loaded",
+      "support": "existing anchors",
+      "release": "retain anchors throughout"
+    },
+    {
+      "n": 2,
+      "action": "Cut each stock piece in listed order; stage parts, screws and offcuts in labelled trays.",
+      "robot": "collector transports; sole crab cuts",
+      "tool": "chocked trailer, grip and clamped camp saw",
+      "requires": "stock reserved",
+      "support": "saw clamps and outfeed bed",
+      "release": "parts flat in trays"
+    },
+    {
+      "n": 3,
+      "action": "Carry batL alone, lower level into reusable locating stops.",
+      "robot": "crab",
+      "tool": "grip",
+      "requires": "cut complete; matching legs clear",
+      "support": "two leg heads",
+      "release": "release grip only after both contacts and stable seating inside stops"
+    },
+    {
+      "n": 4,
+      "action": "Park grip; pilot and drive F1,F2 into batL.",
+      "robot": "crab",
+      "tool": "tool cradle, pilot bit, small driver",
+      "requires": "previous stable seating verified",
+      "support": "bearing surfaces and removable side stops",
+      "release": "remove stops after both screws verified"
+    },
+    {
+      "n": 5,
+      "action": "Carry batR alone, lower level into reusable locating stops.",
+      "robot": "crab",
+      "tool": "grip",
+      "requires": "cut complete; matching legs clear",
+      "support": "two leg heads",
+      "release": "release grip only after both contacts and stable seating inside stops"
+    },
+    {
+      "n": 6,
+      "action": "Park grip; pilot and drive F3,F4 into batR.",
+      "robot": "crab",
+      "tool": "tool cradle, pilot bit, small driver",
+      "requires": "previous stable seating verified",
+      "support": "bearing surfaces and removable side stops",
+      "release": "remove stops after both screws verified"
+    },
+    {
+      "n": 7,
+      "action": "Carry board1 alone, lower level into reusable locating stops.",
+      "robot": "crab",
+      "tool": "grip",
+      "requires": "cut complete; both battens screwed",
+      "support": "both battens",
+      "release": "release grip only after both contacts and stable seating inside stops"
+    },
+    {
+      "n": 8,
+      "action": "Park grip; pilot and drive F5,F6 into board1.",
+      "robot": "crab",
+      "tool": "tool cradle, pilot bit, small driver",
+      "requires": "previous stable seating verified",
+      "support": "bearing surfaces and removable side stops",
+      "release": "remove stops after both screws verified"
+    },
+    {
+      "n": 9,
+      "action": "Carry board2 alone, lower level into reusable locating stops.",
+      "robot": "crab",
+      "tool": "grip",
+      "requires": "cut complete; both battens screwed",
+      "support": "both battens",
+      "release": "release grip only after both contacts and stable seating inside stops"
+    },
+    {
+      "n": 10,
+      "action": "Park grip; pilot and drive F7,F8 into board2.",
+      "robot": "crab",
+      "tool": "tool cradle, pilot bit, small driver",
+      "requires": "previous stable seating verified",
+      "support": "bearing surfaces and removable side stops",
+      "release": "remove stops after both screws verified"
+    },
+    {
+      "n": 11,
+      "action": "Carry board3 alone, lower level into reusable locating stops.",
+      "robot": "crab",
+      "tool": "grip",
+      "requires": "cut complete; both battens screwed",
+      "support": "both battens",
+      "release": "release grip only after both contacts and stable seating inside stops"
+    },
+    {
+      "n": 12,
+      "action": "Park grip; pilot and drive F9,F10 into board3.",
+      "robot": "crab",
+      "tool": "tool cradle, pilot bit, small driver",
+      "requires": "previous stable seating verified",
+      "support": "bearing surfaces and removable side stops",
+      "release": "remove stops after both screws verified"
+    }
+  ],
+  "cutting": [
+    {
+      "stock_id": "new_strip",
+      "stock_LWT": [
+        1.5,
+        0.1,
+        0.022
+      ],
+      "ordered_crosscuts": [
+        {
+          "piece": "batL",
+          "length": 0.7,
+          "kerf": 0.003,
+          "remainder_after": 0.797
+        },
+        {
+          "piece": "batR",
+          "length": 0.7,
+          "kerf": 0.003,
+          "remainder_after": 0.094
+        }
+      ],
+      "offcut_LWT": [
+        0.094,
+        0.1,
+        0.022
+      ],
+      "kerf_volume_m3": 1.32e-05
+    },
+    {
+      "stock_id": "scaffold1",
+      "stock_LWT": [
+        2.4,
+        0.225,
+        0.038
+      ],
+      "ordered_crosscuts": [
+        {
+          "piece": "board1",
+          "length": 1.8,
+          "kerf": 0.003,
+          "remainder_after": 0.597
+        }
+      ],
+      "offcut_LWT": [
+        0.597,
+        0.225,
+        0.038
+      ],
+      "kerf_volume_m3": 2.565e-05
+    },
+    {
+      "stock_id": "scaffold2",
+      "stock_LWT": [
+        2.4,
+        0.225,
+        0.038
+      ],
+      "ordered_crosscuts": [
+        {
+          "piece": "board2",
+          "length": 1.8,
+          "kerf": 0.003,
+          "remainder_after": 0.597
+        }
+      ],
+      "offcut_LWT": [
+        0.597,
+        0.225,
+        0.038
+      ],
+      "kerf_volume_m3": 2.565e-05
+    },
+    {
+      "stock_id": "scaffold3",
+      "stock_LWT": [
+        2.4,
+        0.225,
+        0.038
+      ],
+      "ordered_crosscuts": [
+        {
+          "piece": "board3",
+          "length": 1.8,
+          "kerf": 0.003,
+          "remainder_after": 0.597
+        }
+      ],
+      "offcut_LWT": [
+        0.597,
+        0.225,
+        0.038
+      ],
+      "kerf_volume_m3": 2.565e-05
+    }
+  ],
+  "provenance": {
+    "owner": "Three boards 1.800 x .225 x .038 on bare anchored frame beside existing bench. Centres y=0,.225,.450. One crab.",
+    "game": "Scaffold board 2.40 x .225 x .038; leg .10 square x .90; trestle spans 1.60 and .60.",
+    "proposal": "Batten, fixture height, fixing sizes, stops and stock density are proposed."
+  },
+  "checks": [
+    "Assert board y centres [0,.225,.450], outside edges -.1125 and .5625, total depth .675, finished height .960.",
+    "Prove dual support before grip release. Board screws have .017 bite and .005 underside clearance.",
+    "Ledger consumes three scaffold boards plus one strip; returns 3 x .597 and 1 x .094.",
+    "Reserve exactly one crab; interrupted tool swap resumes without re-crediting screws.",
+    "Existing old bench scene ID and inventory unchanged."
+  ],
+  "foundation": {
+    "firm": "Bare frame already anchored at four level legs.",
+    "soft": "Require accepted anchored level base under the supplied frame before starting."
+  },
+  "parts_list": [
+    {
+      "kind": "end batten",
+      "material": "pine",
+      "LWT_m": [
+        0.7,
+        0.1,
+        0.022
+      ],
+      "mass_kg": 0.8008,
+      "density_kg_m3": 520,
+      "source": "camp cut NEW dressed strip",
+      "ids": [
+        "batL",
+        "batR"
+      ],
+      "quantity": 2
+    },
+    {
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.07,
+        0.006,
+        0.006
+      ],
+      "mass_kg": 0.015537,
+      "density_kg_m3": 7850,
+      "source": "scavenged hardware",
+      "ids": [
+        "F1",
+        "F2",
+        "F3",
+        "F4"
+      ],
+      "quantity": 4
+    },
+    {
+      "kind": "top board",
+      "material": "pine",
+      "LWT_m": [
+        1.8,
+        0.225,
+        0.038
+      ],
+      "mass_kg": 8.0028,
+      "density_kg_m3": 520,
+      "source": "camp cut scaffold board",
+      "ids": [
+        "board1",
+        "board2",
+        "board3"
+      ],
+      "quantity": 3
+    },
+    {
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.055,
+        0.005,
+        0.005
+      ],
+      "mass_kg": 0.008477,
+      "density_kg_m3": 7850,
+      "source": "scavenged hardware",
+      "ids": [
+        "F5",
+        "F6",
+        "F7",
+        "F8",
+        "F9",
+        "F10"
+      ],
+      "quantity": 6
+    }
+  ],
+  "totals": {
+    "installed_instances": 15,
+    "fixings": 10,
+    "other_pieces": 5,
+    "cut_stock": 4
+  }
+}
