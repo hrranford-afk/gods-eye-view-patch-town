@@ -123,14 +123,14 @@ const STN = { R: { feet: 3.3, erect: 5, lying: -90, back: [1, 5.3], raise: [-1.1
 /* the winch stays put (right side, middle): its rope runs along the ground to a snatch block on the A-frame's right foot, then up the leg to the head sheave */
 const WINCH = [4.6, 1.45], DOCKAPP = [2.6, 1.45];
 const GSP = { W: [4.6, 1.95], GA: [-.35, -.3], GB: [2.6, 4.3], GC: [-.6, 3.6] };   /* the winch's anchor and the three guy anchors (the A-frame's three anchors move with it) */
-const HEAPS = { FL: [0, -.95], FR: [2, -.95], RL: [.55, 3.75], RR: [1.45, 3.75] };
-const STAND = { FL: [-1.25, -.25, 1], FR: [3.1, -.25, -1], RL: [-1.25, 3.15, 1], RR: [3.1, 3.15, -1] };   /* [x, y, facing +x (1) or -x (-1)] */
+const HEAPS = { FL: [0, -.95], FR: [2, -.95], RL: [.3, 3.5], RR: [1.7, 3.5] };
+const STAND = { FL: [-1.05, .35, 1], FR: [3.05, .35, -1], RL: [-1.05, 2.7, 1], RR: [3.05, 2.7, -1] };   /* kept inboard of the A-frame feet (y -.4 / 3.3) */   /* [x, y, facing +x (1) or -x (-1)] */
 /* the kit: posts on the dunnage bearers left of the footprint (dragged in sideways), headers on the ground front and back, small parts in two trays, the ground screws on a rack, gravel in a tub.
    The four stone blocks (bolt and plate fitted at the camp saw where they were drilled) ride on the collector's bed. */
 const LAY = { posts: { postRR: -.45, postRL: -.75, postFR: -1.05, postFL: -1.35 }, headers: { headerR: [1, -.75], headerF: [1, 3.7] },
   trayL: [-.6, -1.9], trayR: [2.7, -1.9], tub: [.25, -2.15], gravelStand: [.25, -1.3], rack: [1.4, -1.95], rackStand: [1.85, -1.15] };
-const BLOCKAT = { FL: { col: [-2.45, 0], stand: [-.9, -1.1, 'py'] }, RL: { col: [-2.45, 2.9], stand: [-1.1, 4.0, 'ny'] }, FR: { col: [4.45, 0], stand: [2.9, -1.1, 'py'] }, RR: { col: [4.45, 2.9], stand: [2.9, 4.0, 'ny'] } };
-const COLPARK = [4.45, 3.5];
+const BLOCKAT = { FL: { col: [-2.55, 0], stand: [-1.0, 1.0, 'ny'] }, RL: { col: [-2.55, 2.9], stand: [-1.0, 1.95, 'py'] }, FR: { col: [4.55, 0], stand: [3.0, 1.0, 'ny'] }, RR: { col: [4.55, 2.9], stand: [3.0, 1.95, 'py'] } };   /* the crab stands inside the footprint, the skid between it and the collector */
+const COLPARK = [3.6, 6.4];   /* off the back, clear of the crab's lanes */
 const WORKS = { R: { L: [-1.2, .9], R: [3.2, .9] }, F: { L: [-1.2, 2.0], R: [3.2, 2.0] } };   /* where the crab stands to put each frame together (left facing +x, right facing -x) */
 const LANE = { L: -1.35, R: 3.2, mid: 1.45, front: -1.3, rear: 4.9 };   /* the crab's walkways: down each side; across the middle while no frame lies there, else in front (A-frame behind) or behind (A-frame in front) */
 const DUN = [{ y: .9 }, { y: 1.9 }], DUNX = [-1.6, 2.45];   /* two dunnage bearers across the footprint, run out to the left under the laid-out posts */
@@ -350,8 +350,13 @@ function poseArm() {
   const t = DM.tool && TL[DM.tool]; if (t) { t.grp.position.copy(B); t.grp.quaternion.copy(DM.dirQ); }
   if (DM.held && DM.heldOff) { const o = DM.held.root || DM.held; const m = new T.Matrix4().compose(B, DM.dirQ, new T.Vector3(1, 1, 1)).multiply(DM.heldOff); m.decompose(o.position, o.quaternion, new T.Vector3()); }
 }
-function stowPt() { return crabL2W(0, 1.45, .35); }
-function reachCheck() { if (!CRAB.ready || !V.started) return; const d = DM.hand.distanceTo(mountW()); if (d > V.reachMax) { V.reachMax = d; V.reachWhat = 'step ' + V.stepNo + ': ' + V.say.slice(0, 60); } if (d > ARMMAX + 1e-3) V.reachBad++;
+function stowPt() { return crabL2W(0, DM.held ? 1.95 : 1.45, .35); }   /* carrying, the arm rides high so what hangs from it clears the body */
+function reachCheck() { if (!CRAB.ready || !V.started) return; const mw = mountW(); let d = DM.hand.distanceTo(mw);
+  if (d > ARMMAX && DM.stow) { DM.hand.copy(DM.handT); d = DM.hand.distanceTo(mw); } /* a stowed arm rides with the body: it never trails behind */
+  const rdesc = () => 'step ' + V.stepNo + (DM.follow ? ' FOLLOW' : '') + (DM.stow ? ' STOW' : '') + ' held ' + (DM.held && DM.held.root ? DM.held.root.name : '-') + ' crab ' + bpOf(CRAB.grp) + ' mount ' + (() => { const l = W3.site.worldToLocal(mw.clone()); return l.y.toFixed(2); })() + ' hand ' + (() => { const l = W3.site.worldToLocal(DM.hand.clone()); return l.x.toFixed(2) + ',' + (-l.z).toFixed(2) + ',' + l.y.toFixed(2); })() + ' ' + V.say.slice(0, 70);
+  if (d > ARMMAX + 1e-3) { V.rbs = V.rbs || {}; V.rbs[V.stepNo] = (V.rbs[V.stepNo] || 0) + 1; V.rfs = V.rfs || {}; if (!V.rfs[V.stepNo]) V.rfs[V.stepNo] = rdesc(); }
+  if (d > ARMMAX + 1e-3 && !V.reachFirst) V.reachFirst = rdesc(); if (0) V.reachFirst = 'step ' + V.stepNo + ' held ' + (DM.held && DM.held.root ? DM.held.root.name : '-') + ' crab ' + bpOf(CRAB.grp) + ' hand ' + (() => { const l = W3.site.worldToLocal(DM.hand.clone()); return l.x.toFixed(2) + ',' + (-l.z).toFixed(2) + ',' + l.y.toFixed(2); })() + ' ' + V.say.slice(0, 60);
+  if (d > V.reachMax) { V.reachMax = d; V.reachWhat = rdesc(); } if (d > ARMMAX + 1e-3) V.reachBad++;
   if (DM.held && DM.held.root) { const id = DM.held.root.name.replace('store2_', ''), m = (PCS[id] && PCS[id].mass) || (AF.pc[id.replace('af_', '')] && AF.pc[id.replace('af_', '')].mass) || (DM.held.root === FIX.skid ? 10 : DM.held.root.name.indexOf('gs_') >= 0 ? 6 : 0), M = DM.held.root.parent; const r = hyp(DM.hand.x - mountW().x, DM.hand.z - mountW().z);
     if (m && PCS[id] && PCS[id].state === 'drag') return; if (m * r > V.momMax.v) V.momMax = { v: m * r, id, kg: m, r }; if (/^(base|post)/.test(id) && PCS[id].state === 'grip') V.heavyGrip.push(id); } }
 function tickHand(dt) { const D = DM; if (D.follow) { D.hand.copy(D.follow()); D.handT.copy(D.hand); reachCheck(); return; } const d = D.hand.distanceTo(D.handT), s = D.v * dt; if (d <= s) D.hand.copy(D.handT); else D.hand.lerp(D.handT, s / d); const a = D.dirQ.angleTo(D.dirQT); if (a > 1e-6) D.dirQ.rotateTowards(D.dirQT, 1.6 * dt); if (D.stow) D.handT.copy(stowPt()); reachCheck(); }
@@ -384,7 +389,7 @@ function loadCollector() {
     new T.GLTFLoader().parse(b64buf(b64), '', gl => { const m = gl.scene; m.name = 'store2_col_model'; m.traverse(o => { if (!o.isMesh) return; o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; });
       m.scale.setScalar(COL.ks); const g = COL.grp = new T.Group(); g.name = 'store2_collector'; g.add(m); COL.model = m; W3.grp.add(g); g.add(part('store2_col_bed', a => { a.box(.9, .04, 1.5, 0, CB.BY - .02, -.05, 'wood'); }));
       g.updateMatrixWorld(true); const bb = new T.Box3(); m.traverse(n => { if (n.isMesh) { const gg = n.geometry; if (!gg.boundingBox) gg.computeBoundingBox(); bb.union(gg.boundingBox.clone().applyMatrix4(n.matrixWorld)); } }); COL.box = bb;
-      const s = S(COLPARK[0], COLPARK[1], FACE.py); COL.x = s[0]; COL.z = s[1]; COL.yaw = s[2]; COL.ready = true; poseCol(); loadCargo(); poseCargo(); }, e => { V.failed = 'the collector model did not parse'; ERR('col', e); }); } catch (e) { ERR('col', e); V.failed = 'the collector model did not load'; } };
+      const s = S(COLPARK[0], COLPARK[1], FACE.px); COL.x = s[0]; COL.z = s[1]; COL.yaw = s[2]; COL.ready = true; poseCol(); loadCargo(); poseCargo(); }, e => { V.failed = 'the collector model did not parse'; ERR('col', e); }); } catch (e) { ERR('col', e); V.failed = 'the collector model did not load'; } };
   if (root.LI_COLLECTOR_LIVE_B64) { done(); return; }
   const s = document.createElement('script'); s.src = 'assets/collector/collector_live_b64.js'; s.onload = done; s.onerror = () => { V.failed = 'the collector model file is missing'; }; document.head.appendChild(s);
 }
@@ -434,15 +439,19 @@ function* setAtFree(p, q, v) { const D = DM, op = new T.Vector3(), oq = new T.Qu
   if (!v) { yield* hand(new T.Vector3(wp.x, Math.max(wp.y, D.hand.y) + .1, wp.z)); D.dirQT.copy(hq); yield* turnTo(hq); yield* hand(wp, .5); } else { D.dirQT.copy(hq); yield* hand(wp, v); } }
 function* letGo() { yield* wait(.15); const o = DM.held; DM.held = null; DM.heldOff = null; yield* hand(DM.hand.clone().add(new T.Vector3(0, .35, 0)), .8); yield* turnTo(hangQ()); return o; }
 /* a small part leaves its tray: drawn from that moment, lying in the tray */
+/* small parts (shoes, nuts, screws) are fetched from their tray on foot: the arm never reaches more than 2.0 m (CAIRN ruling 3) */
+function* toTray(P) { const t = LAY['tray' + P.tray], m = mountW(), tw = P2W([t[0], t[1], 0]); if (hyp(m.x - tw.x, m.z - tw.z) < 1.6) return null;
+  const h = siteXY(), back = [h[0], h[1], CRAB.tyaw - V.syaw]; yield* goTo(t[0] + (t[0] > 1 ? 1.1 : -1.1), t[1], t[0] > 1 ? FACE.nx : FACE.px); V.trayTrips = (V.trayTrips || 0) + 1; return back; }
+function* trayBack(b) { if (b) yield* goTo(b[0], b[1], b[2]); }
 function fromTray(P) { const tp = trayOf(P).position.clone().add(new T.Vector3(0, .03 + P.T / 2, 0)); P.root.position.copy(tp); P.root.quaternion.copy(siteQ()); P.root.visible = true; P.state = 'out'; prevPos.delete(P.root); }
-function* place(id, pose, hover) { const P = PCS[id]; yield* change('grip'); if (P.state === 'tray') fromTray(P); yield* grasp(P.root); P.state = 'grip'; yield* setAt(pose.p, pose.q, hover || .35); yield* letGo(); P.root.position.copy(pose.p); P.root.quaternion.copy(pose.q); P.state = 'placed'; }
+function* place(id, pose, hover) { const P = PCS[id]; yield* change('grip'); let back = null; if (P.state === 'tray') { back = yield* toTray(P); fromTray(P); } yield* grasp(P.root); P.state = 'grip'; yield* trayBack(back); yield* setAt(pose.p, pose.q, hover || .35); yield* letGo(); P.root.position.copy(pose.p); P.root.quaternion.copy(pose.q); P.state = 'placed'; }
 /* a screw (or nut): the driver takes it from its tray, turns it along its drive direction and drives it in from outside */
 function* driveIn(id, pose, dW) {
-  const P = PCS[id]; yield* change('driver'); const tp = trayOf(P).position.clone().add(new T.Vector3(0, .05, 0));
+  const P = PCS[id]; yield* change('driver'); const back = yield* toTray(P); const tp = trayOf(P).position.clone().add(new T.Vector3(0, .05, 0));
   yield* turnTo(hangQ()); yield* hand(tp.clone().add(new T.Vector3(0, TLEN.driver + .3, 0))); yield* hand(tp.clone().add(new T.Vector3(0, TLEN.driver + P.L / 2, 0)), .4);
   P.root.visible = true; P.state = 'driver'; prevPos.delete(P.root); const sq = new T.Quaternion().setFromUnitVectors(new T.Vector3(1, 0, 0), new T.Vector3(0, -1, 0));
   { const hm = new T.Matrix4().compose(DM.hand, DM.dirQ, new T.Vector3(1, 1, 1)), om = new T.Matrix4().compose(new T.Vector3(DM.hand.x, DM.hand.y - TLEN.driver - P.L / 2, DM.hand.z), DM.dirQ.clone().multiply(sq), new T.Vector3(1, 1, 1)); DM.held = { root: P.root }; DM.heldOff = hm.invert().multiply(om); }
-  yield* hand(DM.hand.clone().add(new T.Vector3(0, .35, 0)));
+  yield* hand(DM.hand.clone().add(new T.Vector3(0, .35, 0))); yield* trayBack(back);
   const out = pose.p.clone().sub(dW.clone().multiplyScalar(P.L + .03));
   yield* setAtFree(out, pose.q); yield* setAtFree(pose.p, pose.q, .05);
   DM.held = null; DM.heldOff = null; P.root.position.copy(pose.p); P.root.quaternion.copy(pose.q); P.state = 'placed';
@@ -472,10 +481,10 @@ function* gravel(k) { const C = CORN[k]; yield* change('scoop'); yield* goTo(LAY
   yield* hand(P2W([C.x, C.y, .6]), 1); }
 /* ---- the blocks: the collector brings each on its bed, the crab hooks the plank skid on the bed edge and eases the block down it into the pocket (it never lifts a block) ---- */
 const colSpot = k => { const b = BLOCKAT[k], C = CORN[k], right = C.x > 1; return { x: b.col[0], y: C.y + (right ? -1 : 1) * BLOCKZ[k], face: right ? FACE.py : FACE.ny }; };
-function* colToSpot(k) { const sp = colSpot(k), here = colXY(); if (hyp(here[0] - sp.x, here[1] - sp.y) < .02) return;
-  const side = x => x > 1 ? 3.6 : -1.3, a = side(here[0]), b = side(sp.x);
-  if (Math.sign(here[0] - 1) === Math.sign(sp.x - 1)) yield* colGo([[a, here[1]], [a, sp.y], [sp.x, sp.y]], sp.face);
-  else yield* colGo([[a, here[1]], [a, 1.45], [b, 1.45], [b, sp.y], [sp.x, sp.y]], sp.face); }
+/* the collector's round: outside the crab's lanes, behind (y 6.4) and in front (y -2.9) of everything, never past the winch side between the frames */
+const CRING = { R: 4.55, L: -2.55, rear: 6.4, front: -2.9 };
+const CROUTE = { RR: [[CRING.R, CRING.rear]], RL: [[CRING.R, CRING.rear], [CRING.L, CRING.rear]], FL: [], FR: [[CRING.L, CRING.front], [CRING.R, CRING.front]] };
+function* colToSpot(k) { const sp = colSpot(k); yield* colGo([...CROUTE[k], [sp.x, sp.y]], sp.face); }
 function skidPose(k) { const C = CORN[k], right = C.x > 1, s = right ? -1 : 1, top = colW(new T.Vector3(.45, CB.BY, BLOCKZ[k])), foot = P2W([C.x - s * .275, C.y, -.188]);
   const d = foot.clone().sub(top), L = 2.1, u = d.clone().normalize(), c = top.clone().add(u.clone().multiplyScalar(L / 2 - .02)), q = new T.Quaternion().setFromUnitVectors(dirW([1, 0, 0]), u).multiply(siteQ()), n = new T.Vector3(0, 1, 0).applyQuaternion(q);
   return { p: c.add(n.clone().multiplyScalar(.02)), q, top, foot, u, n, slope: Math.asin(Math.min(1, -u.y)) }; }
@@ -497,7 +506,7 @@ function* slideBlock(k) {
 }
 function* setBlock(k) {
   const b = BLOCKAT[k], C = CORN[k], st = b.stand;
-  yield* goTo(st[0], st[1] + (st[2] === 'py' ? -.6 : .6), FACE[st[2]]);   /* wait clear while the collector comes */
+  yield* goTo(1, 1.45, FACE.py);   /* wait in the empty middle while the collector comes */
   note('The collector brings the ' + k + ' block on its bed.'); yield* colToSpot(k);
   yield* goTo(st[0], st[1], FACE[st[2]]);
   yield* setSkid(k); yield* slideBlock(k); yield* skidBack(k);
@@ -521,7 +530,7 @@ function* groundScrew(key, x, y, stand) { const g = FIX.gs[key]; yield* fetchScr
   yield* hand(hp, .5); let d = 0; const s0 = top.clone();
   yield until(dt => { d = Math.min(1, d + .35 * dt); g.g.position.copy(s0).add(new T.Vector3(0, -d * .9, 0)); g.g.rotation.y = V.syaw + d * 40; DM.handT.copy(g.g.position.clone().add(new T.Vector3(0, .15 + TLEN.driver, 0))); DM.hand.copy(DM.handT); return d >= 1; });
   g.g.position.copy(P2W([x, y, .1])); g.g.quaternion.copy(siteQ()); g.state = 'in'; V.screwsDriven++; yield* hand(DM.hand.clone().add(new T.Vector3(0, .3, 0))); }
-function* pullScrew(key, stand) { const g = FIX.gs[key]; yield* goTo(stand[0], stand[1], stand[2]); yield* change('driver'); yield* turnTo(hangQ());
+function* pullScrew(key, stand) { const g = FIX.gs[key]; if (stand[3] === 'direct') yield* walkTo(stand[0], stand[1], stand[2]); else yield* goTo(stand[0], stand[1], stand[2]); yield* change('driver'); yield* turnTo(hangQ());
   const s0 = P2W([g.x, g.y, .1]); yield* hand(s0.clone().add(new T.Vector3(0, .15 + TLEN.driver + .3, 0))); yield* hand(s0.clone().add(new T.Vector3(0, .15 + TLEN.driver, 0)), .4); g.state = 'pulling'; let d = 0;
   yield until(dt => { d = Math.min(1, d + .35 * dt); g.g.position.copy(s0).add(new T.Vector3(0, d * .9, 0)); g.g.rotation.y = V.syaw - d * 40; DM.handT.copy(g.g.position.clone().add(new T.Vector3(0, .15 + TLEN.driver, 0))); DM.hand.copy(DM.handT); return d >= 1; });
   g.g.quaternion.copy(siteQ()); DM.held = { root: g.g }; const hm = new T.Matrix4().compose(DM.hand, DM.dirQ, new T.Vector3(1, 1, 1)), om = new T.Matrix4().compose(g.g.position, g.g.quaternion, new T.Vector3(1, 1, 1)); DM.heldOff = hm.invert().multiply(om); g.state = 'carried'; V.screwsPulled++;
@@ -553,7 +562,7 @@ function* dragPost(id) { const P = PCS[id], f = poseOf(id, FRAMES[P.frame].flat)
   yield* letGo(); P.root.position.copy(f.p); P.root.quaternion.copy(f.q); P.state = 'placed'; V.drags.push({ id, kg: P.mass, m: +(P.c[0] - LAY.posts[id]).toFixed(2) }); }
 function* placeHeader(f) { const Fr = FRAMES[f], P = PCS[Fr.header], xy = LAY.headers[Fr.header], st = f === 'R' ? [1, -1.3, FACE.py] : [1, 4.6, FACE.ny];
   yield* goTo(st[0], st[1], st[2]); yield* change('grip'); yield* grasp(P.root); P.state = 'grip';
-  const tgt = f === 'R' ? [1, -1.3, FACE.py] : [-.5, 1.5, FACE.px]; yield* goTo(tgt[0], tgt[1], tgt[2]); const pose = poseOf(P.id, Fr.flat); yield* setAt(pose.p, pose.q, .3); yield* letGo(); P.root.position.copy(pose.p); P.root.quaternion.copy(pose.q); P.state = 'placed'; }
+  const tgt = f === 'R' ? [1, -1.3, FACE.py] : [1, 3.1, FACE.ny]; yield* goTo(tgt[0], tgt[1], tgt[2]); const pose = poseOf(P.id, Fr.flat); yield* setAt(pose.p, pose.q, .3); yield* letGo(); P.root.position.copy(pose.p); P.root.quaternion.copy(pose.q); P.state = 'placed'; }
 function* assembleFlat(f) {
   const Fr = FRAMES[f], a = Fr.flat, Wk = WORKS[f], WL = () => goTo(Wk.L[0], Wk.L[1], FACE.px), WR = () => goTo(Wk.R[0], Wk.R[1], FACE.nx);
   V.flat = f; for (const id of [Fr.posts[1], Fr.posts[0]]) yield* dragPost(id);
@@ -570,7 +579,7 @@ function* raiseFrame(f) {
   yield* dock(); const target = sling(Fr); AF.hookAt = head.clone().add(new T.Vector3(0, -.3, 0)); const lenT = head.distanceTo(target);
   note('Drive on, brake off: the hook goes down to the ' + Fr.name + ' header. Drive stops: brake on.');
   yield* runDrive(dt => { const d = AF.hookAt.distanceTo(head), nd = Math.min(lenT, d + .5 * dt); AF.hookAt = head.clone().lerp(target, nd / lenT); W.wound -= .5 * dt; return nd >= lenT; });
-  yield* undock(); const ss = f === 'R' ? [1, -1.3, FACE.py] : [-.5, 1.5, FACE.px]; yield* goTo(ss[0], ss[1], ss[2]); yield* change('grip');
+  yield* undock(); const ss = f === 'R' ? [1, -1.3, FACE.py] : [1, 3.1, FACE.ny]; yield* goTo(ss[0], ss[1], ss[2]); yield* change('grip');
   const sp = sling(Fr); yield* turnTo(hangQ()); yield* hand(sp.clone().add(new T.Vector3(0, .5 + TLEN.grip, 0))); yield* hand(sp.clone().add(new T.Vector3(0, TLEN.grip, 0)), .4); Fr.sling = 'on'; note('Sling round the middle of the ' + Fr.name + ' header, on the hook.'); yield* wait(.3); yield* hand(sp.clone().add(new T.Vector3(0, .6, 0)));
   yield* dock();
   note('Take the slack. Trial lift: 50 mm, then pause and check the anchors.');
@@ -604,26 +613,26 @@ function* raiseFrame(f) {
 const AFBED = { legL: [-.25, 1.08, 0], legR: [-.25, 1.18, 0], bar: [.05, 1.06, -.3], head: [.1, 1.1, .45] };
 const bedQ = (n, isScrew) => isScrew ? new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), PI / 2) : yawQ(PI / 2);
 function* moveAF() {
-  const W = AF.W, U = [.6, 5.0, FACE.nx];
+  const W = AF.W, U = [.45, 5.3, FACE.nx];
   yield* tiltAF(STN.R.lying, 'The crab takes the A-frame by its left leg and lowers it back onto the ground behind the store (its feet turn on the anchor heads; the back guy goes slack).');
   AF.reeved = false; note('The winch rope is run off the head sheave and wound in; the back guy is unhooked and coiled on the head.'); yield* hookBackGuy(false);
   /* the collector comes round to the left of the lying A-frame */
-  const cp = [-1.15, 4.9]; yield* goTo(U[0], U[1], U[2]); note('The collector comes round behind the store, beside the lying A-frame.');
+  const cp = [-.9, 5.5]; yield* goTo(U[0], U[1], U[2]); note('The collector comes round behind the store, beside the lying A-frame.');
   yield* colGo([[3.6, colXY()[1]], [3.6, 2.2], [cp[0], 2.2], cp], FACE.py);
   /* apart: bar pins out, head pins out; each piece (14 kg or less) onto the bed */
   AF.mode = 'apart'; yield* change('grip');
   for (const n of ['bar', 'legR', 'legL', 'head']) { const pc = AF.pc[n]; yield* goTo(U[0], U[1], U[2]); pc.state = 'loose'; yield* grasp(pc.root); const b = AFBED[n]; yield* onBed(new T.Vector3(b[0], b[1], b[2]), bedQ(n)); pc.state = 'collector'; V.afMoves.push(n); }
   /* the three anchors pulled and each carried by the crab to its place at the front and driven again */
-  const anch = { A1: [LEGX[0], STN.F.feet, [LANE.L, -.4, FACE.px], [LANE.L, STN.R.feet, FACE.px]], A2: [LEGX[1], STN.F.feet, [LANE.R, -.4, FACE.nx], [3.0, STN.R.feet, FACE.nx]], A3: [STN.F.back[0], STN.F.back[1], [1, -1.25, FACE.ny], [1, 4.85, FACE.py]] };
+  const anch = { A1: [LEGX[0], STN.F.feet, [LANE.L, -.4, FACE.px], [.6, 3.6, FACE.nx, 'direct']], A2: [LEGX[1], STN.F.feet, [LANE.R, -.4, FACE.nx], [3.0, STN.R.feet, FACE.nx]], A3: [STN.F.back[0], STN.F.back[1], [1, -1.25, FACE.ny], [1, 4.85, FACE.py]] };
   for (const k of ['A1', 'A2', 'A3']) { const a = anch[k]; note('Anchor pulled; the crab carries it round to the front and screws it in again.'); yield* pullScrew(k, a[3]); yield* groundScrewHeld(k, a[0], a[1], a[2]); }
   /* carried round: the collector backs down the left side to beside the empty footprint */
   AF.at = 'F'; AF.ang = STN.F.lying; note('The collector carries the A-frame down the left side to beside the footprint.');
-  yield* goTo(.75, 1.3, FACE.nx); yield* colGo([[cp[0], 1.3]], FACE.py, true); V.afCarried = true;
+  yield* goTo(.45, 1.3, FACE.nx); yield* colGo([[cp[0], 1.3]], FACE.py, true); V.afCarried = true;
   /* the pieces laid out lying inward over the empty footprint, pinned on the anchor heads */
-  for (const n of ['legL', 'legR', 'bar', 'head']) { yield* goTo(.75, 1.3, FACE.nx); yield* change('grip'); const pc = AF.pc[n]; yield* grasp(pc.root); pc.state = 'loose'; const f = afPoseOf(n, 'F', STN.F.lying); yield* setAt(f.p, f.q, .3); yield* letGo(); pc.state = 'on'; V.afMoves.push(n + ' set'); }
+  for (const n of ['legL', 'legR', 'bar', 'head']) { yield* goTo(.45, 1.3, FACE.nx); yield* change('grip'); const pc = AF.pc[n]; yield* grasp(pc.root); pc.state = 'loose'; const f = afPoseOf(n, 'F', STN.F.lying); yield* setAt(f.p, f.q, .3); yield* letGo(); pc.state = 'on'; V.afMoves.push(n + ' set'); }
   AF.mode = 'pivot'; AF.state = 'lying'; AF.reeved = true; note('Pinned: feet on the front anchor heads, bar and head; the winch rope is run back over the head sheave.');
   /* the collector goes back to its place */
-  yield* goTo(1.6, 2.4, FACE.px); yield* colGo([[cp[0], 4.9], [3.6, 4.9], [3.6, COLPARK[1]], COLPARK], FACE.py);
+  yield* colGo([[cp[0], COLPARK[1]], COLPARK], FACE.px); yield* goTo(1.6, 2.4, FACE.px);
   yield* tiltAF(STN.F.erect, 'The crab raises the A-frame by its left leg over the front of the store.');
   yield* hookBackGuy(true);
   yield* dock(); note('Rear PTO docked. No-load test: the drive turns the drum, it stops, the brake holds.'); let e = 0; yield* runDrive(dt => { W.wound += .3 * dt; e += dt; return e > 1; }); yield* undock();
@@ -638,7 +647,7 @@ function* script() {
   yield* doStep(STEPS[0], function* () { for (const k of K4) { yield* gotoCorner(k); yield* probe(k, 0); } V.marks = V.readings.splice(0); }, 'site');
   V.warp = 2.4;
   yield* doStep(STEPS[1], function* () { for (const k of K4) { yield* gotoCorner(k); yield* dig(k); } for (const k of K4) yield* gravel(k); }, 'footings');
-  yield* doStep(STEPS[2], function* () { for (const k of ['RR', 'FR', 'FL', 'RL']) yield* setBlock(k); yield* colGo([[-1.3, colXY()[1]], [-1.3, 1.45], [3.6, 1.45], [3.6, COLPARK[1]], COLPARK], FACE.py); }, 'footings');
+  yield* doStep(STEPS[2], function* () { for (const k of ['RR', 'RL', 'FL', 'FR']) yield* setBlock(k); yield* colGo([[CRING.R, CRING.front], [CRING.L, CRING.front], [CRING.L, CRING.rear], COLPARK], FACE.px); }, 'footings');
   yield* doStep(STEPS[3], function* () {
     yield* groundScrew('W', GSP.W[0], GSP.W[1], [LANE.R, 2.6, FACE.px]);
     yield* groundScrew('A1', LEGX[0], STN.R.feet, [LANE.L, STN.R.feet, FACE.px]); yield* groundScrew('A2', LEGX[1], STN.R.feet, [3.0, STN.R.feet, FACE.nx]); yield* groundScrew('A3', STN.R.back[0], STN.R.back[1], [1, 4.85, FACE.py]);
@@ -664,12 +673,13 @@ function poseFrames() { for (const f in FRAMES) { const Fr = FRAMES[f]; Fr.tg.qu
   if (Fr.sling === 'on' && AF.hookAt && V.started) { const sp = sling(Fr); if (Math.abs(Fr.ang - Fr.flat) > 1e-6 || AF.hookAt.distanceTo(sp) < .05) AF.hookAt = sp; }
   if (Fr.guys) for (const r of Fr.guys) setRope(r, r.top(), r.eye); } }
 /* nothing passes through the crab: points through every piece and kit part, in the crab's own axes, against its body box */
+const bpOf = o => { const l = W3.site.worldToLocal(o.getWorldPosition(new T.Vector3())); return '[' + l.x.toFixed(2) + ',' + (-l.z).toFixed(2) + ']'; };
 const tmpM = () => new T.Matrix4();
 function thruCheck() { if (!CRAB.box || !CRAB.grp) return; V.thruChecks++; CRAB.grp.updateMatrixWorld(true); const inv = tmpM().copy(CRAB.grp.matrixWorld).invert(), bb = CRAB.box.clone().expandByScalar(-.03), v = new T.Vector3();
   const objs = []; for (const id in PCS) if (PCS[id].root && PCS[id].root.visible) objs.push([id, PCS[id].root]); for (const n in AF.pc) objs.push(['af_' + n, AF.pc[n].root]); objs.push(['winch', AF.wh], ['skid', FIX.skid]); objs.push(['trayL', FIX.trayL], ['trayR', FIX.trayR], ['tub', FIX.tub]);
   for (const [nm, o] of objs) { o.updateMatrixWorld(true); let hit = false; o.traverse(m => { if (hit || !m.isMesh) return; const g = m.geometry; if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox, sz = b.getSize(new T.Vector3()), n = [sz.x, sz.y, sz.z].map(s => clamp(Math.ceil(s / .08), 1, 40));
     const M = tmpM().multiplyMatrices(inv, m.matrixWorld); for (let i = 0; i <= n[0] && !hit; i++) for (let j = 0; j <= n[1] && !hit; j++) for (let k = 0; k <= n[2]; k++) { v.set(b.min.x + sz.x * i / n[0], b.min.y + sz.y * j / n[1], b.min.z + sz.z * k / n[2]).applyMatrix4(M); if (bb.containsPoint(v)) { hit = true; break; } } });
-    if (hit) { V.thru++; V.thruWhat = nm + ' (step ' + V.stepNo + ')'; } } }
+    if (hit) { V.thru++; if (!V.thruFirst) V.thruFirst = nm + ' step ' + V.stepNo + ' crab ' + bpOf(CRAB.grp) + ' ' + V.say.slice(0, 50); V.thruWhat = nm + ' (step ' + V.stepNo + ') crab ' + bpOf(CRAB.grp) + ' ' + V.say.slice(0, 50); } } }
 /* the work area actually used: every robot's whole box (legs included) and every kit piece, in site (blueprint x, y) metres */
 function boxCornersBp(box, M) { const out = []; for (const x of [box.min.x, box.max.x]) for (const z of [box.min.z, box.max.z]) { const w = new T.Vector3(x, box.min.y, z).applyMatrix4(M), l = W3.site.worldToLocal(w); out.push([l.x, -l.z]); } return out; }
 function trackExtent() { if ((V.extN = (V.extN || 0) + 1) % 6) return; const E = V.ext || (V.ext = { x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9, low: { x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9 } }), add = (p, low) => { const e = low ? E.low : E; e.x0 = Math.min(e.x0, p[0]); e.x1 = Math.max(e.x1, p[0]); e.y0 = Math.min(e.y0, p[1]); e.y1 = Math.max(e.y1, p[1]); };
@@ -678,7 +688,7 @@ function trackExtent() { if ((V.extN = (V.extN || 0) + 1) % 6) return; const E =
     for (const o of objs) { const bb = new T.Box3().setFromObject(o); if (bb.isEmpty()) continue; const low = bb.max.y - V.sbase < .25; boxCornersBp(bb, new T.Matrix4()).forEach(p => add(p, low)); } } }
 /* the crab's body against the collector's box (both robots are solid) */
 function colThruCheck() { if (!COL.box || !CRAB.box) return; CRAB.grp.updateMatrixWorld(true); COL.grp.updateMatrixWorld(true); const inv = new T.Matrix4().copy(CRAB.grp.matrixWorld).invert(), M = new T.Matrix4().multiplyMatrices(inv, COL.grp.matrixWorld), bb = CRAB.box.clone().expandByScalar(-.03), b = COL.box, v = new T.Vector3();
-  for (let i = 0; i <= 6; i++) for (let j = 0; j <= 4; j++) for (let k = 0; k <= 8; k++) { v.set(b.min.x + (b.max.x - b.min.x) * i / 6, b.min.y + (b.max.y - b.min.y) * j / 4, b.min.z + (b.max.z - b.min.z) * k / 8).applyMatrix4(M); if (bb.containsPoint(v)) { V.colThru++; V.colThruWhat = 'step ' + V.stepNo + ': ' + V.say.slice(0, 50); return; } } }
+  for (let i = 0; i <= 6; i++) for (let j = 0; j <= 4; j++) for (let k = 0; k <= 8; k++) { v.set(b.min.x + (b.max.x - b.min.x) * i / 6, b.min.y + (b.max.y - b.min.y) * j / 4, b.min.z + (b.max.z - b.min.z) * k / 8).applyMatrix4(M); if (bb.containsPoint(v)) { V.colThru++; if (!V.colFirst) V.colFirst = 'step ' + V.stepNo + ' pt ' + v.toArray().map(q => q.toFixed(2)) + ' yaw ' + (CRAB.yaw - V.syaw).toFixed(2) + ' cbox ' + JSON.stringify([bb.min.toArray(), bb.max.toArray()].map(r => r.map(q => +q.toFixed(2)))) + ' crab ' + bpOf(CRAB.grp) + ' col ' + bpOf(COL.grp) + V.say.slice(0, 40); V.colThruWhat = 'step ' + V.stepNo + ' crab ' + bpOf(CRAB.grp) + ' col ' + bpOf(COL.grp) + ': ' + V.say.slice(0, 50); return; } } }
 function tick1(dt) {
   if (!V.settled && CRAB.ready) { DM.hand.copy(stowPt()); DM.handT.copy(DM.hand); DM.dirQ.copy(hangQ()); DM.dirQT.copy(DM.dirQ); DM.stow = true; V.settled = true; }
   V.t += dt; if (V.started) { runGen(Q, dt); crabStep(dt); colStep(dt); }
@@ -797,8 +807,8 @@ root.__store2 = { clash, ready: () => V.ready && COL.ready, failed: () => V.fail
   drawn: () => { const o = {}; for (const id in PCS) o[id] = pieceReport(id); return o; }, states: () => { const o = {}; for (const id in PCS) o[id] = PCS[id].state; return o; },
   rules: () => ({ brakeBad: V.brakeBad, brakeChecks: V.brakeChecks, brakeWhat: V.brakeWhat || '', slingBad: V.slingBad, slingChecks: V.slingChecks, slingWhat: V.slingWhat || '', thru: V.thru, thruWhat: V.thruWhat, thruChecks: V.thruChecks, trials: V.trials.slice(), readings: V.readings.slice(), dirt: Object.assign({}, V.dirt), guys: V.guys || 0, docked: V.docked || null }),
   frames: () => { const o = {}; for (const f in FRAMES) o[f] = { ang: FRAMES[f].ang, sling: FRAMES[f].sling, held: FRAMES[f].held }; return o; }, winch: () => { const w = Object.assign({ aframe: AF.state, at: AF.at }, AF.W); return { R: w, F: w }; },
-  extent: () => V.ext, extra: () => ({ reachMax: V.reachMax, reachBad: V.reachBad, reachWhat: V.reachWhat, momMax: V.momMax, heavyGrip: V.heavyGrip.slice(), holdBack: V.holdBack.slice(), drags: V.drags.slice(), afMoves: V.afMoves.slice(), afCarried: !!V.afCarried, afAt: AF.at, afState: AF.state, blocksDelivered: V.blocksDelivered, screwsDriven: V.screwsDriven, screwsPulled: V.screwsPulled, backGuy: !!AF.backOn, colThru: V.colThru, colThruWhat: V.colThruWhat, ext: V.ext, skidAt: FIX.skidAt }),
-  collector: () => ({ x: COL.x, z: COL.z, ready: COL.ready, cargo: COL.cargo.size }),
+  extent: () => V.ext, extra: () => ({ thruFirst: V.thruFirst, colFirst: V.colFirst, reachFirst: V.reachFirst, trayTrips: V.trayTrips || 0, rbs: V.rbs, rfs: V.rfs, reachMax: V.reachMax, reachBad: V.reachBad, reachWhat: V.reachWhat, momMax: V.momMax, heavyGrip: V.heavyGrip.slice(), holdBack: V.holdBack.slice(), drags: V.drags.slice(), afMoves: V.afMoves.slice(), afCarried: !!V.afCarried, afAt: AF.at, afState: AF.state, blocksDelivered: V.blocksDelivered, screwsDriven: V.screwsDriven, screwsPulled: V.screwsPulled, backGuy: !!AF.backOn, colThru: V.colThru, colThruWhat: V.colThruWhat, ext: V.ext, skidAt: FIX.skidAt }),
+  collector: () => ({ x: COL.x, z: COL.z, ready: COL.ready, cargo: COL.cargo.size, box: COL.box && [COL.box.min.toArray(), COL.box.max.toArray()], at: bpOf(COL.grp), corners: COL.box && (COL.grp.updateMatrixWorld(true), boxCornersBp(COL.box, COL.grp.matrixWorld).map(p => p.map(v => +v.toFixed(2)))) }),
   kit: () => ({ gs: Object.fromEntries(Object.entries(FIX.gs || {}).map(([k, g]) => [k, g.state])) }),
   crab: () => ({ x: CRAB.x, z: CRAB.z, ready: CRAB.ready, rd: CRAB.rd, box: CRAB.box ? [CRAB.box.min.toArray(), CRAB.box.max.toArray()] : null, inScene: (() => { for (let p = CRAB.grp; p; p = p.parent) if (p === SCENE) return true; return false; })(), hidden: V.hid }),
   site: () => ({ plotFit: V.plotFit || null, xz: V.siteXZ, yaw: V.syaw, base: V.sbase, bin: V.binXZ, distBin: V.distBin, info: V.siteInfo && { tried: V.siteInfo.tried, why: V.siteInfo.why } }), jump: () => ({ max: V.jump, what: V.jumpWhat }), resetJump: () => { V.jump = 0; V.jumpWhat = ''; },

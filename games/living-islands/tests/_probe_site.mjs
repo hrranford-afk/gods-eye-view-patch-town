@@ -7,7 +7,7 @@ const p = await c.newPage(); p.setDefaultTimeout(1800000); const t0 = Date.now()
 await p.goto('file://' + ROOT + '/islands_look.html?game=gift&level=1&store=2');
 await p.waitForFunction(() => window.__store2 && (__store2.failed() || (__store2.ready() && __store2.crab().ready)), null, { timeout: 1800000 });
 console.log('t', (Date.now() - t0) / 1000);
-console.log(JSON.stringify(await p.evaluate(() => ({ failed: __store2.failed(), errs: __store2.errs(), site: __store2.site(), clash: __store2.ready() ? __store2.clash() : null, crab: __store2.crab() }))), errs.slice(0, 3));
+console.log(JSON.stringify(await p.evaluate(() => ({ failed: __store2.failed(), errs: __store2.errs(), site: __store2.site(), clash: __store2.ready() ? __store2.clash() : null, crab: __store2.crab(), col: __store2.collector() }))), errs.slice(0, 3));
 if (process.argv.includes('run')) {
   await p.evaluate(() => __store2.tap()); let last = -1, lastSay = ''; const t1 = Date.now();
   for (let i = 0; i < 20000; i++) { const r = await p.evaluate(() => { for (let k = 0; k < 300 && !__store2.finished() && !__store2.failed(); k++) __store2.step(1 / 30, 1); return { n: __store2.stepNo(), say: __store2.say(), fin: __store2.finished(), failed: __store2.failed(), t: __store2.simT() }; });
