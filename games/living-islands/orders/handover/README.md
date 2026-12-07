@@ -31,3 +31,10 @@ L5. Night-4 jobs still open (orders/night4/README.md: K1 harvest, K2 bite, K3 re
 
 ## What a good answer file says
 What you made, test counts, what you could NOT do, and one honest "Flaws" line. Short. The owner is dyslexic: plain words, numbered.
+
+L6. BLENDER FINE DETAIL (owner, 7 Dec). Small props made in Blender (headless, on the home machine): the crab's tools (grip, driver, probe, hoe, rake, saw), flower pots, screw block, gravel tub. Each: real size in metres, a .glb plus a far/low version, triangle budget (high <= 1,500, low <= 300 each), no brands, pivot where the robot holds it. Put in assets/props/<name>/ with a short README (size, triangles, where it is held). The game uses them only behind a flag until CAIRN or the owner approves the look.
+
+## Working with Dot (ChatGPT, has GitHub access)
+- Dot works on its OWN branch (dot/<job>) and opens a pull request; it never pushes to citylab/cloud-islands or gh-pages.
+- Same rules and same checks as everyone. Its answer files go to orders/handover/answers/<job>_dot.md.
+- Good jobs for Dot: L2 (rules model from a blueprint), L3, L1. Pictures and taste still go to the owner.
