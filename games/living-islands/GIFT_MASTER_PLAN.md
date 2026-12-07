@@ -324,3 +324,14 @@ place to load up his shell and stuff when he wants to go and do other jobs, load
 So: the bench the crab builds becomes its home base. Its tools live there; it loads its shell (and later its trailer) there
 before any job, and comes back to unload. First build: tools still come from the camp bench (the new one does not exist yet);
 at the end they move to the crab workshop. Later: a trailer spot beside it, shelves/hooks, a small roof.
+
+## 7 Dec 13:15, owner: the crab's eyes and claws (queued after the crab workshop build)
+Owner: "The crab's got multiple eyes now. Does that mean it can do 2 jobs at once? Or it follows multiple things? That'd be fun to watch."
+Job, one builder, behind the bench flag first:
+1. EYES: each eye stalk tracks its own target at each step (the screw going in, the level/probe, the collector bringing the next piece,
+   a robot nearby). Smooth turning, never through the shell. Shows what the crab is paying attention to. Check first how the eyes are
+   built (`&eyes=slot|round`, head/ and blender/), whether each stalk can turn on its own; survive setQuality('low').
+2. CLAWS: the two front claws (now idle) hold the board steady on the bench while the arm drives the screws: real two-handed work.
+   Measured: claw pads on the board within 2 cm while the arm screws; claws never pass through the bench or the board.
+3. Later: the crab as spotter for other robots (watch the collector's load, stop a robot if something goes wrong).
+Close-up camera moments so the eyes show on the iPad.
