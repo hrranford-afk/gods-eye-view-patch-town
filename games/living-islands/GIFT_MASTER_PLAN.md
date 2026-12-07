@@ -305,3 +305,7 @@ Order proposed, one new ability per building:
 - The collector's wing cases must open from the front, by the head, lifting like scissor doors.
 - Its tools live inside, hidden under the wings. To change tool it opens its wings, reaches into its own toolbox, takes the tool, and closes up. No outside rack.
 - CAIRN's note: this ritual should become how every robot keeps its tools, not only for gardening. To be confirmed.
+
+## 7 Dec, owner on the wings (watched on the iPad)
+"Really impressed. Love the detail that goes into getting the right tools." Not liked: how it makes the soil.
+"It doesn't use the hoe or the rake properly." Later job: tilling with a real hoe stroke and a rake pass, soil visibly turned.
