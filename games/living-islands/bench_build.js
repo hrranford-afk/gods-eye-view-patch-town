@@ -196,10 +196,11 @@ function chooseCamp(sim, scene) {
   const yard = sim.pl.yard, rect = yard.rect || { left: 6.2, right: 6.8, back: 3.5, front: 4.7 }, cy = Math.cos(yard.yaw), sy = Math.sin(yard.yaw), inYard = (x, z) => { const dx = x - yard.x, dz = z - yard.z, lx = dx * cy - dz * sy, lz = dx * sy + dz * cy; return lx > -rect.left - .3 && lx < rect.right + .3 && lz > -rect.back - .3 && lz < rect.front + .3; };
   let best = null; const info = V.campInfo = { tried: 0 };
   for (let r = 2.5; r <= 16.01; r += .5) for (let k = 0; k < 32; k++) { const a = k * 2 * PI / 32, cx = bl.x + Math.cos(a) * r, cz = bl.z + Math.sin(a) * r; info.tried++;
-    let lo = 1e9, hi = -1e9, bad = false, clr = 1e9, pen = 0;   /* pen: how far the corner's points go into things (0 = clear); the least wins, then the nearest */
-    for (const p of fp) { const w = g2w(cx + p[0], cz + p[1]), h = H(w.x, w.z); lo = Math.min(lo, h); hi = Math.max(hi, h); if (lo < 1.05) { bad = true; break; } if (inYard(w.x, w.z)) pen += 1;
-      for (const o of obs) { const d = hyp(o[0] - w.x, o[1] - w.z) - o[2]; clr = Math.min(clr, d); if (d < .1) pen += .1 - d; } }
-    if (bad) continue; pen += Math.max(0, hi - lo - .8); const sc = pen * 10 + r * .3 + (hi - lo); if (!best || sc < best.sc) best = { sc, x: cx, z: cz, r, lo, hi, clr, pen: +pen.toFixed(2) }; }
+    let lo = 1e9, hi = -1e9, bad = false, clr = 1e9;
+    for (const p of fp) { const w = g2w(cx + p[0], cz + p[1]), h = H(w.x, w.z); lo = Math.min(lo, h); hi = Math.max(hi, h); if (lo < 1.05 || hi - lo > .8 || inYard(w.x, w.z)) { bad = true; break; }
+      for (const o of obs) { const d = hyp(o[0] - w.x, o[1] - w.z) - o[2]; clr = Math.min(clr, d); if (d < .1) { bad = true; break; } } if (bad) break; }
+    if (bad) continue; const sc = r + (hi - lo) * 4 - Math.min(clr, 1) * .5; if (!best || sc < best.sc) best = { sc, x: cx, z: cz, r, lo, hi, clr };
+    if (best && r > best.r + 1) break; }
   if (!best) { const a = Math.atan2(-bl.z, -bl.x); best = { x: bl.x + Math.cos(a) * 4, z: bl.z + Math.sin(a) * 4, r: 4, fallback: true }; }
   info.pick = best; return best;
 }
@@ -895,7 +896,7 @@ function armInfo() {
   if (held) { const hb = boxOf(held.root), cb = []; CRAB.model.traverse(n => { if (BODY.includes(n.name) && n.isMesh) cb.push([n.name, n]); }); cb.push(['mount', u.mount]);
     const boxes = cb.map(([nm, n]) => [nm, n, boxOf(n)]);
     for (let i = 0; i <= 4; i++) for (let j = 0; j <= 2; j++) for (let k = 0; k <= 2; k++) { const pl = new T.Vector3(hb.min.x + (hb.max.x - hb.min.x) * i / 4, hb.min.y + (hb.max.y - hb.min.y) * j / 2, hb.min.z + (hb.max.z - hb.min.z) * k / 2), pw = held.root.localToWorld(pl);
-      for (const [nm, n, bb] of boxes) { const q = n.worldToLocal(pw.clone()); if (bb.containsPoint(q)) { const dep = Math.min(q.x - bb.min.x, bb.max.x - q.x, q.y - bb.min.y, bb.max.y - q.y, q.z - bb.min.z, bb.max.z - q.z) * n.getWorldScale(new T.Vector3()).x; if (dep > o.body) { o.body = dep; o.bodyWhat = nm; } } } } }
+      for (const [nm, n, bb] of boxes) { if (held.sup && nm.startsWith('shell')) continue; /* a ledge is stowed in the hollow under its shell: the shell's box is not its body */ const q = n.worldToLocal(pw.clone()); if (bb.containsPoint(q)) { const dep = Math.min(q.x - bb.min.x, bb.max.x - q.x, q.y - bb.min.y, bb.max.y - q.y, q.z - bb.min.z, bb.max.z - q.z) * n.getWorldScale(new T.Vector3()).x; if (dep > o.body) { o.body = dep; o.bodyWhat = nm; } } } } }
   return o;
 }
 function drawnCount() { const n = {}; if (!SCENE) return n; SCENE.traverse(o => { if (!o.visible) return; const m = /^bench_(.+)$/.exec(o.name || ''); if (m && PC[m[1]]) { let v = true; for (let p = o; p; p = p.parent) if (!p.visible) v = false; if (v) n[m[1]] = (n[m[1]] || 0) + 1; } }); return n; }
