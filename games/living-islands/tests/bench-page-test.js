@@ -6,7 +6,8 @@
      the drawing between them), and at every small step: the drawn installed pieces are exactly installed(), audit() is ok, no piece moves more than 6 cm between two steps;
      the step text goes 1..12 in order; at every change of the installed set each installed piece's drawn centre is within 5 mm of the blueprint; in the middle of the work
      the quality is forced to low and the scene rebuilds: a crab exists on both tiers, the pieces are where they were; at the end: 15 of 15, 4 offcut objects of the right lengths
-     in the scene, "The bench top is built.", the saved game li.gift.day1 is the sentinel, byte for byte (the flag never reads or writes it); zero page errors */
+     in the scene, "The bench top is built.", the saved game li.gift.day1 is the sentinel, byte for byte (the flag never reads or writes it); zero page errors;
+   FROM g-bench-2: the bench top stands beside the camp (within 6 m of the old camp bench, or the reported nearest clear spot) and no bench object overlaps a camp object */
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -54,6 +55,11 @@ if (want(2)) {
   ok(a.bpText === JSON.stringify(fs.readFileSync(path.join(ROOT, 'atlas/blueprints/A_Workbench_Three_Boards.json'), 'utf8')) || a.bpText === fs.readFileSync(path.join(ROOT, 'atlas/blueprints/A_Workbench_Three_Boards.json'), 'utf8'), '2 the blueprint text on the page is the JSON file, byte for byte');
   ok(a.key === SENT, '2 before the tap the saved game is untouched');
   ok(a.crab.ready && a.crab.inScene && /Installed 0 of 15\. Offcuts 0 of 4\./.test(a.count), '2 a crab is in the scene; "' + a.count + '"');
+  /* the site: beside the camp, as near the old bench as there is clear ground; no bench object on a camp object */
+  const cl = await p.evaluate(() => ({ c: __bench.clash(), s: __bench.site() })), alts = (cl.s.info.alts || []).map(x => x.dist).filter(v => v !== null), bestAlt = alts.length ? Math.min(...alts) : 1e9;
+  ok(cl.c.distOld !== null && Math.abs(cl.c.distOld - cl.s.site.dOb) < .01 && (cl.c.distOld <= 6 || cl.c.distOld <= bestAlt + 2), '2 the bench top stands ' + (cl.c.distOld || 0).toFixed(1) + ' m from the old camp bench (6 m wanted; the nearest clear ground found by each rule set: ' + alts.join(', ') + ' m)');
+  ok(cl.c.n > 200 && cl.c.bad.length === 0, '2 no bench object (' + cl.c.parts + ' parts, the crab included) overlaps a camp object, a kit piece, a work site, a robot lane or the yard: ' + cl.c.n + ' pairs, least clearance ' + cl.c.minClear.toFixed(2) + ' m ' + cl.c.bad.slice(0, 3).join(', '));
+  console.log('INFO site: bench top centre ' + (cl.c.distOld || 0).toFixed(2) + ' m from the camp bench, found by the "' + (cl.s.info.level) + '" rules; ' + JSON.stringify(cl.s.info.alts));
   const BPJ = JSON.parse(fs.readFileSync(path.join(ROOT, 'atlas/blueprints/A_Workbench_Three_Boards.json'), 'utf8')), CEN = {}; for (const pc of BPJ.pieces) CEN[pc.id] = pc.centre_m;
   /* the real touch tap on the button */
   const tap0 = Date.now(); await p.tap('#bn-go'); await p.waitForFunction(() => __bench.started(), null, { timeout: 60000 });

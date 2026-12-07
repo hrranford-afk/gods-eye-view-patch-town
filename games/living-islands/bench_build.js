@@ -452,11 +452,11 @@ function tick(dt) { const K = V.warp || 1, cap = K > 1 ? 1 / 60 : 1 / 30, n = Ma
 const box = (x0, x1, y0, y1, z0, z1) => { const o = []; for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) o.push([x, y, z]); return o; };
 function viewSpec(view) {
   const W = L3.W, LC = L3.LC, S = L3.SAW, hx = V.heads.map(h => h.x), hz = V.heads.map(h => -h.y), hx0 = Math.min(...hx), hx1 = Math.max(...hx), hz0 = Math.min(...hz), hz1 = Math.max(...hz), crab = (c, r) => box(c[0] - r, c[0] + r, 0, 1.3, c[1] - r * .9, c[1] + r * .9);
-  if (view === 'all') return { A: [-.95, .7, 1.4], pts: box(GRID.x0 + .3, GRID.x1 - .2, 0, 1.5, GRID.z0 + .2, GRID.z1 - .3) };
-  if (view === 'probe') return { A: [(hx0 + hx1) / 2, V.headZ, (hz0 + hz1) / 2], pts: box(hx0 - .15, hx1 + .15, 0, V.headZ + .7, hz0 - .15, hz1 + .15).concat(crab(W, .85)) };
+  if (view === 'all') return { A: [-.95, .7, 1.4], pts: box(L3.SAW.post - .3, L3.RACK.x + .3, 0, 1.3, -.9, L3.OFFS.z + .4) };
+  if (view === 'probe') return { A: [(hx0 + hx1) / 2, V.headZ, (hz0 + hz1) / 2], pts: box(hx0 - .15, hx1 + .15, 0, V.headZ + .7, hz0 - .15, hz1 + .15).concat(crab(W, .85), V.started && V.stepNo < 1 ? crab(L3.START, .6) : []) };
   if (view === 'saw') return { A: [S.x + .1, V.bedTop + .1, S.z - .2], pts: box(S.post - .3, L3.PILE.x + .6, 0, 1.55, L3.PILE.z - .3, L3.OFFS.z + .35).concat(crab(LC, .8)) };
   if (view === 'close') { const c = V.closeC || [1, 1]; return { A: [c[0], 1.0, c[1]], pts: box(Math.min(c[0], L3.BLOCK.x) - .3, Math.max(c[0], L3.BLOCK.x) + .3, .5, 1.45, Math.min(c[1], L3.BLOCK.z) - .3, W[1] + .1).concat(crab(W, .75)) }; }
-  return { A: [(hx0 + hx1) / 2, V.headZ, (hz0 + hz1) / 2 + .1], pts: box(hx0 - .15, hx1 + .15, 0, V.headZ + .8, hz0 - .15, hz1 + .15).concat(box(L3.STAGE.bx - .6, L3.STAGE.bx + .6, 0, 1.3, L3.STAGE.bz[0] - .2, L3.STAGE.bz[2] + .2), crab(W, .85)) };   /* bench: a board is carried from the staging to the frame */
+  return { A: [(hx0 + hx1) / 2, V.headZ, (hz0 + hz1) / 2 + .1], pts: box(hx0 - .15, hx1 + .15, 0, V.headZ + .8, hz0 - .15, hz1 + .15).concat(box(L3.STAGE.bx - .3, L3.STAGE.bx + .3, .3, 1.3, L3.STAGE.bz[0] - .1, L3.STAGE.bz[0] + .1), crab(W, .85)) };   /* bench: a board is carried from the staging to the frame */
 }
 let CAMX = null;
 /* the page's camera is (target on the ground, distance, theta, phi); find them so that A lands at the wanted pixel and every point lands inside the free part of the screen (the top cards, the left card, the bottom card, the Parts tab are left clear) */
@@ -469,8 +469,10 @@ function camFor(view) {
   const set = () => { const cp = Math.cos(phi), sn = Math.sin(phi); cam.position.set(tx + Math.sin(th) * cp * dist, sn * dist, tz + Math.cos(th) * cp * dist); cam.lookAt(tx, 0, tz); cam.updateMatrixWorld(true); };
   const px = p => { v.copy(p).project(cam); return [(v.x * .5 + .5) * WW, (-v.y * .5 + .5) * HH, v.z]; };
   const onPlane = (pix, y) => { ray.setFromCamera({ x: pix[0] / WW * 2 - 1, y: -(pix[1] / HH * 2 - 1) }, cam); const o = ray.ray.origin, d = ray.ray.direction, k = (y - o.y) / d.y; return { x: o.x + d.x * k, z: o.z + d.z * k }; };
-  for (let it = 0; it < 24; it++) {
-    set(); const a = px(A), g0 = onPlane(a, A.y), g1 = onPlane(P, A.y); tx += g0.x - g1.x; tz += g0.z - g1.z; set();
+  for (let it = 0; it < 28; it++) {
+    set(); const a = px(A); let up = 0, dn = 0, lf = 0, rt = 0; for (const p of pts) { const q = px(p); up = Math.max(up, a[1] - q[1]); dn = Math.max(dn, q[1] - a[1]); lf = Math.max(lf, a[0] - q[0]); rt = Math.max(rt, q[0] - a[0]); }
+    P[1] = clamp((y0 + up + y1 - dn) / 2, HH * .37, HH * .54); P[0] = clamp((x0 + lf + x1 - rt) / 2, WW * .4, WW * .6);   /* A floats inside the middle third, where the things round it fit best */
+    const g0 = onPlane(a, A.y), g1 = onPlane(P, A.y); tx += g0.x - g1.x; tz += g0.z - g1.z; set();
     let s = 0; for (const p of pts) { const q = px(p), dx = q[0] - P[0], dy = q[1] - P[1], left = (q[1] > 500 ? 272 : x0), right = (q[1] < 195 ? 640 : x1);
       s = Math.max(s, dx < 0 ? -dx / (P[0] - left) : dx / (right - P[0]), dy < 0 ? -dy / (P[1] - y0) : dy / (y1 - P[1])); }
     dist = clamp(dist * clamp(s, .7, 1.4) ** .9, dmin, 60);
@@ -480,6 +482,28 @@ function camFor(view) {
 function aim(view, auto) {
   V.view = view; if (!V.ready) return false; const g = root.__gift; if (!g || !g.focus) return false;
   try { const f = camFor(view); if (g.own) g.own('bench look'); const c = V.camArg; if (c && 'theta' in c) { c.tx = f.x; c.tz = f.z; c.dist = f.dist; c.theta = f.theta; c.phi = f.phi; } else g.focus(f.x, f.z, f.dist, f.theta, f.phi);   /* the page's camera target is set at once (its own easing does the gliding: it works at any frame rate) */ if (!auto) { V.looks = (V.looks || 0) + 1; V.autoDone = true; } V.focusN = (V.focusN || 0) + 1; return true; } catch (e) { ERR('focus', e); return false; }
+}
+
+
+/* for the page test and the pictures: does any bench object stand on a camp object? Every part of the bench (in its own frame, level) against the old bench, the planned kit pieces, the shore work sites, the robots' lanes, the yard's rectangle, and everything else drawn in the scene (as circles). */
+function clash() {
+  const out = { n: 0, bad: [], minClear: 1e9, tops: null, distOld: null }; if (!V.ready || !SCENE || !V.sim || !W3.grp) return out;
+  const sim = V.sim, pl = sim.pl, YP = sim.YP, g = W3.grp, keep = { p: g.position.clone(), r: g.rotation.y }, c = Math.cos(V.yaw), s = Math.sin(V.yaw);
+  const toL = (x, z) => { const dx = x - V.ox, dz = z - V.oz; return [dx * c - dz * s, dx * s + dz * c]; };   /* world -> the bench's frame (g2w turned back) */
+  g.position.set(0, 0, 0); g.rotation.y = 0; g.updateMatrixWorld(true); const boxes = []; for (const ch of g.children) { if (ch === CRAB.grp) continue; const bb = new T.Box3().setFromObject(ch); if (!bb.isEmpty() && ch.visible !== false) boxes.push([ch.name || 'part', bb]); }
+  { const cp = CRAB.grp ? new T.Box3().setFromObject(CRAB.grp) : null; if (cp && !cp.isEmpty()) boxes.push(['crab', cp]); }
+  g.position.copy(keep.p); g.rotation.y = keep.r; g.updateMatrixWorld(true);
+  const circ = [['camp bench', YP.bench.x, YP.bench.z, 1.15]]; for (const p of pl.pieces || []) circ.push(['kit ' + p.kind, p.x, p.z, p.fr || p.padR || 1.5]); for (const w of pl.work || []) circ.push(['work site', w.x, w.z, 1.5]); for (const q of pl.clearAll || []) if (q.corridor) circ.push(['robot lane', q.x, q.z, q.r || 1]);
+  const own = o => { for (let p = o; p; p = p.parent) if (p === g || /^bench_/.test(p.name)) return true; return false; }, m4 = new T.Matrix4(), v = new T.Vector3(), q4 = new T.Quaternion(), s3 = new T.Vector3(), bb2 = new T.Box3();
+  SCENE.updateMatrixWorld(true); SCENE.traverse(o => { if (!o.isMesh || !o.geometry || !o.visible || own(o)) return; const gg = o.geometry; if (!gg.boundingBox) gg.computeBoundingBox();
+    if (o.isInstancedMesh) { const hb = gg.boundingBox.max.y - gg.boundingBox.min.y, rb = Math.max(gg.boundingBox.max.x - gg.boundingBox.min.x, gg.boundingBox.max.z - gg.boundingBox.min.z) / 2; for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m4); m4.premultiply(o.matrixWorld); m4.decompose(v, q4, s3); if (hb * s3.y > .5 && rb * s3.x < 9) circ.push(['scene ' + (o.name || 'instances'), v.x, v.z, Math.min(2.5, rb * s3.x * .8)]); } }
+    else { bb2.copy(gg.boundingBox).applyMatrix4(o.matrixWorld); const h = bb2.max.y - bb2.min.y, r = Math.max(bb2.max.x - bb2.min.x, bb2.max.z - bb2.min.z) / 2; if (h > .5 && r < 7 && bb2.min.y > -2 && bb2.max.y < 30) circ.push(['scene ' + (o.name || (o.parent && o.parent.name) || 'mesh'), (bb2.min.x + bb2.max.x) / 2, (bb2.min.z + bb2.max.z) / 2, r * .85]); } });
+  for (const [bn, bb] of boxes) for (const [cn, cx, cz, r] of circ) { const l = toL(cx, cz), dx = Math.max(bb.min.x - l[0], 0, l[0] - bb.max.x), dz = Math.max(bb.min.z - l[1], 0, l[1] - bb.max.z), cl = hyp(dx, dz) - r; out.n++; out.minClear = Math.min(out.minClear, cl); if (cl < 0) out.bad.push(bn + ' / ' + cn + ' (' + cl.toFixed(2) + ' m)'); }
+  const yd = pl.yard, rc = yd.rect || { left: 6.2, right: 6.8, back: 3.5, front: 4.7 }, yc = Math.cos(yd.yaw), ys = Math.sin(yd.yaw);
+  for (const [bn, bb] of boxes) for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) { const lx = bb.min.x + (bb.max.x - bb.min.x) * i / 4, lz = bb.min.z + (bb.max.z - bb.min.z) * j / 4, wx = V.ox + lx * c + lz * s, wz = V.oz - lx * s + lz * c, dx = wx - yd.x, dz = wz - yd.z, yl = dx * yc - dz * ys, yz = dx * ys + dz * yc;
+    if (yl > -rc.left && yl < rc.right && yz > -rc.back && yz < rc.front) out.bad.push(bn + ' / yard rectangle'); }
+  const tc = g2w(V.heads.reduce((q, h) => q + h.x, 0) / V.heads.length, -V.heads.reduce((q, h) => q + h.y, 0) / V.heads.length); out.tops = [tc.x, tc.z]; out.distOld = hyp(tc.x - YP.bench.x, tc.z - YP.bench.z); out.parts = boxes.length; out.circles = circ.length;
+  return out;
 }
 
 /* ---------------------------------------------------------------- the page's words and the one green button ---------------------------------------------------------------- */
@@ -505,7 +529,7 @@ function tap() {
 /* ---------------------------------------------------------------- the page's frame ---------------------------------------------------------------- */
 function init() { T = root.THREE; MAT = new T.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .88, metalness: .06 }); DM.hand = new T.Vector3(); DM.handT = new T.Vector3(); }
 function setup(sim, scene) {
-  const s = chooseSite(sim, scene); if (!s) { V.failed = 'no open, level, dry ground beside the old bench'; return; }
+  V.sim = sim; const s = chooseSite(sim, scene); if (!s) { V.failed = 'no open, level, dry ground beside the old bench'; return; }
   V.ox = s.ox; V.oz = s.oz; V.yaw = s.yaw; V.base = Math.max(s.fh, H(V.ox, V.oz)); V.site = s;
   const g = W3.grp = group('bench_world', null); g.position.set(V.ox, V.base, V.oz); g.rotation.y = V.yaw;
   buildFrame(g); buildRack(g); buildBlock(g); buildSaw(g); buildPile(g); buildStaging(g); buildScrews(g); buildTools(g); buildBoom(g);
@@ -546,7 +570,7 @@ function pieceReport(id) {
   return out;
 }
 const WHERE = P => ({ stock: 'stock pile', pile: 'stock pile', block: 'screw block', bed: 'saw', grip: 'grip', staged: 'staged', installed: 'installed', driver: 'driver', fixed: 'installed (screw in the wood, step not finished)', offcut: 'offcut stack' }[P.state] || P.state);
-root.__bench = {
+root.__bench = { clash,
   ready: () => V.ready, failed: () => V.failed, errs: () => V.errs.slice(), say: () => V.say, countLine, uiText: () => ({ say: UI.text, count: UI.countText }), stepNo: () => V.stepNo, done: () => V.done, finished: () => !!V.finished, started: () => V.started, tap, aim, view: () => V.view,
   M: () => M, bp: () => BP, state: () => JSON.parse(JSON.stringify(ST)), installed: () => M.installed(ST), offcuts: () => M.offcuts(ST), audit: () => M.audit(ST), modelDone: () => M.done(ST), next: () => ST.next, log: () => V.log.slice(), refusal: () => V.refusal,
   drawn: () => { const o = {}; for (const id of Object.keys(PC)) o[id] = pieceReport(id); return o; },

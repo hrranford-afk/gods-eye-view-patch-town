@@ -4,7 +4,7 @@
      1 the plain link (?game=gift&level=1) is open for 30 s, so a saved game exists; it is read on a neutral page (a markdown file of the repo)
      2 the bench link (?game=gift&level=1&bench=1): the real button is tapped with .tap() (no test hook is called), and the page is only WATCHED, in real time, to the end
      3 the saved game is read again on the neutral page: it must be byte for byte the same
-     pictures at real speed to shots/bench/b1/: start, probing, sawing, batten lowered, screw being driven, second board, finished, close-up screw, close-up saw */
+     pictures at real speed to shots/bench/b2/: start, probing, sawing, sawing later, batten lowered, screw being driven, second board, finished, close-up screw, close-up saw */
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const OUT = path.join(ROOT, 'shots/bench/b1'); fs.mkdirSync(OUT, { recursive: true });
+const OUT = path.join(ROOT, 'shots/bench/b2'); fs.mkdirSync(OUT, { recursive: true });
 const NEUTRAL = 'file://' + ROOT + '/atlas/blueprints/README.md';
 const mode = process.argv[2] || 'play';
 if (mode !== 'play') { console.log('usage: bench-render.js play'); process.exit(2); }
@@ -43,7 +43,7 @@ ok(ti.firstMoveMs < 15000, '2 work starts ' + Math.round(ti.firstMoveMs) + ' ms 
 const got = {}; const want = [
   ['02_probing', s => s.no === 1 && s.sec > 6],
   ['03_sawing', s => s.no === 2 && Object.values(s.w).includes('saw')],
-  ['04_closeup_saw', s => s.no === 2 && Object.values(s.w).includes('saw') && s.tool === null && got['03_sawing'] && s.sec > got['03_sawing'] + 4],
+  ['04_sawing_later', s => s.no === 2 && Object.values(s.w).includes('saw') && got['03_sawing'] && s.sec > got['03_sawing'] + 3],
   ['05_batten_lowered', s => s.no === 3 && s.w.batL === 'grip' && s.held === 'batL'],
   ['06_screw_driven', s => s.no === 4 && s.tool === 'driver' && s.hand && s.hand[1] < 1.35 && s.w.F1 === 'driver'],
   ['07_closeup_screw', s => s.no === 4 && s.tool === 'driver' && got['06_screw_driven'] && s.sec > got['06_screw_driven'] + 3 && s.hand && s.hand[1] < 1.35],
@@ -54,10 +54,10 @@ for (; ;) {
   const s = await p.evaluate(() => { const m = /^Step (\d+) of 12/.exec(__bench.say()); return { no: m ? +m[1] : 13, w: __bench.where(), tool: __bench.tool(), held: __bench.held(), hand: __bench.hand(), fin: __bench.finished(), ref: __bench.refusal() }; });
   s.sec = (Date.now() - tapT) / 1000;
   if (s.ref) { ok(false, '2 the model refused a step ' + JSON.stringify(s.ref)); break; }
-  for (const [name, f] of want) if (!got[name] && f(s)) { if (name === '04_closeup_saw') await p.evaluate(() => __bench.aim('saw')); if (name === '07_closeup_screw') await p.evaluate(() => __bench.aim('close')); if (name === '09_finished') await p.waitForTimeout(6000); got[name] = s.sec; await shot(name); }
+  for (const [name, f] of want) if (!got[name] && f(s)) { if (name === '07_closeup_screw') await p.evaluate(() => __bench.aim('close')); if (name === '09_finished') await p.waitForTimeout(6000); got[name] = s.sec; await shot(name); }
   if (s.no !== last) { console.log('step ' + s.no + ' at ' + s.sec.toFixed(0) + ' s'); last = s.no; }
   if (s.fin) break; if (s.sec > 3600) { ok(false, '2 not finished in 60 minutes'); break; }
-  await p.waitForTimeout(1500); ticks++;
+  await p.waitForTimeout(600); ticks++;
 }
 const fin = await p.evaluate(() => ({ say: __bench.say(), count: __bench.countLine(), inst: __bench.installed().length, off: __bench.offcuts().length, audit: __bench.audit(), reach: __bench.reachErr(), jump: __bench.jump(), errs: __bench.errs(), fps: __li.stats().fps, sim: __bench.simT(), rate: __bench.rate }));
 ok(fin.inst === 15 && fin.off === 4 && fin.audit.ok && /built/.test(fin.say), '2 the end: "' + fin.say + '" / "' + fin.count + '", audit ' + fin.audit.ok);
