@@ -214,7 +214,7 @@ const TLS = ['probe', 'grip', 'driver', 'scoop', 'tamper'];
 const DROP = { probe: .41, grip: .24, driver: .14, scoop: .4, tamper: .46 };   /* from the ring at the wrist to the tool's lowest point (hanging) */
 const SUPS = ['ledge1', 'ledge2'];
 /* the bays under the shell, in the crab's own frame (metres; x to its left, y up, z forward): the left shell holds the grip, the probe and the two ledges, the right one the driver, the scoop and the tamper */
-const BAY = { grip: ['l', .29, .76, .25], probe: ['l', .29, .76, .06], ledge1: ['l', .24, .77, -.13], ledge2: ['l', .34, .77, -.3], driver: ['r', -.29, .76, .25], scoop: ['r', -.29, .76, .03], tamper: ['r', -.29, .76, -.24] };
+const BAY = { grip: ['l', .29, .76, .25], probe: ['l', .29, .76, .06], ledge1: ['l', .24, .83, -.13], ledge2: ['l', .34, .83, -.3], driver: ['r', -.29, .76, .25], scoop: ['r', -.29, .76, .03], tamper: ['r', -.29, .76, -.24] };
 const W3 = { grp: null }, FIX = {}, PC = {}, STOCK = {}, OFF = [], TL = {}, SUP = {};
 const DM = { hand: null, handT: null, v: 1.25, jaw: 1, jawT: 1, jawW: .225, quill: .09, quillT: .09, qv: .3, spin: 0, spinV: 0, hq: null, hqT: null, held: null, rel: null, tool: null, stow: true, screw: null, mag: [], tip: 0, tipT: 0, load: null };
 const CRAB = { grp: null, model: null, mixer: null, walk: null, act: null, x: 0, z: 0, y: 0, yaw: PI, go: false, tx: 0, tz: 0, tyaw: PI, walking: false, ks: 1.6, ready: false, wait: false, sh: {} };
