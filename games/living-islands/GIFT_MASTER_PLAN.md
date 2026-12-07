@@ -361,3 +361,6 @@ Close-up camera moments so the eyes show on the iPad.
 
 ## 7 Dec 20:45: P1 fixed lifting station = a LATER workshop upgrade
 - ChatGPT rev 2 P1 (4 screw anchors 1.5 x 1.2 m, two rails, crab locks in, mast + vertical rope). CAIRN: drum driven by the crab's REAR PTO, so the drum sits at the back; deep anchors (0.9 m) take the rear uplift because the load hangs in front. Use: loading the trailer and barge at the crab workshop. Building sites use the movable A-frame winch + the crane arm upgrade instead.
+
+## 7 Dec 21:20, owner: island plots OK
+- atlas/island_plan.png accepted as the working plan. Finer placement within it is the town's choice. Builders use LI_PLAN.plot(name) instead of searching.
