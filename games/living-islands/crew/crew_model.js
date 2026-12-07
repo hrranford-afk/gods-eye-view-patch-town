@@ -762,7 +762,7 @@ function updateTeam(J, T, dt) {
   }
   if (ph === 'carry0') { if (adv('carry')) { T.ledgerPhase = 'carry'; T.phase = 'carry'; } return; }
   if (ph === 'carry') {
-    if (!routeClear(J, T)) { T.waitedRoute += dt; rf.moving = rr.moving = false; rf.why = rr.why = 'waiting: the way is not clear'; return; }
+    if (!routeClear(J, T)) { rf.moving = rr.moving = false; rf.why = rr.why = 'waiting: the way is not clear'; if ((T.waitedRoute += dt) < C.TEAM_WALK_MAX) return; say(J, 'cannot', rf.id, p.id, rf.id + ' and ' + rr.id + ' cannot go on with ' + p.id + ': the way is not clear'); teamStop(J, T, 'the way is not clear'); return; }
     /* the next half metre is asked of the ledger BEFORE it is walked (with what the model measures now), so a refusal never means stepping back */
     if (T.s >= T.sent - 1e-9 && T.sent < T.len - 1e-9) {
       const dd = Math.min(C.CARRY_STEP, T.len - T.sent);

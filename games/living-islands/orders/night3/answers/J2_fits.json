@@ -1,0 +1,9 @@
+{
+  "hopper": { "roller": "fits", "family": "fits", "crab": "trailer", "barge": "fits" },
+  "spreader": { "roller": "fits", "family": "fits", "crab": "fits", "barge": "fits" },
+  "front_blade": { "roller": "fits", "family": "fits", "crab": "no", "barge": "fits" },
+  "edging_rake": { "roller": "fits", "family": "fits", "crab": "fits", "barge": "fits" },
+  "tow_hitch": { "roller": "fits", "family": "fits", "crab": "fits", "barge": "fits" },
+  "scoop": { "roller": "fits", "family": "fits", "crab": "fits", "barge": "no" },
+  "trailer": { "roller": "fits", "family": "fits", "crab": "fits", "barge": "fits" }
+}
