@@ -501,7 +501,7 @@ const LEVEL_UNIT_S = 15;   /* level 1: seconds of holding for one unit by hand (
 const DEV = Q0.get('dev') === '1';                  /* &dev=1 keeps the page's test chrome and the old crowded HUD (every pilot and test button) */
 const GD_CLEAN = !DEV;
 const AUTOMATION = !!(navigator.webdriver);
-const PREVIEW_FRESH = Q0.get('road') === '1' || Q0.get('garden') === '1';   /* a developer preview link always starts a fresh day and never reads or writes the player's saved game: the thing being shown must not depend on how far the owner has played */
+const PREVIEW_FRESH = Q0.get('road') === '1' || Q0.get('garden') === '1' || Q0.get('bench') === '1';   /* a developer preview link always starts a fresh day and never reads or writes the player's saved game: the thing being shown must not depend on how far the owner has played */
 const SAVE_OK = () => Q0.get('giftsave') === '1' || (!AUTOMATION && !PREVIEW_FRESH);
 let C = null, THREE = null;                         /* the page context given by init() */
 const G = { s: null, ui: {}, tgt: [], cardOpen: null, idle: 0, lastTap: 0, focusT: null, spots: null, objs: {}, shown: {}, hold: [], err: [], horn: null, hintRing: null, anim: [], toast: '', clockMode: '', weather: '', robotsDone: false, savedAt: 0, ready: false };
