@@ -275,6 +275,9 @@ function buildTools(g) {
   for (const k of SUPS) { const r = group('bench_sup_' + k, g); r.add(part('bench_sup_' + k + '_block', a => { a.box(.1, .04, .06, 0, 0, 0, 'purple'); a.box(.1, .05, .012, 0, -.04, -.036, 'steelD'); })); SUP[k] = { kind: k, root: r, at: 'bench', W: .06, L: .1, T: .04, id: k, sup: true }; }
 }
 /* where each tool and ledge lies on the camp's old bench (its top, along its length) */
+/* the crab's workshop (owner, 7 Dec): at the end its tools live on the new bench top, each in a fixed place along the back board */
+function homeSpot(k) { const i = TLS.concat(SUPS).indexOf(k); return { x: .22 + i * .23, y: V.topZ + (SUPS.includes(k) ? .02 : DROP[k] + .005), z: -.4 }; }
+const spotOf = (k, at) => at === 'home' ? homeSpot(k) : benchSpot(k);
 function benchSpot(k) { const i = TLS.concat(SUPS).indexOf(k), C = V.cbTop; const u = (i - 3) * .27; return { x: C.x + C.ax * u + C.fx * .12, y: C.y + (SUPS.includes(k) ? .02 : DROP[k] + .005), z: C.z + C.az * u + C.fz * .12 }; }
 function buildBoom(g) {
   const u = BOOM, mk = (n, f) => { const m = part('bench_boom_' + n, f); g.add(m); return m; };
@@ -398,8 +401,8 @@ function poseBoom() {
   /* the heads: the one on the wrist hangs (or is turned) as the head quaternion says; the others are on the camp bench or in their bay under the shell */
   for (const k of TLS) { const t = TL[k]; if (t.at === 'hand') { t.grp.position.copy(W); t.grp.quaternion.copy(D.hq); t.grp.visible = true; }
     else if (t.at === 'shell') { t.grp.position.copy(bayW(k)); t.grp.quaternion.copy(yawQ(CRAB.yaw)); t.grp.visible = (CRAB.sh[BAY[k][0]] || { t: 1 }).t > .3; }
-    else { const b = benchSpot(k); t.grp.position.set(b.x, b.y, b.z); t.grp.quaternion.copy(yawQ(V.cbYaw)); t.grp.visible = true; } }
-  for (const k of SUPS) { const t = SUP[k]; if (t.at === 'shell') { t.root.position.copy(bayW(k)); t.root.quaternion.copy(yawQ(CRAB.yaw)); t.root.visible = (CRAB.sh.l || { t: 1 }).t > .3; } else if (t.at === 'bench') { const b = benchSpot(k); t.root.position.set(b.x, b.y, b.z); t.root.quaternion.copy(yawQ(V.cbYaw)); t.root.visible = true; } else t.root.visible = true; }
+    else { const b = spotOf(k, t.at); t.grp.position.set(b.x, b.y, b.z); t.grp.quaternion.copy(yawQ(t.at === 'home' ? 0 : V.cbYaw)); t.grp.visible = true; } }
+  for (const k of SUPS) { const t = SUP[k]; if (t.at === 'shell') { t.root.position.copy(bayW(k)); t.root.quaternion.copy(yawQ(CRAB.yaw)); t.root.visible = (CRAB.sh.l || { t: 1 }).t > .3; } else if (t.at === 'bench' || t.at === 'home') { const b = spotOf(k, t.at); t.root.position.set(b.x, b.y, b.z); t.root.quaternion.copy(yawQ(t.at === 'home' ? 0 : V.cbYaw)); t.root.visible = true; } else t.root.visible = true; }
   const gt = TL.grip.grp; for (const j of gt.userData.jaws) j.position.z = j.userData.sz * (D.jawW / 2 + JAW_T / 2 + JAW_OPEN * D.jaw);
   const dt = TL.driver.grp.userData; dt.quill.position.y = -(Q_BASE + D.quill); dt.quill.children[0].scale.y = Math.max(.01, Q_BASE + D.quill - .12); dt.quill.children[0].position.y = -.06; dt.sock.position.y = 0; dt.sock.rotation.y = D.spin; dt.quill.children[0].rotation.y = D.spin;
   const sc = TL.scoop.grp.userData; sc.load.visible = D.load === 'sand'; sc.gload.visible = D.load === 'gravel';
@@ -696,6 +699,18 @@ function* driveScrews(host, commit) {
   }
   for (const sid of V.screwsOf[host]) PC[sid].state = 'installed'; commit();
 }
+/* the closing step: the collector goes home, the crab unpacks its shell onto its own bench: this is the crab's workshop now */
+function* workshop() {
+  V.stepNo = V.nSteps + 1; V.say = 'The bench top is built. This is the crab\'s workshop now: its tools live here.'; V.workshop = true; V.warp = 2.5; aim('bench', true);
+  const c = Q.side = { done: false }; Q.side.gen = (function* () { yield* colDrive(L3.COLCAMP.x, L3.COLCAMP.z, PI / 2); c.done = true; })();
+  yield* walkTo(L3.Ws); yield* changeTool('grip');
+  for (const k of SUPS) { const S = SUP[k], b = bayW(k), h = homeSpot(k); yield* shell('l', true); yield* grasp(S, b, yawQ(CRAB.yaw), S.W); S.at = 'grip'; yield* hand({ x: b.x, y: b.y + GRIP + .35, z: b.z }, .7); yield* shell('l', false);
+    yield* placeAt(new T.Vector3(h.x, h.y, h.z), yawQ(0), { hover: 1.5 }); yield* releaseHeld(); S.at = 'home'; yield* hand({ x: DM.hand.x, y: DM.hand.y + .4, z: DM.hand.z }, .8); }
+  const home = function* (k) { const h = homeSpot(k); yield* headTo(yawQ(0)); yield* hand({ x: h.x, y: h.y + .3, z: h.z }); yield* hand(h, .5); TL[k].at = 'home'; DM.tool = null; yield* wait(.15); yield* hand({ x: h.x, y: h.y + .3, z: h.z }, .7); };
+  yield* home('grip');
+  for (const k of TLS) { if (TL[k].at !== 'shell') continue; yield* shell(BAY[k][0], true); yield* takeFromBay(k); yield* shell(BAY[k][0], false); yield* home(k); }
+  yield* handStow(); yield until(() => c.done); Q.side = null; V.warp = 1; aim('all', true);
+}
 function* script() {
   yield* doStep(1, loadTools, 'camp');
   yield* doStep(2, cutFrame, 'saw', 5);
@@ -707,7 +722,7 @@ function* script() {
   yield* doStep(24, probeHeads, 'probe', 2.5);
   yield* doStep(25, cutTop, 'travel', 3);
   let n = 26; for (const id of V.timber) { const host = id, w = n < 30 ? 1.4 : 3; yield* doStep(n++, c => (function* () { yield* changeTool('grip'); yield* putOn(host, c); })(), 'bench', w); yield* doStep(n++, c => driveScrews(host, c), 'bench', w); }
-  V.say = 'The bench is built, from the ground up.'; V.done = MF.done(FST) && M.done(ST); aim('all', true); yield* changeTool(null); yield* handStow(); V.finished = true;
+  V.done = MF.done(FST) && M.done(ST); yield* workshop(); V.finished = true;
 }
 
 /* ---------------------------------------------------------------- stepping ---------------------------------------------------------------- */
@@ -887,7 +902,7 @@ function drawnCount() { const n = {}; if (!SCENE) return n; SCENE.traverse(o => 
 /* the dirt, against the blueprint: per leg, sand dug = heap + in the scoop + put back; the gravel in the hole and the sand put back are the bed's and the fill's volumes once the model has them */
 function dirt() { const out = { legs: [], tub: TUB.v, tub0: TUB.v0, vol: V.vol, scoopGravel: DM.gravel || 0 }; for (const L of V.legs) { const d = DIRT[L.i], hp = FIX.heaps[L.i]; out.legs.push({ n: L.n, dug: d.dug, heap: d.heap, scoop: d.scoop, returned: d.returned, gravel: d.gravel, lifts: d.lifts, heapDrawn: hp.visible ? hp.scale.x * hp.scale.y * hp.scale.z : 0, holeShown: FIX.holes[L.i].visible, bed: MF.installed(FST).includes(L.bed), post: MF.installed(FST).includes(L.id), fill: MF.installed(FST).includes(L.fill) }); } return out; }
 /* where each tool and ledge is: exactly one of the camp bench, under the shell, on the wrist (a ledge may also be held by the grip, or clipped to a leg) */
-function toolsWhere() { return TLS.map(k => { const t = TL[k], b = benchSpot(k), onBench = t.grp.position.distanceTo(new T.Vector3(b.x, b.y, b.z)) < 1e-3, inShell = t.grp.position.distanceTo(bayW(k)) < 1e-3, onWrist = BOOM.wrist && t.grp.position.distanceTo(BOOM.wrist) < 1e-3;
+function toolsWhere() { return TLS.map(k => { const t = TL[k], b = spotOf(k, t.at), onBench = t.grp.position.distanceTo(new T.Vector3(b.x, b.y, b.z)) < 1e-3, inShell = t.grp.position.distanceTo(bayW(k)) < 1e-3, onWrist = BOOM.wrist && t.grp.position.distanceTo(BOOM.wrist) < 1e-3;
   return { kind: k, at: t.at, onBench, inShell, onWrist, places: [onBench, inShell, onWrist].filter(Boolean).length, shellOpen: CRAB.sh[BAY[k][0]] ? CRAB.sh[BAY[k][0]].t : null }; }).concat(SUPS.map(k => ({ kind: k, at: SUP[k].at, sup: true }))); }
 /* everything that is inside the site's work area (the pad and a metre round it): only what the crab or the collector brought may be there */
 function siteCheck() { const P = L3.PAD, inSite = p => p.x > P.x0 - 1 && p.x < P.x1 + 1 && p.z > P.z0 - 1 && p.z < P.z1 + 1, bad = [], here = [];
@@ -908,6 +923,7 @@ root.__bench = { clash, armInfo, drawnCount, dirt, toolsWhere, siteCheck,
   drawnMade: () => Object.keys(PC).filter(id => PC[id].root && !PC[id].screw), drawnPending: () => Object.keys(PC).filter(id => PC[id].state === 'fixed'),
   offcutsDrawn: () => OFF.map(o => ({ name: o.name, plan: o.plan, L: o.L, W: o.W, T: o.T, state: o.state, inScene: (() => { for (let p = o.root; p; p = p.parent) if (p === SCENE) return true; return false; })(), pos: arr(o.root.position) })),
   stock: () => Object.keys(STOCK).map(k => ({ id: k, state: STOCK[k].state, L: STOCK[k].L })),
+  trailerSpot: () => ({ x: L3.COLSITE.x, z: L3.COLSITE.z, note: 'the collector\'s parking place at the site, left of the bench front; clear once it has gone home' }), workshop: () => !!V.workshop,
   site: () => ({ ox: V.ox, oz: V.oz, yaw: V.yaw, base: V.base, info: V.findInfo, site: V.site, heads: V.heads, headZ: V.headZ, topZ: V.topZ, camp: V.campInfo, cb: V.cbTop, pad: [V.padLo, V.padHi] }), world: () => W3.grp,
   crab: () => ({ x: CRAB.x, z: CRAB.z, yaw: CRAB.yaw, walking: CRAB.walking, ready: CRAB.ready, inScene: (() => { for (let p = CRAB.grp; p; p = p.parent) if (p === SCENE) return true; return false; })(), crewCrabHidden: V.hid, mixer: !!CRAB.mixer, shell: { l: CRAB.sh.l && CRAB.sh.l.t, r: CRAB.sh.r && CRAB.sh.r.t } }),
   collector: () => ({ x: COL.x, z: COL.z, yaw: COL.yaw, ready: COL.ready, cargo: COL.cargo.size }),
