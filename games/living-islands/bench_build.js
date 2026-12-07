@@ -393,10 +393,11 @@ function overLamp(D) {
   if (!_ov.c) { _ov.c = new T.Vector3(); _ov.w = new T.Vector3(); }
   const G = W3.grp; G.updateMatrixWorld(true); const c = G.worldToLocal(CRAB.grp.localToWorld(_ov.c.set(-.017, 1.106, .457))), bw = new T.Box3().setFromObject(P.root), bb = new T.Box3().setFromPoints([G.worldToLocal(bw.min.clone()), G.worldToLocal(bw.max.clone())]), R = .2 + .5 * hyp(bb.max.x - bb.min.x, bb.max.z - bb.min.z);   /* (the hand lives in the island group's space) */
   const segD = (ax, az, bx, bz) => { const vx = bx - ax, vz = bz - az, l2 = vx * vx + vz * vz, t = l2 > 1e-9 ? clamp(((c.x - ax) * vx + (c.z - az) * vz) / l2, 0, 1) : 0; return hyp(ax + vx * t - c.x, az + vz * t - c.z); };
-  if (segD(D.hand.x, D.hand.z, T0.x, T0.z) > R || hyp(T0.x - c.x, T0.z - c.z) < R) return T0;
+  if (segD(D.hand.x, D.hand.z, T0.x, T0.z) > R) return T0;
   const need = c.y + .06 + (D.hand.y - bb.min.y);
   if (T0.y >= need) return T0;
   if (D.hand.y < need - .002) return _ov.w.set(D.hand.x, need, D.hand.z);
+  if (hyp(T0.x - D.hand.x, T0.z - D.hand.z) < .005) return T0;   /* above a target that is itself near the lamp: straight down onto it */
   return _ov.w.set(T0.x, D.hand.y, T0.z);
 }
 const yawQ = a => new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), a);
