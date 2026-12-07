@@ -593,7 +593,7 @@ function armInfo() {
   const boxOf = r => { const bb = new T.Box3(), inv = new T.Matrix4(); r.updateMatrixWorld(true); inv.copy(r.matrixWorld).invert(); r.traverse(m => { if (!m.isMesh) return; const g = m.geometry; if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox.clone().applyMatrix4(new T.Matrix4().multiplyMatrices(inv, m.matrixWorld)); bb.union(b); }); return bb; };
   const distTo = (r, pw) => { const bb = boxOf(r), q = r.worldToLocal(pw.clone()); return bb.distanceToPoint(q); };
   const held = D.held && D.held.root ? D.held : null;
-  if (held && D.tool === 'grip') { const pts = TL.grip.grp.userData.jaws.map(j => j.localToWorld(new T.Vector3(0, -.155, -j.userData.sz * JAW_T / 2))); o.hold = Math.max(...pts.map(p => distTo(held.root, p))); o.holdWhat = held.id || held.sid || held.name; }
+  if (held && D.tool === 'grip' && D.jaw <= .01) {   /* only while the jaws are shut on it: in letGo the jaws open BEFORE the piece is let go, so an open jaw is a release, not a hold */ const pts = TL.grip.grp.userData.jaws.map(j => j.localToWorld(new T.Vector3(0, -.155, -j.userData.sz * JAW_T / 2))); o.hold = Math.max(...pts.map(p => distTo(held.root, p))); o.holdWhat = held.id || held.sid || held.name; }
   if (D.screw && D.tool === 'driver') { const pw = TL.driver.grp.userData.sock.localToWorld(new T.Vector3(0, -.024, 0)); o.hold = distTo(D.screw.root, pw); o.holdWhat = D.screw.id; }
   if (held) { const hb = boxOf(held.root), cb = []; CRAB.model.traverse(n => { if (BODY.includes(n.name) && n.isMesh) cb.push([n.name, n]); }); cb.push(['mount', u.mount]);
     const boxes = cb.map(([nm, n]) => [nm, n, boxOf(n)]);
