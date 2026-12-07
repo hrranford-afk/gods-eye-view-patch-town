@@ -608,7 +608,7 @@ function setup(sim, scene) {
   SCENE.add(g); g.updateMatrixWorld(true);
   /* where the stone bin goes (store_build.js's rule): then the store's work area on the nearest clear ground to it */
   const bin = searchSite(sim, scene, V.benchC, BINAREA, 3, 30, .5).best; V.binXZ = bin ? { x: bin.x, z: bin.z } : V.benchC;
-  const pick = searchSite(sim, scene, V.binXZ, AREAP(), 0, 40, 1, 1); V.siteInfo = pick.info; const s = pick.best; if (!s) { V.failed = 'no open ground for the stone store near the bin site'; return; }
+  const pick = searchSite(sim, scene, V.binXZ, AREAP(), 0, 80, 1, 1); V.siteInfo = pick.info; const s = pick.best; if (!s) { V.failed = 'no open ground for the stone store near the bin site'; return; }
   V.siteXZ = { x: s.x, z: s.z }; V.syaw = s.yaw; V.distBin = hyp(s.x - V.binXZ.x, s.z - V.binXZ.z);
   W3.site = group('store2_site', g); W3.site.position.set(s.x, 0, s.z); W3.site.rotation.y = s.yaw; W3.site.updateMatrixWorld(true);
   let hi = -1e9; for (let x = -.5; x <= 2.5; x += .25) for (let y = -.5; y <= 3.4; y += .25) { const w = S2W(x, 0, -y); hi = Math.max(hi, H(w.x, w.z)); } V.sbase = hi + .01;
