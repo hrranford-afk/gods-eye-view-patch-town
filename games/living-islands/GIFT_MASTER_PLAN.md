@@ -346,3 +346,7 @@ Close-up camera moments so the eyes show on the iPad.
 - Crab keeps only a LITTLE rear PTO: drill, rope drum, small grinder.
 - The heavy PTO is a later adaptation for the larger, slower robots (idea: a tortoise-like puller) and for a barge, which can carry or be the power unit for saw, air pump, oil pump, winch, and move heavy loads by water.
 - Same coupling everywhere (guides, stop, locking sleeve) so any robot can dock to any workshop tool. Owner's idea; nothing measured yet.
+
+## 7 Dec 17:15, owner: the saw needs real power
+- The camp saw must be driven by a power take-off, not just spin. First: the crab reverses in and its little rear PTO drives a small saw by a guarded belt, slow feed. Later the big slow robot / barge drives the bigger saw.
+- Owner also says the camp layout is squashed together (photos coming): spread the camp bench, saw, tools and site out properly.
