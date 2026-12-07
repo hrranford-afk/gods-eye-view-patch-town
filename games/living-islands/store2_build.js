@@ -121,7 +121,7 @@ const LAY = { posts: { postRL: [-3.55, 5.6], postRR: [-3.55, 5.9], postFL: [-3.5
 const WORK = { L: [-1.2, 1.45], R: [3.4, 1.0] };   /* where the crab stands to put the frames together (left facing +x, right facing -x) */
 const LANE = { L: -1.35, R: 4.7, mid: 1.45, front: -5.0, rear: 8.3 };   /* the crab's walkways: down each side, and across in front of / behind both stations (across the middle only while nothing lies there) */
 const DUN = [{ y: .9 }, { y: 1.9 }];   /* two dunnage bearers across the footprint (both frames are assembled on them) */
-const AREA = { x0: -5.4, x1: 6.6, y0: -5.7, y1: 9.0 };
+const AREA = { x0: -2.7, x1: 5.25, y0: -3.2, y1: 5.9 };
 const GRID = { x0: -2.2, x1: 3.5, z0: -2.6, z1: 3.1 };
 
 /* ------------------------------------------------ the sites (bench: bench_build.js's rules, as store_build.js; the store: open ground near the bin site, 0.6 m clear) ------------------------------------------------ */
@@ -608,7 +608,13 @@ function setup(sim, scene) {
   SCENE.add(g); g.updateMatrixWorld(true);
   /* where the stone bin goes (store_build.js's rule): then the store's work area on the nearest clear ground to it */
   const bin = searchSite(sim, scene, V.benchC, BINAREA, 3, 30, .5).best; V.binXZ = bin ? { x: bin.x, z: bin.z } : V.benchC;
-  const pick = searchSite(sim, scene, V.binXZ, AREAP(), 0, 80, 1, 1); V.siteInfo = pick.info; const s = pick.best; if (!s) { V.failed = 'no open ground for the stone store near the bin site'; return; }
+  /* the reserved plot from the island plan (g-plan-1, plan/island_plan.js): the work area's centre on the plot's centre, its x along the plot's length; the search is only the fallback */
+  let s = null; const PL = root.LI_PLAN && root.LI_PLAN.plot('stone store');
+  if (PL) { const mx = (AREA.x0 + AREA.x1) / 2, mz = -(AREA.y0 + AREA.y1) / 2, c = Math.cos(PL.heading), sn = Math.sin(PL.heading);
+    s = { x: PL.x - (mx * c + mz * sn), z: PL.z - (-mx * sn + mz * c), yaw: PL.heading, r: 0, plot: PL };
+    V.plotFit = { w: PL.w, d: PL.d, areaW: AREA.x1 - AREA.x0, areaD: AREA.y1 - AREA.y0, fits: AREA.x1 - AREA.x0 <= PL.w && AREA.y1 - AREA.y0 <= PL.d }; V.siteInfo = { tried: 0, why: { plot: 1 } }; }
+  if (!s) { const pick = searchSite(sim, scene, V.binXZ, AREAP(), 0, 80, 1, 1); V.siteInfo = pick.info; s = pick.best; }
+  if (!s) { V.failed = 'no open ground for the stone store near the bin site'; return; }
   V.siteXZ = { x: s.x, z: s.z }; V.syaw = s.yaw; V.distBin = hyp(s.x - V.binXZ.x, s.z - V.binXZ.z);
   W3.site = group('store2_site', g); W3.site.position.set(s.x, 0, s.z); W3.site.rotation.y = s.yaw; W3.site.updateMatrixWorld(true);
   let hi = -1e9; for (let x = -.5; x <= 2.5; x += .25) for (let y = -.5; y <= 3.4; y += .25) { const w = S2W(x, 0, -y); hi = Math.max(hi, H(w.x, w.z)); } V.sbase = hi + .01;
@@ -656,7 +662,7 @@ root.__store2 = { clash, ready: () => V.ready, failed: () => V.failed, errs: () 
   frames: () => { const o = {}; for (const f in FRAMES) o[f] = { ang: FRAMES[f].ang, sling: FRAMES[f].sling, held: FRAMES[f].held }; return o; }, winch: () => { const o = {}; for (const sk in FIX.st || {}) o[sk] = Object.assign({ aframe: FIX.st[sk].state }, FIX.st[sk].W); return o; },
   kit: () => ({ gs: Object.fromEntries(Object.entries(FIX.gs || {}).map(([k, g]) => [k, g.state])) }),
   crab: () => ({ x: CRAB.x, z: CRAB.z, ready: CRAB.ready, rd: CRAB.rd, box: CRAB.box ? [CRAB.box.min.toArray(), CRAB.box.max.toArray()] : null, inScene: (() => { for (let p = CRAB.grp; p; p = p.parent) if (p === SCENE) return true; return false; })(), hidden: V.hid }),
-  site: () => ({ xz: V.siteXZ, yaw: V.syaw, base: V.sbase, bin: V.binXZ, distBin: V.distBin, info: V.siteInfo && { tried: V.siteInfo.tried, why: V.siteInfo.why } }), jump: () => ({ max: V.jump, what: V.jumpWhat }), resetJump: () => { V.jump = 0; V.jumpWhat = ''; },
+  site: () => ({ plotFit: V.plotFit || null, xz: V.siteXZ, yaw: V.syaw, base: V.sbase, bin: V.binXZ, distBin: V.distBin, info: V.siteInfo && { tried: V.siteInfo.tried, why: V.siteInfo.why } }), jump: () => ({ max: V.jump, what: V.jumpWhat }), resetJump: () => { V.jump = 0; V.jumpWhat = ''; },
   tapInfo: () => ({ taps: V.taps, tapAt: V.tapAt, moveAt: V.moveAt, firstMoveMs: V.tapAt && V.moveAt ? V.moveAt - V.tapAt : null }), simT: () => V.t, rebuilds: () => V.rebuilds, music: () => !!(UI.music && UI.music()),
   step: (dt, n) => { for (let i = 0; i < n; i++) tick(dt); return V.stepNo; } };
 root.LI_STORE2.frame = frame;
