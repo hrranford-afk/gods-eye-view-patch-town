@@ -71,8 +71,8 @@ if (want(2)) {
   const cl = await p.evaluate(() => ({ c: __bench.clash(), s: __bench.site() })), alts = (cl.s.info.alts || []).map(x => x.dist).filter(v => v !== null), bestAlt = alts.length ? Math.min(...alts) : 1e9;
   /* g-bench-5: the camp work area is in the open: camp table, saw station, crab parking, collector parking and the site measured box to box, 0.6 m apart and 0.6 m from every scene triangle that stands over the ground */
   const lay = await p.evaluate(() => __bench.layoutCheck()); console.log('INFO layout ' + JSON.stringify(lay));
-  ok(lay.pairs.length === 18 && lay.minPair >= .6 && lay.minScene >= .6 && lay.bad.length === 0, '2 the camp work area is clear: least gap between camp objects ' + lay.minPair.toFixed(2) + ' m, to the scene ' + lay.minScene.toFixed(2) + ' m, collector path ' + lay.path[0] + ' m ' + lay.bad.join(', '));
-  ok(Math.abs(lay.siteDist - 6) <= 1.5, '2 the build site is ' + lay.siteDist + ' m from the camp table (about 6 m wanted)');
+  ok(lay.pairs.length === 12 && lay.minPair >= .6 && lay.minScene >= .6 && lay.bad.length === 0, '2 the camp work area is clear: least gap between camp objects ' + lay.minPair.toFixed(2) + ' m, to the scene ' + lay.minScene.toFixed(2) + ' m, collector path ' + lay.path[0] + ' m ' + lay.bad.join(', '));
+  ok(Math.abs(lay.siteDist - 6) <= 1.5, '2 the build site is ' + lay.siteDist + ' m from the camp work area anchor (about 6 m wanted)');
   ok(cl.c.n > 200 && cl.c.bad.length === 0, '2 no bench object (' + cl.c.parts + ' parts, the crab included) overlaps a camp object, a kit piece, a work site, a robot lane or the yard: ' + cl.c.n + ' pairs, least clearance ' + cl.c.minClear.toFixed(2) + ' m ' + cl.c.bad.slice(0, 3).join(', '));
   console.log('INFO site: bench top centre ' + (cl.c.distOld || 0).toFixed(2) + ' m from the camp bench, found by the "' + (cl.s.info.level) + '" rules; ' + JSON.stringify(cl.s.info.alts));
   const BPJ = JSON.parse(fs.readFileSync(path.join(ROOT, 'atlas/blueprints/A_Workbench_Three_Boards.json'), 'utf8')), CEN = {}; for (const pc of BPJ.pieces) CEN[pc.id] = pc.centre_m;
