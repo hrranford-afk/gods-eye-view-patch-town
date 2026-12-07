@@ -335,3 +335,9 @@ Job, one builder, behind the bench flag first:
    Measured: claw pads on the board within 2 cm while the arm screws; claws never pass through the bench or the board.
 3. Later: the crab as spotter for other robots (watch the collector's load, stop a robot if something goes wrong).
 Close-up camera moments so the eyes show on the iPad.
+
+## 7 Dec 15:45, owner: the crab's power take-off comes out the REAR
+- Like a farm tractor: the crab reverses into the dock, the rear output shaft meets the dock's shaft between angled guides, a sleeve locks them.
+- Front claws and the arm stay free to work at the bench while it powers the tool.
+- Must check: the rear output sits low, under the arm's post, with no clash; the crab must reverse in straight (the eyes watch behind it); feet lock while the drive runs.
+- Overrides ChatGPT's "front-left output" in atlas/workshop/ChatGPT_Workshop_Power_Guide_7dec.pdf.
