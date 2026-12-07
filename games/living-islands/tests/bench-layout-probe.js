@@ -1,0 +1,21 @@
+/* g-bench-5: quick probe: open the bench page, print the camp layout check and take the start picture (shots/bench/b5/00_probe_start.png). NODE_PATH=/opt/node22/lib/node_modules node tests/bench-layout-probe.js */
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const OUT = path.join(ROOT, 'shots/bench/b5'); fs.mkdirSync(OUT, { recursive: true });
+const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--enable-webgl', '--ignore-gpu-blocklist'] });
+const c = await browser.newContext({ viewport: { width: 698, height: 890 }, hasTouch: true });
+const p = await c.newPage(); p.setDefaultTimeout(900000); p.on('pageerror', e => console.log('ERR ' + e.message));
+await p.goto('file://' + ROOT + '/islands_look.html?game=gift&level=1&bench=1');
+await p.waitForFunction(() => window.__bench && (__bench.ready() || __bench.failed()));
+await p.waitForFunction(() => __bench.failed() || (__bench.crab().ready && __bench.collector().ready));
+console.log('failed', await p.evaluate(() => __bench.failed()));
+if (process.argv.includes('map')) console.log(await p.evaluate(() => __bench.occMap()));
+console.log(JSON.stringify(await p.evaluate(() => ({ L: __bench.layoutCheck(), camp: __bench.site().camp, info: __bench.site().info }))));
+await p.waitForFunction(() => __bench.lookInfo().autoDone, null, { polling: 500 }); await p.waitForTimeout(6000);
+await p.screenshot({ path: path.join(OUT, '00_probe_start.png') });
+await browser.close();
