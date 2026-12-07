@@ -24,3 +24,15 @@ B. Raising one post: gantry + winch driven by the crab's REAR PTO, two guy lines
 C. Roof module lift: spreader bar, rail stops, who holds what.
 D. Trailer: braked/chocked, staging parts by ID next to the site.
 E. Where the solar panels come from (salvage) and how they are carried.
+
+## CAIRN ENGINEERING DECISIONS (7 Dec 20:20, owner: "take what works")
+1. FOUNDATIONS, no cement: four DRESSED STONE footing blocks at the set size 0.40 x 0.40 x 0.20 m (plate 01), cut from beach stone at the camp saw (stone blade) and drilled through. A salvaged steel bolt goes up through the hole from below with a plate and nut under the block, so the post shoe bolts on top. Each block sits on 50 mm compacted gravel in a dug pocket, top 20 mm proud. Dirt and stone counted. (Soft ground: screw piles, later, by the barge.)
+2. RAISING: TILT-UP. The front frame (2 posts + header) and the rear frame are assembled FLAT on dunnage at ground level, where the crab can screw everything. Then each frame is raised by the WINCH on a guyed A-frame (plate 16); its drive is the crab's REAR PTO docked to the winch's drive dock. Post feet sit in pivot shoes on the footing bolts. Two guy lines per frame until the braces are in.
+3. LIFT RULES (taken from ChatGPT rev 2, the parts that matter): ground-screw anchors for the winch frame and guys; take slack, TRIAL LIFT 50 mm and pause, check anchors did not move; brake holds whenever the drive stops; NEVER release a sling under load; no side pull; set down on supports before unhooking.
+4. HIGH WORK (headers/side beams/roof at 2.2 m): a reusable STAGING trestle, 1.0 m deck, built from set-size boards (counted, kept after for the next buildings). The crab walks up its ramp to screw the side beams, braces and roof fixings. Crab arm reach to be measured from the asset; staging height chosen from it.
+5. SIDE BEAMS: lifted by the winch onto hanger cleats screwed to the posts BEFORE raising (so each beam sits on a ledge by itself, then is screwed).
+6. ROOF: built as one module on the ground (rails + salvaged solar panels), lifted by the winch with a spreader bar onto two rail stops, then screwed down from the staging.
+7. SOLAR PANELS: salvaged from the tide line (glass/metal finds), tested, carried flat by the collector, 2 at a time max.
+8. STABILITY: guys stay until all six braces are fixed; then the probe checks each post plumb (lowered until contact, ChatGPT audit 1 fix) before guys come off one at a time.
+9. NEW KIT LIST (each counted, made or salvaged): 4 stone blocks, 4 bolts+plates, winch + drum + brake, A-frame (3 poles), 6 ground screws, 4 guy lines, staging trestle + ramp, spreader bar, 2 rail stops, 4 hanger cleats, dunnage.
+Build order for builders: footings -> winch/A-frame + PTO dock -> tilt-up front frame -> rear frame -> hanger cleats + side beams -> braces -> roof module lift -> inspection -> shelf -> bin (done).
