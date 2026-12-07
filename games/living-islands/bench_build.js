@@ -196,11 +196,10 @@ function chooseCamp(sim, scene) {
   const yard = sim.pl.yard, rect = yard.rect || { left: 6.2, right: 6.8, back: 3.5, front: 4.7 }, cy = Math.cos(yard.yaw), sy = Math.sin(yard.yaw), inYard = (x, z) => { const dx = x - yard.x, dz = z - yard.z, lx = dx * cy - dz * sy, lz = dx * sy + dz * cy; return lx > -rect.left - .3 && lx < rect.right + .3 && lz > -rect.back - .3 && lz < rect.front + .3; };
   let best = null; const info = V.campInfo = { tried: 0 };
   for (let r = 2.5; r <= 16.01; r += .5) for (let k = 0; k < 32; k++) { const a = k * 2 * PI / 32, cx = bl.x + Math.cos(a) * r, cz = bl.z + Math.sin(a) * r; info.tried++;
-    let lo = 1e9, hi = -1e9, bad = false, clr = 1e9;
-    for (const p of fp) { const w = g2w(cx + p[0], cz + p[1]), h = H(w.x, w.z); lo = Math.min(lo, h); hi = Math.max(hi, h); if (lo < 1.05 || hi - lo > .8 || inYard(w.x, w.z)) { bad = true; break; }
-      for (const o of obs) { const d = hyp(o[0] - w.x, o[1] - w.z) - o[2]; clr = Math.min(clr, d); if (d < .1) { bad = true; break; } } if (bad) break; }
-    if (bad) continue; const sc = r + (hi - lo) * 4 - Math.min(clr, 1) * .5; if (!best || sc < best.sc) best = { sc, x: cx, z: cz, r, lo, hi, clr };
-    if (best && r > best.r + 1) break; }
+    let lo = 1e9, hi = -1e9, bad = false, clr = 1e9, pen = 0;   /* pen: how far the corner's points go into things (0 = clear); the least wins, then the nearest */
+    for (const p of fp) { const w = g2w(cx + p[0], cz + p[1]), h = H(w.x, w.z); lo = Math.min(lo, h); hi = Math.max(hi, h); if (lo < 1.05) { bad = true; break; } if (inYard(w.x, w.z)) pen += 1;
+      for (const o of obs) { const d = hyp(o[0] - w.x, o[1] - w.z) - o[2]; clr = Math.min(clr, d); if (d < .1) pen += .1 - d; } }
+    if (bad) continue; pen += Math.max(0, hi - lo - .8); const sc = pen * 10 + r * .3 + (hi - lo); if (!best || sc < best.sc) best = { sc, x: cx, z: cz, r, lo, hi, clr, pen: +pen.toFixed(2) }; }
   if (!best) { const a = Math.atan2(-bl.z, -bl.x); best = { x: bl.x + Math.cos(a) * 4, z: bl.z + Math.sin(a) * 4, r: 4, fallback: true }; }
   info.pick = best; return best;
 }
@@ -214,7 +213,7 @@ const TLS = ['probe', 'grip', 'driver', 'scoop', 'tamper'];
 const DROP = { probe: .41, grip: .24, driver: .14, scoop: .4, tamper: .46 };   /* from the ring at the wrist to the tool's lowest point (hanging) */
 const SUPS = ['ledge1', 'ledge2'];
 /* the bays under the shell, in the crab's own frame (metres; x to its left, y up, z forward): the left shell holds the grip, the probe and the two ledges, the right one the driver, the scoop and the tamper */
-const BAY = { grip: ['l', .29, .76, .25], probe: ['l', .29, .76, .06], ledge1: ['l', .24, .66, -.13], ledge2: ['l', .34, .66, -.3], driver: ['r', -.29, .76, .25], scoop: ['r', -.29, .76, .03], tamper: ['r', -.29, .76, -.24] };
+const BAY = { grip: ['l', .29, .76, .25], probe: ['l', .29, .76, .06], ledge1: ['l', .24, .77, -.13], ledge2: ['l', .34, .77, -.3], driver: ['r', -.29, .76, .25], scoop: ['r', -.29, .76, .03], tamper: ['r', -.29, .76, -.24] };
 const W3 = { grp: null }, FIX = {}, PC = {}, STOCK = {}, OFF = [], TL = {}, SUP = {};
 const DM = { hand: null, handT: null, v: 1.25, jaw: 1, jawT: 1, jawW: .225, quill: .09, quillT: .09, qv: .3, spin: 0, spinV: 0, hq: null, hqT: null, held: null, rel: null, tool: null, stow: true, screw: null, mag: [], tip: 0, tipT: 0, load: null };
 const CRAB = { grp: null, model: null, mixer: null, walk: null, act: null, x: 0, z: 0, y: 0, yaw: PI, go: false, tx: 0, tz: 0, tyaw: PI, walking: false, ks: 1.6, ready: false, wait: false, sh: {} };
@@ -892,7 +891,7 @@ function armInfo() {
   const distTo = (r, pw) => { const bb = boxOf(r), q = r.worldToLocal(pw.clone()); return bb.distanceToPoint(q); };
   const held = D.held && D.held.root ? D.held : null;
   if (held && D.tool === 'grip' && D.jaw <= .01) { const pts = TL.grip.grp.userData.jaws.map(j => j.localToWorld(new T.Vector3(0, -.155, -j.userData.sz * JAW_T / 2))); o.hold = Math.max(...pts.map(p => distTo(held.root, p))); o.holdWhat = held.id || held.sid || held.name; }
-  if (D.screw && D.tool === 'driver') { const pw = TL.driver.grp.userData.sock.localToWorld(new T.Vector3(0, -.024, 0)); o.hold = distTo(D.screw.root, pw); o.holdWhat = D.screw.id; }
+  if (D.screw && D.tool === 'driver' && !(D.screw.feed !== undefined && D.screw.feed < 1)) {   /* (while a screw slides from the magazine into the socket it is in the feed, not yet held) */ const pw = TL.driver.grp.userData.sock.localToWorld(new T.Vector3(0, -.024, 0)); o.hold = distTo(D.screw.root, pw); o.holdWhat = D.screw.id; }
   if (held) { const hb = boxOf(held.root), cb = []; CRAB.model.traverse(n => { if (BODY.includes(n.name) && n.isMesh) cb.push([n.name, n]); }); cb.push(['mount', u.mount]);
     const boxes = cb.map(([nm, n]) => [nm, n, boxOf(n)]);
     for (let i = 0; i <= 4; i++) for (let j = 0; j <= 2; j++) for (let k = 0; k <= 2; k++) { const pl = new T.Vector3(hb.min.x + (hb.max.x - hb.min.x) * i / 4, hb.min.y + (hb.max.y - hb.min.y) * j / 2, hb.min.z + (hb.max.z - hb.min.z) * k / 2), pw = held.root.localToWorld(pl);
