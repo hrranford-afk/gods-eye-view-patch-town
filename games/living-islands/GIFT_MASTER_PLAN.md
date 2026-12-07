@@ -317,3 +317,10 @@ Order proposed, one new ability per building:
    Blueprint A starts at "frame already present"; a frame-and-foundation blueprint is needed (ChatGPT brief: asks/CHATGPT_BRIEF_BENCH_FRAME_7DEC.txt).
 2. TOOLS: the tools belong under the crab's own shell (like the collector's wing toolbox), not on a rack at the site.
    The crab goes to the camp workbench on the other part of the island, collects the tools into its shell, then comes to build.
+
+## 7 Dec 12:50, owner: the new bench is the CRAB WORKSHOP
+"I do love this workshop design... this might be his little home place where he has all his other tools, and give him a
+place to load up his shell and stuff when he wants to go and do other jobs, load up his trailer. Could be the crab workshop."
+So: the bench the crab builds becomes its home base. Its tools live there; it loads its shell (and later its trailer) there
+before any job, and comes back to unload. First build: tools still come from the camp bench (the new one does not exist yet);
+at the end they move to the crab workshop. Later: a trailer spot beside it, shelves/hooks, a small roof.
