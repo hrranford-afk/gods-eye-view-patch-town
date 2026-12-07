@@ -214,7 +214,7 @@ const TLS = ['probe', 'grip', 'driver', 'scoop', 'tamper'];
 const DROP = { probe: .41, grip: .24, driver: .14, scoop: .4, tamper: .46 };   /* from the ring at the wrist to the tool's lowest point (hanging) */
 const SUPS = ['ledge1', 'ledge2'];
 /* the bays under the shell, in the crab's own frame (metres; x to its left, y up, z forward): the left shell holds the grip, the probe and the two ledges, the right one the driver, the scoop and the tamper */
-const BAY = { grip: ['l', .29, .76, .25], probe: ['l', .29, .76, .06], ledge1: ['l', .34, .83, -.12], ledge2: ['l', .34, .83, -.3], driver: ['r', -.29, .76, .25], scoop: ['r', -.29, .76, .03], tamper: ['r', -.29, .76, -.24] };
+const BAY = { grip: ['l', .29, .76, .25], probe: ['l', .29, .76, .06], ledge1: ['l', .34, .83, -.1], ledge2: ['l', .34, .83, -.25], driver: ['r', -.29, .76, .25], scoop: ['r', -.29, .76, .03], tamper: ['r', -.29, .76, -.24] };
 const W3 = { grp: null }, FIX = {}, PC = {}, STOCK = {}, OFF = [], TL = {}, SUP = {};
 const DM = { hand: null, handT: null, v: 1.25, jaw: 1, jawT: 1, jawW: .225, quill: .09, quillT: .09, qv: .3, spin: 0, spinV: 0, hq: null, hqT: null, held: null, rel: null, tool: null, stow: true, screw: null, mag: [], tip: 0, tipT: 0, load: null };
 const CRAB = { grp: null, model: null, mixer: null, walk: null, act: null, x: 0, z: 0, y: 0, yaw: PI, go: false, tx: 0, tz: 0, tyaw: PI, walking: false, ks: 1.6, ready: false, wait: false, sh: {} };
@@ -383,13 +383,28 @@ function crabStep(dt) {
 /* ---------------------------------------------------------------- the boom and the head ---------------------------------------------------------------- */
 function mountPos(out) { const k = CRAB.ks, s = Math.sin(CRAB.yaw), c = Math.cos(CRAB.yaw), mx = BM.MOUNT[0] * k, mz = BM.MOUNT[2] * k; return out.set(CRAB.x + mz * s + mx * c, CRAB.y + BM.MOUNT[1] * k, CRAB.z + mz * c - mx * s); }
 /* the hand's rest: ahead of the crab and up; further and higher when it carries a piece (so a long piece is clear of the head and the shell) */
-function stowPoint(out) { mountPos(out); const s = Math.sin(CRAB.yaw), c = Math.cos(CRAB.yaw), far = DM.held && !DM.held.sup ? 1.3 : .95, up = DM.held && !DM.held.sup ? .78 : .62; out.x += s * far; out.z += c * far; out.y += up; return out; }
+function stowPoint(out) { mountPos(out); const s = Math.sin(CRAB.yaw), c = Math.cos(CRAB.yaw), far = DM.held && (!DM.held.sup || DM.held.id === 'jig') ? 1.3 : .95, up = DM.held && !DM.held.sup ? .78 : DM.held ? .84 : .62; out.x += s * far; out.z += c * far; out.y += up; return out; }
 const _tmp = { m: null, v: null, q: null, up: null };
+/* the lamp sits on the crab's front (crab-local x -.08..+.05, y .94..1.11, z .39...53). With a piece in the hand, a straight move that passes over it in plan
+   first rises until the piece's lowest point clears the lamp top by 6 cm, then goes level until it is past; the target itself is not changed */
+const _ov = { c: null, w: null };
+function overLamp(D) {
+  const T0 = D.handT, P = D.held; if (!P || !P.root || !CRAB.grp) return T0;
+  if (!_ov.c) { _ov.c = new T.Vector3(); _ov.w = new T.Vector3(); }
+  const G = W3.grp; G.updateMatrixWorld(true); const c = G.worldToLocal(CRAB.grp.localToWorld(_ov.c.set(-.017, 1.106, .457))), bw = new T.Box3().setFromObject(P.root), bb = new T.Box3().setFromPoints([G.worldToLocal(bw.min.clone()), G.worldToLocal(bw.max.clone())]), R = .2 + .5 * hyp(bb.max.x - bb.min.x, bb.max.z - bb.min.z);   /* (the hand lives in the island group's space) */
+  const segD = (ax, az, bx, bz) => { const vx = bx - ax, vz = bz - az, l2 = vx * vx + vz * vz, t = l2 > 1e-9 ? clamp(((c.x - ax) * vx + (c.z - az) * vz) / l2, 0, 1) : 0; return hyp(ax + vx * t - c.x, az + vz * t - c.z); };
+  if (segD(D.hand.x, D.hand.z, T0.x, T0.z) > R || hyp(T0.x - c.x, T0.z - c.z) < R) return T0;
+  const need = c.y + .06 + (D.hand.y - bb.min.y);
+  if (T0.y >= need) return T0;
+  if (D.hand.y < need - .002) return _ov.w.set(D.hand.x, need, D.hand.z);
+  return _ov.w.set(T0.x, D.hand.y, T0.z);
+}
 const yawQ = a => new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), a);
 function tickHand(dt) {
   const D = DM; if (!_tmp.m) { _tmp.m = new T.Vector3(); _tmp.v = new T.Vector3(); }
   if (D.stow) stowPoint(D.handT);
-  const dx = D.handT.x - D.hand.x, dy = D.handT.y - D.hand.y, dz = D.handT.z - D.hand.z, dl = hyp(dx, dy, dz), sv = D.v * dt; if (dl <= sv) D.hand.copy(D.handT); else { D.hand.x += dx * sv / dl; D.hand.y += dy * sv / dl; D.hand.z += dz * sv / dl; }
+  const Tg = overLamp(D);   /* a carried piece goes up and over the head lamp, never through it */
+  const dx = Tg.x - D.hand.x, dy = Tg.y - D.hand.y, dz = Tg.z - D.hand.z, dl = hyp(dx, dy, dz), sv = D.v * dt; if (dl <= sv) D.hand.copy(Tg); else { D.hand.x += dx * sv / dl; D.hand.y += dy * sv / dl; D.hand.z += dz * sv / dl; }
   D.hq.rotateTowards(D.hqT, 2.6 * dt); D.jaw = toward(D.jaw, D.jawT, 1.6 * dt); D.quill = toward(D.quill, D.quillT, D.qv * dt); D.spin += D.spinV * dt; D.tip = toward(D.tip, D.tipT, 2.4 * dt);
 }
 const _M = { a: null, b: null };
@@ -896,7 +911,7 @@ function armInfo() {
   if (held) { const hb = boxOf(held.root), cb = []; CRAB.model.traverse(n => { if (BODY.includes(n.name) && n.isMesh) cb.push([n.name, n]); }); cb.push(['mount', u.mount]);
     const boxes = cb.map(([nm, n]) => [nm, n, boxOf(n)]);
     for (let i = 0; i <= 4; i++) for (let j = 0; j <= 2; j++) for (let k = 0; k <= 2; k++) { const pl = new T.Vector3(hb.min.x + (hb.max.x - hb.min.x) * i / 4, hb.min.y + (hb.max.y - hb.min.y) * j / 2, hb.min.z + (hb.max.z - hb.min.z) * k / 2), pw = held.root.localToWorld(pl);
-      for (const [nm, n, bb] of boxes) { if (held.sup && nm.startsWith('shell')) continue; /* a ledge is stowed in the hollow under its shell: the shell's box is not its body */ const q = n.worldToLocal(pw.clone()); if (bb.containsPoint(q)) { const dep = Math.min(q.x - bb.min.x, bb.max.x - q.x, q.y - bb.min.y, bb.max.y - q.y, q.z - bb.min.z, bb.max.z - q.z) * n.getWorldScale(new T.Vector3()).x; if (dep > o.body) { o.body = dep; o.bodyWhat = nm; } } } } }
+      for (const [nm, n, bb] of boxes) { if (held.sup && nm.startsWith('shell')) continue; /* a ledge is stowed in the hollow under its shell: the shell's box is not its body */ const q = n.worldToLocal(pw.clone()); if (bb.containsPoint(q)) { const dep = Math.min(q.x - bb.min.x, bb.max.x - q.x, q.y - bb.min.y, bb.max.y - q.y, q.z - bb.min.z, bb.max.z - q.z) * n.getWorldScale(new T.Vector3()).x; if (dep > o.body) { o.body = dep; o.bodyWhat = nm; const c = CRAB.grp.worldToLocal(pw.clone()); o.bodyAt = [+c.x.toFixed(3), +c.y.toFixed(3), +c.z.toFixed(3)]; o.bodyBox = [bb.min, bb.max].map(v => n.localToWorld(v.clone())).map(v => CRAB.grp.worldToLocal(v)).map(v => [+v.x.toFixed(3), +v.y.toFixed(3), +v.z.toFixed(3)]); o.bodyStep = V.stepNo + (DM.held ? " " + (DM.held.id || "") : ""); o.bodyHand = [DM.hand, DM.handT].map(v => CRAB.grp.worldToLocal(W3.grp.localToWorld(v.clone()))).map(v => [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)]).concat([DM.stow ? "stow" : "", CRAB.walking ? "walk" : ""]); } } } } }
   return o;
 }
 function drawnCount() { const n = {}; if (!SCENE) return n; SCENE.traverse(o => { if (!o.visible) return; const m = /^bench_(.+)$/.exec(o.name || ''); if (m && PC[m[1]]) { let v = true; for (let p = o; p; p = p.parent) if (!p.visible) v = false; if (v) n[m[1]] = (n[m[1]] || 0) + 1; } }); return n; }
