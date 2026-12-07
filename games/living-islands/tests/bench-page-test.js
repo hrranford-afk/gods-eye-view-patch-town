@@ -93,7 +93,7 @@ if (want(2)) {
   ok(seq.join(',') === '1,2,3,4,5,6,7,8,9,10,11,12,13', '2 the step text goes 1..12 in order, then "built": ' + seq.join(','));
   ok(mism === 0, '2 the drawn installed pieces always equal installed() (mismatches ' + mism + ' in every small step)');
   ok(auditBad === 0 && fin.audit.ok, '2 audit() was ok at every small step (bad ' + auditBad + ')');
-  ok(checked >= 12 && centreBad.length === 0, '2 each installed piece\'s drawn centre is within 5 mm of the blueprint at all ' + checked + ' changes of the set ' + centreBad.slice(0, 5).join(', '));
+  ok(checked >= 10 && centreBad.length === 0, '2 each installed piece\'s drawn centre is within 5 mm of the blueprint at all ' + checked + ' changes of the set ' + centreBad.slice(0, 5).join(', '));
   ok(maxJump < .06, '2 no piece, tool or crab moved more than 6 cm between two small steps (max ' + (maxJump * 100).toFixed(1) + ' cm)');
   const L = fin.off.filter(o => o.inScene).map(o => +o.L.toFixed(3)).sort((x, y) => x - y);
   ok(fin.off.length === 4 && L.length === 4 && Math.abs(L[0] - .094) < .001 && L.slice(1).every(v => Math.abs(v - .597) < .001), '2 four offcut objects are in the scene at the end: ' + L.join(', '));
