@@ -41,6 +41,8 @@ function readBlueprints() {
   V.heads = ['F1', 'F2', 'F3', 'F4'].map(id => { const p = ABP.pieces.find(q => q.id === id); return { x: p.centre_m[0], y: p.centre_m[1] }; });
   V.nSteps = BP.steps.length;
 }
+/* the change of axes itself as a quaternion: a mesh built in blueprint axes is drawn in page axes under it (bpQ(rpy) = C R C^-1, so root bpQ(rpy) over mesh C gives C R) */
+const axesQ = () => { bpQ([0, 0, 0]); return new T.Quaternion().setFromRotationMatrix(CM); };
 const binLocal = c => ({ x: c[0] - BC[0], y: c[2], z: -(c[1] - BC[1]) });   /* a blueprint point in the bin frame (page axes) */
 
 /* ------------------------------------------------ paints and parts ------------------------------------------------ */
@@ -72,12 +74,12 @@ function woodGeo(L, W, Tk, kind) {
 }
 /* a timber object: root (moves) > mesh (its blueprint axes turned so that, with an identity root, the board lies flat, length along page x) */
 function mkTimber(name, L, W, Tk, kind) { const root = new T.Group(); root.name = name; const m = new T.Mesh(woodGeo(L, W, Tk, kind), MAT); m.name = name + '_m'; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false;
-  m.quaternion.copy(bpQ([0, 0, 0])); root.add(m); return { root, mesh: m, L, W, T: Tk, kind }; }
+  m.quaternion.copy(axesQ()); root.add(m); return { root, mesh: m, L, W, T: Tk, kind }; }
 function setLen(o, L) { o.L = L; const old = o.mesh.geometry; o.mesh.geometry = woodGeo(L, o.W, o.T, o.kind); old.dispose(); }
 /* a screw along its own blueprint x (the mesh is built along page x; the root takes the blueprint orientation); the head at -x */
 function mkScrew(P) { const root = new T.Group(); root.name = 'store_' + P.id; const a = new Acc(), L = P.L, r = P.W / 2;
   a.cyl(r, r, L - .006, 8, .003, 0, 0, 'steel', 'x'); a.cyl(r * 1.8, r * 1.8, .006, 8, -L / 2 + .003, 0, 0, 'steelD', 'x'); for (let i = 1; i < 7; i++) a.cyl(r * 1.25, r * 1.25, .002, 8, -L / 2 + .006 + i * (L - .012) / 7, 0, 0, 'steelD', 'x');
-  const m = a.mesh('store_' + P.id + '_m'); m.quaternion.copy(bpQ([0, 0, 0])); root.add(m); return root; }
+  const m = a.mesh('store_' + P.id + '_m'); m.quaternion.copy(axesQ()); root.add(m); return root; }
 
 /* ------------------------------------------------ the sites (bench: bench_build.js's own rules, copied; bin: open ground beside it, 0.6 m clear) ------------------------------------------------ */
 const GRID = { x0: -2.2, x1: 3.5, z0: -2.6, z1: 3.1 };
@@ -118,8 +120,8 @@ const LADDER = [{ name: 'strict', spread: .55, fspread: .16, margin: .7, ym: 1.8
 function chooseBench(sim, scene) { let pick = null; for (const P of LADDER) { const s = findBench(sim, scene, P); if (s && (!pick || s.dOb < pick.dOb - 2)) pick = s; if (s && s.dOb <= 6) break; } return pick; }
 
 /* the bin's work area in its own frame (page axes; x across the bin, z along it): the bin, the jig, the dunnage, the saw and offcut place, the crab's and the collector's stands */
-const LAY = { CRAB: [1.35, 0, -PI / 2], ASIDE: [2.55, -.75, -PI / 2], COLP: [3.45, 0, -PI / 2], COLTIP: [1.05, 0, -PI / 2], DUN: { x0: .35, x1: 2.65, z0: -1.45, z1: -2.45 }, SAW: { x0: .2, x1: 2.9, z: 1.75 }, OFFC: [1.55, 2.35] };
-const AREA = { x0: -.45, x1: 4.3, z0: -2.7, z1: 2.6 };
+const LAY = { CRAB: [2.3, 0, -PI / 2], ASIDE: [4.3, -1.7, -PI / 2], COLP: [4.6, .2, -PI / 2], COLTIP: [1.05, 0, -PI / 2], DUN: { x0: .35, x1: 2.65, z0: -1.7, z1: -2.7 }, SAW: { x0: .2, x1: 2.9, z: 2.25 }, OFFC: [1.55, 2.85] };
+const AREA = { x0: -.6, x1: 5.7, z0: -3.2, z1: 3.3 };
 function benchFootprint() {   /* the finished bench (frame, top, the crab parked in front) in world plan, as a list of boxes */
   const out = [], g = W3.bench; g.updateMatrixWorld(true); const bb = new T.Box3().setFromObject(g); out.push([bb.min.x, bb.min.z, bb.max.x, bb.max.z, 'workbench']); return out;
 }
@@ -155,7 +157,7 @@ const yawQ = a => new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), a)
 function finalW(id) { const P = PCS[id], l = binLocal(P.c); return { p: S2W(l.x, l.y + V.sbase, l.z).sub(new T.Vector3(0, 0, 0)), q: siteQ(bpQ(P.rpy)) }; }
 
 function buildBench(g) {   /* the finished workbench: legs, rails, braces, battens, three boards (blueprints A0 and A); the camp's old bench is not touched */
-  const add = (p, kind) => { const o = mkTimber('store_bench_' + p.id, p.LWT_m[0], p.LWT_m[1], p.LWT_m[2], kind); const c = bp(p.centre_m); o.root.position.set(c.x, c.y, c.z); o.root.quaternion.copy(bpQ(p.roll_pitch_yaw_deg)); o.mesh.quaternion.identity(); g.add(o.root); };
+  const add = (p, kind) => { const o = mkTimber('store_bench_' + p.id, p.LWT_m[0], p.LWT_m[1], p.LWT_m[2], kind); const c = bp(p.centre_m); o.root.position.set(c.x, c.y, c.z); o.root.quaternion.copy(bpQ(p.roll_pitch_yaw_deg)); g.add(o.root); };
   for (const p of FBP.pieces) if (p.kind !== 'wood screw' && !/bed|fill|key/.test(p.id) && p.centre_m[2] > 0) add(p, 'scaffold');
   for (const p of ABP.pieces) if (p.kind !== 'wood screw') add(p, /board/.test(p.id) ? 'scaffold' : 'pine');
   V.topY = ABP.pieces.find(p => p.id === 'board1').centre_m[2] + .019;
@@ -283,7 +285,7 @@ function* move(obj, p, q, hover) { yield* grasp(obj); yield* setAt(p, q, hover);
 /* where things go at the site (bin frame) */
 const gY = (lx, lz) => { const w = S2W(lx, 0, lz); return H(w.x, w.z); };
 const flat = (yaw) => siteQ(yawQ(yaw || 0));
-const PILE = { stock: -1.6, boards: -1.95, small: -2.3 }, PH = { stock: 0, boards: 0, small: 0 };
+const PILE = { stock: -1.85, boards: -2.2, small: -2.55 }, PH = { stock: 0, boards: 0, small: 0 };
 function pileSpot(k, Tk, xOff) { const y = gY(1.5, (LAY.DUN.z0 + LAY.DUN.z1) / 2) + .08 + PH[k] + Tk / 2; PH[k] += Tk; return S2W(1.5 + (xOff || 0), y, PILE[k]); }
 function* unload() {
   for (let i = 0; i < 2; i++) yield* move(FIX.bear[i], S2W(i ? 1.6 : 1.4, gY(1.5, (LAY.DUN.z0 + LAY.DUN.z1) / 2), (LAY.DUN.z0 + LAY.DUN.z1) / 2), flat(0));
@@ -340,9 +342,11 @@ function* script() {
     for (const k of TOOLS) { const t = TL[k], p = t.grp.position.clone(); yield* turnTo(t.grp.quaternion.clone()); yield* hand(p.clone().add(new T.Vector3(0, .4, 0))); yield* hand(p, .4); t.at = 'hand'; DM.tool = k; yield* wait(.1); yield* hand(p.clone().add(new T.Vector3(0, .4, 0))); yield* turnTo(hangQ()); yield* toBay(k); }
     /* both to the site */
     const cp = S(LAY.COLP), cr = S(LAY.CRAB); V.view = 'travel'; aim('travel', true); const side = Q.side = { gen: (function* () { yield* colDrive([[cp[0], cp[1]]], cp[2]); })(), wait: null }; yield* walk(cr[0], cr[1], cr[2]); yield until(() => !side.gen);
-    V.view = 'site'; aim('site', true); yield* fromBay('grip'); yield* unload(); yield* probeCorners(); yield* setJig();
+    V.view = 'site'; aim('site', true); V.warp = 1.6; yield* fromBay('grip'); yield* unload(); yield* probeCorners(); yield* setJig();
   }, 'workshop');
+  V.warp = 2;
   yield* doStep(ST[1], function* () { for (const row of BP.cutting) yield* cutRow(row); }, 'site');
+  V.warp = 1.6;
   for (let i = 2; i < 10; i++) { const st = ST[i]; yield* doStep(st, function* () { const host = st.installs[0], sc = st.installs.slice(1); yield* placePiece(host); if (sc.length) { yield* change('driver'); for (const id of sc) yield* driveScrew(id); yield* change('grip'); } }, 'bin'); }
   yield* doStep(ST[10], function* () {
     yield* change('grip'); yield* move(FIX.jig, S2W(-.05, gY(-.05, -1.55), -1.55), flat(PI / 2)); FIX.jigAt = 'dunnage'; yield* toBay('grip');
@@ -366,20 +370,20 @@ function tick1(dt) {
   if (CRAB.ready) { tickHand(dt); poseCrab(); poseShells(dt); } poseCol(); poseCargo(); poseArm(); for (const k of TOOLS) if (TL[k].at === 'shell') { TL[k].grp.position.copy(bayW(k)); TL[k].grp.quaternion.copy(hangQ()); } trackJumps();
   if (V.started && V.moveAt === null && (CRAB.walking || DM.hand.distanceTo(DM.handT) > 1e-3)) V.moveAt = performance.now();
 }
-function tick(dt) { const n = Math.max(1, Math.ceil(dt / (1 / 30) - 1e-6)); for (let i = 0; i < n; i++) tick1(dt / n); }
+function tick(dt) { const K = V.started && !V.finished ? (V.warp || 1) : 1, cap = K > 1 ? 1 / 60 : 1 / 30, n = Math.max(1, Math.ceil(dt * K / cap - 1e-6)); for (let i = 0; i < n; i++) tick1(dt * K / n); }
 
 /* ------------------------------------------------ the camera ------------------------------------------------ */
 function viewPts(view) {
   const P = []; const add = (p, r) => { for (const dx of [-r, r]) for (const dz of [-r, r]) for (const y of [0, 1.3]) P.push(new T.Vector3(p.x + dx, (p.y || 0) + y, p.z + dz)); };
-  const site = S2W(1.3, V.sbase, -.2), bench = V.benchC3, crab = new T.Vector3(CRAB.x, CRAB.y, CRAB.z), col = new T.Vector3(COL.x, COL.y, COL.z);
+  const site = S2W(2.2, V.sbase, 0), bench = V.benchC3, crab = new T.Vector3(CRAB.x, CRAB.y, CRAB.z), col = new T.Vector3(COL.x, COL.y, COL.z);
   if (view === 'workshop') { add(bench, 1.3); add(crab, .8); add(col, 1); return { A: bench.clone().lerp(col, .3), P }; }
   if (view === 'travel') { add(crab, 1.2); add(col, 1.4); return { A: crab.clone().lerp(col, .5), P }; }
-  if (view === 'bin') { add(S2W(.3, V.sbase, 0), 1.1); add(crab, .7); return { A: S2W(.5, V.sbase + .3, 0), P }; }
-  add(site, 2.4); return { A: site, P };
+  if (view === 'bin') { add(S2W(1.1, V.sbase, 0), 1.6); add(crab, .7); return { A: S2W(1.1, V.sbase + .3, 0), P }; }
+  add(site, 3); return { A: site, P };
 }
 function aim(view, auto) {
   V.view = view; if (!V.ready || !CRAB.ready) return false; const g = root.__gift; if (!g || !g.focus) return false;
-  try { const sp = viewPts(view); let r = 0; for (const p of sp.P) r = Math.max(r, hyp(p.x - sp.A.x, p.z - sp.A.z)); const dist = clamp(r * 3.4 + 3, 7, 40), th = (V.syaw || 0) + PI / 2 + .55;
+  try { const sp = viewPts(view); let r = 0; for (const p of sp.P) r = Math.max(r, hyp(p.x - sp.A.x, p.z - sp.A.z)); const dist = clamp(r * 4 + 7, 13, 45), th = (V.syaw || 0) + PI / 2 + .55;
     if (g.own) g.own('store look'); const c = V.camArg; if (c && 'theta' in c && false) { c.tx = sp.A.x; } else g.focus(sp.A.x, sp.A.z, dist, th, .9); if (!auto) { V.looks = (V.looks || 0) + 1; V.autoDone = true; } V.focusN = (V.focusN || 0) + 1; return true; } catch (e) { ERR('focus', e); return false; }
 }
 
