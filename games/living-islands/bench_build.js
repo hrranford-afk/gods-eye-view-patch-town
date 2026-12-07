@@ -990,7 +990,7 @@ function toolsWhere() { return TLS.map(k => { const t = TL[k], b = spotOf(k, t.a
 /* everything that is inside the site's work area (the pad and a metre round it): only what the crab or the collector brought may be there */
 function siteCheck() { const P = L3.PAD, inSite = p => p.x > P.x0 - 1 && p.x < P.x1 + 1 && p.z > P.z0 - 1 && p.z < P.z1 + 1, bad = [], here = [];
   const brought = new Set(['installed', 'fixed', 'grip', 'driver', 'magazine', 'ledges', 'staged']);
-  for (const id in PC) { const Q2 = PC[id]; if (!Q2.root || !Q2.root.parent) continue; if (!inSite(Q2.root.position)) continue; here.push(id); const onCol = COL.cargo.has(Q2.root) && hyp(COL.x - L3.COLSITE.x, COL.z - L3.COLSITE.z) < 4; if (!((brought.has(Q2.state) || Q2.state === 'block') && ((Q2.state !== 'staged' && Q2.state !== 'block') || onCol || Q2.att))) bad.push(id + ':' + Q2.state); }
+  for (const id in PC) { const Q2 = PC[id]; if (!Q2.root || !Q2.root.parent) continue; if (!inSite(Q2.root.position)) continue; here.push(id); const onCol = COL.cargo.has(Q2.root);   /* (g-bench-5: on the collector = brought by it, wherever it is on its drive; the camp is now on the far side of the site) */ if (!((brought.has(Q2.state) || Q2.state === 'block') && ((Q2.state !== 'staged' && Q2.state !== 'block') || onCol || Q2.att))) bad.push(id + ':' + Q2.state); }
   for (const k in STOCK) { const S = STOCK[k]; if (S.root.parent && inSite(S.root.position) && S.state !== 'grip') bad.push(k + ':stock ' + S.state); }
   for (const k of TLS) if (inSite(TL[k].grp.position) && TL[k].at === 'bench') bad.push('tool ' + k + ' on the bench at the site');
   if (inSite(COL) && !V.started) bad.push('collector'); if (inSite(CRAB) && !V.started) bad.push('crab');
