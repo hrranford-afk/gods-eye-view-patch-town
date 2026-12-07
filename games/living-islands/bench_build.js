@@ -257,7 +257,14 @@ function buildBoom(g) {
   u.el = mk('el', a => a.cyl(.075, .075, .15, 10, 0, 0, 0, 'rust', 'x')); u.l2 = mk('l2', a => { a.box(.11, .105, 1, 0, 0, .5, 'cream'); a.box(.118, .113, .12, 0, 0, .94, 'yellow'); }); u.wr = mk('wr', a => a.cyl(.055, .055, .07, 8, 0, .02, 0, 'iron'));
   u.wrist = new T.Vector3(); u.M = new T.Vector3(); u.E = new T.Vector3();
 }
-function span(m, A, B) { m.position.copy(A); const d = B.distanceTo(A); if (d < 1e-5) { m.visible = false; return; } m.visible = true; m.lookAt(B); m.scale.z = d; }   /* a unit-length part along +z from A to B */
+const _look = { v: null };
+/* g-bench-3: the boom's mount, a post on the crab's back (a child of the crab, so it is carried, turned and walked with it); its top is where the shoulder's foot sits */
+function buildMount(cg) { const k = CRAB.ks, x = BM.MOUNT[0] * k, z = BM.MOUNT[2] * k, top = BM.MOUNT[1] * k - .11, bot = .36 * k;
+  const m = BOOM.mount = part('bench_boom_mount', a => { a.cyl(.07, .09, top - bot, 10, x, (top + bot) / 2, z, 'iron'); a.cyl(.15, .15, .03, 12, x, top - .015, z, 'steelD'); a.cyl(.12, .14, .04, 10, x, bot + .02, z, 'steelD'); });
+  m.userData.top = top; m.userData.x = x; m.userData.z = z; cg.add(m); }
+function span(m, A, B) { m.position.copy(A); const d = B.distanceTo(A); if (d < 1e-5) { m.visible = false; return; } m.visible = true; const par = m.parent; if (par) par.updateMatrixWorld(true); const w = _look.v || (_look.v = new T.Vector3()); w.copy(B); if (par) par.localToWorld(w); m.lookAt(w); m.scale.z = d; }
+/* a unit-length part along +z from A to B, both in the bench's frame. g-bench-3: Object3D.lookAt takes a WORLD point; the bench's frame is turned (V.yaw) and moved, so the old lookAt(B) aimed each link at the wrong
+   place and the two links and the head came apart on the screen (owner, iPad, 7 Dec: "the arm's not connected"). B is now turned into world space first. */
 
 /* ---------------------------------------------------------------- the pieces: screws in their block, timber when it is cut ---------------------------------------------------------------- */
 function buildScrews(g) {
@@ -274,7 +281,7 @@ function loadCrab() {
   const done = () => { try { if (CRAB.model) return; const b64 = root.LI_ROBOT_GLB && root.LI_ROBOT_GLB[CRAB_HASH]; if (!b64 || !T.GLTFLoader) { V.failed = 'the crab model file did not load'; return; } const bin = atob(b64), buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
     new T.GLTFLoader().parse(buf.buffer, '', gl => { const m = gl.scene; m.name = 'bench_crab_model'; m.traverse(o => { if (!o.isMesh) return; o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; if (o.material && o.material.name === 'Glow') { o.material = o.material.clone(); if (o.material.emissive) o.material.emissive.setRGB(0, 0, 0); o.material.emissiveIntensity = 0; } });
       m.scale.setScalar(CRAB.ks); const g = CRAB.grp = new T.Group(); g.name = 'bench_crab'; g.add(m); CRAB.model = m; W3.grp.add(g); CRAB.mixer = new T.AnimationMixer(m); const clip = (gl.animations || []).find(c => c.name === 'walk'); if (clip) { CRAB.act = CRAB.mixer.clipAction(clip); CRAB.act.play(); CRAB.act.paused = false; CRAB.mixer.update(0); }
-      CRAB.x = L3.START[0]; CRAB.z = L3.START[1]; CRAB.yaw = PI; CRAB.ready = true; poseCrab(); }, e => { V.failed = 'the crab model did not parse'; ERR('crab', e); }); } catch (e) { ERR('crab', e); V.failed = 'the crab model did not load'; } };
+      buildMount(g); CRAB.x = L3.START[0]; CRAB.z = L3.START[1]; CRAB.yaw = PI; CRAB.ready = true; poseCrab(); }, e => { V.failed = 'the crab model did not parse'; ERR('crab', e); }); } catch (e) { ERR('crab', e); V.failed = 'the crab model did not load'; } };
   if (root.LI_ROBOT_GLB && root.LI_ROBOT_GLB[CRAB_HASH]) { done(); return; }
   const s = document.createElement('script'); s.src = 'assets/collector/world_robots/robot_' + CRAB_HASH + '_live.js'; s.onload = done; s.onerror = () => { V.failed = 'the crab model file is missing'; }; document.head.appendChild(s);
 }
@@ -305,11 +312,11 @@ function poseBoom() {
   const dir = _tmp.v.set(D.hand.x - E.x, D.hand.y - E.y, D.hand.z - E.z); const dl = dir.length(); if (dl > 1e-6) dir.multiplyScalar(1 / dl); const W = u.wrist.set(E.x + dir.x * L, E.y + dir.y * L, E.z + dir.z * L);
   V.reachErr = Math.max(0, raw - (2 * L - .01)); u.base.position.copy(M0); u.base.rotation.y = psi; span(u.l1, M0, E); u.el.position.copy(E); u.el.rotation.set(0, psi, 0); span(u.l2, E, W); u.wr.position.copy(W);
   /* the heads: a head is where the hand is, hanging; the piece it holds hangs below the grip */
-  for (const k of TLS) { const t = TL[k]; if (t.at === 'hand') { t.grp.position.copy(D.hand); t.grp.rotation.y = D.yaw; } else { const p = pegOf(k); t.grp.position.set(p.x, p.y, p.z); t.grp.rotation.y = 0; } }
+  for (const k of TLS) { const t = TL[k]; if (t.at === 'hand') { t.grp.position.copy(W); t.grp.rotation.y = D.yaw; } else { const p = pegOf(k); t.grp.position.set(p.x, p.y, p.z); t.grp.rotation.y = 0; } }
   const gt = TL.grip.grp; for (const j of gt.userData.jaws) j.position.z = j.userData.sz * (D.jawW / 2 + JAW_T / 2 + JAW_OPEN * D.jaw);
   const dt = TL.driver.grp.userData; dt.quill.position.y = -(Q_BASE + D.quill); dt.quill.children[0].scale.y = Math.max(.01, Q_BASE + D.quill - .12); dt.quill.children[0].position.y = -.06; dt.sock.position.y = 0; dt.sock.rotation.y = D.spin; dt.quill.children[0].rotation.y = D.spin;
-  const P = D.held; if (P && P.root) { P.root.position.set(D.hand.x, D.hand.y - GRIP, D.hand.z); P.root.rotation.y = D.yaw; }
-  const S = D.screw; if (S) { const top = D.hand.y - Q_BASE - D.quill - .004; S.root.position.set(D.hand.x, top - S.L / 2, D.hand.z); S.root.rotation.y = D.spin; }
+  const P = D.held; if (P && P.root) { P.root.position.set(W.x, W.y - GRIP, W.z); P.root.rotation.y = D.yaw; }
+  const S = D.screw; if (S) { const top = W.y - Q_BASE - D.quill - .004; S.root.position.set(W.x, top - S.L / 2, W.z); S.root.rotation.y = D.spin; }
 }
 
 /* ---------------------------------------------------------------- the script: a generator of physical acts; each act waits until it has really happened ---------------------------------------------------------------- */
@@ -573,8 +580,32 @@ function pieceReport(id) {
     out.centre = [l.x, -l.z, l.y]; out.dims = [Math.abs(l1.x - l0.x), Math.abs(l1.z - l0.z), Math.abs(l1.y - l0.y)]; out.pos = arr(P.root.position); }
   return out;
 }
+/* g-bench-3, for the page test: the arm as ONE chain, measured on the drawn meshes (every point in the bench's frame, metres). gaps: the mount's top to the shoulder's foot, the shoulder to the first link's
+   start, the first link's end to the elbow, the elbow to the second link's start, its end to the wrist, the wrist to the head's ring. hold: the head's working tip (the grip's two jaw pads, the driver's
+   socket) to the held thing's own box. body: how deep any point of a carried piece (a 5 x 3 x 3 grid over its box) is inside the crab's body boxes (chassis, shells, head, lamp, hopper, the mount). */
+const BODY = ['chassis', 'shell_l', 'shell_r', 'head', 'lamp', 'lamp_dome', 'hopper', 'hopper_lid'];
+function armInfo() {
+  const o = { gaps: {}, maxGap: 0, hold: null, holdWhat: null, body: 0, bodyWhat: null }; if (!CRAB.grp || !BOOM.l1 || !BOOM.mount) return o;
+  W3.grp.updateMatrixWorld(true); const G = W3.grp, Lp = (m, x, y, z) => G.worldToLocal(m.localToWorld(new T.Vector3(x, y, z))), u = BOOM, D = DM;
+  const gap = (k, a, b) => { const d = a.distanceTo(b); o.gaps[k] = d; o.maxGap = Math.max(o.maxGap, d); };
+  gap('mount', Lp(u.mount, u.mount.userData.x, u.mount.userData.top, u.mount.userData.z), Lp(u.base, 0, -.11, 0)); gap('shoulder', Lp(u.base, 0, 0, 0), Lp(u.l1, 0, 0, 0)); gap('l1_elbow', Lp(u.l1, 0, 0, 1), Lp(u.el, 0, 0, 0));
+  gap('elbow_l2', Lp(u.el, 0, 0, 0), Lp(u.l2, 0, 0, 0)); gap('l2_wrist', Lp(u.l2, 0, 0, 1), Lp(u.wr, 0, 0, 0)); if (D.tool) gap('wrist_head', Lp(u.wr, 0, 0, 0), Lp(TL[D.tool].grp, 0, 0, 0));
+  const boxOf = r => { const bb = new T.Box3(), inv = new T.Matrix4(); r.updateMatrixWorld(true); inv.copy(r.matrixWorld).invert(); r.traverse(m => { if (!m.isMesh) return; const g = m.geometry; if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox.clone().applyMatrix4(new T.Matrix4().multiplyMatrices(inv, m.matrixWorld)); bb.union(b); }); return bb; };
+  const distTo = (r, pw) => { const bb = boxOf(r), q = r.worldToLocal(pw.clone()); return bb.distanceToPoint(q); };
+  const held = D.held && D.held.root ? D.held : null;
+  if (held && D.tool === 'grip') { const pts = TL.grip.grp.userData.jaws.map(j => j.localToWorld(new T.Vector3(0, -.155, -j.userData.sz * JAW_T / 2))); o.hold = Math.max(...pts.map(p => distTo(held.root, p))); o.holdWhat = held.id || held.sid || held.name; }
+  if (D.screw && D.tool === 'driver') { const pw = TL.driver.grp.userData.sock.localToWorld(new T.Vector3(0, -.024, 0)); o.hold = distTo(D.screw.root, pw); o.holdWhat = D.screw.id; }
+  if (held) { const hb = boxOf(held.root), cb = []; CRAB.model.traverse(n => { if (BODY.includes(n.name) && n.isMesh) cb.push([n.name, n]); }); cb.push(['mount', u.mount]);
+    const boxes = cb.map(([nm, n]) => [nm, n, boxOf(n)]);
+    for (let i = 0; i <= 4; i++) for (let j = 0; j <= 2; j++) for (let k = 0; k <= 2; k++) { const pl = new T.Vector3(hb.min.x + (hb.max.x - hb.min.x) * i / 4, hb.min.y + (hb.max.y - hb.min.y) * j / 2, hb.min.z + (hb.max.z - hb.min.z) * k / 2), pw = held.root.localToWorld(pl);
+      for (const [nm, n, bb] of boxes) { const q = n.worldToLocal(pw.clone()); if (bb.containsPoint(q)) { const dep = Math.min(q.x - bb.min.x, bb.max.x - q.x, q.y - bb.min.y, bb.max.y - q.y, q.z - bb.min.z, bb.max.z - q.z) * n.getWorldScale(new T.Vector3()).x; if (dep > o.body) { o.body = dep; o.bodyWhat = nm; } } } } }
+  return o;
+}
+/* every bench object of a piece in the scene: an installed piece must be drawn exactly once */
+function drawnCount() { const n = {}; if (!SCENE) return n; SCENE.traverse(o => { if (!o.visible) return; const m = /^bench_(.+)$/.exec(o.name || ''); if (m && PC[m[1]]) { let v = true; for (let p = o; p; p = p.parent) if (!p.visible) v = false; if (v) n[m[1]] = (n[m[1]] || 0) + 1; } }); return n; }
+
 const WHERE = P => ({ stock: 'stock pile', pile: 'stock pile', block: 'screw block', bed: 'saw', grip: 'grip', staged: 'staged', installed: 'installed', driver: 'driver', fixed: 'installed (screw in the wood, step not finished)', offcut: 'offcut stack' }[P.state] || P.state);
-root.__bench = { clash,
+root.__bench = { clash, armInfo, drawnCount,
   ready: () => V.ready, failed: () => V.failed, errs: () => V.errs.slice(), say: () => V.say, countLine, uiText: () => ({ say: UI.text, count: UI.countText }), stepNo: () => V.stepNo, done: () => V.done, finished: () => !!V.finished, started: () => V.started, tap, aim, view: () => V.view,
   M: () => M, bp: () => BP, state: () => JSON.parse(JSON.stringify(ST)), installed: () => M.installed(ST), offcuts: () => M.offcuts(ST), audit: () => M.audit(ST), modelDone: () => M.done(ST), next: () => ST.next, log: () => V.log.slice(), refusal: () => V.refusal,
   drawn: () => { const o = {}; for (const id of Object.keys(PC)) o[id] = pieceReport(id); return o; },
