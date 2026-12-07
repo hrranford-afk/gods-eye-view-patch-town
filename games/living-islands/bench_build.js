@@ -396,8 +396,8 @@ function overLamp(D) {
   if (segD(D.hand.x, D.hand.z, T0.x, T0.z) > R) return T0;
   const need = c.y + .06 + (D.hand.y - bb.min.y);
   if (T0.y >= need) return T0;
-  if (D.hand.y < need - .002) return _ov.w.set(D.hand.x, need, D.hand.z);
   if (hyp(T0.x - D.hand.x, T0.z - D.hand.z) < .005) return T0;   /* above a target that is itself near the lamp: straight down onto it */
+  if (D.hand.y < need - .002) return _ov.w.set(D.hand.x, need, D.hand.z);
   return _ov.w.set(T0.x, D.hand.y, T0.z);
 }
 const yawQ = a => new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), a);
