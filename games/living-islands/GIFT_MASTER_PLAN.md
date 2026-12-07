@@ -350,3 +350,9 @@ Close-up camera moments so the eyes show on the iPad.
 ## 7 Dec 17:15, owner: the saw needs real power
 - The camp saw must be driven by a power take-off, not just spin. First: the crab reverses in and its little rear PTO drives a small saw by a guarded belt, slow feed. Later the big slow robot / barge drives the bigger saw.
 - Owner also says the camp layout is squashed together (photos coming): spread the camp bench, saw, tools and site out properly.
+
+## 7 Dec 17:45, owner: the film crew robot (cinematic watch mode)
+- A small film-crew robot (physical, it has to fly/walk to its spot; no magic cameras) follows the job and picks the shots: wide establishing, over-the-shoulder, low angle on the saw, slow orbit at the finish.
+- Robot-eye close-ups: cut to what a robot's eye sees (the crab's eye stalks on the screw, the collector bringing the board).
+- Watch mode for background viewing: lean back, the crew directs itself, cuts timed to the work steps (and the owner's music).
+- Detail props (Blender, job L6) load only when the camera is close; simple versions far away.
