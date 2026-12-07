@@ -47,3 +47,14 @@ Open points before building:
   roof corners bite 3 cm into the nominal posts. The file handles this with cut-back posts (solid_boxes_world).
   The builder must use those solids, not the nominal boxes.
 - B: every density, fixing size and "NEW stock item" is PROPOSED and must be added to the ledger first.
+
+## 7 Dec, midday: A0 workbench frame and foundations (ChatGPT, with its own rules code)
+Files: A0_Workbench_Frame.json/.svg, A0_Pencil_Study.png; rules in frame/frame_model.js, test frame/tests/test_frame.js
+(paths changed by CAIRN only so they run from the game folder; logic unchanged).
+Checked by CAIRN: its 205 checks pass here; four legs at exactly blueprint A's leg heads (x 0.1/1.7, y -0.075/0.525), tops 0.900,
+1.25 m long so 0.35 m is buried; all cutting rows balance; 54 pieces, 23 steps. Hand attack held: bad step numbers and wrong order
+refused with the state unchanged, audit after every step, survives save/load, catches a doubled and a lost piece, last step twice refused.
+Design: each leg's foot is a steel crossbar buried in a 400 x 280 x 400 mm pocket on a gravel bed, sand packed back in 100 mm lifts,
+a jig holds the post while packing; four rails, two diagonal braces; level check at the end (each head 900 mm within 1 mm).
+Tools ride under the crab's shell; the saw stays at the camp bench (matches the owner's wish).
+Open: claw reach, shell fit, travel time, live probe readings and soil behaviour are not checked in the game yet.
