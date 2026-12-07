@@ -1,0 +1,25 @@
+# JOB QUEUE for the town's machines (1 to 2 weeks, unattended)
+
+Do the jobs in this order. One job at a time. All commands run from `games/living-islands`.
+
+| # | job | what | check command |
+|---|---|---|---|
+| 1 | L1 | crab rear PTO rules (`pto/pto_model.js`) | `node orders/jobs/L1/check.js` |
+| 2 | L2 | Stone Store from bare ground (`store/store_model.js`) | `node orders/jobs/L2/check.js` |
+| 3 | L3 | hoe and rake (`garden/soil_tools.js`) | `node orders/jobs/L3/check.js` |
+| 4 | L4 | two eye stalks (`crew/eyes_model.js`) | `node orders/jobs/L4/check.js` |
+| 5 | L5 | build engine for any blueprint (`build/engine.js`) | `node orders/jobs/L5/check.js` |
+| 6 | L7 | trees from the nursery (`grow/tree_model.js`) | `node orders/jobs/L7/check.js` |
+| 7 | L8 | wildlife arrives from off-island (`life/arrival_model.js`) | `node orders/jobs/L8/check.js` |
+| 8 | L9 | glass sorted, crushed, laid (`glass/sort_model.js`) | `node orders/jobs/L9/check.js` |
+| 9 | L10 | film shot score (`film/shot_score.js`) | `node orders/jobs/L10/check.js` |
+| 10 | B1 | five Blender props (orders/blender/README.md) | `node orders/blender/check.js` |
+
+## The rules (every job)
+1. Read the job's `README.md` first: `orders/jobs/<ID>/README.md` (B1: `orders/blender/README.md`).
+2. Work on your own branch `town/<ID>` (for example `town/L1`), made from `citylab/cloud-islands`.
+3. NEVER edit a job's `check.js` or `README.md`, nor `orders/jobs/lib.js`. If you think a check is wrong, say why in your answer file and go on.
+4. Write your answer file: `orders/jobs/<ID>/answers/<model>.md` (what you made, test count, what you could NOT do, one "Flaws" line).
+5. A job is DONE only when its check prints `RESULT PASS` as the last line. Not before.
+6. Then commit, push your branch, and move to the next job.
+7. No magic (every change is a robot action), every piece counted, no brands, in-game money only.
