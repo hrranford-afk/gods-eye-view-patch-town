@@ -31,7 +31,7 @@ const Q0 = new URLSearchParams(location.search);
 if (Q0.get('game') !== 'gift' || Q0.get('bench') !== '1' || Q0.get('road') || Q0.get('garden')) return;
 const PI = Math.PI, hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const wrap = a => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; }, toward = (v, g, m) => Math.abs(g - v) <= m ? g : v + Math.sign(g - v) * m;
-const RATE = clamp(Number(Q0.get('benchrate') || 1), .25, 40), rad = d => d * PI / 180;
+const RATE = clamp(Number(Q0.get('benchrate') || 2.1), .25, 40), rad = d => d * PI / 180;
 const CRAB_HASH = 'bb1ec8a239';
 const hash3 = (a, b, c) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 2147483647); h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
 let T = null, MAT = null, SCENE = null, M = null, BP = null, ST = null;
@@ -374,7 +374,7 @@ function* sawRow(S) {
     /* the cut: the piece and the rest are two things, a kerf apart */
     const kerf = cc.kerf, Ls = S.L, rem = Ls - cc.length - kerf, e0 = S.root.position.z - Ls / 2, P = PC[cc.piece];
     const o = mkTimber(cc.piece, cc.length, S.W, S.T, pieceKind(row), ci > 0, true); o.root.position.set(SW.x, V.bedTop + S.T / 2, e0 + cc.length / 2); o.root.rotation.y = BEDYAW; W3.grp.add(o.root); Object.assign(P, { root: o.root, mesh: o.mesh, state: 'bed', o });
-    setLen(S, rem, true, S.fr); S.root.position.z = e0 + cc.length + kerf + rem / 2;
+    setLen(S, rem, true, S.fr); S.root.position.z = e0 + cc.length + kerf + rem / 2;   /* the rest is shorter: its middle moves, its far end does not; the jump check is told so */ { const q = prevPos.get(S.root); if (q) { q.x = S.root.position.x; q.y = S.root.position.y; q.z = S.root.position.z; } }
     yield* sawBack();
     /* the piece goes to its place */
     const sl = stageSlot(cc.piece); yield* takePiece(P, { x: SW.x, y: V.bedTop + P.T / 2, z: e0 + cc.length / 2 }, BEDYAW, .5); yield* carryTo(P, sl, sl.yaw, 1.55); yield* wait(.2); yield* letGo(P); P.state = 'staged'; P.root.position.set(sl.x, sl.y, sl.z); P.root.rotation.y = sl.yaw; yield* hand({ x: sl.x, y: sl.y + GRIP + .6, z: sl.z }, .9);
@@ -438,11 +438,12 @@ const VIEWS = { all: { c: [-.9, 1.3], w: 9.4, d: 5.2, h: 1.4 }, bench: { c: [1.2
 function camFor(view) {
   const v = VIEWS[view] || VIEWS.all, c3 = V.cam3, fov = ((c3 && c3.fov) || 30) * PI / 180, asp = (c3 && c3.aspect) || innerWidth / Math.max(1, innerHeight), th = V.yaw - .55, phi = .95, tv = Math.tan(fov / 2);
   const dW = v.w / (2 * tv * asp), dV = (v.d * Math.sin(phi) + v.h * Math.cos(phi)) / (2 * tv * .66), dist = clamp(Math.max(dW, dV) * 1.04, 9.5, 60), w = g2w(v.c[0], v.c[1]), sh = dist * .1;
-  return { x: w.x + Math.sin(th) * sh, z: w.z + Math.cos(th) * sh, dist, theta: th, phi };
+  const hy = (V.base || 0) + .5, bk = hy / Math.tan(phi);   /* the page looks at the ground (y=0): slide the target so the sight line passes through the work, at its real height */
+  return { x: w.x + Math.sin(th) * (sh - bk), z: w.z + Math.cos(th) * (sh - bk), dist, theta: th, phi };
 }
 function aim(view, auto) {
   V.view = view; if (!V.ready) return false; const g = root.__gift; if (!g || !g.focus) return false;
-  try { const f = camFor(view); if (g.own) g.own('bench look'); const c = V.camArg; if (c && 'theta' in c) { c.tx = f.x; c.tz = f.z; c.dist = f.dist; c.theta = f.theta; c.phi = f.phi; } else g.focus(f.x, f.z, f.dist, f.theta, f.phi);   /* the page's camera target is set at once (its own easing does the gliding: it works at any frame rate) */ if (!auto) V.looks = (V.looks || 0) + 1; V.focusN = (V.focusN || 0) + 1; return true; } catch (e) { ERR('focus', e); return false; }
+  try { const f = camFor(view); if (g.own) g.own('bench look'); const c = V.camArg; if (c && 'theta' in c) { c.tx = f.x; c.tz = f.z; c.dist = f.dist; c.theta = f.theta; c.phi = f.phi; } else g.focus(f.x, f.z, f.dist, f.theta, f.phi);   /* the page's camera target is set at once (its own easing does the gliding: it works at any frame rate) */ if (!auto) { V.looks = (V.looks || 0) + 1; V.autoDone = true; } V.focusN = (V.focusN || 0) + 1; return true; } catch (e) { ERR('focus', e); return false; }
 }
 
 /* ---------------------------------------------------------------- the page's words and the one green button ---------------------------------------------------------------- */
