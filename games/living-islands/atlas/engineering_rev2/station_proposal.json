@@ -1,0 +1,19 @@
+{
+  "id": "P1_station_docked_crab",
+  "status": "PROPOSED GAME GEOMETRY ONLY; not calibrated; not a real lifting design",
+  "axes": "station x left/right, y forward toward load, z up; independent of A0 datum",
+  "crab_asset": "bb1ec8a239",
+  "existing_crab_count": 1,
+  "station": {
+    "centres_m": [[-0.75,-0.60],[0.75,-0.60],[-0.75,0.60],[0.75,0.60]],
+    "anchor_ids": ["rear_L","rear_R","front_L","front_R"],
+    "anchor_prototype": {"overall_length_m":0.9,"helix_diameter_m":0.18,"shaft_outer_diameter_m":0.048,"shaft_wall_m":0.004,"mass_kg":null,"source":"manufactured catalogue part, pending measurement"},
+    "rail_prototype": {"quantity":2,"centres_x_m":[-0.75,0.75],"length_m":1.4,"width_m":0.12,"height_m":0.10,"mass_kg":null,"source":"catalogue rated structure, section and fixings pending"},
+    "bolts_pins": {"quantity":null,"source":"matched rated fasteners; count and geometry pending actual interface"},
+    "crab_adapter": {"mass_kg":null,"mount_positions_m":null,"source":"existing chassis measured attachment, not shell"},
+    "mast_drum": {"mass_kg":null,"max_hook_height_m":null,"max_reach_m":null,"source":"PTO drum/mast upgrade; pending validated load path"},
+    "proof_method": null
+  },
+  "game_gate": {"vertical_only":true,"travel_under_load":false,"dynamic_multiplier_proposed":1.25,"capacity_margin_proposed":2,"trial_lift_m_proposed":0.05,"required_latches":4,"max_observed_anchor_motion_m_proposed":0.002},
+  "a0_interface_unchanged": {"leg_heads_m":[[0.1,-0.075,0.9],[0.1,0.525,0.9],[1.7,-0.075,0.9],[1.7,0.525,0.9]],"absolute_tolerance_m":0.001,"spread_m":0.002,"finished_height_m":0.96}
+}

@@ -1,0 +1,49 @@
+PASS four contact readings
+PASS nominal value
+PASS missing reading
+PASS duplicate reading
+PASS no contact
+PASS stale reading
+PASS wrong datum
+PASS low post
+PASS all too high
+PASS bad support
+PASS bad joint
+PASS disturbance invalidates readings
+PASS height boundary
+PASS synthetic lift statics equilibrium and rear uplift
+PASS second crab
+PASS side pull
+PASS moving crab
+PASS wet station
+PASS tilted station
+PASS blocked path
+PASS missing anchor
+PASS duplicate anchor
+PASS nominal anchor proof
+PASS stale proof
+PASS anchor movement
+PASS anchor position
+PASS uplift failure
+PASS compression failure
+PASS unlatched pin
+PASS latch strength
+PASS unknown mass
+PASS bad mass
+PASS bad COM
+PASS overreach
+PASS height limit
+PASS weak brake
+PASS PTO not verified
+PASS unverified shell/chassis clearance
+PASS over moment
+PASS over tension
+PASS sling invalid
+PASS cannot raise without trial
+PASS witnessed trial
+PASS trial tension cannot be nominally zero
+PASS failed brake calls emergency rescue
+PASS no release under load
+PASS release after set down and stow
+PASS suspended fault never auto lowers
+ALL 48 REFERENCE TESTS PASSED (synthetic fixtures only)
