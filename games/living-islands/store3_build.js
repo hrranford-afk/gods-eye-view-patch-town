@@ -796,7 +796,7 @@ function* fitCrane() { const s = LAY3.craneStand; yield* goTo(s[0], s[1], FACE.p
   const st = FIX.craneStand.position.clone();
   note('The crab lays its old arm on the stand: the boom down on the rests, the locking pins pulled, the arm lifted off its top mount.');
   yield* hand(st.clone().add(new T.Vector3(0, 1.0, 0))); yield* hand(st.clone().add(new T.Vector3(0, .7, 0)), .4); yield* wait(.5);
-  if (DM.tool) { TL[DM.tool].at = 'shell'; } yield* toBay(DM.tool || 'grip');
+  yield* toBay(DM.tool || 'grip');
   ARM.boom.visible = false; ARM.wrist.visible = false; ARM.post.visible = false; FIX.oldArm.visible = true; V.oldArmOff = true; yield* wait(1);
   note('The telescopic crane arm goes on the same top mount: turret down onto the pins, pins pushed home, the quarter-turn coupler locked; the four outriggers bolt to the chassis.');
   FIX.craneKit.visible = false; CR.fitted = true; CR.turret.visible = true; CR.outer.visible = true; CR.inner.visible = true; CR.coupler.visible = true; V.craneFitted = V.t; yield* wait(1);
