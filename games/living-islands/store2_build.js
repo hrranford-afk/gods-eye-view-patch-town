@@ -124,14 +124,15 @@ const STN = { R: { feet: 3.3, erect: 5, lying: -90, back: [1, 5.3], raise: [-1.1
 const WINCH = [4.6, 1.45], DOCKAPP = [2.6, 1.45];
 const GSP = { W: [4.6, 1.95], GA: [-.35, -.3], GB: [2.6, 4.3], GC: [-.6, 3.6] };   /* the winch's anchor and the three guy anchors (the A-frame's three anchors move with it) */
 const HEAPS = { FL: [0, -.95], FR: [2, -.95], RL: [.3, 3.5], RR: [1.7, 3.5] };
-const STAND = { FL: [-1.05, .35, 1], FR: [3.05, .35, -1], RL: [-1.05, 2.7, 1], RR: [3.05, 2.7, -1] };   /* kept inboard of the A-frame feet (y -.4 / 3.3) */   /* [x, y, facing +x (1) or -x (-1)] */
+const STAND = { FL: [-.95, .5, 1], FR: [2.95, .5, -1], RL: [-.95, 2.55, 1], RR: [2.95, 2.55, -1] };
+const PROBEX = { L: -.5, R: 2.6 };   /* while the collector stands beside a corner the crab keeps further in */   /* kept inboard of the A-frame feet (y -.4 / 3.3) */   /* [x, y, facing +x (1) or -x (-1)] */
 /* the kit: posts on the dunnage bearers left of the footprint (dragged in sideways), headers on the ground front and back, small parts in two trays, the ground screws on a rack, gravel in a tub.
    The four stone blocks (bolt and plate fitted at the camp saw where they were drilled) ride on the collector's bed. */
-const LAY = { posts: { postRR: -.45, postRL: -.75, postFR: -1.05, postFL: -1.35 }, headers: { headerR: [1, -.75], headerF: [1, 3.7] },
-  trayL: [-.6, -1.9], trayR: [2.7, -1.9], tub: [.25, -2.15], gravelStand: [.25, -1.3], rack: [1.4, -1.95], rackStand: [1.85, -1.15] };
-const BLOCKAT = { FL: { col: [-2.55, 0], stand: [-1.0, 1.0, 'ny'] }, RL: { col: [-2.55, 2.9], stand: [-1.0, 1.95, 'py'] }, FR: { col: [4.55, 0], stand: [3.0, 1.0, 'ny'] }, RR: { col: [4.55, 2.9], stand: [3.0, 1.95, 'py'] } };   /* the crab stands inside the footprint, the skid between it and the collector */
+const LAY = { posts: { postRR: -.45, postRL: -.75, postFR: -1.05, postFL: -1.35 }, headers: { headerR: [1, -.55], headerF: [1, 3.7] },
+  trayL: [-.6, -1.9], trayR: [2.7, -1.9], tub: [.25, -2.15], gravelStand: [.25, -1.3], rack: [1.4, -1.95], rackStand: [1.85, -1.4] };
+const BLOCKAT = { FL: { col: [-2.45, 0], stand: [-.98, 1.02, 'ny'] }, RL: { col: [-2.45, 2.9], stand: [-.85, 2.1, 'py'] }, FR: { col: [4.45, 0], stand: [2.95, 1.0, 'ny'] }, RR: { col: [4.45, 2.9], stand: [2.85, 2.1, 'py'] } };   /* the crab stands inside the footprint, the skid between it and the collector */
 const COLPARK = [3.6, 6.4];   /* off the back, clear of the crab's lanes */
-const WORKS = { R: { L: [-1.2, .9], R: [3.2, .9] }, F: { L: [-1.2, 2.0], R: [3.2, 2.0] } };   /* where the crab stands to put each frame together (left facing +x, right facing -x) */
+const WORKS = { R: { L: [-1.0, .5], R: [3.0, .5] }, F: { L: [-1.2, 2.0], R: [3.2, 2.0] } };   /* where the crab stands to put each frame together (left facing +x, right facing -x) */
 const LANE = { L: -1.35, R: 3.2, mid: 1.45, front: -1.3, rear: 4.9 };   /* the crab's walkways: down each side; across the middle while no frame lies there, else in front (A-frame behind) or behind (A-frame in front) */
 const DUN = [{ y: .9 }, { y: 1.9 }], DUNX = [-1.6, 2.45];   /* two dunnage bearers across the footprint, run out to the left under the laid-out posts */
 const MU = .5, ARMMAX = 2.0, ARMMOM = 26;   /* stone on timber friction; the arm's reach is clamped to 2.0 m (CAIRN ruling 3); arm rating about 10 kg at 2.6 m = 26 kg m (decision 10) */
@@ -353,7 +354,7 @@ function poseArm() {
 function stowPt() { return crabL2W(0, DM.held ? 1.95 : 1.45, .35); }   /* carrying, the arm rides high so what hangs from it clears the body */
 function reachCheck() { if (!CRAB.ready || !V.started) return; const mw = mountW(); let d = DM.hand.distanceTo(mw);
   if (d > ARMMAX && DM.stow) { DM.hand.copy(DM.handT); d = DM.hand.distanceTo(mw); } /* a stowed arm rides with the body: it never trails behind */
-  const rdesc = () => 'step ' + V.stepNo + (DM.follow ? ' FOLLOW' : '') + (DM.stow ? ' STOW' : '') + ' held ' + (DM.held && DM.held.root ? DM.held.root.name : '-') + ' crab ' + bpOf(CRAB.grp) + ' mount ' + (() => { const l = W3.site.worldToLocal(mw.clone()); return l.y.toFixed(2); })() + ' hand ' + (() => { const l = W3.site.worldToLocal(DM.hand.clone()); return l.x.toFixed(2) + ',' + (-l.z).toFixed(2) + ',' + l.y.toFixed(2); })() + ' ' + V.say.slice(0, 70);
+  const rdesc = () => (V.phase || '') + ' step ' + V.stepNo + (DM.follow ? ' FOLLOW' : '') + (DM.stow ? ' STOW' : '') + ' held ' + (DM.held && DM.held.root ? DM.held.root.name : '-') + ' crab ' + bpOf(CRAB.grp) + ' mount ' + (() => { const l = W3.site.worldToLocal(mw.clone()); return l.y.toFixed(2); })() + ' hand ' + (() => { const l = W3.site.worldToLocal(DM.hand.clone()); return l.x.toFixed(2) + ',' + (-l.z).toFixed(2) + ',' + l.y.toFixed(2); })() + ' ' + V.say.slice(0, 70);
   if (d > ARMMAX + 1e-3) { V.rbs = V.rbs || {}; V.rbs[V.stepNo] = (V.rbs[V.stepNo] || 0) + 1; V.rfs = V.rfs || {}; if (!V.rfs[V.stepNo]) V.rfs[V.stepNo] = rdesc(); }
   if (d > ARMMAX + 1e-3 && !V.reachFirst) V.reachFirst = rdesc(); if (0) V.reachFirst = 'step ' + V.stepNo + ' held ' + (DM.held && DM.held.root ? DM.held.root.name : '-') + ' crab ' + bpOf(CRAB.grp) + ' hand ' + (() => { const l = W3.site.worldToLocal(DM.hand.clone()); return l.x.toFixed(2) + ',' + (-l.z).toFixed(2) + ',' + l.y.toFixed(2); })() + ' ' + V.say.slice(0, 60);
   if (d > V.reachMax) { V.reachMax = d; V.reachWhat = rdesc(); } if (d > ARMMAX + 1e-3) V.reachBad++;
@@ -381,7 +382,7 @@ function poseCargo() { const q = colQ(); for (const [o, c] of COL.cargo) { o.pos
 const BLOCKZ = { RR: -.6, FR: -.2, FL: .2, RL: .6 };   /* each block's place along the bed (collector local z) */
 function loadCargo() {   /* as it left camp: the four blocks in a row on the bed's right half, the skid on top of them */
   for (const k of K4) { const B = PCS['base' + k]; toCargo(B.root, colW(new T.Vector3(.22, CB.BY + .12, BLOCKZ[k])), colQ()); }
-  toCargo(FIX.skid, colW(new T.Vector3(.22, CB.BY + .24 + .04, 0)), colQ().multiply(yawQ(PI / 2))); FIX.skid.visible = true; FIX.skidAt = 'collector';
+  { const b = skidBedPose('RR'); toCargo(FIX.skid, b.p, b.q); }   /* across the bed over the first block to go, its end toward the crab */ FIX.skid.visible = true; FIX.skidAt = 'collector';
 }
 function loadCollector() {
   if (COL.wait) return; COL.wait = true;
@@ -406,7 +407,8 @@ const Q = { gen: null, wait: null }, until = f => ({ f });
 function* wait(s) { let t = 0; yield until(dt => (t += dt) >= s); }
 function* hand(p, v) { DM.stow = false; DM.follow = null; DM.handT.copy(p); DM.v = v || 1.25; yield until(() => DM.hand.distanceTo(DM.handT) < 1e-4); }
 function* turnTo(q) { DM.dirQT.copy(q); yield until(() => DM.dirQ.angleTo(DM.dirQT) < 1e-4); DM.dirQ.copy(DM.dirQT); }
-function* stow() { DM.follow = null; DM.stow = true; DM.v = 1.4; yield until(() => DM.hand.distanceTo(stowPt()) < .02); }
+function* stow() { if (DM.held && !DM.stow) { const sp = stowPt(); if (DM.hand.y < sp.y - .01) yield* hand(new T.Vector3(DM.hand.x, sp.y, DM.hand.z)); }   /* a held piece goes straight up first, then in over the body */
+  DM.follow = null; DM.stow = true; DM.v = 1.4; yield until(() => DM.hand.distanceTo(stowPt()) < .02); }
 const S = (x, y, f) => { const w = P2W([x, y, 0]); return [w.x, w.z, (f === undefined ? 0 : f) + V.syaw]; };
 const FACE = { px: PI / 2, nx: -PI / 2, py: PI, ny: 0 };   /* crab yaw (site frame) facing blueprint +x / -x / +y / -y */
 function siteXY() { const l = W3.site.worldToLocal(new T.Vector3(CRAB.x, 0, CRAB.z)); return [l.x, -l.z]; }
@@ -429,12 +431,12 @@ function* toBay(k) { const side = BAY[k][0]; yield* shell(side, true); yield* tu
 function* fromBay(k) { const side = BAY[k][0]; yield* shell(side, true); yield* turnTo(hangQ()); yield* hand(bayW(k).add(new T.Vector3(0, .5, 0))); yield* hand(bayW(k), .5); TL[k].at = 'hand'; DM.tool = k; yield* wait(.1); yield* hand(bayW(k).add(new T.Vector3(0, .5, 0))); yield* shell(side, false); }
 function* change(k) { if (DM.tool === k) return; if (DM.tool) yield* toBay(DM.tool); yield* fromBay(k); }
 function topOf(obj) { obj.updateMatrixWorld(true); const bb = new T.Box3().setFromObject(obj); return { c: bb.getCenter(new T.Vector3()), top: bb.max.y }; }
-function* grasp(obj, noLift) { const t = topOf(obj), e = new T.Euler().setFromQuaternion(obj.quaternion, 'YXZ'), hq = yawQ(e.y), above = new T.Vector3(t.c.x, t.top + TLEN.grip, t.c.z);
-  yield* turnTo(hq); yield* hand(above.clone().add(new T.Vector3(0, .45, 0))); yield* hand(above, .5);
+function* grasp(obj, noLift, at) { const t = topOf(obj), e = new T.Euler().setFromQuaternion(obj.quaternion, 'YXZ'), hq = yawQ(e.y), above = new T.Vector3(at ? at.x : t.c.x, t.top + TLEN.grip, at ? at.z : t.c.z);
+  yield* turnTo(hq); yield* hand(above.clone().add(new T.Vector3(0, at ? .2 : .45, 0))); yield* hand(above, .5);
   DM.held = { root: obj }; const hm = new T.Matrix4().compose(DM.hand, DM.dirQ, new T.Vector3(1, 1, 1)), om = new T.Matrix4().compose(obj.position, obj.quaternion, new T.Vector3(1, 1, 1)); DM.heldOff = hm.invert().multiply(om); yield* wait(.15);
   if (!noLift) yield* hand(DM.hand.clone().add(new T.Vector3(0, .3, 0))); }
 function* setAt(p, q, hover) { const D = DM, off = D.heldOff, op = new T.Vector3(), oq = new T.Quaternion(); off.decompose(op, oq, new T.Vector3()); const hq = q.clone().multiply(oq.clone().invert()), wp = p.clone().sub(op.clone().applyQuaternion(hq));
-  const lift = Math.max(wp.y, D.hand.y) + (hover || .45); yield* hand(new T.Vector3(D.hand.x, lift, D.hand.z)); D.dirQT.copy(hq); yield* hand(new T.Vector3(wp.x, lift, wp.z)); yield* turnTo(hq); yield* hand(wp, .4); }
+  const lift = Math.max(wp.y + (hover || .45), D.hand.y); yield* hand(new T.Vector3(D.hand.x, lift, D.hand.z)); D.dirQT.copy(hq); yield* hand(new T.Vector3(wp.x, lift, wp.z)); yield* turnTo(hq); yield* hand(wp, .4); }
 function* setAtFree(p, q, v) { const D = DM, op = new T.Vector3(), oq = new T.Quaternion(); D.heldOff.decompose(op, oq, new T.Vector3()); const hq = q.clone().multiply(oq.clone().invert()), wp = p.clone().sub(op.clone().applyQuaternion(hq));
   if (!v) { yield* hand(new T.Vector3(wp.x, Math.max(wp.y, D.hand.y) + .1, wp.z)); D.dirQT.copy(hq); yield* turnTo(hq); yield* hand(wp, .5); } else { D.dirQT.copy(hq); yield* hand(wp, v); } }
 function* letGo() { yield* wait(.15); const o = DM.held; DM.held = null; DM.heldOff = null; yield* hand(DM.hand.clone().add(new T.Vector3(0, .35, 0)), .8); yield* turnTo(hangQ()); return o; }
@@ -482,15 +484,39 @@ function* gravel(k) { const C = CORN[k]; yield* change('scoop'); yield* goTo(LAY
 /* ---- the blocks: the collector brings each on its bed, the crab hooks the plank skid on the bed edge and eases the block down it into the pocket (it never lifts a block) ---- */
 const colSpot = k => { const b = BLOCKAT[k], C = CORN[k], right = C.x > 1; return { x: b.col[0], y: C.y + (right ? -1 : 1) * BLOCKZ[k], face: right ? FACE.py : FACE.ny }; };
 /* the collector's round: outside the crab's lanes, behind (y 6.4) and in front (y -2.9) of everything, never past the winch side between the frames */
-const CRING = { R: 4.55, L: -2.55, rear: 6.4, front: -2.9 };
-const CROUTE = { RR: [[CRING.R, CRING.rear]], RL: [[CRING.R, CRING.rear], [CRING.L, CRING.rear]], FL: [], FR: [[CRING.L, CRING.front], [CRING.R, CRING.front]] };
+const CRING = { R: 4.45, L: -2.45, rear: 6.4, front: -2.9 };
+const CROUTE = { RR: [[CRING.R, CRING.rear]], FR: [[CRING.R, CRING.rear], [CRING.L, CRING.rear], [CRING.L, CRING.front], [CRING.R, CRING.front]], RL: [[CRING.R, CRING.front], [CRING.L, CRING.front]], FL: [] };   /* the winch already stands on the right between the corners, so the right side is reached from one end only */
 function* colToSpot(k) { const sp = colSpot(k); yield* colGo([...CROUTE[k], [sp.x, sp.y]], sp.face); }
+/* a plank's turn from its long axis (local x) and the vertical, with no roll: safe even when the axis points back along site -x */
+function alongQ(u) { const x = u.clone().normalize(), z = new T.Vector3().crossVectors(x, new T.Vector3(0, 1, 0)).normalize(), y = new T.Vector3().crossVectors(z, x); return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, z)); }
 function skidPose(k) { const C = CORN[k], right = C.x > 1, s = right ? -1 : 1, top = colW(new T.Vector3(.45, CB.BY, BLOCKZ[k])), foot = P2W([C.x - s * .275, C.y, -.188]);
-  const d = foot.clone().sub(top), L = 2.1, u = d.clone().normalize(), c = top.clone().add(u.clone().multiplyScalar(L / 2 - .02)), q = new T.Quaternion().setFromUnitVectors(dirW([1, 0, 0]), u).multiply(siteQ()), n = new T.Vector3(0, 1, 0).applyQuaternion(q);
+  const d = foot.clone().sub(top), L = 2.1, u = d.clone().normalize(), c = top.clone().add(u.clone().multiplyScalar(L / 2 - .02)), q = alongQ(u), n = new T.Vector3(0, 1, 0).applyQuaternion(q);
   return { p: c.add(n.clone().multiplyScalar(.02)), q, top, foot, u, n, slope: Math.asin(Math.min(1, -u.y)) }; }
-function* setSkid(k) { yield* change('grip'); yield* grasp(FIX.skid); COL.cargo.delete(FIX.skid); FIX.skidAt = 'crab'; const sp = skidPose(k); yield* setAt(sp.p, sp.q, .3); yield* letGo(); FIX.skid.position.copy(sp.p); FIX.skid.quaternion.copy(sp.q); FIX.skidAt = 'ramp ' + k; }
-function* skidBack(k) { yield* change('grip'); yield* grasp(FIX.skid); FIX.skidAt = 'crab'; const p = colW(new T.Vector3(.22, CB.BY + (V.blocksLeft > 0 ? .24 : 0) + .04, 0)), q = colQ().multiply(yawQ(PI / 2)); yield* setAt(p, q, .3); yield* letGo(); toCargo(FIX.skid, p, q); FIX.skidAt = 'collector'; }
-function* slideBlock(k) {
+/* the skid is taken by its end nearer the crab (0.75 m from its middle), so the arm stays inside 2.0 m */
+function skidNear() { const bb = new T.Box3().setFromObject(FIX.skid), c = bb.getCenter(new T.Vector3()), m = mountW(), alongX = bb.max.x - bb.min.x > bb.max.z - bb.min.z, h = (alongX ? bb.max.x - bb.min.x : bb.max.z - bb.min.z) / 2 - .15, a = c.clone().add(alongX ? new T.Vector3(h, 0, 0) : new T.Vector3(0, 0, h)), b = c.clone().sub(alongX ? new T.Vector3(h, 0, 0) : new T.Vector3(0, 0, h)); return a.distanceTo(m) < b.distanceTo(m) ? a : b; }
+/* on the bed the skid lies over the next block, pointing the way it will be laid (toward that block's pocket), its inner end over the crab's side */
+function skidBedPose(k, rowK, low, back) {   /* worked out where the collector will stand for block k, then carried in the bed's own frame */
+  const sp = colSpot(k), st = S(sp.x, sp.y, sp.face), c = Math.cos(st[2]), sn = Math.sin(st[2]), W = lp => new T.Vector3(st[0] + lp.x * c + lp.z * sn, COL.y + lp.y, st[1] - lp.x * sn + lp.z * c);
+  const C = CORN[k], cw = P2W([C.x, C.y, 0]), tA = W(new T.Vector3(.45, CB.BY + (low ? 0 : .24) + .04, BLOCKZ[rowK || k])), tB = W(new T.Vector3(-.45, CB.BY + (low ? 0 : .24) + .04, BLOCKZ[rowK || k])), top = tA.distanceTo(cw) < tB.distanceTo(cw) ? tA : tB, u = cw.clone().sub(top); u.y = 0; u.normalize(); const pw = top.clone().sub(u.clone().multiplyScalar(back || .3)), qw = alongQ(u);
+  const dx = pw.x - st[0], dz = pw.z - st[1], lp = new T.Vector3(dx * c - dz * sn, pw.y - COL.y, dx * sn + dz * c), lq = yawQ(st[2]).invert().multiply(qw);
+  return { p: colW(lp), q: colQ().multiply(lq) }; }
+/* a plank moved by one end: the grip holds that end and the plank turns about it to its new lie (the far end slides on the bed edge); the arm follows the gripped end */
+function* plankTo(obj, p1, q1, gripW) { const gl = obj.worldToLocal(gripW.clone()), p0 = obj.position.clone(), q0 = obj.quaternion.clone(), held = DM.held; DM.held = null;
+  const g1 = gl.clone().applyQuaternion(q1).add(p1), d = gripW.distanceTo(g1); let t = 0;
+  DM.follow = () => obj.localToWorld(gl.clone()).add(new T.Vector3(0, .04 + TLEN.grip, 0));
+  yield until(dt => { t = Math.min(1, t + .4 * dt / Math.max(d, .3)); obj.position.copy(p0).lerp(p1, t); obj.quaternion.copy(q0).slerp(q1, t); obj.updateMatrixWorld(true); return t >= 1; });
+  obj.position.copy(p1); obj.quaternion.copy(q1); DM.follow = null; DM.held = held; }
+function* setSkid(k) { V.phase = 'setSkid'; yield* change('grip'); const sn0 = skidNear(), noLift = true; if (!V.skidDbg) V.skidDbg = { k, bb: boxCornersBp(new T.Box3().setFromObject(FIX.skid), new T.Matrix4()).map(p => p.map(q => +q.toFixed(2))), near: (() => { const l = W3.site.worldToLocal(sn0.clone()); return [l.x, -l.z]; })(), want: (() => { const l = W3.site.worldToLocal(skidBedPose(k).p.clone()); return [l.x, -l.z]; })() }; yield* grasp(FIX.skid, noLift, sn0); COL.cargo.delete(FIX.skid); FIX.skidAt = 'crab'; const sp = skidPose(k); yield* plankTo(FIX.skid, sp.p, sp.q, sn0);   /* its inner end slid off the bed edge and lowered into the pocket, the outer end staying on the bed */
+  yield* letGo(); FIX.skid.position.copy(sp.p); FIX.skid.quaternion.copy(sp.q); FIX.skidAt = 'ramp ' + k; }
+const SKORDER = ['RR', 'FR', 'RL', 'FL'];   /* in this order the skid always goes back onto the next block's row on the crab's side of the bed */
+function lastSkidPose(k, gripW) { const gl = FIX.skid.worldToLocal(gripW.clone()), m = mountW(); let best = null, bd = 1e9;
+  for (const lat of [.3, -.3]) for (const a of [PI / 2, -PI / 2]) { const pc = colW(new T.Vector3(lat, CB.BY + .04, 0)), q = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), a).multiply(skidBedPose(k).q), e = gl.clone().applyQuaternion(q).add(pc), d = e.distanceTo(m); if (d < bd) { bd = d; best = { p: pc, q }; } } return best; }
+function* skidBack(k) { V.phase = 'skidBack'; yield* change('grip'); if (k === 'FR' || k === 'FL') { const st = BLOCKAT[k].stand; yield* walkTo(st[0], st[1] + (k === 'FL' ? .4 : .22), FACE[st[2]], true); }   /* a step back: the skid goes onto the bed beside it */  const sk0 = skidNear(); yield* grasp(FIX.skid, true, sk0); FIX.skidAt = 'crab'; const nx = SKORDER[SKORDER.indexOf(k) + 1], bp = nx ? skidBedPose(nx, null, false, nx === 'RL' ? 1.0 : nx === 'FR' ? .15 : .3) : lastSkidPose(k, sk0),   /* (the RL row passes beside the crab at FR: that time it lies further over the bed) */ p = bp.p, q = bp.q;   /* the last time: along the bed on the crab's side, nothing hanging over */   /* the last time: laid along the bed, its gripped end toward the crab */ if (!nx) { const out = new T.Vector3().subVectors(colW(new T.Vector3(0, 0, 0)), sk0).setY(0).normalize(), up = new T.Vector3(0, .7, 0), s0 = sk0.clone();   /* the last time: up out of the pocket, out over the bed edge, then turned to lie along the bed */
+    yield* plankTo(FIX.skid, FIX.skid.position.clone().add(up), FIX.skid.quaternion.clone(), s0); s0.add(up);
+    yield* plankTo(FIX.skid, FIX.skid.position.clone().add(out.clone().multiplyScalar(1.4)), FIX.skid.quaternion.clone(), s0); s0.add(out.clone().multiplyScalar(1.4)); yield* plankTo(FIX.skid, p, q, s0); }
+  else yield* plankTo(FIX.skid, p, q, sk0);   /* slid back up onto the bed the way it came off */
+  yield* wait(.15); DM.held = null; DM.heldOff = null; yield* hand(DM.hand.clone().lerp(mountW(), .3).add(new T.Vector3(0, .1, 0)), .8); toCargo(FIX.skid, p, q);   /* the grip comes off back toward the crab */ FIX.skidAt = 'collector'; }
+function* slideBlock(k) { V.phase = 'slide';
   const B = PCS['base' + k], C = CORN[k], sp = skidPose(k), m = B.mass || 76.8, hb = m * (Math.sin(sp.slope) - MU * Math.cos(sp.slope)); V.holdBack.push({ k, slopeDeg: +(sp.slope * 180 / PI).toFixed(1), kgf: +Math.max(0, hb).toFixed(1) });
   yield* change('grip'); yield* turnTo(hangQ()); const t0 = topOf(B.root); yield* hand(new T.Vector3(t0.c.x, t0.top + TLEN.grip + .3, t0.c.z)); yield* hand(new T.Vector3(t0.c.x, t0.top + TLEN.grip, t0.c.z), .4);
   COL.cargo.delete(B.root); B.state = 'sliding'; const p0 = B.root.position.clone(), q0 = B.root.quaternion.clone(), hOff = new T.Vector3(0, .1 + TLEN.grip, 0);
@@ -501,17 +527,17 @@ function* slideBlock(k) {
   const onSkid = s => sp.top.clone().add(sp.u.clone().multiplyScalar(s)).add(sp.n.clone().multiplyScalar(.1 + .02 + .01));
   const L = sp.top.distanceTo(sp.foot), f = poseOf(B.id), segs = [[p0, q0, edge, q0, .25], [edge, q0, onSkid(.25), qs, .25], [onSkid(.25), qs, onSkid(L - .2), qs, .35], [onSkid(L - .2), qs, f.p, f.q, .2]];
   for (const [a, qa, b, qb, v] of segs) { const d = a.distanceTo(b); let t = 0; yield until(dt => { t = Math.min(1, t + v * dt / Math.max(d, .05)); B.root.position.copy(a).lerp(b, t); B.root.quaternion.copy(qa).slerp(qb, t); return t >= 1; }); }
-  B.root.position.copy(f.p); B.root.quaternion.copy(f.q); DM.follow = null; yield* hand(DM.hand.clone().add(new T.Vector3(0, .35, 0)));
+  B.root.position.copy(f.p); B.root.quaternion.copy(f.q); DM.follow = null; yield* hand(DM.hand.clone().lerp(mountW(), .35).add(new T.Vector3(0, .1, 0)));   /* the grip comes off back toward the crab */
   B.state = 'placed'; for (const id of ['bolt' + k, 'plate' + k]) { const o = PCS[id]; W3.grp.attach(o.root); const pf = poseOf(id); o.root.position.copy(pf.p); o.root.quaternion.copy(pf.q); o.state = 'placed'; } V.blocksLeft--; V.blocksDelivered++;
 }
 function* setBlock(k) {
   const b = BLOCKAT[k], C = CORN[k], st = b.stand;
-  yield* goTo(1, 1.45, FACE.py);   /* wait in the empty middle while the collector comes */
+  yield* walkTo(1, 1.45, FACE.py);   /* wait in the empty middle while the collector comes (straight across the footprint) */
   note('The collector brings the ' + k + ' block on its bed.'); yield* colToSpot(k);
-  yield* goTo(st[0], st[1], FACE[st[2]]);
+  yield* walkTo(st[0], st[1], FACE[st[2]]);
   yield* setSkid(k); yield* slideBlock(k); yield* skidBack(k);
   /* levelled: the probe reads the top; sand from the heap goes back round the block in three scoops */
-  yield* goTo(STAND[k][0], STAND[k][1], STAND[k][2] > 0 ? FACE.px : FACE.nx);
+  yield* walkTo(PROBEX[STAND[k][2] > 0 ? 'L' : 'R'], STAND[k][1], STAND[k][2] > 0 ? FACE.px : FACE.nx);   /* straight across inside the footprint, clear of the collector */
   const r = yield* probe(k, .02); r.want = .02; r.ok = Math.abs(r.top - .02) < .003;
   yield* change('scoop'); yield* turnTo(hangQ()); const hp = HEAPS[k], N = 3; for (let i = 0; i < N; i++) { yield* hand(P2W([hp[0], hp[1], .5 + TLEN.scoop])); yield* hand(P2W([hp[0], hp[1], .2 + TLEN.scoop]), .6); HEAPV[k] -= V.vol.back / N; heapSet(k, HEAPV[k]); yield* hand(P2W([C.x + .24 * (i - 1), C.y + (C.y > 1 ? .26 : -.26), .3 + TLEN.scoop])); V.dirt.back += V.vol.back / N; yield* wait(.15); }
   FIX.pocket[k].visible = false; FIX.bed[k].visible = false;
@@ -560,9 +586,11 @@ function* dragPost(id) { const P = PCS[id], f = poseOf(id, FRAMES[P.frame].flat)
   const tx = siteXY()[0] + (P.c[0] - LAY.posts[id]); const hl = (() => { const v = DM.hand.clone(), s = Math.sin(CRAB.yaw), c = Math.cos(CRAB.yaw), dx = v.x - CRAB.x, dz = v.z - CRAB.z; return [dx * c - dz * s, v.y - CRAB.y, dx * s + dz * c]; })();
   DM.follow = () => crabL2W(hl[0], hl[1], hl[2]); yield* walkTo(tx, cy, FACE.px, false, true); DM.follow = null;
   yield* letGo(); P.root.position.copy(f.p); P.root.quaternion.copy(f.q); P.state = 'placed'; V.drags.push({ id, kg: P.mass, m: +(P.c[0] - LAY.posts[id]).toFixed(2) }); }
-function* placeHeader(f) { const Fr = FRAMES[f], P = PCS[Fr.header], xy = LAY.headers[Fr.header], st = f === 'R' ? [1, -1.3, FACE.py] : [1, 4.6, FACE.ny];
+/* the front header is reached between the standing rear posts, from behind: in and out straight along x = 1 */
+function* goToStand(t) { if (t[1] > 2.5) { yield* goTo(1, LANE.rear, FACE.ny); yield* walkTo(t[0], t[1], t[2]); } else yield* goTo(t[0], t[1], t[2]); }
+function* placeHeader(f) { const Fr = FRAMES[f], P = PCS[Fr.header], xy = LAY.headers[Fr.header], st = f === 'R' ? [1, -1.5, FACE.py] : [1, 4.6, FACE.ny];
   yield* goTo(st[0], st[1], st[2]); yield* change('grip'); yield* grasp(P.root); P.state = 'grip';
-  const tgt = f === 'R' ? [1, -1.3, FACE.py] : [1, 3.1, FACE.ny]; yield* goTo(tgt[0], tgt[1], tgt[2]); const pose = poseOf(P.id, Fr.flat); yield* setAt(pose.p, pose.q, .3); yield* letGo(); P.root.position.copy(pose.p); P.root.quaternion.copy(pose.q); P.state = 'placed'; }
+  const tgt = f === 'R' ? [1, -.95, FACE.py] : [1, 3.1, FACE.ny]; yield* goToStand(tgt); const pose = poseOf(P.id, Fr.flat); yield* setAt(pose.p, pose.q, .3); yield* letGo(); P.root.position.copy(pose.p); P.root.quaternion.copy(pose.q); P.state = 'placed'; if (f === 'F') yield* walkTo(1, LANE.rear, FACE.ny); }
 function* assembleFlat(f) {
   const Fr = FRAMES[f], a = Fr.flat, Wk = WORKS[f], WL = () => goTo(Wk.L[0], Wk.L[1], FACE.px), WR = () => goTo(Wk.R[0], Wk.R[1], FACE.nx);
   V.flat = f; for (const id of [Fr.posts[1], Fr.posts[0]]) yield* dragPost(id);
@@ -579,8 +607,8 @@ function* raiseFrame(f) {
   yield* dock(); const target = sling(Fr); AF.hookAt = head.clone().add(new T.Vector3(0, -.3, 0)); const lenT = head.distanceTo(target);
   note('Drive on, brake off: the hook goes down to the ' + Fr.name + ' header. Drive stops: brake on.');
   yield* runDrive(dt => { const d = AF.hookAt.distanceTo(head), nd = Math.min(lenT, d + .5 * dt); AF.hookAt = head.clone().lerp(target, nd / lenT); W.wound -= .5 * dt; return nd >= lenT; });
-  yield* undock(); const ss = f === 'R' ? [1, -1.3, FACE.py] : [1, 3.1, FACE.ny]; yield* goTo(ss[0], ss[1], ss[2]); yield* change('grip');
-  const sp = sling(Fr); yield* turnTo(hangQ()); yield* hand(sp.clone().add(new T.Vector3(0, .5 + TLEN.grip, 0))); yield* hand(sp.clone().add(new T.Vector3(0, TLEN.grip, 0)), .4); Fr.sling = 'on'; note('Sling round the middle of the ' + Fr.name + ' header, on the hook.'); yield* wait(.3); yield* hand(sp.clone().add(new T.Vector3(0, .6, 0)));
+  yield* undock(); const ss = f === 'R' ? [1, -.95, FACE.py] : [1, 3.1, FACE.ny]; yield* goToStand(ss); yield* change('grip');
+  const sp = sling(Fr); yield* turnTo(hangQ()); yield* hand(sp.clone().add(new T.Vector3(0, .5 + TLEN.grip, 0))); yield* hand(sp.clone().add(new T.Vector3(0, TLEN.grip, 0)), .4); Fr.sling = 'on'; note('Sling round the middle of the ' + Fr.name + ' header, on the hook.'); yield* wait(.3); yield* hand(sp.clone().add(new T.Vector3(0, .6, 0))); if (f === 'F') yield* walkTo(1, LANE.rear, FACE.ny);
   yield* dock();
   note('Take the slack. Trial lift: 50 mm, then pause and check the anchors.');
   const z0 = slingBp(Fr, Fr.flat)[2], sgn = -Math.sign(Fr.flat), rate = 4.5; let trialA = Fr.flat; while (slingBp(Fr, trialA)[2] - z0 < .05) trialA += sgn * .01;
@@ -610,29 +638,34 @@ function* raiseFrame(f) {
   AF.hookAt = null; yield* undock();
 }
 /* ---- the A-frame moved to the front (CAIRN ruling 1): lowered outward, taken apart into its four pieces (each 14 kg or less), anchors pulled, all onto the collector, carried round, anchors in, put together lying in the empty footprint, raised ---- */
-const AFBED = { legL: [-.25, 1.08, 0], legR: [-.25, 1.18, 0], bar: [.05, 1.06, -.3], head: [.1, 1.1, .45] };
+const AFBED = { legL: [-.25, 1.08, 0], legR: [-.25, 1.18, 0], bar: [-.25, 1.28, -.3], head: [-.25, 1.32, .45] };
 const bedQ = (n, isScrew) => isScrew ? new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), PI / 2) : yawQ(PI / 2);
 function* moveAF() {
-  const W = AF.W, U = [.45, 5.3, FACE.nx];
+  const W = AF.W, U = [1.0, 5.45, FACE.nx];   /* inside the lying A-frame's triangle, clear of both legs and the bar */
   yield* tiltAF(STN.R.lying, 'The crab takes the A-frame by its left leg and lowers it back onto the ground behind the store (its feet turn on the anchor heads; the back guy goes slack).');
   AF.reeved = false; note('The winch rope is run off the head sheave and wound in; the back guy is unhooked and coiled on the head.'); yield* hookBackGuy(false);
   /* the collector comes round to the left of the lying A-frame */
-  const cp = [-.9, 5.5]; yield* goTo(U[0], U[1], U[2]); note('The collector comes round behind the store, beside the lying A-frame.');
-  yield* colGo([[3.6, colXY()[1]], [3.6, 2.2], [cp[0], 2.2], cp], FACE.py);
+  const cp = [-1.2, 7.3], cpF = [-1.0, 1.3]; note('The collector comes round behind the store, past the lying A-frame\'s head.');
+  yield* colGo([[COLPARK[0], cp[1]], cp], FACE.px);   /* behind the head, to the left */
   /* apart: bar pins out, head pins out; each piece (14 kg or less) onto the bed */
   AF.mode = 'apart'; yield* change('grip');
-  for (const n of ['bar', 'legR', 'legL', 'head']) { const pc = AF.pc[n]; yield* goTo(U[0], U[1], U[2]); pc.state = 'loose'; yield* grasp(pc.root); const b = AFBED[n]; yield* onBed(new T.Vector3(b[0], b[1], b[2]), bedQ(n)); pc.state = 'collector'; V.afMoves.push(n); }
+  /* each piece is taken from a stand outside the lying triangle (never over a leg) and carried to the load stand beside the bed */
+  const TAKE = { head: [[1, 6.0, FACE.px], [1, 7.65, FACE.ny]], bar: [[-.9, 4.3, FACE.py], [1, 3.95, FACE.py]], legL: [[-.9, 5.0, FACE.px]], legR: [[-.9, 4.3, FACE.py], [1, 3.95, FACE.py], [2.9, 5.0, FACE.nx]] }, LOAD = [-.9, 6.0, FACE.py];
+  for (const n of ['head', 'bar', 'legL', 'legR']) { const pc = AF.pc[n], path = TAKE[n];
+    for (const w of path) yield* walkTo(w[0], w[1], w[2]); pc.state = 'loose'; yield* grasp(pc.root, false, topOf(pc.root).c);
+    for (const w of path.slice(0, -1).reverse()) yield* walkTo(w[0], w[1], w[2]); yield* walkTo(LOAD[0], LOAD[1] - 1.2, FACE.py); yield* walkTo(LOAD[0], LOAD[1], FACE.py);   /* straight in beside the bed: no turning next to it */
+    const b = AFBED[n]; yield* onBed(new T.Vector3(b[0], b[1], b[2]), bedQ(n)); pc.state = 'collector'; V.afMoves.push(n); yield* walkTo(LOAD[0], LOAD[1] - 1.2, FACE.py, true); }
   /* the three anchors pulled and each carried by the crab to its place at the front and driven again */
-  const anch = { A1: [LEGX[0], STN.F.feet, [LANE.L, -.4, FACE.px], [.6, 3.6, FACE.nx, 'direct']], A2: [LEGX[1], STN.F.feet, [LANE.R, -.4, FACE.nx], [3.0, STN.R.feet, FACE.nx]], A3: [STN.F.back[0], STN.F.back[1], [1, -1.25, FACE.ny], [1, 4.85, FACE.py]] };
-  for (const k of ['A1', 'A2', 'A3']) { const a = anch[k]; note('Anchor pulled; the crab carries it round to the front and screws it in again.'); yield* pullScrew(k, a[3]); yield* groundScrewHeld(k, a[0], a[1], a[2]); }
+  const anch = { A1: [LEGX[0], STN.F.feet, [LANE.L, -.4, FACE.px], [.65, 3.65, FACE.nx, 'direct']], A2: [LEGX[1], STN.F.feet, [LANE.R, -.4, FACE.nx], [3.0, STN.R.feet, FACE.nx]], A3: [STN.F.back[0], STN.F.back[1], [1, -1.25, FACE.ny], [1, 4.85, FACE.py]] };
+  for (const k of ['A1', 'A2', 'A3']) { const a = anch[k]; note('Anchor pulled; the crab carries it round to the front and screws it in again.'); yield* pullScrew(k, a[3]); if (k === 'A1') { yield* walkTo(1.0, 3.6, FACE.ny); yield* walkTo(1.0, 1.45, FACE.ny); } yield* groundScrewHeld(k, a[0], a[1], a[2]); }   /* A1 goes out between the rear posts, clear of the loaded collector */
   /* carried round: the collector backs down the left side to beside the empty footprint */
   AF.at = 'F'; AF.ang = STN.F.lying; note('The collector carries the A-frame down the left side to beside the footprint.');
-  yield* goTo(.45, 1.3, FACE.nx); yield* colGo([[cp[0], 1.3]], FACE.py, true); V.afCarried = true;
+  yield* goTo(.55, 1.3, FACE.nx); yield* colGo([cpF], FACE.py, true); V.afCarried = true;
   /* the pieces laid out lying inward over the empty footprint, pinned on the anchor heads */
-  for (const n of ['legL', 'legR', 'bar', 'head']) { yield* goTo(.45, 1.3, FACE.nx); yield* change('grip'); const pc = AF.pc[n]; yield* grasp(pc.root); pc.state = 'loose'; const f = afPoseOf(n, 'F', STN.F.lying); yield* setAt(f.p, f.q, .3); yield* letGo(); pc.state = 'on'; V.afMoves.push(n + ' set'); }
+  for (const n of ['legL', 'legR', 'bar', 'head']) { yield* walkTo(.55, 1.3, FACE.nx); yield* change('grip'); const pc = AF.pc[n]; yield* grasp(pc.root, false, topOf(pc.root).c); if (n === 'head') yield* walkTo(1, 1.9, FACE.py); else yield* walkTo(1.0, .2, FACE.nx); pc.state = 'loose'; const f = afPoseOf(n, 'F', STN.F.lying); yield* setAt(f.p, f.q, .3); yield* letGo(); pc.state = 'on'; V.afMoves.push(n + ' set'); }
   AF.mode = 'pivot'; AF.state = 'lying'; AF.reeved = true; note('Pinned: feet on the front anchor heads, bar and head; the winch rope is run back over the head sheave.');
   /* the collector goes back to its place */
-  yield* colGo([[cp[0], COLPARK[1]], COLPARK], FACE.px); yield* goTo(1.6, 2.4, FACE.px);
+  yield* colGo([[cpF[0], 7.3], [COLPARK[0], 7.3], COLPARK], FACE.px);
   yield* tiltAF(STN.F.erect, 'The crab raises the A-frame by its left leg over the front of the store.');
   yield* hookBackGuy(true);
   yield* dock(); note('Rear PTO docked. No-load test: the drive turns the drum, it stops, the brake holds.'); let e = 0; yield* runDrive(dt => { W.wound += .3 * dt; e += dt; return e > 1; }); yield* undock();
@@ -647,9 +680,9 @@ function* script() {
   yield* doStep(STEPS[0], function* () { for (const k of K4) { yield* gotoCorner(k); yield* probe(k, 0); } V.marks = V.readings.splice(0); }, 'site');
   V.warp = 2.4;
   yield* doStep(STEPS[1], function* () { for (const k of K4) { yield* gotoCorner(k); yield* dig(k); } for (const k of K4) yield* gravel(k); }, 'footings');
-  yield* doStep(STEPS[2], function* () { for (const k of ['RR', 'RL', 'FL', 'FR']) yield* setBlock(k); yield* colGo([[CRING.R, CRING.front], [CRING.L, CRING.front], [CRING.L, CRING.rear], COLPARK], FACE.px); }, 'footings');
+  yield* doStep(STEPS[2], function* () { for (const k of SKORDER) yield* setBlock(k); yield* colGo([[CRING.L, CRING.rear], COLPARK], FACE.px); }, 'footings');
   yield* doStep(STEPS[3], function* () {
-    yield* groundScrew('W', GSP.W[0], GSP.W[1], [LANE.R, 2.6, FACE.px]);
+    yield* groundScrew('W', GSP.W[0], GSP.W[1], [3.6, 2.5, FACE.px]);
     yield* groundScrew('A1', LEGX[0], STN.R.feet, [LANE.L, STN.R.feet, FACE.px]); yield* groundScrew('A2', LEGX[1], STN.R.feet, [3.0, STN.R.feet, FACE.nx]); yield* groundScrew('A3', STN.R.back[0], STN.R.back[1], [1, 4.85, FACE.py]);
     note('The A-frame lies assembled behind the store; its feet are pinned on the two anchor heads.');
     yield* tiltAF(STN.R.erect, 'The crab lifts the A-frame by its left leg; its feet turn on the anchor heads.'); yield* hookBackGuy(true);
@@ -679,7 +712,7 @@ function thruCheck() { if (!CRAB.box || !CRAB.grp) return; V.thruChecks++; CRAB.
   const objs = []; for (const id in PCS) if (PCS[id].root && PCS[id].root.visible) objs.push([id, PCS[id].root]); for (const n in AF.pc) objs.push(['af_' + n, AF.pc[n].root]); objs.push(['winch', AF.wh], ['skid', FIX.skid]); objs.push(['trayL', FIX.trayL], ['trayR', FIX.trayR], ['tub', FIX.tub]);
   for (const [nm, o] of objs) { o.updateMatrixWorld(true); let hit = false; o.traverse(m => { if (hit || !m.isMesh) return; const g = m.geometry; if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox, sz = b.getSize(new T.Vector3()), n = [sz.x, sz.y, sz.z].map(s => clamp(Math.ceil(s / .08), 1, 40));
     const M = tmpM().multiplyMatrices(inv, m.matrixWorld); for (let i = 0; i <= n[0] && !hit; i++) for (let j = 0; j <= n[1] && !hit; j++) for (let k = 0; k <= n[2]; k++) { v.set(b.min.x + sz.x * i / n[0], b.min.y + sz.y * j / n[1], b.min.z + sz.z * k / n[2]).applyMatrix4(M); if (bb.containsPoint(v)) { hit = true; break; } } });
-    if (hit) { V.thru++; if (!V.thruFirst) V.thruFirst = nm + ' step ' + V.stepNo + ' crab ' + bpOf(CRAB.grp) + ' ' + V.say.slice(0, 50); V.thruWhat = nm + ' (step ' + V.stepNo + ') crab ' + bpOf(CRAB.grp) + ' ' + V.say.slice(0, 50); } } }
+    if (hit) { V.thru++; if (!V.thruFirst) V.thruFirst = nm + ' bb ' + JSON.stringify(boxCornersBp(new T.Box3().setFromObject(o), new T.Matrix4()).map(p => p.map(q => +q.toFixed(2)))) + ' pt ' + v.toArray().map(q => q.toFixed(2)) + ' step ' + V.stepNo + ' crab ' + bpOf(CRAB.grp) + ' ' + V.say.slice(0, 50); V.thruWhat = nm + ' (step ' + V.stepNo + ') crab ' + bpOf(CRAB.grp) + ' ' + V.say.slice(0, 50); } } }
 /* the work area actually used: every robot's whole box (legs included) and every kit piece, in site (blueprint x, y) metres */
 function boxCornersBp(box, M) { const out = []; for (const x of [box.min.x, box.max.x]) for (const z of [box.min.z, box.max.z]) { const w = new T.Vector3(x, box.min.y, z).applyMatrix4(M), l = W3.site.worldToLocal(w); out.push([l.x, -l.z]); } return out; }
 function trackExtent() { if ((V.extN = (V.extN || 0) + 1) % 6) return; const E = V.ext || (V.ext = { x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9, low: { x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9 } }), add = (p, low) => { const e = low ? E.low : E; e.x0 = Math.min(e.x0, p[0]); e.x1 = Math.max(e.x1, p[0]); e.y0 = Math.min(e.y0, p[1]); e.y1 = Math.max(e.y1, p[1]); };
@@ -807,8 +840,8 @@ root.__store2 = { clash, ready: () => V.ready && COL.ready, failed: () => V.fail
   drawn: () => { const o = {}; for (const id in PCS) o[id] = pieceReport(id); return o; }, states: () => { const o = {}; for (const id in PCS) o[id] = PCS[id].state; return o; },
   rules: () => ({ brakeBad: V.brakeBad, brakeChecks: V.brakeChecks, brakeWhat: V.brakeWhat || '', slingBad: V.slingBad, slingChecks: V.slingChecks, slingWhat: V.slingWhat || '', thru: V.thru, thruWhat: V.thruWhat, thruChecks: V.thruChecks, trials: V.trials.slice(), readings: V.readings.slice(), dirt: Object.assign({}, V.dirt), guys: V.guys || 0, docked: V.docked || null }),
   frames: () => { const o = {}; for (const f in FRAMES) o[f] = { ang: FRAMES[f].ang, sling: FRAMES[f].sling, held: FRAMES[f].held }; return o; }, winch: () => { const w = Object.assign({ aframe: AF.state, at: AF.at }, AF.W); return { R: w, F: w }; },
-  extent: () => V.ext, extra: () => ({ thruFirst: V.thruFirst, colFirst: V.colFirst, reachFirst: V.reachFirst, trayTrips: V.trayTrips || 0, rbs: V.rbs, rfs: V.rfs, reachMax: V.reachMax, reachBad: V.reachBad, reachWhat: V.reachWhat, momMax: V.momMax, heavyGrip: V.heavyGrip.slice(), holdBack: V.holdBack.slice(), drags: V.drags.slice(), afMoves: V.afMoves.slice(), afCarried: !!V.afCarried, afAt: AF.at, afState: AF.state, blocksDelivered: V.blocksDelivered, screwsDriven: V.screwsDriven, screwsPulled: V.screwsPulled, backGuy: !!AF.backOn, colThru: V.colThru, colThruWhat: V.colThruWhat, ext: V.ext, skidAt: FIX.skidAt }),
-  collector: () => ({ x: COL.x, z: COL.z, ready: COL.ready, cargo: COL.cargo.size, box: COL.box && [COL.box.min.toArray(), COL.box.max.toArray()], at: bpOf(COL.grp), corners: COL.box && (COL.grp.updateMatrixWorld(true), boxCornersBp(COL.box, COL.grp.matrixWorld).map(p => p.map(v => +v.toFixed(2)))) }),
+  extent: () => V.ext, extra: () => ({ thruFirst: V.thruFirst, colFirst: V.colFirst, reachFirst: V.reachFirst, trayTrips: V.trayTrips || 0, rbs: V.rbs, rfs: V.rfs, skidDbg: V.skidDbg, reachMax: V.reachMax, reachBad: V.reachBad, reachWhat: V.reachWhat, momMax: V.momMax, heavyGrip: V.heavyGrip.slice(), holdBack: V.holdBack.slice(), drags: V.drags.slice(), afMoves: V.afMoves.slice(), afCarried: !!V.afCarried, afAt: AF.at, afState: AF.state, blocksDelivered: V.blocksDelivered, screwsDriven: V.screwsDriven, screwsPulled: V.screwsPulled, backGuy: !!AF.backOn, colThru: V.colThru, colThruWhat: V.colThruWhat, ext: V.ext, skidAt: FIX.skidAt }),
+  collector: () => ({ x: COL.x, z: COL.z, ready: COL.ready, cargo: COL.cargo.size, box: COL.box && [COL.box.min.toArray(), COL.box.max.toArray()], at: bpOf(COL.grp), skidBB: boxCornersBp(new T.Box3().setFromObject(FIX.skid), new T.Matrix4()).map(p => p.map(v => +v.toFixed(2))), colYaw: COL.yaw - V.syaw, corners: COL.box && (COL.grp.updateMatrixWorld(true), boxCornersBp(COL.box, COL.grp.matrixWorld).map(p => p.map(v => +v.toFixed(2)))) }),
   kit: () => ({ gs: Object.fromEntries(Object.entries(FIX.gs || {}).map(([k, g]) => [k, g.state])) }),
   crab: () => ({ x: CRAB.x, z: CRAB.z, ready: CRAB.ready, rd: CRAB.rd, box: CRAB.box ? [CRAB.box.min.toArray(), CRAB.box.max.toArray()] : null, inScene: (() => { for (let p = CRAB.grp; p; p = p.parent) if (p === SCENE) return true; return false; })(), hidden: V.hid }),
   site: () => ({ plotFit: V.plotFit || null, xz: V.siteXZ, yaw: V.syaw, base: V.sbase, bin: V.binXZ, distBin: V.distBin, info: V.siteInfo && { tried: V.siteInfo.tried, why: V.siteInfo.why } }), jump: () => ({ max: V.jump, what: V.jumpWhat }), resetJump: () => { V.jump = 0; V.jumpWhat = ''; },
