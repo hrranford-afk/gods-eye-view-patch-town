@@ -119,7 +119,9 @@ const NSTEP = STEPS.length;
 /* ONE A-frame (CAIRN ruling 1): legs from feet at x -0.5 / 2.5 to the head 3.4 m above the feet line; it stands behind the rear frame (feet y 3.3, leaning 5 deg in, lowered OUTWARD to lie),
    then in front of the front frame (feet y -0.4, leaning 5 deg in, laid out lying INWARD over the empty footprint to be raised). ang: + turns the head toward -y (front). */
 const LEGX = [-.5, 2.5], AH = 3.4, BARF = .45, GRIPF = .4;
-const STN = { R: { feet: 3.3, erect: 5, lying: -90, back: [1, 5.3], raise: [-1.1, 3.9] }, F: { feet: -.4, erect: -5, lying: -90, back: [1, -2.0], raise: [-1.1, .25] } };
+const STN = { R: { feet: 3.3, erect: 5, lying: -90, back: [1, 5.3], raise: [-1.1, 3.9] }, F: { feet: -.4, erect: -5, lying: -90, out: 88, back: [1, -2.0], raise: [-1.1, .25] },
+  /* SIDE FEED (CAIRN 8 Dec): off the store's left end, legs splayed fore-aft (feet line along y, outside both rail lines), standing plumb; lowered outward (to -x) to lie; the jib on the head points at the store */
+  S: { o: [-.85, 1.45], u: [0, 1], n: [1, 0], erect: 0, lying: 90, back: [-2.6, 1.45], raise: [-2.0, -.6, PI] } };
 /* the winch stays put (right side, middle): its rope runs along the ground to a snatch block on the A-frame's right foot, then up the leg to the head sheave */
 const WINCH = [4.6, 1.45], DOCKAPP = [2.6, 1.45];
 const GSP = { W: [4.6, 1.95], GA: [-.35, -.3], GB: [2.6, 4.3], GC: [-.6, 3.6] };   /* the winch's anchor and the three guy anchors (the A-frame's three anchors move with it) */
@@ -305,12 +307,14 @@ function buildStation() {
   AF.at = 'R'; AF.ang = STN.R.lying; AF.state = 'lying'; AF.backOn = false; poseAF();
 }
 /* A-frame geometry in blueprint coordinates: feet, head, bar ends, the crab's grip point on the left leg */
-function afBp(at, ang) { const S = STN[at], a = rad(ang), hz = Math.max(AH * Math.cos(a), .07); const head = [1, S.feet - AH * Math.sin(a), hz], fL = [LEGX[0], S.feet, .03], fR = [LEGX[1], S.feet, .03];
-  const lerp = (p, q, t) => p.map((v, i) => v + (q[i] - v) * t); return { head, fL, fR, bL: lerp(fL, head, BARF), bR: lerp(fR, head, BARF), grip: lerp(fL, head, GRIPF) }; }
+function stnOf(at) { const S = STN[at]; return { o: S.o || [1, S.feet], u: S.u || [1, 0], n: S.n || [0, 1] }; }
+function afBp(at, ang) { const F = stnOf(at), a = rad(ang), hz = Math.max(AH * Math.cos(a), .07), sa = AH * Math.sin(a); const head = [F.o[0] - F.n[0] * sa, F.o[1] - F.n[1] * sa, hz], fL = [F.o[0] - 1.5 * F.u[0], F.o[1] - 1.5 * F.u[1], .03], fR = [F.o[0] + 1.5 * F.u[0], F.o[1] + 1.5 * F.u[1], .03];
+  const lerp = (p, q, t) => p.map((v, i) => v + (q[i] - v) * t), mid = lerp(fL, fR, .5), upv = head.map((v, i) => v - mid[i]), ul = Math.hypot(...upv), up = upv.map(v => v / ul), jd = [F.n[0] * Math.cos(a), F.n[1] * Math.cos(a), Math.sin(a)];
+  return { head, fL, fR, bL: lerp(fL, head, BARF), bR: lerp(fR, head, BARF), grip: lerp(fL, head, GRIPF), up, jd }; }
 function afPoseOf(name, at, ang) { const g = afBp(at, ang), W = c => P2W(c);
   if (name === 'legL' || name === 'legR') { const f = W(name === 'legL' ? g.fL : g.fR), h = W(g.head); return { p: f.clone().add(h).multiplyScalar(.5), q: lineQ(f, h) }; }
   if (name === 'bar') { const a = W(g.bL), b = W(g.bR); return { p: a.clone().add(b).multiplyScalar(.5), q: lineQ(a, b) }; }
-  return { p: W(g.head), q: siteQ() }; }
+  return { p: W(g.head), q: stnOf(at).u[0] ? siteQ() : siteQ(bpQ([0, 0, 90])) }; }
 function poseAF() { if (!AF.pc.head) return;
   for (const n in AF.pc) { const pc = AF.pc[n]; if (pc.state !== 'on') continue; const f = afPoseOf(n, AF.at, AF.ang); pc.root.position.copy(f.p); pc.root.quaternion.copy(f.q); }
   const W = AF.W; if (W.drive) { if (W.brake) { V.brakeBad++; V.brakeWhat = 'drive running with brake on'; } }
