@@ -363,7 +363,7 @@ const DEFAULT_RECIPES = [
   { recipe_hash: '4dbef7cdea', kind: 'family', radical: false }, { recipe_hash: 'ef27bb5097', kind: 'family', radical: false }, { recipe_hash: 'bb1ec8a239', kind: 'crab', radical: true },
   { recipe_hash: '32f3f6f8c2', kind: 'walker', radical: true }, { recipe_hash: '4a928af14b', kind: 'roller', radical: true }, { recipe_hash: '596e2ce906', kind: 'spotter', radical: true },
   { recipe_hash: 'bf19c298c7', kind: 'scout', radical: true }, { recipe_hash: '4905097b64', kind: 'snail', radical: true }];
-const recipeSite = r => Object.assign({ glb: 'assets/collector/world_robots/robot_' + r.recipe_hash + '_live.glb', role: ROLE_BY_KIND[r.kind], lamp_search: [1, .62, .08], lamp_found: [.3, .95, .32] }, r);
+const recipeSite = r => Object.assign({ glb: '../assets/collector/world_robots/robot_' + r.recipe_hash + '_live.glb', role: ROLE_BY_KIND[r.kind], lamp_search: [1, .62, .08], lamp_found: [.3, .95, .32] }, r);
 /* life: the page's life.json robots (or null); n: how many; returns the sites in order: the world's own robots first (family and radical, no pontoon), then default recipes by seed */
 function pickBots(seed, life, n) {
   const R = mulberry32((seed >>> 0) * 7 + 3), out = [], used = {};
@@ -535,7 +535,7 @@ function create(o) {
   function heroLoad() {
     if (!o.hero || !THREE.GLTFLoader || !root.fetch || !/^https?:/.test(location.protocol)) return;
     const kinds = []; kit.forEach(k => { if (!k.simple && kinds.indexOf(k.p.kind) < 0) kinds.push(k.p.kind); });
-    kinds.forEach(kind => fetch(o.base + 'assets/kit/kit_' + kind + '_hero.glb').then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.arrayBuffer(); }).then(buf => new Promise((res, rej) => new THREE.GLTFLoader().parse(buf, '', res, rej))).then(g => {
+    kinds.forEach(kind => fetch(o.base + '../assets/kit/kit_' + kind + '_hero.glb').then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.arrayBuffer(); }).then(buf => new Promise((res, rej) => new THREE.GLTFLoader().parse(buf, '', res, rej))).then(g => {
       prepKit(g); heroStat.loaded++; heroStat.kinds.push(kind);
       kit.forEach(k => { if (k.p.kind !== kind || k.simple || k.H) return; k.H = g.scene.clone(true); k.g.add(k.H); k.Hm = []; k.H.traverse(m => { if (m.isMesh && !/^footprint/.test(m.name || '') && m.visible) k.Hm.push(m); }); if (o.onHero) o.onHero(k.H); setLod(k, k.lod); });
     }).catch(() => { heroStat.failed++; }));
@@ -573,7 +573,7 @@ function create(o) {
       if (o.mode.bots === 'simple') { cb(null); return; }
       const use = () => { if (root.LI_COLLECTOR_LIVE_B64) { stat.botsFallback++; cb(b64buf(root.LI_COLLECTOR_LIVE_B64)); } else cb(null); };
       if (root.LI_COLLECTOR_LIVE_B64 || typeof document === 'undefined') { use(); return; }
-      const s = document.createElement('script'); s.src = o.base + 'assets/collector/collector_live_b64.js'; s.onload = use; s.onerror = () => cb(null); document.head.appendChild(s); };
+      const s = document.createElement('script'); s.src = o.base + '../assets/collector/collector_live_b64.js'; s.onload = use; s.onerror = () => cb(null); document.head.appendChild(s); };
     if (o.mode.bots === 'simple') { cb(null); return; }
     if (o.mode.bots === 'fallback' || !url || !h) { fallback(); return; }
     const viaScript = () => {

@@ -219,7 +219,7 @@ function loadCollector() {
       m.scale.setScalar(COL.ks); const g = COL.grp = new T.Group(); g.name = 'store_collector'; g.add(m); COL.model = m; W3.grp.add(g); g.add(part('store_col_bed', a => { a.box(.9, .04, 1.5, 0, CB.BY - .02, -.05, 'wood'); }));
       COL.ready = true; poseCol(); loadCargo(); }, e => { V.failed = 'the collector model did not parse'; ERR('col', e); }); } catch (e) { ERR('col', e); V.failed = 'the collector model did not load'; } };
   if (root.LI_COLLECTOR_LIVE_B64) { done(); return; }
-  const s = document.createElement('script'); s.src = 'assets/collector/collector_live_b64.js'; s.onload = done; s.onerror = () => { V.failed = 'the collector model file is missing'; }; document.head.appendChild(s);
+  const s = document.createElement('script'); s.src = '../assets/collector/collector_live_b64.js'; s.onload = done; s.onerror = () => { V.failed = 'the collector model file is missing'; }; document.head.appendChild(s);
 }
 function loadCrab() {
   if (CRAB.wait) return; CRAB.wait = true;
@@ -230,7 +230,7 @@ function loadCrab() {
       ARM.boom = part('store_arm_boom', a => { a.cyl(.03, .03, 1, 10, 0, 0, .5, 'yellow', 'z'); }); W3.grp.add(ARM.boom); ARM.wrist = part('store_arm_wrist', a => { a.cyl(.04, .04, .06, 10, 0, 0, 0, 'iron'); }); W3.grp.add(ARM.wrist);
       buildShells(m); CRAB.x = V.crabHome[0]; CRAB.z = V.crabHome[1]; CRAB.yaw = V.crabHome[2]; CRAB.ready = true; poseCrab(); }, e => { V.failed = 'the crab model did not parse'; ERR('crab', e); }); } catch (e) { ERR('crab', e); V.failed = 'the crab model did not load'; } };
   if (root.LI_ROBOT_GLB && root.LI_ROBOT_GLB[CRAB_HASH]) { done(); return; }
-  const s = document.createElement('script'); s.src = 'assets/collector/world_robots/robot_' + CRAB_HASH + '_live.js'; s.onload = done; s.onerror = () => { V.failed = 'the crab model file is missing'; }; document.head.appendChild(s);
+  const s = document.createElement('script'); s.src = '../assets/collector/world_robots/robot_' + CRAB_HASH + '_live.js'; s.onload = done; s.onerror = () => { V.failed = 'the crab model file is missing'; }; document.head.appendChild(s);
 }
 function buildShells(m) { for (const [side, name] of [['l', 'shell_l'], ['r', 'shell_r']]) { const sh = m.getObjectByName(name); if (!sh) continue; const g = sh.geometry; if (!g.boundingBox) g.computeBoundingBox(); const bb = g.boundingBox;
   CRAB.sh[side] = { sh, p0: sh.position.clone(), q0: sh.quaternion.clone(), piv: new T.Vector3(sh.position.x, sh.position.y + bb.max.y, sh.position.z + bb.max.z), t: 0, tT: 0 }; } }

@@ -17,7 +17,7 @@ const TAU = Math.PI * 2;
 /* ====================================================================== PART A ====================================================================== */
 const VERSION = 1;
 const CFG = {
-  hash: '596e2ce906', file: 'assets/collector/world_robots/robot_596e2ce906_live.glb',
+  hash: '596e2ce906', file: '../assets/collector/world_robots/robot_596e2ce906_live.glb',
   speed: 0.6,        /* page m/s of the body (robots.js gives the spotter .40, camp_start.js multiplies robots by 1.5; TUNING) */
   bodyTurn: 1.6,     /* rad/s the body can turn */
   headTurn: 1.4,     /* rad/s the head can turn */

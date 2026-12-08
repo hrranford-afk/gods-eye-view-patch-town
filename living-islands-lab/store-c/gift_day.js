@@ -948,7 +948,7 @@ function loadStump(p, y) {   /* the kit's lighthouse stump (live level) from its
     new C.THREE.GLTFLoader().parse(u.buffer, '', gl => { try { const m = gl.scene; m.position.set(p.x, y - .03, p.z); m.scale.setScalar(1.3); shadowed(m); G.root.add(m); G.objs.stumpKit = m; if (G.objs.stumpFallback) G.objs.stumpFallback.visible = false;
       const bb = new THREE.Box3().setFromObject(m); G.objs.stumpGlow.position.y = Math.max(bb.max.y - .5, y + 3); stumpPlinth(p, y, Math.max(1.9, Math.min(3.2, Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) / 2 + .1))); } catch (e) { G.err.push('stump ' + e.message); } }, () => { /* fallback stays */ }); } catch (e) { G.err.push('stump ' + e.message); } };
   if (window.LI_KIT_GLB && window.LI_KIT_GLB.lighthouse_stump_live) { use(); return; }
-  const s = document.createElement('script'); s.src = 'assets/gift/stump_b64.js'; s.onload = use; s.onerror = () => { /* the cone stays */ }; document.head.appendChild(s);
+  const s = document.createElement('script'); s.src = '../assets/gift/stump_b64.js'; s.onload = use; s.onerror = () => { /* the cone stays */ }; document.head.appendChild(s);
 }
 
 /* ---------------- targets and taps ---------------- */

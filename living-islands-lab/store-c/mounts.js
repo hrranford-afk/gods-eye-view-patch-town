@@ -288,7 +288,7 @@ function loadOwnCrab(scene, k) {
   const done = () => { try { if (D.own) return; const b64 = root.LI_ROBOT_GLB && root.LI_ROBOT_GLB[CRAB_HASH]; if (!b64 || !T.GLTFLoader) { ERR('crab', 'the crab model file did not load'); return; } const bin = atob(b64), buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
     new T.GLTFLoader().parse(buf.buffer, '', gl => { const g = gl.scene; g.name = 'head_demo_crab'; g.traverse(o => { if (!o.isMesh) return; o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; if (o.material && o.material.name === 'Glow') { const m = o.material.clone(); if (m.emissive) m.emissive.setRGB(0, 0, 0); m.emissiveIntensity = 0; o.material = m; } }); g.scale.setScalar(k); (D.scene || scene).add(g); D.own = g; if (V.notes.length < 12) V.notes.push('the crab is not in this tier\'s crew: the demo stands the crab\'s own model here'); }, e => ERR('crab', e)); } catch (e) { ERR('crab', e); } };
   if (root.LI_ROBOT_GLB && root.LI_ROBOT_GLB[CRAB_HASH]) { done(); return; }
-  const s = document.createElement('script'); s.src = 'assets/collector/world_robots/robot_' + CRAB_HASH + '_live.js'; s.onload = done; s.onerror = () => ERR('crab', 'the crab model file is missing'); document.head.appendChild(s);
+  const s = document.createElement('script'); s.src = '../assets/collector/world_robots/robot_' + CRAB_HASH + '_live.js'; s.onload = done; s.onerror = () => ERR('crab', 'the crab model file is missing'); document.head.appendChild(s);
 }
 const rel = (B, lat, fwd, up) => { const s = Math.sin(B.yaw), c = Math.cos(B.yaw), x = B.x + lat * c + fwd * s, z = B.z - lat * s + fwd * c; return { x, y: H(x, z) + (up || 0), z }; };
 function demoProps(scene) {
