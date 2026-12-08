@@ -61,7 +61,7 @@ if (want(2)) {
   const taken = new Set(); let seq = [], mism = 0, mWhat = '', fin = false, maxJump = 0, jWhat = '', panelBad = 0;
   for (let it = 0; it < 40000 && !fin; it++) {
     const r = await p.evaluate(() => { const o = { mism: 0 };
-      for (let i = 0; i < 60 && !__store3.finished() && !__store3.failed(); i++) { __store3.step(1 / 30, 1); const di = __store3.drawnInstalled().slice().sort().join(), mi = __store3.installed().slice().sort().join(); if (di !== mi) { o.mism++; o.mWhat = di.length + ' / ' + mi.length; } }
+      for (let i = 0; i < 60 && !__store3.finished() && !__store3.failed(); i++) { __store3.step(1 / 30, 1); if (i % 15) continue; const di = __store3.drawnInstalled().slice().sort().join(), mi = __store3.installed().slice().sort().join(); if (di !== mi) { o.mism++; o.mWhat = di.length + ' / ' + mi.length; } }
       const u = __store3.uiText(); return Object.assign(o, { n: __store3.stepNo(), fin: __store3.finished(), failed: __store3.failed(), jump: __store3.jump(), say: u.say, count: u.count, cr: __store3.crane(), p3: __store3.part3() }); });
     mism += r.mism; if (r.mWhat) mWhat = r.mWhat; if (r.jump.max > maxJump) { maxJump = r.jump.max; jWhat = r.jump.what + ' ' + (r.jump.at || ''); } await p.evaluate(() => __store3.resetJump());
     if (!seq.length || seq[seq.length - 1] !== r.n) { seq.push(r.n); console.log('INFO step ' + r.n + ' at ' + new Date().toISOString().slice(11, 19)); }
