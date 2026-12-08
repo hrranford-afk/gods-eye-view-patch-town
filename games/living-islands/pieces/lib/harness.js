@@ -119,7 +119,7 @@ async function common(t, page, o) {
 async function sample(page, dur, dt, body) {
   return page.evaluate(([dur, dt, body]) => {
     const f = new Function('t', body), out = [];
-    for (let t = 0; t <= dur + 1e-9; t += dt) { window.__piece.seek(t); out.push({ t: +t.toFixed(4), v: f(t) }); }
+    const n = Math.ceil(dur / dt - 1e-9); for (let i = 0; i <= n; i++) { const t = Math.min(dur, i * dt); window.__piece.seek(t); out.push({ t: +t.toFixed(4), v: f(t) }); }
     return out;
   }, [dur, dt, body]);
 }
