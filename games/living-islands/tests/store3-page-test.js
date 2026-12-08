@@ -89,6 +89,7 @@ if (want(2)) {
   const cr = e.cr; console.log('INFO crane ' + JSON.stringify(cr));
   ok(cr.fitted && cr.oldArmOff && Math.abs(cr.fullReach - 2.6) < .01, '2 the crane arm was fitted on the top mount (old arm off), run out to ' + cr.fullReach + ' m');
   ok(e.x.reachBad === 0 && e.x.reachMax <= 2.6 + 1e-3, '2 the arm never reached past 2.6 m: longest ' + e.x.reachMax.toFixed(3) + ' m');
+  ok(e.x.ropeChecks > 1000 && e.x.ropeHits === 0, '2 no rope passes through any piece (every rope, every tick, 1 cm): ' + e.x.ropeHits + ' hits in ' + e.x.ropeChecks + ' rope-ticks, deepest ' + (e.x.ropeWorst * 100).toFixed(1) + ' cm ' + e.x.ropeWhat); console.log('INFO rope edge contacts ' + JSON.stringify(Object.keys(e.x.ropeWraps)));
   ok(cr.loadBad === 0 && cr.loadChecks > 100, '2 every load inside the chart 20/16/12/10 kg at 1.0/1.5/2.0/2.6 m (' + cr.loadChecks + ' checks; nearest ' + JSON.stringify(cr.loadMax) + ') ' + cr.loadWhat);
   ok(cr.outWalkBad === 0 && cr.outChecks > 1000, '2 outriggers up whenever the crab walked (' + cr.outChecks + ' checks, ' + cr.outWalkBad + ' bad ' + cr.outWalkWhat + ')');
   ok(cr.outHighBad === 0 && cr.highTicks > 100 && cr.highActs > 5, '2 outriggers down for every high action (' + cr.highActs + ' deployments, ' + cr.highTicks + ' high ticks, ' + cr.outHighBad + ' bad ' + cr.outHighWhat + ')');
