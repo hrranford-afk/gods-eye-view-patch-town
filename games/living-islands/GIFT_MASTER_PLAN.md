@@ -369,3 +369,7 @@ Close-up camera moments so the eyes show on the iPad.
 - One joined-up island: every build uses what earlier builds made (shared stock ledger; prep shown at the workbench: cut, drill, pick stones from the bin/beach, load the collector/trailer, drive to site). No pre-laid kits.
 - Full speed is the default experience; a fast-forward control is offered, never forced. Film crew cuts help long builds.
 - Queued straight after stone store part 2.
+
+## 8 Dec 10:25, owner: how the ropes get up (no ropes appearing)
+- Every rope is visibly threaded. Now: the crane arm carries the rope end up and threads it over the A-frame head / snatch block.
+- Upgrade (earned): a LINE LAUNCHER: fires a light messenger line with a soft weighted bag over the beam or pulley (arborist style), powered by compressed air from a receiver filled by the crab's PTO air pump. The messenger line then pulls the real rope through. A small grappling hook version for catching a beam or a far post. Misses are possible: re-fire. Beautiful to watch; film crew moment.
