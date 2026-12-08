@@ -1,0 +1,55 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>winch</title></head><body>
+<script src="../../vendor/three.min.js"></script><script src="../lib/obb.js"></script><script src="../lib/kit.js"></script>
+<script>
+const CHEAT = 0;
+const T = THREE, K = PieceKit, S = K.stage({ ground: 20 }), cam = K.orbit(S.camera, S.renderer.domElement, { target: [0, 1.2, -1], dist: 9, yaw: 0.9, pitch: 0.3 });
+const L = K.ledger(), HEAD = [0, 3.0, 0], R = 0.1, RIG = 250, LOADKG = 60;
+function pole(name, a) { const m = K.rope(name, 0.06, 0x9a7a52); K.aim(m, a, HEAD); S.scene.add(m); return m; }
+pole('leg_1', [1.3, 0, 0.5]); pole('leg_2', [-1.3, 0, 0.5]); pole('leg_3', [0, 0, -1.5]);
+const pulley = K.cyl('head_pulley', 0.09, 0.05, 0x666666, 16, true); pulley.rotation.x = Math.PI / 2; pulley.position.set(0, 2.92, 0); S.scene.add(pulley);
+const frame = K.box('winch_frame', [0.7, 0.08, 0.6], 0x5b6168); frame.position.set(0, 0, -3); S.scene.add(frame);
+const drum = K.cyl('drum', R, 0.3, 0x8b8f94, 16, true); drum.rotation.z = Math.PI / 2; drum.position.set(0, 0.3, -3); S.scene.add(drum);
+const brake = K.cyl('brake', 0.13, 0.08, 0xb04a2e, 16, true); brake.rotation.z = Math.PI / 2; brake.position.set(0.21, 0.3, -3); S.scene.add(brake);
+const drive = K.box('drive', [0.6, 0.5, 0.5], 0x4d6b8a); S.scene.add(drive);
+const load = K.box('load', [0.4, 0.3, 0.4], 0x8a6a48); S.scene.add(load);
+const anchors = [[1.3, 0.5], [-1.3, 0.5], [0, -1.5], [0.3, -3.25], [-0.3, -3.25], [0, 2.5]].map((p, i) => { const a = K.cyl('anchor_' + (i + 1), 0.02, 0.6, 0x444444, 6); a.position.set(p[0], 0, p[1]); S.scene.add(a); return a; });
+const rope1 = K.rope('rope_drum', 0.006, 0x222222), rope2 = K.rope('rope_fall', 0.006, 0x222222); S.scene.add(rope1, rope2);
+const st = {};
+function reset() { st.brake = true; st.drive = 0; st.rin = 0; st.h = 0; st.hooked = false; st.thread = false; L.clear(); anchors.forEach(a => a.position.y = 0.4); apply(); }
+function apply() {
+  drum.rotation.x = st.rin / R; drive.position.set(0, 0, -4.6 + 0.65 * st.drive); load.position.set(0, st.h, 0.0);
+  brake.material = K.mat(st.brake ? 0xb04a2e : 0x3fae5a);
+  rope1.visible = rope2.visible = st.thread; K.aim(rope1, [0, 0.4, -3], [0, 2.95, -0.08]); K.aim(rope2, [0, 2.85, 0], [0, st.h + 0.3, 0]); if (!st.hooked) K.aim(rope2, [0, 2.85, 0], [0, 1.5, 0]);
+}
+const SLACK = 0.15, TRIAL = CHEAT === 1 ? 0.5 : 0.05, TOP = 1.0; // cheat 1: names kept, 'trial' lift goes 0.5 m
+let steps = [
+  { name: 'anchors_set', dur: 3, run: u => { anchors.forEach((a, i) => a.position.y = 0.4 * (1 - Math.min(1, Math.max(0, u * 6 - i)))); if (u >= 1) { L.add('used', 6, 'ground screws'); L.add('made', 6, 'ground screws set'); } } },
+  { name: 'thread_rope', dur: 2, run: u => { st.thread = u > 0.5; } },
+  { name: 'dock_drive', dur: 2, run: u => { st.drive = u; } },
+  { name: 'hook_sling', dur: 1, run: u => { st.hooked = u >= 1; if (u >= 1) { L.add('used', 1, 'sling'); L.add('staged', 1, 'sling on load'); } } },
+  { name: 'take_slack', dur: 1.5, run: u => { st.brake = u >= 1; st.rin = SLACK * u; } },
+  { name: 'trial_lift', dur: 2, run: u => { st.brake = u >= 1; st.rin = SLACK + TRIAL * u; st.h = TRIAL * u; } },
+  { name: 'trial_pause', dur: 3, run: u => { st.brake = CHEAT === 2 ? false : true; } },
+  { name: 'check_anchors', dur: 1, run: u => { st.brake = true; } },
+  { name: 'lift', dur: 4, run: u => { st.brake = u >= 1; st.rin = SLACK + TRIAL + (TOP - TRIAL) * u; st.h = TRIAL + (TOP - TRIAL) * u; } },
+  { name: 'hold', dur: 2, run: u => { st.brake = true; } },
+];
+const wrap = steps.map(s => Object.assign({}, s, { run: u => { s.run(u); apply(); } }));
+const player = K.player(wrap, reset);
+S.onFrame.push(dt => player.tick(dt)); player.play();
+const at = (t, c) => () => { player.pause(); player.seek(t); if (c) cam.set(c); };
+const W = { target: [0, 1.2, -1], dist: 9, yaw: 0.9, pitch: 0.3 };
+const shots = [['menu', at(0, W)], ['anchors', at(1.5, W)], ['threaded', at(4.5, W)], ['docked', at(7, { target: [0, 0.4, -3.4], dist: 2.6, yaw: 1.2, pitch: 0.35 })],
+  ['slack', at(9.5, W)], ['trial_lift', at(11, { target: [0, 0.2, 0], dist: 1.8, yaw: 0.8, pitch: 0.2 })], ['pause_brake', at(13, { target: [0.1, 0.3, -3], dist: 1.4, yaw: 1.3, pitch: 0.3 })],
+  ['pause_load', at(13.5, { target: [0, 0.2, 0], dist: 1.8, yaw: 0.8, pitch: 0.2 })], ['lift_mid', at(17, W)], ['lift_close', at(18, { target: [0, 1.0, 0], dist: 3, yaw: 0.6, pitch: 0.2 })],
+  ['hold', at(20, W)], ['end_side', at(20, { target: [0, 1.4, -1.5], dist: 8, yaw: 1.57, pitch: 0.15 })]];
+K.expose({ name: 'winch', scene: S.scene, camera: S.camera, get duration() { return player.duration; }, seek: t => player.seek(t), log: () => player.log(),
+  state: () => ({ drumAngle: st.rin / R, brake: st.brake, ropeOnDrum: 5 + st.rin, ropeOut: 25 - st.rin, ropeTotal: 30, loadKg: LOADKG, rigKg: RIG }),
+  ledger: () => L.get(), shots: shots.map(([name, setup]) => ({ name, setup })),
+  act: (n, a) => {
+    if (n === 'unhook') return st.h > 0.01 ? { ok: false, reason: 'never release a sling under load: set it down first' } : { ok: true };
+    if (n === 'lift') return (a && a.kg > RIG) ? { ok: false, reason: 'over the rig rating ' + RIG + ' kg' } : { ok: true };
+    if (n === 'stop_drive') { player.pause(); st.brake = true; apply(); return { ok: true }; }
+    return { ok: false, reason: 'unknown action' };
+  } });
+</script></body></html>
