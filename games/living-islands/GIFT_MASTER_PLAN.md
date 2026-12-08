@@ -364,3 +364,8 @@ Close-up camera moments so the eyes show on the iPad.
 
 ## 7 Dec 21:20, owner: island plots OK
 - atlas/island_plan.png accepted as the working plan. Finer placement within it is the town's choice. Builders use LI_PLAN.plot(name) instead of searching.
+
+## 8 Dec 10:20, owner: watching it all fit together IS the game
+- One joined-up island: every build uses what earlier builds made (shared stock ledger; prep shown at the workbench: cut, drill, pick stones from the bin/beach, load the collector/trailer, drive to site). No pre-laid kits.
+- Full speed is the default experience; a fast-forward control is offered, never forced. Film crew cuts help long builds.
+- Queued straight after stone store part 2.
