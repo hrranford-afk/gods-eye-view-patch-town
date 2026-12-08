@@ -71,7 +71,7 @@ if (want(2)) {
     if (SHOTS) {
       if (r.n === 1 && r.cr.fitted && r.cr.out >= 1 && !taken.has('crane')) { taken.add('crane'); await p.evaluate(() => __store3.aim('crane', true)); await shot('crane_outriggers'); }
       if (r.n === 3 && !taken.has('beam')) { taken.add('beam'); await p.evaluate(() => __store3.aim('beams', true)); await shot('side_beam_on'); }
-      if (r.p3.phase === 'draw' && !taken.has('panel')) { taken.add('panel'); await p.evaluate(() => __store3.aim('roof', true)); await shot('panel_sliding'); }
+      if (r.p3.phase === 'lift' && !taken.has('panel')) { taken.add('panel'); await p.evaluate(() => __store3.aim('roof', true)); await shot('panel_sliding'); }
     }
   }
   const want_ = Array.from({ length: await p.evaluate(() => __store3.nSteps()) }, (_, i) => i + 1).join(',');
@@ -90,10 +90,13 @@ if (want(2)) {
   ok(cr.fitted && cr.oldArmOff && Math.abs(cr.fullReach - 2.6) < .01, '2 the crane arm was fitted on the top mount (old arm off), run out to ' + cr.fullReach + ' m');
   ok(e.x.reachBad === 0 && e.x.reachMax <= 2.6 + 1e-3, '2 the arm never reached past 2.6 m: longest ' + e.x.reachMax.toFixed(3) + ' m');
   ok(e.x.ropeChecks > 1000 && e.x.ropeHits === 0, '2 no rope passes through any piece (every rope, every tick, 1 cm): ' + e.x.ropeHits + ' hits in ' + e.x.ropeChecks + ' rope-ticks, deepest ' + (e.x.ropeWorst * 100).toFixed(1) + ' cm ' + e.x.ropeWhat); console.log('INFO rope edge contacts ' + JSON.stringify(Object.keys(e.x.ropeWraps))); console.log('INFO approach points pulled inside the reach: ' + e.x.clamps.length + ' ' + JSON.stringify(e.x.clamps.slice(0, 8)));
-  ok(e.x.holdChecks > 1000 && e.x.holdBad === 0, '2 every move of every panel had a holder that moves it (rack still, arm push, strapped bed, A-frame hook on the winch, snatch line on the winch; every tick, 1 mm): ' + e.x.holdBad + ' holderless moves in ' + e.x.holdChecks + ' panel-ticks ' + JSON.stringify(e.x.holdBadBy) + ' ' + e.x.holdWhat + ' moves by holder ' + JSON.stringify(e.x.holdMoves));
-  ok(e.x.railChecks > 50 && e.x.railBad === 0, '2 on the rails a panel moved only along the slope and only on the winch line: ' + e.x.railBad + ' off-slope ticks in ' + e.x.railChecks + ' ' + e.x.railWhat);
+  ok(e.x.holdChecks > 1000 && e.x.holdBad === 0, '2 holderless motion = 0: every move of every panel had a holder that moves it (arm push, strapped bed, hook on the winch, trolley on its haul line, side line on the winch; every tick, 1 mm): ' + e.x.holdBad + ' holderless moves in ' + e.x.holdChecks + ' panel-ticks ' + JSON.stringify(e.x.holdBadBy) + ' ' + e.x.holdWhat + ' moves by holder ' + JSON.stringify(e.x.holdMoves));
+  ok(e.x.railChecks > 50 && e.x.railBad === 0, '2 while the side line was on, a panel moved only sideways along the rails (no turn): ' + e.x.railBad + ' off-line ticks in ' + e.x.railChecks + ' ' + e.x.railWhat);
+  ok(e.x.tipChecks > 1000 && e.x.tipBad === 0, '2 tipBad = 0: whenever a panel rested (bed and trestles, trestles, rails) its centre of mass was over its supports (' + e.x.tipChecks + ' checks) ' + e.x.tipWhat);
+  ok(e.x.panThruChecks > 500 && e.x.panThru === 0, '2 no panel passed through a header, the A-frame (legs, bar, head) or the jib (' + e.x.panThruChecks + ' checks, ' + e.x.panThru + ' hits) ' + e.x.panThruWhat);
+  { const k = e.x.kit, bad = Object.keys(k).filter(n => !k[n].src || k[n].hist.length < 2); ok(Object.keys(k).length >= 11 && bad.length === 0, '2 every side-feed kit item counted, with its source and its history: ' + Object.keys(k).length + ' items ' + bad.join(',')); console.log('INFO kit ' + JSON.stringify(Object.fromEntries(Object.entries(k).map(([n, v]) => [n, v.hist])))); }
   ok(e.x.panelSnap < .001 && e.x.panelOff < .001, '2 no panel snapped into place: laid at its blueprint place to ' + (e.x.panelSnap * 1000).toFixed(2) + ' mm, off its lane on the bed by ' + (e.x.panelOff * 1000).toFixed(2) + ' mm');
-  ok(e.x.strapsOn >= 8 && e.x.snatchMoves >= 3, '2 shown, not assumed: straps put on ' + e.x.strapsOn + ' times, the snatch block moved to its lane ' + e.x.snatchMoves + ' times');
+  ok(e.x.strapsOn >= 8 && e.x.trolleyMoves >= 7, '2 shown, not assumed: straps put on ' + e.x.strapsOn + ' times, the jib trolley hauled ' + e.x.trolleyMoves + ' times');
   ok(cr.loadBad === 0 && cr.loadChecks > 100, '2 every load inside the chart 20/16/12/10 kg at 1.0/1.5/2.0/2.6 m (' + cr.loadChecks + ' checks; nearest ' + JSON.stringify(cr.loadMax) + ') ' + cr.loadWhat);
   ok(cr.outWalkBad === 0 && cr.outChecks > 1000, '2 outriggers up whenever the crab walked (' + cr.outChecks + ' checks, ' + cr.outWalkBad + ' bad ' + cr.outWalkWhat + ')');
   ok(cr.outHighBad === 0 && cr.highTicks > 100 && cr.highActs > 5, '2 outriggers down for every high action (' + cr.highActs + ' deployments, ' + cr.highTicks + ' high ticks, ' + cr.outHighBad + ' bad ' + cr.outHighWhat + ')');
@@ -105,7 +108,7 @@ if (want(2)) {
   const pl = e.p3.plumb, go = e.p3.guysOff; console.log('INFO plumb ' + JSON.stringify(pl) + ' guys ' + JSON.stringify(go));
   ok(pl.length === 4 && pl.every(r => r.contact && r.tiltDeg < .1 && r.off < .003 && r.bracesIn === 6), '2 the probe lowered to contact on all four post tops, after all six braces: ' + pl.map(r => r.k + ' ' + r.top + ' m').join(', '));
   ok(go.length === 4 && e.p3.guys === 0 && go.every(g => g.bracesIn === 6 && g.plumbDone === 4) && go.every((g, i) => !i || g.at > go[i - 1].at), '2 the four frame guys came off one at a time, only after the braces and the plumb check');
-  ok(e.p3.panels.every(x => x.chocked) && e.p3.snatchFixed, '2 each panel chocked before the winch slackened; snatch block fixed before any panel');
+  ok(e.p3.panels.every(x => x.chocked) && e.p3.plankFixed && e.p3.afAt === 'S', '2 each panel chocked before the winch slackened; the side plank clamped and the A-frame at station S before any panel');
   ok(e.r.thru === 0 && e.r.thruChecks > 500, '2 nothing passed through the crab (' + e.r.thruChecks + ' checks, ' + e.r.thru + ' hits ' + e.r.thruWhat + ')');
   ok(e.x.colThru === 0, '2 the crab never went through the collector (' + e.x.colThruWhat + ')');
   ok(e.card && /The stone store is built\./.test(e.say), '2 the end card: "The stone store is built."');
