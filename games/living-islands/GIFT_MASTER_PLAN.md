@@ -373,3 +373,4 @@ Close-up camera moments so the eyes show on the iPad.
 ## 8 Dec 10:25, owner: how the ropes get up (no ropes appearing)
 - Every rope is visibly threaded. Now: the crane arm carries the rope end up and threads it over the A-frame head / snatch block.
 - Upgrade (earned): a LINE LAUNCHER: fires a light messenger line with a soft weighted bag over the beam or pulley (arborist style), powered by compressed air from a receiver filled by the crab's PTO air pump. The messenger line then pulls the real rope through. A small grappling hook version for catching a beam or a far post. Misses are possible: re-fire. Beautiful to watch; film crew moment.
+- Owner 10:20: choose the simplest physical way: within reach of claws/arm -> thread by hand; out of reach -> crane arm; high or far -> line launcher.
