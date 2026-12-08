@@ -90,6 +90,7 @@ if (want(2)) {
   ok(x.reachBad === 0 && x.reachMax <= 2.0 + 1e-3, '2 the arm never reached past 2.0 m: longest ' + x.reachMax.toFixed(3) + ' m (' + x.reachWhat + ')');
   ok(x.heavyGrip.length === 0 && x.blocksDelivered === 4 && x.holdBack.length === 4 && x.drags.length === 4, '2 no block or post lifted by the grip: 4 blocks down the skid ' + JSON.stringify(x.holdBack.map(h => h.slopeDeg + 'deg/' + h.kgf + 'kgf')) + ', 4 posts dragged');
   ok(x.afCarried && x.afAt === 'F' && x.afState === 'erect' && x.backGuy && x.screwsPulled === 3, '2 the one A-frame moved to the front by the collector and stands guyed (5 guy lines), 3 anchors pulled and re-driven');
+  ok(x.dockAims.length >= 6 && x.dockAims.every(a => a <= 15), '2 every dock: the crab reversed in, its backward vector (hopper to claws, measured from the model) points at the winch drive dock within 15 deg: ' + JSON.stringify(x.dockAims));
   ok(x.colThru === 0, '2 the crab never went through the collector (' + x.colThruWhat + ')');
   const E = x.ext; ok(E && isFinite(E.x1 - E.x0) && isFinite(E.y1 - E.y0) && E.x1 > E.x0 && E.y1 > E.y0, '2 the work area used was measured (reported, not capped; CAIRN aim was under about 8 x 9 m): ' + (E.x1 - E.x0).toFixed(2) + ' x ' + (E.y1 - E.y0).toFixed(2) + ' m (robots and build), low kit to ' + JSON.stringify(E.low && [E.low.x0, E.low.x1, E.low.y0, E.low.y1].map(v => +v.toFixed(2))));
   console.log('INFO extra ' + JSON.stringify({ reachMax: x.reachMax, momMax: x.momMax, holdBack: x.holdBack, drags: x.drags, ext: x.ext }));

@@ -22,9 +22,10 @@ if (SHOTS.includes('start')) await shoot('start');
 await p.evaluate(() => __store2.tap());
 let last = -1;
 for (let i = 0; i < 4000; i++) {
-  const r = await p.evaluate(() => { for (let k = 0; k < 300 && !__store2.finished() && !__store2.failed(); k++) __store2.step(1 / 30, 1); return { n: __store2.stepNo(), f: __store2.failed(), fin: __store2.finished(), say: __store2.say(), r: __store2.rules(), fr: __store2.frames(), e: __store2.errs() }; });
+  const r = await p.evaluate(K => { for (let k = 0; k < K && !__store2.finished() && !__store2.failed(); k++) __store2.step(1 / 30, 1); return { n: __store2.stepNo(), f: __store2.failed(), fin: __store2.finished(), say: __store2.say(), r: __store2.rules(), fr: __store2.frames(), e: __store2.errs() }; }, globalThis.__dk || !SHOTS.includes('docked') ? 300 : 20);
   if (r.n !== last) { log('step ' + r.n + ' ' + r.say + ' rules ' + JSON.stringify({ b: r.r.brakeBad, s: r.r.slingBad, t: r.r.thru, tw: r.r.thruWhat })); last = r.n; for (const s of SHOTS) if (s === 'step' + r.n) await shoot(s); }
-  if (r.f || r.fin || r.n > UPTO) { log('END ' + JSON.stringify(r)); break; }
+  if (r.f || r.fin || r.n > UPTO) { log("aims " + JSON.stringify(await p.evaluate(() => __store2.extra().dockAims))); log('END ' + JSON.stringify(r)); break; }
+  if (SHOTS.includes('docked') && !globalThis.__dk && await p.evaluate(() => __store2.winch().R.docked)) { globalThis.__dk = 1; await p.evaluate(() => __store2.aim('winchR', true)); await shoot('docked'); }
   if (i % 20 === 0) log('.. ' + r.say + ' ' + JSON.stringify(r.fr));
 }
 log('errs ' + errs.join(' | '));
