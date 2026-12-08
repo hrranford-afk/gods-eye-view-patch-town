@@ -431,7 +431,7 @@ function* toBay(k) { const side = BAY[k][0]; yield* shell(side, true); yield* tu
 function* fromBay(k) { const side = BAY[k][0]; yield* shell(side, true); yield* turnTo(hangQ()); yield* hand(bayW(k).add(new T.Vector3(0, .5, 0))); yield* hand(bayW(k), .5); TL[k].at = 'hand'; DM.tool = k; yield* wait(.1); yield* hand(bayW(k).add(new T.Vector3(0, .5, 0))); yield* shell(side, false); }
 function* change(k) { if (DM.tool === k) return; if (DM.tool) yield* toBay(DM.tool); yield* fromBay(k); }
 function topOf(obj) { obj.updateMatrixWorld(true); const bb = new T.Box3().setFromObject(obj); return { c: bb.getCenter(new T.Vector3()), top: bb.max.y }; }
-function* grasp(obj, noLift, at) { const t = topOf(obj), e = new T.Euler().setFromQuaternion(obj.quaternion, 'YXZ'), hq = yawQ(e.y), above = new T.Vector3(at ? at.x : t.c.x, t.top + TLEN.grip, at ? at.z : t.c.z);
+function* grasp(obj, noLift, at) { const t = topOf(obj), e = new T.Euler().setFromQuaternion(obj.quaternion, 'YXZ'), hq = yawQ(e.y), above = new T.Vector3(at ? at.x : t.c.x, (at && at.onPlank ? at.y + .03 : t.top) + TLEN.grip, at ? at.z : t.c.z);
   yield* turnTo(hq); yield* hand(above.clone().add(new T.Vector3(0, at ? .2 : .45, 0))); yield* hand(above, .5);
   DM.held = { root: obj }; const hm = new T.Matrix4().compose(DM.hand, DM.dirQ, new T.Vector3(1, 1, 1)), om = new T.Matrix4().compose(obj.position, obj.quaternion, new T.Vector3(1, 1, 1)); DM.heldOff = hm.invert().multiply(om); yield* wait(.15);
   if (!noLift) yield* hand(DM.hand.clone().add(new T.Vector3(0, .3, 0))); }
@@ -493,7 +493,7 @@ function skidPose(k) { const C = CORN[k], right = C.x > 1, s = right ? -1 : 1, t
   const d = foot.clone().sub(top), L = 2.1, u = d.clone().normalize(), c = top.clone().add(u.clone().multiplyScalar(L / 2 - .02)), q = alongQ(u), n = new T.Vector3(0, 1, 0).applyQuaternion(q);
   return { p: c.add(n.clone().multiplyScalar(.02)), q, top, foot, u, n, slope: Math.asin(Math.min(1, -u.y)) }; }
 /* the skid is taken by its end nearer the crab (0.75 m from its middle), so the arm stays inside 2.0 m */
-function skidNear() { const bb = new T.Box3().setFromObject(FIX.skid), c = bb.getCenter(new T.Vector3()), m = mountW(), alongX = bb.max.x - bb.min.x > bb.max.z - bb.min.z, h = (alongX ? bb.max.x - bb.min.x : bb.max.z - bb.min.z) / 2 - .15, a = c.clone().add(alongX ? new T.Vector3(h, 0, 0) : new T.Vector3(0, 0, h)), b = c.clone().sub(alongX ? new T.Vector3(h, 0, 0) : new T.Vector3(0, 0, h)); return a.distanceTo(m) < b.distanceTo(m) ? a : b; }
+function skidNear() { FIX.skid.updateMatrixWorld(true); const r = FIX.skid.localToWorld(new T.Vector3(.9, 0, 0)); r.onPlank = true; return r; }   /* its inner end (the foot when laid; toward the site on the bed), 0.15 m in */
 /* on the bed the skid lies over the next block, pointing the way it will be laid (toward that block's pocket), its inner end over the crab's side */
 function skidBedPose(k, rowK, low, back) {   /* worked out where the collector will stand for block k, then carried in the bed's own frame */
   const sp = colSpot(k), st = S(sp.x, sp.y, sp.face), c = Math.cos(st[2]), sn = Math.sin(st[2]), W = lp => new T.Vector3(st[0] + lp.x * c + lp.z * sn, COL.y + lp.y, st[1] - lp.x * sn + lp.z * c);
@@ -501,7 +501,7 @@ function skidBedPose(k, rowK, low, back) {   /* worked out where the collector w
   const dx = pw.x - st[0], dz = pw.z - st[1], lp = new T.Vector3(dx * c - dz * sn, pw.y - COL.y, dx * sn + dz * c), lq = yawQ(st[2]).invert().multiply(qw);
   return { p: colW(lp), q: colQ().multiply(lq) }; }
 /* a plank moved by one end: the grip holds that end and the plank turns about it to its new lie (the far end slides on the bed edge); the arm follows the gripped end */
-function* plankTo(obj, p1, q1, gripW) { const gl = obj.worldToLocal(gripW.clone()), p0 = obj.position.clone(), q0 = obj.quaternion.clone(), held = DM.held; DM.held = null;
+function* plankTo(obj, p1, q1, gripW) { const gl = obj.worldToLocal(DM.hand.clone().sub(new T.Vector3(0, .04 + TLEN.grip, 0))), p0 = obj.position.clone(), q0 = obj.quaternion.clone(), held = DM.held; DM.held = null;
   const g1 = gl.clone().applyQuaternion(q1).add(p1), d = gripW.distanceTo(g1); let t = 0;
   DM.follow = () => obj.localToWorld(gl.clone()).add(new T.Vector3(0, .04 + TLEN.grip, 0));
   yield until(dt => { t = Math.min(1, t + .4 * dt / Math.max(d, .3)); obj.position.copy(p0).lerp(p1, t); obj.quaternion.copy(q0).slerp(q1, t); obj.updateMatrixWorld(true); return t >= 1; });
