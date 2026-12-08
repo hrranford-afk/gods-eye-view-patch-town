@@ -374,3 +374,7 @@ Close-up camera moments so the eyes show on the iPad.
 - Every rope is visibly threaded. Now: the crane arm carries the rope end up and threads it over the A-frame head / snatch block.
 - Upgrade (earned): a LINE LAUNCHER: fires a light messenger line with a soft weighted bag over the beam or pulley (arborist style), powered by compressed air from a receiver filled by the crab's PTO air pump. The messenger line then pulls the real rope through. A small grappling hook version for catching a beam or a far post. Misses are possible: re-fire. Beautiful to watch; film crew moment.
 - Owner 10:20: choose the simplest physical way: within reach of claws/arm -> thread by hand; out of reach -> crane arm; high or far -> line launcher.
+
+## Owner decision 8 Dec: every part has a history
+- Every piece shows where it came from (e.g. "salvaged solar panel, washed up at the tide line; cut at the bench on day 1"). Nothing appears from nowhere.
+- In developer previews this plays automatically. In the full game the player's job becomes getting the operation working (choosing, rigging, fixing), while the robots do the physical work.
