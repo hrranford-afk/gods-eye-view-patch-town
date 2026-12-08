@@ -43,14 +43,17 @@
         const W = pts.map(P => P.applyMatrix4(o.M)); if (!W.length) continue; let len = p.distanceTo(W[0]) + W[W.length - 1].distanceTo(q); for (let i = 0; i + 1 < W.length; i++) len += W[i].distanceTo(W[i + 1]);
         const clash = W.some(w => inAny(T, w, solid, .001)) ? 10 : 0; if (!best || len + clash < best.len) best = { len: len + clash, W }; } }
     return best ? best.W : null; }
-  L.route = (T, a, b, obbs, opt) => { opt = opt || {}; const r = opt.r || .012, tol = opt.tol || .002, depth = opt.depth || 8, solid = L.ends(T, a, b, obbs, opt.endM || .03), contacts = [];
+  L.route = (T, a, b, obbs, opt) => { opt = opt || {}; const r = opt.r || .012, tol = opt.tol || .002, depth = opt.depth || 10, solid = L.ends(T, a, b, obbs, opt.endM || .03), contacts = [];
     const go = (p, q, lv) => { if (p.distanceTo(q) < 1e-4) return [p, q]; let worst = null, wo = null; for (const o of solid) { const h = L.deep(T, p, q, o); if (h && h.d > tol && (!worst || h.d > worst.d)) { worst = h; wo = o; } }
       if (!worst || lv >= depth) return [p, q];
       let W = edgeWrap(T, p, q, wo, r, solid);
       if (!W) { const k = ['x', 'y', 'z'][worst.ax], P = worst.P.clone(); P[k] = worst.sg > 0 ? wo.max[k] + r : wo.min[k] - r; W = [P.applyMatrix4(wo.M)]; }
       for (const w of W) contacts.push({ on: wo.name, at: w.clone() });
       let out = [p]; const chain = [p, ...W, q]; for (let i = 0; i + 1 < chain.length; i++) out = out.concat(go(chain[i], chain[i + 1], lv + 1).slice(1)); return out; };
-    const pts = go(a.clone(), b.clone(), 0); pts.contacts = contacts; return pts; };
+    let pts = go(a.clone(), b.clone(), 0); pts.contacts = contacts;
+    /* still cutting something after the deepest pass: once more with twice the clearance */
+    if (!opt.retry && L.check(T, pts, obbs, opt.tol2 || .008).hits) { const p2 = L.route(T, a, b, obbs, Object.assign({}, opt, { r: r * 2, retry: true })); if (!L.check(T, p2, obbs, opt.tol2 || .008).hits) return p2; }
+    return pts; };
   L.sag = (T, a, b, slack, n) => { n = n || 8; const d = a.distanceTo(b), s = Math.max(0, slack || 0), dip = s > 0 ? Math.sqrt(Math.max(0, (d + s) * (d + s) - d * d)) / 2 : 0, out = []; for (let i = 0; i <= n; i++) { const t = i / n, p = a.clone().lerp(b, t); p.y -= dip * 4 * t * (1 - t); out.push(p); } return out; };
   L.check = (T, pts, obbs, tol, skip) => { let hits = 0, worst = 0, what = ''; const solid = L.ends(T, pts[0], pts[pts.length - 1], obbs, .03);
     for (let i = 0; i + 1 < pts.length; i++) for (const o of solid) { if (skip && skip(o)) continue; const d = L.pen(T, pts[i], pts[i + 1], o); if (d > worst) { worst = d; what = o.name; } if (d > tol) hits++; } return { hits, worst, what }; };
