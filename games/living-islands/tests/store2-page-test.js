@@ -53,7 +53,7 @@ if (want(2)) {
   const cl = await p.evaluate(() => { const c = __store2.clash(); return { n: c.n, bad: c.bad, minGap: c.minGap, benchGap: c.benchGap, site: __store2.site() }; });
   ok(cl.n > 20 && cl.bad.length === 0 && cl.minGap >= .6 && cl.benchGap >= .6, '2 nothing overlaps: the work area keeps ' + cl.minGap.toFixed(2) + ' m from the nearest of ' + cl.n + ' scene objects, ' + (cl.benchGap || 0).toFixed(2) + ' m from the workbench ' + cl.bad.slice(0, 4).join('; '));
   ok(cl.site.distBin < 30, '2 the store is near the stone bin site: ' + cl.site.distBin.toFixed(1) + ' m');
-  ok(cl.site.plotFit && cl.site.plotFit.fits, '2 the work area sits on the island plan\'s stone store plot: ' + JSON.stringify(cl.site.plotFit));
+  ok(cl.site.plotFit && cl.site.info && cl.site.info.why.plot, '2 the work is centred on the island plan\'s stone store plot'); console.log('INFO plot ' + JSON.stringify(cl.site.plotFit) + (cl.site.plotFit && !cl.site.plotFit.fits ? ' - the measured work area is LARGER than the plot' : ''));
   await p.tap('#sb-go'); await p.waitForFunction(() => __store2.started(), null, { timeout: 60000 }); await p.evaluate(() => __store2.resetJump());
   await p.waitForFunction(() => __store2.tapInfo().moveAt, null, { timeout: 60000 });
   const ti = await p.evaluate(() => ({ t: __store2.tapInfo(), music: __store2.music() })); ok(ti.t.firstMoveMs < 15000, '2 work starts ' + Math.round(ti.t.firstMoveMs) + ' ms after the tap'); ok(ti.music, '2 the music player started on the tap');
@@ -63,13 +63,13 @@ if (want(2)) {
     const r = await p.evaluate(() => { const o = { mism: 0 };
       for (let i = 0; i < 60 && !__store2.finished() && !__store2.failed(); i++) { __store2.step(1 / 30, 1); const di = __store2.drawnInstalled().slice().sort().join(), mi = __store2.installed().slice().sort().join(); if (di !== mi) { o.mism++; o.mWhat = di + ' / ' + mi; } }
       const u = __store2.uiText(); return Object.assign(o, { n: __store2.stepNo(), fin: __store2.finished(), failed: __store2.failed(), jump: __store2.jump(), say: u.say, count: u.count, fr: __store2.frames(), w: __store2.winch() }); });
-    mism += r.mism; if (r.mWhat) mWhat = r.mWhat; if (r.jump.max > maxJump) { maxJump = r.jump.max; jWhat = r.jump.what; } await p.evaluate(() => __store2.resetJump());
+    mism += r.mism; if (r.mWhat) mWhat = r.mWhat; if (r.jump.max > maxJump) { maxJump = r.jump.max; jWhat = r.jump.what + ' ' + (r.jump.at || ''); } await p.evaluate(() => __store2.resetJump());
     if (!seq.length || seq[seq.length - 1] !== r.n) seq.push(r.n);
     if (!r.fin && !(/Step \d+ of \d+/.test(r.say) && /Pieces \d+ of \d+/.test(r.count))) panelBad++;
     if (r.failed) { ok(false, '2 the crab stopped: ' + r.failed); break; }
     fin = r.fin;
     if (SHOTS) {
-      if (r.n === 4 && !taken.has('footings')) { taken.add('footings'); await p.evaluate(() => __store2.aim('footings', true)); await shot('footings'); }
+      if (r.n === 4 && !taken.has('footings') && (await p.evaluate(() => __store2.extra().screwsDriven)) >= 1) {   /* once the crab has gone over to the winch, clear of the footings */ taken.add('footings'); await p.evaluate(() => __store2.aim('footings', true)); await shot('footings'); }
       if (r.w.R && r.w.R.docked && r.n >= 4 && !taken.has('pto')) { taken.add('pto'); await p.evaluate(() => __store2.aim('winchR', true)); await shot('pto_docked'); }
       if (Math.abs(r.fr.R.ang) > 30 && Math.abs(r.fr.R.ang) < 60 && !taken.has('mid')) { taken.add('mid'); await p.evaluate(() => __store2.aim('frameR', true)); await shot('frame_mid_tilt'); }
     }

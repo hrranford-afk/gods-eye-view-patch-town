@@ -136,8 +136,8 @@ const WORKS = { R: { L: [-1.0, .5], R: [3.0, .5] }, F: { L: [-1.2, 2.0], R: [3.2
 const LANE = { L: -1.35, R: 3.2, mid: 1.45, front: -1.3, rear: 4.9 };   /* the crab's walkways: down each side; across the middle while no frame lies there, else in front (A-frame behind) or behind (A-frame in front) */
 const DUN = [{ y: .9 }, { y: 1.9 }], DUNX = [-1.6, 2.45];   /* two dunnage bearers across the footprint, run out to the left under the laid-out posts */
 const MU = .5, ARMMAX = 2.0, ARMMOM = 26;   /* stone on timber friction; the arm's reach is clamped to 2.0 m (CAIRN ruling 3); arm rating about 10 kg at 2.6 m = 26 kg m (decision 10) */
-let AREA = { x0: -3.4, x1: 5.25, y0: -2.6, y1: 6.2 };   /* the work area (robots and build, 0.6 m clear); measured in a full run (__store2.extent()) */
-const LOWAREA = { x0: -.7, x1: 2.7, y0: 6.2, y1: 6.85 };   /* the strip behind where the A-frame lies on the ground (low, 0.3 m clear) */
+const CORE = { x0: -3.4, x1: 5.25, y0: -2.6, y1: 6.2 };   /* the planned core of the work, centred on the plan's plot */
+let AREA = { x0: -4.1, x1: 6.2, y0: -4.0, y1: 9.3 };   /* the work area actually used (robots with their legs, the collector turning, the build and kit), measured in a full run (__store2.extent(): x -4.05..6.16, y -3.95..9.24); the overlap check uses this */
 const GRID = { x0: -2.2, x1: 3.5, z0: -2.6, z1: 3.1 };
 
 /* ------------------------------------------------ the sites (bench: bench_build.js's rules, as store_build.js; the store: open ground near the bin site, 0.6 m clear) ------------------------------------------------ */
@@ -353,7 +353,7 @@ function poseArm() {
 }
 function stowPt() { return crabL2W(0, DM.held ? 1.95 : 1.45, .35); }   /* carrying, the arm rides high so what hangs from it clears the body */
 function reachCheck() { if (!CRAB.ready || !V.started) return; const mw = mountW(); let d = DM.hand.distanceTo(mw);
-  if (d > ARMMAX && DM.stow) { DM.hand.copy(DM.handT); d = DM.hand.distanceTo(mw); } /* a stowed arm rides with the body: it never trails behind */
+  if (d > ARMMAX && DM.stow) { DM.hand.sub(mw).setLength(ARMMAX).add(mw); d = ARMMAX; } /* a stowing arm is pulled in with the body: it never trails past its reach */
   const rdesc = () => (V.phase || '') + ' step ' + V.stepNo + (DM.follow ? ' FOLLOW' : '') + (DM.stow ? ' STOW' : '') + ' held ' + (DM.held && DM.held.root ? DM.held.root.name : '-') + ' crab ' + bpOf(CRAB.grp) + ' mount ' + (() => { const l = W3.site.worldToLocal(mw.clone()); return l.y.toFixed(2); })() + ' hand ' + (() => { const l = W3.site.worldToLocal(DM.hand.clone()); return l.x.toFixed(2) + ',' + (-l.z).toFixed(2) + ',' + l.y.toFixed(2); })() + ' ' + V.say.slice(0, 70);
   if (d > ARMMAX + 1e-3) { V.rbs = V.rbs || {}; V.rbs[V.stepNo] = (V.rbs[V.stepNo] || 0) + 1; V.rfs = V.rfs || {}; if (!V.rfs[V.stepNo]) V.rfs[V.stepNo] = rdesc(); }
   if (d > ARMMAX + 1e-3 && !V.reachFirst) V.reachFirst = rdesc(); if (0) V.reachFirst = 'step ' + V.stepNo + ' held ' + (DM.held && DM.held.root ? DM.held.root.name : '-') + ' crab ' + bpOf(CRAB.grp) + ' hand ' + (() => { const l = W3.site.worldToLocal(DM.hand.clone()); return l.x.toFixed(2) + ',' + (-l.z).toFixed(2) + ',' + l.y.toFixed(2); })() + ' ' + V.say.slice(0, 60);
@@ -505,7 +505,8 @@ function* plankTo(obj, p1, q1, gripW) { const gl = obj.worldToLocal(gripW.clone(
   const g1 = gl.clone().applyQuaternion(q1).add(p1), d = gripW.distanceTo(g1); let t = 0;
   DM.follow = () => obj.localToWorld(gl.clone()).add(new T.Vector3(0, .04 + TLEN.grip, 0));
   yield until(dt => { t = Math.min(1, t + .4 * dt / Math.max(d, .3)); obj.position.copy(p0).lerp(p1, t); obj.quaternion.copy(q0).slerp(q1, t); obj.updateMatrixWorld(true); return t >= 1; });
-  obj.position.copy(p1); obj.quaternion.copy(q1); DM.follow = null; DM.held = held; }
+  obj.position.copy(p1); obj.quaternion.copy(q1); DM.follow = null; DM.held = held;
+  if (held) { const hm = new T.Matrix4().compose(DM.hand, DM.dirQ, new T.Vector3(1, 1, 1)), om = new T.Matrix4().compose(obj.position, obj.quaternion, new T.Vector3(1, 1, 1)); DM.heldOff = hm.invert().multiply(om); } }   /* still held where it now lies */
 function* setSkid(k) { V.phase = 'setSkid'; yield* change('grip'); const sn0 = skidNear(), noLift = true; if (!V.skidDbg) V.skidDbg = { k, bb: boxCornersBp(new T.Box3().setFromObject(FIX.skid), new T.Matrix4()).map(p => p.map(q => +q.toFixed(2))), near: (() => { const l = W3.site.worldToLocal(sn0.clone()); return [l.x, -l.z]; })(), want: (() => { const l = W3.site.worldToLocal(skidBedPose(k).p.clone()); return [l.x, -l.z]; })() }; yield* grasp(FIX.skid, noLift, sn0); COL.cargo.delete(FIX.skid); FIX.skidAt = 'crab'; const sp = skidPose(k); yield* plankTo(FIX.skid, sp.p, sp.q, sn0);   /* its inner end slid off the bed edge and lowered into the pocket, the outer end staying on the bed */
   yield* letGo(); FIX.skid.position.copy(sp.p); FIX.skid.quaternion.copy(sp.q); FIX.skidAt = 'ramp ' + k; }
 const SKORDER = ['RR', 'FR', 'RL', 'FL'];   /* in this order the skid always goes back onto the next block's row on the crab's side of the bed */
@@ -662,7 +663,7 @@ function* moveAF() {
   AF.at = 'F'; AF.ang = STN.F.lying; note('The collector carries the A-frame down the left side to beside the footprint.');
   yield* goTo(.55, 1.3, FACE.nx); yield* colGo([cpF], FACE.py, true); V.afCarried = true;
   /* the pieces laid out lying inward over the empty footprint, pinned on the anchor heads */
-  for (const n of ['legL', 'legR', 'bar', 'head']) { yield* walkTo(.55, 1.3, FACE.nx); yield* change('grip'); const pc = AF.pc[n]; yield* grasp(pc.root, false, topOf(pc.root).c); if (n === 'head') yield* walkTo(1, 1.9, FACE.py); else yield* walkTo(1.0, .2, FACE.nx); pc.state = 'loose'; const f = afPoseOf(n, 'F', STN.F.lying); yield* setAt(f.p, f.q, .3); yield* letGo(); pc.state = 'on'; V.afMoves.push(n + ' set'); }
+  for (const n of ['legL', 'legR', 'bar', 'head']) { yield* walkTo(.55, 1.3, FACE.nx); yield* change('grip'); const pc = AF.pc[n]; yield* grasp(pc.root, false, topOf(pc.root).c); COL.cargo.delete(pc.root); pc.state = 'loose'; if (n === 'head') yield* walkTo(1, 1.9, FACE.py); else yield* walkTo(1.0, .2, FACE.nx); const f = afPoseOf(n, 'F', STN.F.lying); yield* setAt(f.p, f.q, .3); yield* letGo(); pc.state = 'on'; V.afMoves.push(n + ' set'); }
   AF.mode = 'pivot'; AF.state = 'lying'; AF.reeved = true; note('Pinned: feet on the front anchor heads, bar and head; the winch rope is run back over the head sheave.');
   /* the collector goes back to its place */
   yield* colGo([[cpF[0], 7.3], [COLPARK[0], 7.3], COLPARK], FACE.px);
@@ -699,7 +700,7 @@ function* script() {
 function runGen(S_, dt) { let guard = 0; while (S_.gen && guard++ < 80) { if (S_.wait) { if (!S_.wait.f(dt)) return; S_.wait = null; } let r; try { r = S_.gen.next(); } catch (e) { ERR('script', e); S_.gen = null; V.failed = 'the crab stopped: ' + (e && e.message); return; } if (r.done) { S_.gen = null; return; } S_.wait = r.value; } }
 const prevPos = new Map();
 function trackJumps() { const list = [['crab', CRAB.grp], ['collector', COL.grp], ['skid', FIX.skid]]; for (const n in AF.pc) list.push(['af_' + n, AF.pc[n].root]); for (const id in PCS) if (PCS[id].root && PCS[id].root.visible) list.push([id, PCS[id].root]); for (const k of TOOLS) list.push([k, TL[k] && TL[k].grp]);
-  for (const [n, o] of list) { if (!o) continue; const p = o.getWorldPosition(new T.Vector3()), q = prevPos.get(o); if (q) { const d = hyp(p.x - q.x, p.y - q.y, p.z - q.z); if (d > V.jump) { V.jump = d; V.jumpWhat = n; } q.x = p.x; q.y = p.y; q.z = p.z; } else prevPos.set(o, { x: p.x, y: p.y, z: p.z }); } }
+  for (const [n, o] of list) { if (!o) continue; const p = o.getWorldPosition(new T.Vector3()), q = prevPos.get(o); if (q) { const d = hyp(p.x - q.x, p.y - q.y, p.z - q.z); if (d > V.jump) { V.jump = d; V.jumpWhat = n; V.jumpAt = (V.phase || '') + ' step ' + V.stepNo + ' stow ' + !!DM.stow + ' follow ' + !!DM.follow + ' ' + V.say.slice(0, 60); } q.x = p.x; q.y = p.y; q.z = p.z; } else prevPos.set(o, { x: p.x, y: p.y, z: p.z }); } }
 /* the frames turn about their pivots; the sling rule is checked every tick: while a frame is off the dunnage and not yet held by guys + shoe screws, its sling is on */
 function poseFrames() { for (const f in FRAMES) { const Fr = FRAMES[f]; Fr.tg.quaternion.copy(siteQ(new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), rad(Fr.ang))));
   const off = Math.abs(Fr.ang - Fr.flat) > 1e-6; if (off || Fr.sling === 'on') { V.slingChecks++; if (off && Fr.sling !== 'on' && Fr.held !== 'guyed+screwed') { V.slingBad++; V.slingWhat = f + ' at ' + Fr.ang.toFixed(1); } }
@@ -790,7 +791,7 @@ function setup(sim, scene) {
   const bin = searchSite(sim, scene, V.benchC, BINAREA, 3, 30, .5).best; V.binXZ = bin ? { x: bin.x, z: bin.z } : V.benchC;
   /* the reserved plot from the island plan (g-plan-1, plan/island_plan.js): the work area's centre on the plot's centre, its x along the plot's length; the search is only the fallback */
   let s = null; const PL = root.LI_PLAN && root.LI_PLAN.plot('stone store');
-  if (PL) { const mx = (AREA.x0 + AREA.x1) / 2, mz = -(AREA.y0 + AREA.y1) / 2, c = Math.cos(PL.heading), sn = Math.sin(PL.heading);
+  if (PL) { const mx = (CORE.x0 + CORE.x1) / 2, mz = -(CORE.y0 + CORE.y1) / 2, c = Math.cos(PL.heading), sn = Math.sin(PL.heading);
     s = { x: PL.x - (mx * c + mz * sn), z: PL.z - (-mx * sn + mz * c), yaw: PL.heading, r: 0, plot: PL };
     V.plotFit = { w: PL.w, d: PL.d, areaW: AREA.x1 - AREA.x0, areaD: AREA.y1 - AREA.y0, fits: AREA.x1 - AREA.x0 <= PL.w && AREA.y1 - AREA.y0 <= PL.d }; V.siteInfo = { tried: 0, why: { plot: 1 } }; }
   if (!s) { const pick = searchSite(sim, scene, V.binXZ, AREAP(), 0, 80, 1, 1); V.siteInfo = pick.info; s = pick.best; }
@@ -844,7 +845,7 @@ root.__store2 = { clash, ready: () => V.ready && COL.ready, failed: () => V.fail
   collector: () => ({ x: COL.x, z: COL.z, ready: COL.ready, cargo: COL.cargo.size, box: COL.box && [COL.box.min.toArray(), COL.box.max.toArray()], at: bpOf(COL.grp), skidBB: boxCornersBp(new T.Box3().setFromObject(FIX.skid), new T.Matrix4()).map(p => p.map(v => +v.toFixed(2))), colYaw: COL.yaw - V.syaw, corners: COL.box && (COL.grp.updateMatrixWorld(true), boxCornersBp(COL.box, COL.grp.matrixWorld).map(p => p.map(v => +v.toFixed(2)))) }),
   kit: () => ({ gs: Object.fromEntries(Object.entries(FIX.gs || {}).map(([k, g]) => [k, g.state])) }),
   crab: () => ({ x: CRAB.x, z: CRAB.z, ready: CRAB.ready, rd: CRAB.rd, box: CRAB.box ? [CRAB.box.min.toArray(), CRAB.box.max.toArray()] : null, inScene: (() => { for (let p = CRAB.grp; p; p = p.parent) if (p === SCENE) return true; return false; })(), hidden: V.hid }),
-  site: () => ({ plotFit: V.plotFit || null, xz: V.siteXZ, yaw: V.syaw, base: V.sbase, bin: V.binXZ, distBin: V.distBin, info: V.siteInfo && { tried: V.siteInfo.tried, why: V.siteInfo.why } }), jump: () => ({ max: V.jump, what: V.jumpWhat }), resetJump: () => { V.jump = 0; V.jumpWhat = ''; },
+  site: () => ({ plotFit: V.plotFit || null, xz: V.siteXZ, yaw: V.syaw, base: V.sbase, bin: V.binXZ, distBin: V.distBin, info: V.siteInfo && { tried: V.siteInfo.tried, why: V.siteInfo.why } }), jump: () => ({ max: V.jump, what: V.jumpWhat, at: V.jumpAt }), resetJump: () => { V.jump = 0; V.jumpWhat = ''; },
   tapInfo: () => ({ taps: V.taps, tapAt: V.tapAt, moveAt: V.moveAt, firstMoveMs: V.tapAt && V.moveAt ? V.moveAt - V.tapAt : null }), simT: () => V.t, rebuilds: () => V.rebuilds, music: () => !!(UI.music && UI.music()),
   step: (dt, n) => { for (let i = 0; i < n; i++) tick(dt); return V.stepNo; } };
 root.LI_STORE2.frame = frame;
