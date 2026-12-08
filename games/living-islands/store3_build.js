@@ -328,7 +328,7 @@ function loadCrab() {
       const pto = part('store3_crab_pto', a => { a.box(.14, .1, .06, 0, 0, .03, 'iron'); a.cyl(.022, .022, .08, 10, 0, 0, -.04, 'steel', 'z'); }); pto.position.set(0, .3, bb.min.z - .0); g.add(pto); CRAB.pto = pto;
       ARM.post = part('store3_arm_post', a => { a.cyl(.035, .045, .3, 10, 0, .15, 0, 'iron'); a.cyl(.06, .06, .05, 12, 0, .3, 0, 'yellow'); }); ARM.post.position.set(ARM.MOUNT[0], ARM.MOUNT[1] - .3, ARM.MOUNT[2]); g.add(ARM.post);
       ARM.boom = part('store3_arm_boom', a => { a.cyl(.03, .03, 1, 10, 0, 0, .5, 'yellow', 'z'); }); W3.grp.add(ARM.boom); ARM.wrist = part('store3_arm_wrist', a => { a.cyl(.04, .04, .06, 10, 0, 0, 0, 'iron'); }); W3.grp.add(ARM.wrist);
-      buildShells(m); buildCrane(); CRAB.x = V.crabHome[0]; CRAB.z = V.crabHome[1]; CRAB.yaw = V.crabHome[2]; CRAB.ready = true; poseCrab(); }, e => { V.failed = 'the crab model did not parse'; ERR('crab', e); }); } catch (e) { ERR('crab', e); V.failed = 'the crab model did not load'; } };
+      buildShells(m); buildClamps(m, g); buildCrane(); CRAB.x = V.crabHome[0]; CRAB.z = V.crabHome[1]; CRAB.yaw = V.crabHome[2]; CRAB.ready = true; poseCrab(); }, e => { V.failed = 'the crab model did not parse'; ERR('crab', e); }); } catch (e) { ERR('crab', e); V.failed = 'the crab model did not load'; } };
   if (root.LI_ROBOT_GLB && root.LI_ROBOT_GLB[CRAB_HASH]) { done(); return; }
   const s = document.createElement('script'); s.src = 'assets/collector/world_robots/robot_' + CRAB_HASH + '_live.js'; s.onload = done; s.onerror = () => { V.failed = 'the crab model file is missing'; }; document.head.appendChild(s);
 }
@@ -440,33 +440,98 @@ function* grasp(obj, noLift, at) { const t = topOf(obj), e = new T.Euler().setFr
   DM.held = { root: obj }; const hm = new T.Matrix4().compose(DM.hand, DM.dirQ, new T.Vector3(1, 1, 1)), om = new T.Matrix4().compose(obj.position, obj.quaternion, new T.Vector3(1, 1, 1)); DM.heldOff = hm.invert().multiply(om); yield* wait(.15);
   if (!noLift) yield* hand(new T.Vector3(DM.hand.x, Math.max(DM.hand.y + .3, CR.fitted ? CRAB.y + 1.6 : -1e9), DM.hand.z)); }
 function* setAt(p, q, hover) { const D = DM, off = D.heldOff, op = new T.Vector3(), oq = new T.Quaternion(); off.decompose(op, oq, new T.Vector3()); const hq = q.clone().multiply(oq.clone().invert()), wp = p.clone().sub(op.clone().applyQuaternion(hq));
-  const lift = Math.max(wp.y + (hover || .45), D.hand.y); yield* hand(new T.Vector3(D.hand.x, lift, D.hand.z)); D.dirQT.copy(hq); yield* hand(new T.Vector3(wp.x, lift, wp.z)); yield* turnTo(hq); yield* hand(wp, .4); }
+  const lift = Math.max(wp.y + (hover || .45), D.hand.y); yield* hand(new T.Vector3(D.hand.x, lift, D.hand.z)); D.dirQT.copy(hq); if (V.turnFirst) yield* turnTo(hq); yield* hand(new T.Vector3(wp.x, lift, wp.z)); yield* turnTo(hq); yield* hand(wp, .4); }
 function* setAtFree(p, q, v) { const D = DM, op = new T.Vector3(), oq = new T.Quaternion(); D.heldOff.decompose(op, oq, new T.Vector3()); const hq = q.clone().multiply(oq.clone().invert()), wp = p.clone().sub(op.clone().applyQuaternion(hq));
   if (!v) { yield* hand(new T.Vector3(wp.x, Math.max(wp.y, D.hand.y) + .1, wp.z)); D.dirQT.copy(hq); yield* turnTo(hq); yield* hand(wp, .5); } else { D.dirQT.copy(hq); yield* hand(wp, v); } }
-function* letGo() { yield* wait(.15); const o = DM.held; DM.held = null; DM.heldOff = null; yield* hand(DM.hand.clone().add(new T.Vector3(0, .35, 0)), .8); yield* turnTo(hangQ()); return o; }
+function* letGo() { yield* wait(.15); const o = DM.held; if (o && o.root) yield* beforeRelease(o.root, 'arm'); DM.held = null; DM.heldOff = null; yield* hand(DM.hand.clone().add(new T.Vector3(0, .35, 0)), .8); yield* turnTo(hangQ()); return o; }
 /* a small part leaves its tray: drawn from that moment, lying in the tray */
 /* small parts (shoes, nuts, screws) are fetched from their tray on foot: the arm never reaches more than 2.0 m (CAIRN ruling 3) */
 function* toTray(P) { const t = LAY['tray' + P.tray], m = mountW(), tw = P2W([t[0], t[1], 0]); if (hyp(m.x - tw.x, m.z - tw.z) < (CR.fitted ? 2.0 : 1.6)) return null;
   const h = siteXY(), back = [h[0], h[1], CRAB.tyaw - V.syaw]; yield* goTo(t[0] + (t[0] > 1 ? 1.1 : -1.1), t[1], t[0] > 1 ? FACE.nx : FACE.px); V.trayTrips = (V.trayTrips || 0) + 1; return back; }
 function* trayBack(b) { if (b) yield* goTo(b[0], b[1], b[2]); }
 function fromTray(P) { const tp = trayOf(P).position.clone().add(new T.Vector3(0, .03 + P.T / 2, 0)); P.root.position.copy(tp); P.root.quaternion.copy(siteQ()); P.root.visible = true; P.state = 'out'; prevPos.delete(P.root); }
-function* place(id, pose, hover) { const P = PCS[id]; yield* change('grip'); let back = null; if (P.state === 'tray') { back = yield* toTray(P); fromTray(P); } yield* grasp(P.root); P.state = 'grip'; yield* trayBack(back); yield* setAt(pose.p, pose.q, hover || .35); yield* letGo(); P.root.position.copy(pose.p); P.root.quaternion.copy(pose.q); P.state = 'placed'; }
+function* place(id, pose, hover) { const P = PCS[id]; hover = setHover(id, hover); yield* change('grip'); let back = null; if (P.state === 'tray') { back = yield* toTray(P); fromTray(P); } yield* grasp(P.root); P.state = 'grip'; yield* trayBack(back); yield* setAt(pose.p, pose.q, hover || .35); yield* letGo(); P.root.position.copy(pose.p); P.root.quaternion.copy(pose.q); P.state = 'placed'; }
 /* a screw (or nut): the driver takes it from its tray, turns it along its drive direction and drives it in from outside */
-function* driveIn(id, pose, dW) {
+function* driveIn(id, pose, dW, rider) {
   const P = PCS[id]; yield* change('driver'); const back = yield* toTray(P); const tp = trayOf(P).position.clone().add(new T.Vector3(0, .05, 0));
   yield* turnTo(hangQ()); yield* hand(tp.clone().add(new T.Vector3(0, TLEN.driver + .3, 0))); yield* hand(tp.clone().add(new T.Vector3(0, TLEN.driver + P.L / 2, 0)), .4);
-  P.root.visible = true; P.state = 'driver'; prevPos.delete(P.root); const sq = new T.Quaternion().setFromUnitVectors(new T.Vector3(1, 0, 0), new T.Vector3(0, -1, 0));
+  P.root.visible = true; P.state = 'driver'; prevPos.delete(P.root);
+  if (rider) { const R_ = PCS[rider], fr = poseOf(rider), rel = new T.Matrix4().compose(pose.p, pose.q, new T.Vector3(1, 1, 1)).invert().multiply(new T.Matrix4().compose(fr.p, fr.q, new T.Vector3(1, 1, 1))); P.root.updateMatrixWorld(true); P.root.add(R_.root); rel.decompose(R_.root.position, R_.root.quaternion, new T.Vector3()); R_.root.visible = true; R_.state = 'onscrew'; prevPos.delete(R_.root); }
+  const sq = new T.Quaternion().setFromUnitVectors(new T.Vector3(1, 0, 0), new T.Vector3(0, -1, 0));
   { const hm = new T.Matrix4().compose(DM.hand, DM.dirQ, new T.Vector3(1, 1, 1)), om = new T.Matrix4().compose(new T.Vector3(DM.hand.x, DM.hand.y - TLEN.driver - P.L / 2, DM.hand.z), DM.dirQ.clone().multiply(sq), new T.Vector3(1, 1, 1)); DM.held = { root: P.root }; DM.heldOff = hm.invert().multiply(om); }
   yield* hand(new T.Vector3(DM.hand.x, Math.max(DM.hand.y + .35, CRAB.y + 1.6), DM.hand.z)); yield* trayBack(back);
-  const out = pose.p.clone().sub(dW.clone().multiplyScalar(P.L + .03));
-  yield* setAtFree(out, pose.q); yield* setAtFree(pose.p, pose.q, .05);
+  const out = pose.p.clone().sub(dW.clone().multiplyScalar(P.L + .03)), out2 = pose.p.clone().sub(dW.clone().multiplyScalar(P.L + .3));
+  yield* setAtFree(out2, pose.q); yield* setAtFree(out, pose.q, .3); yield* setAtFree(pose.p, pose.q, .05);
   DM.held = null; DM.heldOff = null; P.root.position.copy(pose.p); P.root.quaternion.copy(pose.q); P.state = 'placed';
+  if (rider) { const R_ = PCS[rider], fr = poseOf(rider); W3.grp.add(R_.root); R_.root.position.copy(fr.p); R_.root.quaternion.copy(fr.q); R_.state = 'placed'; KIT.k.release(rider, 'arm', 'screw ' + id); }
   yield* hand(DM.hand.clone().sub(dW.clone().multiplyScalar(.12)), .4); yield* hand(DM.hand.clone().add(new T.Vector3(0, .3, 0))); yield* turnTo(hangQ());
 }
 
+/* ------------------------------------------------ the claws as clamps (clamps.js; owner decision 8 Dec: nothing floats between lift and screw) ------------------------------------------------ */
+const KIT = { k: null, probe: null, slots: null };
+const PACKQ = () => { const ql = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(new T.Vector3(0, 0, 1), new T.Vector3(0, 1, 0), new T.Vector3(-1, 0, 0))); return yawQ(CRAB.yaw).multiply(ql); };
+function buildClamps(m, g) { const CLp = root.LI_CLAMPS; if (!CLp) { V.failed = 'the clamp file did not load'; return; } const K = KIT.k = new CLp.Kit();
+  g.updateMatrixWorld(true); const inv = new T.Matrix4().copy(g.matrixWorld).invert();
+  for (const nm of ['claw_l', 'claw_r']) { const o = m.getObjectByName(nm); K.add({ name: 'body_' + nm, mesh: o || null, open: 0, uses: 0 }, 'body'); }
+  const h = m.getObjectByName('hopper'), hb = new T.Box3(); if (h) { h.geometry.computeBoundingBox(); hb.copy(h.geometry.boundingBox).applyMatrix4(new T.Matrix4().multiplyMatrices(inv, h.matrixWorld)); } else hb.set(new T.Vector3(-.2, .6, -.5), new T.Vector3(.2, .8, -.2));
+  const c = hb.getCenter(new T.Vector3()); KIT.slots = [[c.x - .07, hb.max.y, c.z], [c.x + .07, hb.max.y, c.z]].map(a => a.map(v => +v.toFixed(3)));
+  for (let i = 0; i < 2; i++) { const C = CLp.make(T, 'store3_clamp' + i); C.shape(.1); W3.grp.add(C.grp); K.add(C, 'pack', i); }
+  KIT.probe = CLp.make(T, 'store3_clampProbe'); }
+function packPose(slot) { const s = KIT.slots[slot], d = root.LI_CLAMPS.DIM; return { p: crabL2W(s[0], s[1] + d.Ls - d.pt - d.jt + .005, s[2]), q: PACKQ() }; }
+function poseClamps(dt) { if (!KIT.k || !CRAB.ready) return; for (const C of KIT.k.all) { if (!C.grp) continue; C.step(dt); if (C.at === 'pack' && !(DM.held && DM.held.root === C.grp)) { const pp = packPose(C.slot); C.grp.position.copy(pp.p); C.grp.quaternion.copy(pp.q); } } }
+function clampPieces() { const L = []; for (const k in PCS) { const P = PCS[k]; if (P.root && P.root.visible && P.root.children[0]) L.push({ name: k, mesh: P.root.children[0] }); } return L; }
+const isScrew = id => /^F\d+$/.test(id) || /_s\d?$/.test(id);
+const supName = n => n.split('+').map(x => x.replace('store3_', '').replace(/_m$/, '')).join(' + ');
+/* the screw driven while a claw holds piece id: the first after it in its step's list (a panel's comes after its chock); once it is in, the screw holds the piece and the claw comes off */
+function myScrews(id) { for (const st of STEPS) { const L = st.installs, i = L.indexOf(id); if (i < 0) continue; const out = [], pan = /^roofP\d$/.test(id);
+    for (let k = i + 1; k < L.length; k++) { const x = L[k]; if (pan && /^chock\d(_s)?$/.test(x)) continue; if (!isScrew(x)) break; out.push(x); break; } return out; } return []; }
+/* every fourth tick: no claw in the arm or on a joint overlaps any piece */
+function clampOverlap() { if (!KIT.k) return; const act = KIT.k.all.filter(c => c.grp && (c.at === 'hand' || c.at === 'joint' || c.at === 'set')); if (!act.length) return; const CLp = root.LI_CLAMPS, obs = CLp.obstacles(T, clampPieces());
+  for (const C of act) { const w = CLp.hit(T, CLp.points(T, C), obs); if (C.at === 'hand') { KIT.k.carryChecks = (KIT.k.carryChecks || 0) + 1; if (w) { KIT.k.carryOverlap = (KIT.k.carryOverlap || 0) + 1; KIT.k.carryWhat = C.name + ' [' + (V.clPh || '') + '] in ' + w + ' step ' + V.stepNo; } continue; } KIT.k.checks++; if (w) { KIT.k.overlap++; KIT.k.overlapWhat = (PCS[w] ? 'off ' + PCS[w].root.position.clone().sub(poseOf(w).p).toArray().map(v => v.toFixed(2)) + ' ang ' + PCS[w].root.quaternion.angleTo(poseOf(w).q).toFixed(2) + ' ' : '') + C.name + ' [' + (V.clPh || '') + '] (' + C.at + ' ' + (C.on || '') + ') in ' + w + ' step ' + V.stepNo + ': ' + V.say.slice(0, 70); if (!KIT.k.overlapFirst) KIT.k.overlapFirst = KIT.k.overlapWhat; } } }
+function handFor(C, p, q) { const op = new T.Vector3(), oq = new T.Quaternion(); C.off.decompose(op, oq, new T.Vector3()); const hq = q.clone().multiply(oq.clone().invert()); return { wp: p.clone().sub(op.clone().applyQuaternion(hq)), hq }; }
+/* a spare claw out of the backpack onto the joint of piece id with what it sits on. pre: the piece is not there yet: the claw is hooked on the support, jaws open, and closes once the piece is down */
+function* clampOn(id, pre, near) { const K = KIT.k, P = PCS[id], CLp = root.LI_CLAMPS; const C = K.spare(); if (!C) throw new Error('no spare claw in the backpack for ' + id);
+  let save = null; if (pre) { save = { v: P.root.visible, p: P.root.position.clone(), q: P.root.quaternion.clone() }; const f = poseOf(id); P.root.position.copy(f.p); P.root.quaternion.copy(f.q); P.root.visible = true; }
+  P.root.updateMatrixWorld(true); const mesh = P.root.children[0], vis = clampPieces(); if (!vis.some(o => o.name === id)) vis.push({ name: id, mesh });
+  /* the screws still to come are obstacles where they will be */
+  const fut = []; for (const k of myScrews(id)) { const S_ = PCS[k]; if (!S_.root || !S_.root.children[0]) continue; const f = poseOf(k), ch = S_.root.children[0], dW = dirW(S_.dir || [0, 0, -1]); ch.updateMatrix();
+    const pts = [0, .02, .05, .09, .14, .2, .27, .34, .4].map(b => f.p.clone().sub(dW.clone().multiplyScalar(b * ((S_.L || .1) + .3) / .4)));
+    for (const pp of pts) fut.push({ pad: .004, name: k + '(to come)', mesh: ch, matrix: new T.Matrix4().compose(pp, f.q, new T.Vector3(1, 1, 1)).multiply(ch.matrix) }); }
+  const up = new T.Vector3(0, 1, 0), j = CLp.findJoint(T, { mesh, supports: vis.filter(o => o.name !== id && !isScrew(o.name)).map(o => o.mesh), obstacles: vis.concat(fut), mount: mountW(), reach: (U, r) => r <= 2.4 && !(W3.site.worldToLocal(U.clone()).y - V.sbase > 1.2 && r > 1.85), gap: .05, near, pre, descend: pre ? Array.from({ length: 58 }, (_, i) => .01 + i * .03).map(hh => up.clone().multiplyScalar(hh)) : null, probe: KIT.probe });
+  if (save) { P.root.visible = save.v; P.root.position.copy(save.p); P.root.quaternion.copy(save.q); P.root.updateMatrixWorld(true); }
+  if (!j) { K.misses.push(id + ' from ' + siteXY().map(v => v.toFixed(2)).join(',') + ' ' + JSON.stringify(CLp.lastStats)); return null; }
+  note('A spare claw comes out of the backpack for the ' + id + ' joint (onto ' + supName(j.support) + ').');
+  yield* change('grip'); yield* turnTo(hangQ()); C.openT = 0; V.clPh = 'grasp'; yield* grasp(C.grp); C.at = 'hand'; C.off = DM.heldOff.clone(); C.uses++;
+  C.shape(j.D, j.R); C.openT = 1; yield until(() => C.open === 1);
+  const H = handFor(C, j.U, j.q), a1 = j.path[0], a2 = j.path[1], lift = capLift(H.wp.y + j.path.rise - .02, H.wp.clone().add(a1));
+  V.clPh = 'out to lift'; yield* hand(new T.Vector3(DM.hand.x, lift, DM.hand.z)); DM.dirQT.copy(H.hq); V.clPh = 'across'; yield* hand(new T.Vector3(H.wp.x + a1.x, lift, H.wp.z + a1.z)); V.clPh = 'turn'; yield* turnTo(H.hq);
+  V.clPh = 'down to a1'; yield* hand(H.wp.clone().add(a1)); V.clPh = 'in'; yield* hand(H.wp.clone().add(a2), .4); yield* hand(H.wp, .25);
+  C.on = id; C.j = j; { const h = siteXY(); C.stand = [h[0], h[1], CRAB.tyaw - V.syaw]; } K.placed++; V.jointAt = j.U.clone(); aim('joint', true);
+  if (!pre) { C.openT = 0; yield until(() => C.open === 0); C.at = 'joint'; yield* wait(.4); } else C.at = 'set';
+  V.clampLast = { id, pre: !!pre, support: j.support, D: +j.D.toFixed(3), R: j.R, tried: j.tried, of: j.of, at: j.U.toArray().map(v => +v.toFixed(3)) }; (V.clampLog = V.clampLog || []).push(V.clampLast);
+  DM.held = null; DM.heldOff = null; yield* hand(H.wp.clone().add(a2), .5); yield* hand(H.wp.clone().add(a1), .6); yield* turnTo(hangQ()); return C; }
+/* before the arm or the winch lets go of a part-2 piece: a claw set open for it closes; then the let-go rule */
+function* beforeRelease(r, by) { const id = r.name.replace('store3_', ''), P = PCS[id]; if (!P || !P.p3 || isScrew(id) || !KIT.k) return;
+  for (const C of KIT.k.on(id)) if (C.at === 'set') { V.jointAt = C.j.U.clone(); aim('joint', true); C.openT = 0; yield until(() => C.open === 0); C.at = 'joint'; yield* wait(.3); }
+  KIT.k.release(id, by, P.chocked ? (typeof P.chocked === 'string' ? 'chock: ' + P.chocked : 'chock') : null); }
+/* a claw back off its joint and into the backpack */
+function* clampOff(C) { const j = C.j, m = mountW(); if (hyp(j.U.x - m.x, j.U.z - m.z) > (W3.site.worldToLocal(j.U.clone()).y - V.sbase > 1.2 ? 1.85 : 2.4)) yield* goTo(C.stand[0], C.stand[1], C.stand[2]);
+  yield* change('grip'); const H = handFor(C, j.U, j.q), a1 = j.path[0], a2 = j.path[1], lift = capLift(Math.max(DM.hand.y, H.wp.y + .35), H.wp);
+  yield* hand(new T.Vector3(DM.hand.x, lift, DM.hand.z)); DM.dirQT.copy(H.hq); yield* hand(new T.Vector3(H.wp.x + a1.x, lift, H.wp.z + a1.z)); yield* turnTo(H.hq); yield* hand(H.wp.clone().add(a1)); yield* hand(H.wp.clone().add(a2), .4); yield* hand(H.wp, .3);
+  DM.held = { root: C.grp }; DM.heldOff = C.off.clone(); C.at = 'hand'; C.openT = 1; yield until(() => C.open === 1);
+  V.clPh = 'off out'; yield* hand(H.wp.clone().add(a2), .3); yield* hand(H.wp.clone().add(a1), .5); V.clPh = 'off up'; { const q1 = H.wp.clone().add(a1), mm = mountW(); if (hyp(q1.x - mm.x, q1.z - mm.z) < 1.85) yield* hand(q1.add(new T.Vector3(0, .5, 0)), .6); } C.on = null; V.clPh = 'to pack';
+  C.openT = 0; yield until(() => C.open === 0); C.shape(.1, root.LI_CLAMPS.DIM.R); const sp = packPose(C.slot), Hp = handFor(C, sp.p, sp.q), lp = Math.max(DM.hand.y, Hp.wp.y + .4);
+  yield* hand(new T.Vector3(DM.hand.x, lp, DM.hand.z)); DM.dirQT.copy(Hp.hq); yield* hand(new T.Vector3(Hp.wp.x, lp, Hp.wp.z)); yield* turnTo(Hp.hq); yield* hand(Hp.wp, .4);
+  DM.held = null; DM.heldOff = null; C.at = 'pack'; C.j = null; yield* hand(DM.hand.clone().add(new T.Vector3(0, .35, 0)), .8); yield* turnTo(hangQ()); }
+/* a piece coming down onto a claw set open for it comes in high, then straight down past the open jaws */
+function setHover(id, h) { if (!KIT.k) return h; const c = KIT.k.on(id).find(x => x.at === 'set'); V.turnFirst = !!c; return c ? Math.max(h || .3, c.R + .55) : h; }
+/* high work stays within 2.0 m: far out, the claw travels no higher than the high-work line */
+function capLift(y, p) { const m = mountW(); return hyp(p.x - m.x, p.z - m.z) > 1.9 ? Math.max(Math.min(y, S2W(0, V.sbase + HIGH - .05, 0).y), p.y) : y; }
+function* clampsHome() { if (!KIT.k) return; const on = KIT.k.all.filter(c => c.at === 'joint' || c.at === 'set'); if (!on.length) return; note('The screws hold now: the claw' + (on.length > 1 ? 's come' : ' comes') + ' off the joint and back into the backpack.');
+  for (const C of on) yield* clampOff(C); if (V.stepView) aim(V.stepView, true); }
 /* ------------------------------------------------ the work ------------------------------------------------ */
 const done = new Set(), done1 = new Set(); const installed = () => [...done];
-function* doStep(st, body, view) { V.stepNo = st.n; V.say = 'Step ' + st.n + ' of ' + NSTEP + ': ' + st.say; V.view = view; aim(view, true); V.log.push(st.n); yield* body();
+function* doStep(st, body, view) { V.stepNo = st.n; V.say = 'Step ' + st.n + ' of ' + NSTEP + ': ' + st.say; V.view = view; V.stepView = view; aim(view, true); V.log.push(st.n); yield* body();
   for (const id of st.installs) { if (PCS[id].state !== 'placed') { V.refusal = { step: st.n, id, state: PCS[id].state }; throw new Error(id + ' is not in place (' + PCS[id].state + ')'); } PCS[id].state = 'installed'; done.add(id); } V.doneSteps = st.n; }
 const note = s => { V.say = 'Step ' + V.stepNo + ' of ' + NSTEP + ': ' + s; };
 function* gotoCorner(k) { const s = STAND[k]; yield* goTo(s[0], s[1], s[2] > 0 ? FACE.px : FACE.nx); }
@@ -786,9 +851,13 @@ function standFor(P) { const L = P.lay; if (L[0] < -1) return [LANE.L, L[1], FAC
 function* fetchLong(id) { const P = PCS[id]; yield* change('grip'); const s = standFor(P); yield* goTo(s[0], s[1], s[2]);
   if (id === 'backer') yield* walkTo(-1.85, s[1], FACE.nx);   /* 13.4 kg: in to 1.5 m (load chart 16 kg) */
   yield* grasp(P.root); P.state = 'grip'; if (id === 'backer') yield* walkTo(LANE.L, s[1], FACE.nx); }
-function* putLong(id, st, hover) { const P = PCS[id]; yield* fetchLong(id); yield* goTo(st[0], st[1], st[2]); const f = poseOf(id); yield* setAt(f.p, f.q, hover || .3); yield* letGo(); P.root.position.copy(f.p); P.root.quaternion.copy(f.q); P.state = 'placed'; }
-function* putSmall(id, st) { yield* goTo(st[0], st[1], st[2]); yield* place(id, poseOf(id), .25); }
-function* screw(id, st) { if (st) yield* (st[3] ? walkTo(st[0], st[1], st[2]) : goTo(st[0], st[1], st[2])); yield* driveIn(id, poseOf(id), dirW(PCS[id].dir)); }
+function* putLong(id, st, hover) { const P = PCS[id]; yield* goTo(st[0], st[1], st[2]); yield* clampOn(id, true); hover = setHover(id, hover); yield* fetchLong(id); yield* goTo(st[0], st[1], st[2]); const f = poseOf(id); yield* setAt(f.p, f.q, hover || .3); yield* letGo(); P.root.position.copy(f.p); P.root.quaternion.copy(f.q); P.state = 'placed'; }
+function* putSmall(id, st) { yield* goTo(st[0], st[1], st[2]); yield* placeSmall(id, .25); }
+/* a small fitting: a claw set open for it if one fits; if no claw fits (tight against a post or a panel), it rides on its own first screw, held on the driver's tip with the screw through it, and is let go only once that screw is in */
+function* placeSmall(id, hover) { const c = yield* clampOn(id, true); if (c) { yield* place(id, poseOf(id), hover); return; } const sid = myScrews(id)[0]; if (!sid) throw new Error('no screw to carry ' + id);
+  note('No claw fits beside the ' + id + ': it goes on the tip of its own screw ' + sid + ' and the driver puts both in together.'); V.riders = (V.riders || 0) + 1; yield* driveIn(sid, poseOf(sid), dirW(PCS[sid].dir), id); }
+function* screw(id, st) { if (PCS[id].state === 'placed' || PCS[id].state === 'installed') return; if (st) yield* (st[3] ? walkTo(st[0], st[1], st[2]) : goTo(st[0], st[1], st[2])); yield* driveIn(id, poseOf(id), dirW(PCS[id].dir));
+  if (KIT.k && KIT.k.all.some(c => (c.at === 'joint' || c.at === 'set') && myScrews(c.on)[0] === id)) yield* clampsHome(); }
 const set3 = (st, ...ids) => ids.map(id => [id, st]);
 
 /* ---- step 1: the crane arm fitted ---- */
@@ -835,7 +904,7 @@ function beamRopes(id) { const ks = id === 'sideL' ? ['FL', 'RL'] : ['FR', 'RR']
   setRope(FIX.rope_upF, on ? P2W([CORN[ks[0]].x, CORN[ks[0]].y, .05]) : null, sheavePt(ks[0], x)); setRope(FIX.rope_upR, on ? P2W([CORN[ks[1]].x, CORN[ks[1]].y, .05]) : null, sheavePt(ks[1], x)); }
 function* sideBeam(id) { const P = PCS[id], side = sideOfBeam(id), lane = side === 'L' ? LANE.L : LANE.R, face = side === 'L' ? FACE.px : FACE.nx, W = AF.W;
   const shimId = side === 'L' ? 'sideShimL' : 'sideShimR', fs = side === 'L' ? ['F25', 'F26', 'F27'] : ['F28', 'F29', 'F30'];
-  yield* putSmall(shimId, [lane, .35, face]); yield* screw(fs[0], [lane, .35, face]);
+  yield* putSmall(shimId, [lane, .35, face]); yield* screw(fs[0], [lane, .35, face]); yield* clampsHome();
   yield* fitSheaves(side);
   /* the sling: a choker round each beam end, on the two winch lines */
   note('The two winch lines are threaded: from the winch drum along the ground to a block at each post foot, up the post by the crane arm over the sheave, and down to a choker round each beam end.');
@@ -859,10 +928,12 @@ function* sideBeam(id) { const P = PCS[id], side = sideOfBeam(id), lane = side =
   yield* dock(); note('Lowered 60 mm onto the two hanger cleats: it sits on them by itself. Drive stops, brake on.');
   let z = 0; yield* runDrive(dt => { z = Math.min(1, z + .5 * dt); const b = beamPose(id, 1, 0, 1); b.p.add(new T.Vector3(0, -.06 * z, 0)); P.root.position.copy(b.p); P.root.quaternion.copy(b.q); W.wound -= .06 * dt; return z >= 1; });
   const f = poseOf(id); P.root.position.copy(f.p); P.root.quaternion.copy(f.q); P.sup = true; P.state = 'placed'; P.load = 'off';
-  yield* undock(); yield* goTo(lane, 1.45, face); yield* change('grip'); yield* turnTo(hangQ()); const tag = P2W([side === 'L' ? -.75 : 2.75, 1.45, .05]);
+  yield* undock();
+  note('Before the chokers come off: a spare claw from the backpack clamps each beam end down onto its hanger cleat.');
+  yield* goTo(lane, .6, face); yield* clampOn(id, false, beamEnd(id, -1)); yield* goTo(lane, 2.3, face); yield* clampOn(id, false, beamEnd(id, 1)); yield* goTo(lane, 1.45, face); yield* change('grip'); yield* turnTo(hangQ()); const tag = P2W([side === 'L' ? -.75 : 2.75, 1.45, .05]);
   yield* hand(tag.clone().add(new T.Vector3(0, .3 + TLEN.grip, 0))); yield* hand(tag.clone().add(new T.Vector3(0, TLEN.grip, 0)), .4);
-  if (!P.sup) throw new Error('sling release under load'); P.sl = 'off'; note('Release line pulled: both chokers drop off the beam ends. Now the screws, from within 2.0 m.'); yield* hand(tag.clone().add(new T.Vector3(0, .5, 0)));
-  yield* screw(fs[1], [lane, .3, face]); yield* screw(fs[2], [side === 'L' ? -1.0 : 3.0, 2.55, face]);
+  if (!P.sup) throw new Error('sling release under load'); KIT.k.release(id, 'winch'); P.sl = 'off'; note('Release line pulled: both chokers drop off the beam ends. Now the screws, from within 2.0 m.'); yield* hand(tag.clone().add(new T.Vector3(0, .5, 0)));
+  yield* screw(fs[1], [lane, .3, face]); yield* screw(fs[2], [side === 'L' ? -1.0 : 3.0, 2.55, face]); yield* clampsHome();
 }
 
 /* ---- step 5: inspection, probe lowered until it touches each post top; guys off one at a time ---- */
@@ -936,16 +1007,17 @@ function* panelUp(id) { const P = PCS[id], i = P.lane, W = AF.W, x = LANES[i];
   yield* undock();
   /* 4: the chock under the panel, against the front rail, screwed before the winch slackens */
   yield* goTo(hs[0], hs[1], hs[2]);
-  yield* place('chock' + (i + 1), poseOf('chock' + (i + 1)), .15); yield* screw('chock' + (i + 1) + '_s');
+  yield* placeSmall('chock' + (i + 1), .15); yield* screw('chock' + (i + 1) + '_s'); yield* clampsHome(); yield* goTo(hs[0], hs[1], hs[2]);
   P.sup = true; P.chocked = V.t; note('Chock screwed: the panel bears on it against the front rail. Now the winch may slacken.');
   yield* dock(); let e = 0; yield* runDrive(dt => { e += dt; W.wound -= .1 * dt; return e > .5; }); P.load = 'off'; yield* undock();
   /* the hook off (release line from the ground), then the arm nudges it 20 mm into its lane */
   yield* goTo(x < 1 ? -1.0 : 3.0, 3.6, x < 1 ? FACE.px : FACE.nx); yield* change('grip'); yield* turnTo(hangQ()); const tag = P2W([x < 1 ? -.5 : 2.5, 3.4, .05]);
-  yield* hand(tag.clone().add(new T.Vector3(0, .3 + TLEN.grip, 0))); yield* hand(tag.clone().add(new T.Vector3(0, TLEN.grip, 0)), .4); if (!P.sup) throw new Error('hook off under load'); P.hook = 'off'; P.line = null; AF.hookAt = null; yield* hand(tag.clone().add(new T.Vector3(0, .5, 0)));
+  yield* hand(tag.clone().add(new T.Vector3(0, .3 + TLEN.grip, 0))); yield* hand(tag.clone().add(new T.Vector3(0, TLEN.grip, 0)), .4); if (!P.sup) throw new Error('hook off under load'); KIT.k.release(id, 'winch', P.chocked ? 'chock' : null); P.hook = 'off'; P.line = null; AF.hookAt = null; yield* hand(tag.clone().add(new T.Vector3(0, .5, 0)));
   yield* goTo(1, .6, FACE.ny); yield* change('grip'); yield* turnTo(hangQ()); note('The crane arm nudges the panel 20 mm sideways into its lane at its lower edge.');
   const cpt = P2W(slopeC(x + .02 + (x < 1 ? .2 : -.2), -1.475 - .03, 0)); yield* hand(cpt.clone().add(new T.Vector3(0, TLEN.grip + .1, 0))); yield* hand(cpt.clone().add(new T.Vector3(0, TLEN.grip, 0)), .3);
   k = 0; const h0 = DM.hand.clone(), sgn = -1; yield until(dt => { k = Math.min(1, k + .5 * dt); P.live = { up: fin.up, lo: fin.lo, dx: .02 * (1 - k) }; DM.hand.copy(h0).add(dirW([sgn * .02 * k, 0, 0])); DM.handT.copy(DM.hand); return k >= 1; });
-  P.live = null; const f = poseOf(id); P.root.position.copy(f.p); P.root.quaternion.copy(f.q); P.state = 'placed'; V.nudged = (V.nudged || 0) + 1; yield* hand(DM.hand.clone().add(new T.Vector3(0, .3, 0)));
+  P.live = null; const f = poseOf(id); P.root.position.copy(f.p); P.root.quaternion.copy(f.q); P.state = 'placed'; V.nudged = (V.nudged || 0) + 1; KIT.k.release(id, 'arm', P.chocked ? 'chock' : null); yield* hand(DM.hand.clone().add(new T.Vector3(0, .3, 0)));
+  note('A spare claw from the backpack clamps the panel down onto the front rail until its screws are in.'); yield* clampOn(id, false, P2W(slopeC(x, -1.2, 0)));
   V.cross = null; V.panelPhase = null;
 }
 function panelLive(i) { const P = PCS[PAN[i]]; return P.live || panelEnds(i, 0); }
@@ -974,13 +1046,13 @@ function* script() {
   yield* doStep(STEPS[0], function* () { yield* fitCrane(); }, 'crane');
   yield* doStep(STEPS[1], function* () { yield* sideBeam('sideL'); yield* sideBeam('sideR'); }, 'beams');
   yield* doStep(STEPS[2], function* () { const IN = [1, 1.45];
-    yield* putLong('railF', [IN[0], IN[1], FACE.ny], .3); yield* screw('F31', [IN[0], IN[1], FACE.ny, 'w']); yield* screw('F32', [IN[0], IN[1], FACE.ny, 'w']);
-    yield* putLong('railR', [IN[0], IN[1], FACE.py], .3); yield* screw('F33', [IN[0], IN[1], FACE.py, 'w']); yield* screw('F34', [IN[0], IN[1], FACE.py, 'w']); }, 'beams');
+    yield* putLong('railF', [IN[0], IN[1], FACE.ny], .3); yield* screw('F31', [IN[0], IN[1], FACE.ny, 'w']); yield* screw('F32', [IN[0], IN[1], FACE.ny, 'w']); yield* clampsHome();
+    yield* putLong('railR', [IN[0], IN[1], FACE.py], .3); yield* screw('F33', [IN[0], IN[1], FACE.py, 'w']); yield* screw('F34', [IN[0], IN[1], FACE.py, 'w']); yield* clampsHome(); }, 'beams');
   yield* doStep(STEPS[3], function* () {
     for (const [s, ks] of [['L', ['LF', 'LR']], ['R', ['RF', 'RR']]]) { const lane = s === 'L' ? LANE.L : LANE.R, face = s === 'L' ? FACE.px : FACE.nx;
       for (const k of ks) { const y = k[1] === 'F' ? .35 : 2.55, n0 = { LF: 35, LR: 38, RF: 41, RR: 44 }[k];
-        yield* putSmall('pack' + k, [lane, y, face]); yield* screw('F' + n0, [lane, y, face]); yield* putLong('brace' + k, [lane, y, face]); yield* screw('F' + (n0 + 1), [lane, y, face]); yield* screw('F' + (n0 + 2), [lane, y, face]); } }
-    for (const [s, n0] of [['L', 47], ['R', 50]]) { const st = [s === 'L' ? .5 : 1.5, 4.0, FACE.ny]; yield* putSmall('rearPack' + s, st); yield* screw('F' + n0, st); yield* putLong('rearBrace' + s, st); yield* screw('F' + (n0 + 1), st); yield* screw('F' + (n0 + 2), st); } }, 'braces');
+        yield* putSmall('pack' + k, [lane, y, face]); yield* screw('F' + n0, [lane, y, face]); yield* clampsHome(); yield* putLong('brace' + k, [lane, y, face]); yield* screw('F' + (n0 + 1), [lane, y, face]); yield* screw('F' + (n0 + 2), [lane, y, face]); yield* clampsHome(); } }
+    for (const [s, n0] of [['L', 47], ['R', 50]]) { const st = [s === 'L' ? .5 : 1.5, 4.0, FACE.ny]; yield* putSmall('rearPack' + s, st); yield* screw('F' + n0, st); yield* clampsHome(); yield* putLong('rearBrace' + s, st); yield* screw('F' + (n0 + 1), st); yield* screw('F' + (n0 + 2), st); yield* clampsHome(); } }, 'braces');
   yield* doStep(STEPS[4], function* () { for (const k of ['FL', 'RL', 'RR', 'FR']) yield* probePost(k);
     if (V.plumb.some(r => !r.contact || r.tiltDeg > .1)) throw new Error('a post is not plumb');
     for (const r of [FRAMES.R.guys[0], FRAMES.F.guys[0], FRAMES.R.guys[1], FRAMES.F.guys[1]].filter(Boolean)) yield* guyOff(r); }, 'site');
@@ -989,18 +1061,18 @@ function* script() {
       yield* panelUp(id); V.cross = LANE.rear; const i = PCS[id].lane, x = LANES[i];
       if (i === 0) { yield* screw('F53', [LANE.L, .55, FACE.px]); yield* screw('F55', [-.9, 2.35, FACE.px]); }
       else if (i === 3) { yield* screw('F54', [LANE.R, .55, FACE.nx]); yield* screw('F56', [2.9, 2.35, FACE.nx]); }
-      else { yield* goTo(x < 1 ? LANE.L : LANE.R, -1.3, FACE.ny); yield* walkTo(x, -1.3, FACE.py); yield* screw(id + '_s1', [x, -.95, FACE.py]); yield* walkTo(x, -1.3, FACE.py); yield* goTo(x < 1 ? LANE.L : LANE.R, 3.9, FACE.ny); yield* walkTo(x, 3.9, FACE.ny); yield* screw(id + '_s2', [x, 3.75, FACE.ny]); yield* walkTo(x, 4.9, FACE.ny); } }
+      else { yield* goTo(x < 1 ? LANE.L : LANE.R, -1.3, FACE.ny); yield* walkTo(x, -1.3, FACE.py); yield* screw(id + '_s1', [x, -.95, FACE.py]); yield* walkTo(x, -1.3, FACE.py); yield* goTo(x < 1 ? LANE.L : LANE.R, 3.9, FACE.ny); yield* walkTo(x, 3.9, FACE.ny); yield* screw(id + '_s2', [x, 3.75, FACE.ny]); yield* walkTo(x, 4.9, FACE.ny); } yield* clampsHome(); }
     yield* colGo([[LAY3.colPark[0], -3.4], LAY3.colPark], FACE.px); V.cross = null; V.snatchLine = false; note('The snatch line is drawn back through the block and coiled.'); }, 'roof');
   yield* doStep(STEPS[6], function* () { const IN = [1.25, 1.45, FACE.nx]; V.cross = LANE.rear;
-    yield* goTo(...IN); yield* place('shim', poseOf('shim'), .2); yield* screw('F57', IN);
-    yield* putLong('backer', IN, .25); for (const n of [58, 59, 60, 61]) yield* screw('F' + n, IN);
-    for (const [b, n] of [['bracketF', 62], ['bracketR', 64]]) { yield* putSmall(b, IN); yield* screw('F' + n, IN); yield* screw('F' + (n + 1), IN); }
-    yield* putLong('shelf', IN, .2); yield* screw('F66', IN); yield* screw('F67', IN); yield* goTo(LANE.R, 1.0, FACE.nx); V.cross = null; }, 'shelf');
+    yield* goTo(...IN); yield* placeSmall('shim', .2); yield* screw('F57', IN); yield* clampsHome();
+    yield* putLong('backer', IN, .25); for (const n of [58, 59, 60, 61]) yield* screw('F' + n, IN); yield* clampsHome();
+    for (const [b, n] of [['bracketF', 62], ['bracketR', 64]]) { yield* putSmall(b, IN); yield* screw('F' + n, IN); yield* screw('F' + (n + 1), IN); yield* clampsHome(); }
+    PCS.shelf.chocked = 'the lips of its two brackets'; yield* putLong('shelf', IN, .2); yield* screw('F66', IN); yield* screw('F67', IN); yield* clampsHome(); yield* goTo(LANE.R, 1.0, FACE.nx); V.cross = null; }, 'shelf');
   V.say = 'The stone store is built.'; V.finished = true; V.view = 'done'; aim('done', true); if (UI.card) UI.card.style.display = 'flex';
 }
 function runGen(S_, dt) { let guard = 0; while (S_.gen && guard++ < 80) { if (S_.wait) { if (!S_.wait.f(dt)) return; S_.wait = null; } let r; try { r = S_.gen.next(); } catch (e) { ERR('script', e); S_.gen = null; V.failed = 'the crab stopped: ' + (e && e.message); return; } if (r.done) { S_.gen = null; return; } S_.wait = r.value; } }
 const prevPos = new Map();
-function trackJumps() { const list = [['crab', CRAB.grp], ['collector', COL.grp], ['skid', FIX.skid]]; for (const n in AF.pc) list.push(['af_' + n, AF.pc[n].root]); for (const id in PCS) if (PCS[id].root && PCS[id].root.visible) list.push([id, PCS[id].root]); for (const k of TOOLS) list.push([k, TL[k] && TL[k].grp]);
+function trackJumps() { const list = [['crab', CRAB.grp], ['collector', COL.grp], ['skid', FIX.skid]]; for (const n in AF.pc) list.push(['af_' + n, AF.pc[n].root]); for (const id in PCS) if (PCS[id].root && PCS[id].root.visible) list.push([id, PCS[id].root]); for (const k of TOOLS) list.push([k, TL[k] && TL[k].grp]); if (KIT.k) for (const c of KIT.k.all) if (c.grp) list.push([c.name, c.grp]);
   for (const [n, o] of list) { if (!o) continue; const p = o.getWorldPosition(new T.Vector3()), q = prevPos.get(o); if (q) { const d = hyp(p.x - q.x, p.y - q.y, p.z - q.z); if (d > V.jump) { V.jump = d; V.jumpWhat = n; V.jumpAt = (V.phase || '') + ' step ' + V.stepNo + ' stow ' + !!DM.stow + ' follow ' + !!DM.follow + ' ' + V.say.slice(0, 60); } q.x = p.x; q.y = p.y; q.z = p.z; } else prevPos.set(o, { x: p.x, y: p.y, z: p.z }); } }
 /* the frames turn about their pivots; the sling rule is checked every tick: while a frame is off the dunnage and not yet held by guys + shoe screws, its sling is on */
 function poseFrames() { for (const f in FRAMES) { const Fr = FRAMES[f]; Fr.tg.quaternion.copy(siteQ(new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), rad(Fr.ang))));
@@ -1027,8 +1099,8 @@ function colThruCheck() { if (!COL.box || !CRAB.box) return; CRAB.grp.updateMatr
 function tick1(dt) {
   if (!V.settled && CRAB.ready) { DM.hand.copy(stowPt()); DM.handT.copy(DM.hand); DM.dirQ.copy(hangQ()); DM.dirQT.copy(DM.dirQ); DM.stow = true; V.settled = true; }
   V.t += dt; if (V.started) { runGen(Q, dt); crabStep(dt); colStep(dt); }
-  if (CRAB.ready) { tickHand(dt); poseCrab(); poseShells(dt); } if (COL.ready) { poseCol(); poseCargo(); } poseFrames(); poseAF(); poseOutriggers(dt); posePanels(); liftRules(); poseArm(); threadTick(); craneRules(); if (V.started) trackExtent(); for (const k of TOOLS) if (TL[k] && TL[k].at === 'shell' && CRAB.ready) { TL[k].grp.position.copy(bayW(k)); TL[k].grp.quaternion.copy(hangQ()); } trackJumps();
-  if (V.started && ((V.tk = (V.tk || 0) + 1) % 4 === 0)) { thruCheck(); colThruCheck(); }
+  if (CRAB.ready) { tickHand(dt); poseCrab(); poseShells(dt); } if (COL.ready) { poseCol(); poseCargo(); } poseFrames(); poseAF(); poseOutriggers(dt); posePanels(); liftRules(); poseClamps(dt); poseArm(); threadTick(); craneRules(); if (V.started) trackExtent(); for (const k of TOOLS) if (TL[k] && TL[k].at === 'shell' && CRAB.ready) { TL[k].grp.position.copy(bayW(k)); TL[k].grp.quaternion.copy(hangQ()); } trackJumps();
+  if (V.started && ((V.tk = (V.tk || 0) + 1) % 4 === 0)) { thruCheck(); colThruCheck(); clampOverlap(); }
   if (V.started && V.moveAt === null && (CRAB.walking || DM.hand.distanceTo(DM.handT) > 1e-3)) V.moveAt = performance.now();
 }
 function tick(dt) { const K = V.started && !V.finished ? (V.warp || 1.6) : 1, cap = K > 1 ? 1 / 60 : 1 / 30, n = Math.max(1, Math.ceil(dt * K / cap - 1e-6)); for (let i = 0; i < n; i++) tick1(dt * K / n); }
@@ -1036,6 +1108,7 @@ function tick(dt) { const K = V.started && !V.finished ? (V.warp || 1.6) : 1, ca
 /* ------------------------------------------------ the camera (from the player's seat: a fixed-angle look along the work) ------------------------------------------------ */
 function viewPts(view) {
   const P = [], add = (p, r) => { for (const dx of [-r, r]) for (const dz of [-r, r]) for (const y of [0, 1.3]) P.push(new T.Vector3(p.x + dx, (p.y || 0) + y, p.z + dz)); }, crab = new T.Vector3(CRAB.x, CRAB.y, CRAB.z);
+  if (view === 'joint' && V.jointAt) { add(V.jointAt, 1.2); return { A: V.jointAt, P, dist: 11 }; }
   if (view === 'footings') { add(P2W([1, 1.45, 0]), 2.2); add(crab, .7); return { A: P2W([1, 1.2, .2]), P, dist: 11 }; }
   if (view === 'winchR') { add(P2W([2.4, 2.4, 0]), 2.6); return { A: P2W([2.6, 2.2, .8]), P, dist: 12 }; }
   if (view === 'frameR' || view === 'frameF') { add(P2W([1, 1.45, 0]), 3.2); return { A: P2W([1.2, 1.45, 1.2]), P, dist: 16 }; }
@@ -1043,7 +1116,8 @@ function viewPts(view) {
 }
 function aim(view, auto) {
   V.view = view; if (!V.ready || !CRAB.ready) return false; const g = root.__gift; if (!g || !g.focus) return false;
-  try { const sp = viewPts(view), th = (V.syaw || 0) + PI / 2 + .75; if (g.own) g.own('store3 look'); g.focus(sp.A.x, sp.A.z, sp.dist, th, .95); if (!auto) { V.looks = (V.looks || 0) + 1; V.autoDone = true; } V.focusN = (V.focusN || 0) + 1; return true; } catch (e) { ERR('focus', e); return false; }
+  try { const sp = viewPts(view), th = (V.syaw || 0) + PI / 2 + .75;
+    if (view === 'joint') { const h = Math.max(0, sp.A.y - V.sbase) * Math.tan(.95) * .85; sp.A = sp.A.clone().add(new T.Vector3(-Math.sin(th) * h, 0, -Math.cos(th) * h)); } if (g.own) g.own('store3 look'); g.focus(sp.A.x, sp.A.z, sp.dist, th, .95); if (!auto) { V.looks = (V.looks || 0) + 1; V.autoDone = true; } V.focusN = (V.focusN || 0) + 1; return true; } catch (e) { ERR('focus', e); return false; }
 }
 
 /* for the page test: the whole work area against every scene object that is not the page's own: least gap */
@@ -1077,7 +1151,7 @@ function buildUi() {
   UI.go.addEventListener('click', () => { music(); tap(); }); UI.look.addEventListener('click', () => aim(V.view));
 }
 const NPCS = () => Object.keys(PCS).length, NP3 = () => Object.keys(PCS).filter(id => PCS[id].p3).length, DONE3 = () => [...done].filter(id => PCS[id].p3).length;
-const kitLine = () => 'Ropes threaded ' + (V.ropesThreaded || []).length + ' (+ winch line, 4 frame guys, A-frame guy from part 1). Kit: arm ' + (CR.fitted ? 'crane 2.6 m' : 'old 2.0 m') + ', outriggers ' + (CR.out >= 1 ? 'down' : CR.out <= 0 ? 'up' : 'moving') + ', frame guys ' + (V.guys || 0) + '/4, sheave clamps 2, snatch block ' + (V.snatchFixed ? 'on' : 'kit') + ', panels brought ' + PAN.filter(id => PCS[id].state !== 'camp').length + '/4.';
+const kitLine = () => 'Ropes threaded ' + (V.ropesThreaded || []).length + ' (+ winch line, 4 frame guys, A-frame guy from part 1). Kit: arm ' + (CR.fitted ? 'crane 2.6 m' : 'old 2.0 m') + ', outriggers ' + (CR.out >= 1 ? 'down' : CR.out <= 0 ? 'up' : 'moving') + ', frame guys ' + (V.guys || 0) + '/4, sheave clamps 2, snatch block ' + (V.snatchFixed ? 'on' : 'kit') + ', panels brought ' + PAN.filter(id => PCS[id].state !== 'camp').length + '/4. ' + (KIT.k ? KIT.k.line() : '');
 const countLine = () => { if (!BP) return ''; return 'Pieces ' + DONE3() + ' of ' + NP3() + ' in place (part 2; the roof = 4 panels); part 1: ' + done1.size + ' standing. ' + kitLine(); };
 function tap() { V.taps++; if (!V.ready || V.started || !CRAB.ready || !COL.ready || V.failed) return false; V.started = true; V.tapAt = performance.now(); Q.gen = script(); V.say = 'Step 1 of ' + NSTEP + ': ' + STEPS[0].say; return true; }
 
@@ -1125,7 +1199,7 @@ function frame(dt, scene, camera3, cam) {
 }
 function uiFrame() {
   if (!UI.ready) return; let card = false; try { card = !!(root.__gift && root.__gift.card && root.__gift.card()); } catch (e) { card = false; } UI.p.style.display = card ? 'none' : '';
-  const say = V.failed ? 'No store yet: ' + V.failed + '.' : V.say; if (say !== UI.text) { UI.text = say; UI.say.textContent = say; UI.say.className = V.failed ? 'bad' : ''; }
+  const say = V.failed ? 'No store yet: ' + V.failed + '.' : V.say + (KIT.k && V.started ? ' ' + KIT.k.line() : ''); if (say !== UI.text) { UI.text = say; UI.say.textContent = say; UI.say.className = V.failed ? 'bad' : ''; }
   const c = countLine(); if (c !== UI.countText) { UI.countText = c; UI.count.textContent = c; } UI.go.style.display = V.started || V.failed ? 'none' : ''; UI.go.disabled = !CRAB.ready || !COL.ready;
 }
 window.addEventListener('pointerdown', e => { if (e.target && e.target.tagName === 'CANVAS') V.autoDone = true; }, true);
@@ -1150,6 +1224,7 @@ root.__store3 = { clash, ready: () => V.ready && COL.ready, failed: () => V.fail
   crab: () => ({ x: CRAB.x, z: CRAB.z, ready: CRAB.ready, rd: CRAB.rd, box: CRAB.box ? [CRAB.box.min.toArray(), CRAB.box.max.toArray()] : null, inScene: (() => { for (let p = CRAB.grp; p; p = p.parent) if (p === SCENE) return true; return false; })(), hidden: V.hid }),
   site: () => ({ plotFit: V.plotFit || null, xz: V.siteXZ, yaw: V.syaw, base: V.sbase, bin: V.binXZ, distBin: V.distBin, info: V.siteInfo && { tried: V.siteInfo.tried, why: V.siteInfo.why } }), jump: () => ({ max: V.jump, what: V.jumpWhat, at: V.jumpAt }), resetJump: () => { V.jump = 0; V.jumpWhat = ''; },
   tapInfo: () => ({ taps: V.taps, tapAt: V.tapAt, moveAt: V.moveAt, firstMoveMs: V.tapAt && V.moveAt ? V.moveAt - V.tapAt : null }), simT: () => V.t, rebuilds: () => V.rebuilds, music: () => !!(UI.music && UI.music()),
+  clamps: () => KIT.k ? Object.assign(KIT.k.report(), { bodyMeshes: KIT.k.all.filter(c => c.at === 'body').map(c => !!c.mesh), carryChecks: KIT.k.carryChecks || 0, carryOverlap: KIT.k.carryOverlap || 0, carryWhat: KIT.k.carryWhat || '', slots: KIT.slots, last: V.clampLast || null }) : null,
   step: (dt, n) => { for (let i = 0; i < n; i++) tick(dt); return V.stepNo; } };
 root.LI_STORE3.frame = frame;
 })(typeof window !== 'undefined' ? window : globalThis);

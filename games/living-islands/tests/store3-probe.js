@@ -1,4 +1,4 @@
-/* developer probe for store3_build.js (not a test): opens ?game=gift&level=1&store=3, taps, runs the build fast and prints where it stops. Run: NODE_PATH=/opt/node22/lib/node_modules node games/living-islands/tests/store2-probe.js [shot=name] [upto=n] */
+/* developer probe for store3_build.js (not a test): opens ?game=gift&level=1&store=3, taps, runs the build fast and prints where it stops. Run: NODE_PATH=/opt/node22/lib/node_modules node games/living-islands/tests/store3-probe.js [shot=name] [upto=n] */
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -22,11 +22,11 @@ if (SHOTS.includes('start')) await shoot('start');
 await p.evaluate(() => __store3.tap());
 let last = -1;
 for (let i = 0; i < 4000; i++) {
-  const r = await p.evaluate(K => { for (let k = 0; k < K && !__store3.finished() && !__store3.failed(); k++) __store3.step(1 / 30, 1); return { n: __store3.stepNo(), f: __store3.failed(), fin: __store3.finished(), say: __store3.say(), r: __store3.rules(), fr: __store3.frames(), e: __store3.errs(), c: __store3.crane(), x: (({ thruFirst, reachWhat, momMax }) => ({ thruFirst, reachWhat }))(__store3.extra()) }; }, globalThis.__dk || !SHOTS.includes('docked') ? 300 : 20);
-  if (r.n !== last) { log('step ' + r.n + ' ' + r.say + ' rules ' + JSON.stringify({ b: r.r.brakeBad, s: r.r.slingBad, t: r.r.thru, tw: r.r.thruWhat, c: r.c })); last = r.n; for (const s of SHOTS) if (s === 'step' + r.n) await shoot(s); }
+  const r = await p.evaluate(K => { for (let k = 0; k < K && !__store3.finished() && !__store3.failed(); k++) __store3.step(1 / 30, 1); return { n: __store3.stepNo(), f: __store3.failed(), fin: __store3.finished(), say: __store3.say(), r: __store3.rules(), fr: __store3.frames(), e: __store3.errs(), cl: (() => { const c = __store3.clamps(); return c && { f: c.floatBad, fw: c.floatWhat, o: c.overlap, ow: c.overlapWhat, ch: c.checks, p: c.placed, m: c.misses, line: c.line, last: c.last, rel: c.releases.length }; })(), c: __store3.crane(), x: (({ thruFirst, reachWhat, momMax }) => ({ thruFirst, reachWhat }))(__store3.extra()) }; }, globalThis.__dk || !SHOTS.includes('docked') ? 300 : 20);
+  if (r.n !== last) { log('step ' + r.n + ' ' + r.say + ' clamps ' + JSON.stringify(r.cl) + ' rules ' + JSON.stringify({ b: r.r.brakeBad, s: r.r.slingBad, t: r.r.thru, tw: r.r.thruWhat, c: r.c })); last = r.n; for (const s of SHOTS) if (s === 'step' + r.n) await shoot(s); }
   if (r.f || r.fin || r.n > UPTO) { log("aims " + JSON.stringify(await p.evaluate(() => __store3.extra().dockAims))); log('END ' + JSON.stringify(r)); break; }
   if (SHOTS.includes('docked') && !globalThis.__dk && await p.evaluate(() => __store3.winch().R.docked)) { globalThis.__dk = 1; await p.evaluate(() => __store3.aim('winchR', true)); await shoot('docked'); }
-  if (i % 20 === 0) log('.. ' + r.say + ' ' + JSON.stringify(r.fr));
+  if (i % 20 === 0) log('.. ' + r.say + ' ' + JSON.stringify(r.cl));
 }
 log('errs ' + errs.join(' | '));
 if (SHOTS.includes('end')) { await p.evaluate(() => __store3.aim('done', true)); await shoot('end'); }

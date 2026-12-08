@@ -6,7 +6,9 @@
      the crane arm: fitted, reach never over 2.6 m, every load within the chart, outriggers up whenever the crab walked and down for every high action, high work within 2.0 m;
      brake on whenever the drive stopped; no sling/hook off a piece that was off its supports; a 50 mm trial lift and pause for each beam and panel; every dock rear-first (within 15 deg);
      the probe touched each post top (plumb) after all six braces and before any guy came off; guys off one at a time; nothing through the crab or the collector; the end card; the save untouched; no page errors.
-   shots=1 writes crane_outriggers, side_beam_on, panel_sliding, finished_store to shots/store/s3/ (698x890). */
+   the claws as clamps (clamps.js, Harry 8 Dec): 2 body claws + 2 spares in the backpack; every let-go of a piece by the winch or the arm held by a closed claw, chock or screw (floatBad 0);
+     no claw ever overlaps a piece; the kit line "Clamps: n on, m in pack" shown throughout; at the end every claw is back in the pack or on the body.
+   shots=1 writes crane_outriggers, side_beam_on, clamp_beam, clamp_rail, clamp_brace, panel_sliding, (clamp_panel if a claw fits a panel), finished_store to shots/store/s4/ (698x890). */
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -20,7 +22,7 @@ const onlyArg = (process.argv.find(a => a.startsWith('only=')) || '').split('=')
 const NOISE = /GL Driver|GPU stall|ReadPixels|Failed to load resource.*\.m4a|NotSupportedError|no supported source/;
 const SENT = '{"sentinel":"store3-page-test","do":"not touch"}';
 const BPTXT = fs.readFileSync(path.join(ROOT, 'atlas/blueprints/B_Stone_Store.json'), 'utf8');
-const SHOTDIR = path.join(ROOT, 'shots/store/s3');
+const SHOTDIR = path.join(ROOT, 'shots/store/s4');
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--enable-webgl', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 async function ctx(sentinel) {
   const c = await browser.newContext({ viewport: { width: 698, height: 890 }, hasTouch: true });
@@ -58,19 +60,25 @@ if (want(2)) {
   await p.waitForFunction(() => __store3.tapInfo().moveAt, null, { timeout: 60000 });
   const ti = await p.evaluate(() => ({ t: __store3.tapInfo(), music: __store3.music() })); ok(ti.t.firstMoveMs < 15000, '2 work starts ' + Math.round(ti.t.firstMoveMs) + ' ms after the tap'); ok(ti.music, '2 the music player started on the tap');
   const shot = async name => { if (!SHOTS) return; fs.mkdirSync(SHOTDIR, { recursive: true }); await p.waitForTimeout(3000); await p.screenshot({ path: path.join(SHOTDIR, name + '.png') }); console.log('INFO picture ' + name); };
-  const taken = new Set(); let seq = [], mism = 0, mWhat = '', fin = false, maxJump = 0, jWhat = '', panelBad = 0;
+  const taken = new Set(); let seq = [], mism = 0, mWhat = '', fin = false, maxJump = 0, jWhat = '', panelBad = 0, kitBad = 0, kitSeen = new Set();
   for (let it = 0; it < 40000 && !fin; it++) {
     const r = await p.evaluate(() => { const o = { mism: 0 };
       for (let i = 0; i < 60 && !__store3.finished() && !__store3.failed(); i++) { __store3.step(1 / 30, 1); if (i % 15) continue; const di = __store3.drawnInstalled().slice().sort().join(), mi = __store3.installed().slice().sort().join(); if (di !== mi) { o.mism++; o.mWhat = di.length + ' / ' + mi.length; } }
-      const u = __store3.uiText(); return Object.assign(o, { n: __store3.stepNo(), fin: __store3.finished(), failed: __store3.failed(), jump: __store3.jump(), say: u.say, count: u.count, cr: __store3.crane(), p3: __store3.part3() }); });
+      const u = __store3.uiText(); const cw = __store3.clamps().where.filter(c => c.name.indexOf('store3_clamp') === 0); return Object.assign(o, { cw, n: __store3.stepNo(), fin: __store3.finished(), failed: __store3.failed(), jump: __store3.jump(), say: u.say, count: u.count, cr: __store3.crane(), p3: __store3.part3() }); });
     mism += r.mism; if (r.mWhat) mWhat = r.mWhat; if (r.jump.max > maxJump) { maxJump = r.jump.max; jWhat = r.jump.what + ' ' + (r.jump.at || ''); } await p.evaluate(() => __store3.resetJump());
     if (!seq.length || seq[seq.length - 1] !== r.n) { seq.push(r.n); console.log('INFO step ' + r.n + ' at ' + new Date().toISOString().slice(11, 19)); }
     if (!r.fin && !(/Step \d+ of \d+/.test(r.say) && /Pieces \d+ of \d+/.test(r.count))) panelBad++;
+    if (!(/Clamps: 2 on, \d in pack/.test(r.say) && /Clamps: 2 on, \d in pack/.test(r.count))) kitBad++; for (const c of r.cw) kitSeen.add(c.at);
     if (r.failed) { ok(false, '2 the crab stopped: ' + r.failed); break; }
     fin = r.fin;
     if (SHOTS) {
       if (r.n === 1 && r.cr.fitted && r.cr.out >= 1 && !taken.has('crane')) { taken.add('crane'); await p.evaluate(() => __store3.aim('crane', true)); await shot('crane_outriggers'); }
       if (r.n === 3 && !taken.has('beam')) { taken.add('beam'); await p.evaluate(() => __store3.aim('beams', true)); await shot('side_beam_on'); }
+      const onJ = r.cw.find(c => c.at === 'joint' && c.open === 0);
+      if (onJ && /^side[LR]$/.test(onJ.on) && !taken.has('cbeam')) { taken.add('cbeam'); await shot('clamp_beam'); }
+      if (onJ && /^roofP/.test(onJ.on) && !taken.has('cpanel')) { taken.add('cpanel'); await shot('clamp_panel'); }
+      if (onJ && /^rail[FR]$/.test(onJ.on) && !taken.has('crail')) { taken.add('crail'); await shot('clamp_rail'); }
+      if (onJ && /^brace/.test(onJ.on) && !taken.has('cbrace')) { taken.add('cbrace'); await shot('clamp_brace'); }
       if (r.p3.phase === 'draw' && !taken.has('panel')) { taken.add('panel'); await p.evaluate(() => __store3.aim('roof', true)); await shot('panel_sliding'); }
     }
   }
@@ -106,6 +114,16 @@ if (want(2)) {
   ok(e.card && /The stone store is built\./.test(e.say), '2 the end card: "The stone store is built."');
   ok(e.key === SENT, '2 the saved game is the sentinel, byte for byte');
   if (SHOTS) { await p.evaluate(() => { document.getElementById('sb-card').style.display = 'none'; __store3.aim('done', true); }); await shot('finished_store'); }
+  const K = await p.evaluate(() => __store3.clamps()); console.log('INFO clamps ' + JSON.stringify({ placed: K.placed, releases: K.releases.length, checks: K.checks, misses: K.misses, where: K.where, line: K.line }));
+  ok(K.where.length === 4 && K.where.filter(c => c.at === 'body').length === 2 && K.bodyMeshes.every(Boolean), '2 the kit: the crab\'s two body claws (the model\'s claw_l / claw_r) and two spares: ' + K.where.map(c => c.name + ' ' + c.at).join(', '));
+  ok(K.floatBad === 0 && K.releases.length >= 25, '2 no piece let go with nothing holding it: floatBad ' + K.floatBad + ' over ' + K.releases.length + ' let-goes (' + K.floatWhat + ')');
+  const missIds = K.misses.map(m => m.split(' ')[0]); console.log('INFO no claw fitted (held by a chock or rode on its screw instead): ' + missIds.join(', '));
+  ok(missIds.every(id => K.releases.some(r => r.id === id && r.holder && r.holder !== 'clamp')) && ['sideL', 'sideR', 'railF', 'railR', 'braceLF', 'braceRF', 'rearBraceL', 'rearBraceR'].every(id => !missIds.includes(id)), '2 beams, rails and braces all clamped; where no claw fitted (' + missIds.length + ') the piece was held by its chock or its own screw');
+  ok(K.releases.every(r => r.holder), '2 every let-go held by a claw, chock or screw: ' + JSON.stringify(K.releases.reduce((a, r) => (a[r.holder] = (a[r.holder] || 0) + 1, a), {})));
+  ok(K.placed >= 14 && K.where.filter(c => c.at !== 'body').every(c => c.uses >= 2), '2 the spares were used: ' + K.placed + ' joints clamped, uses ' + K.where.map(c => c.uses).join('/'));
+  ok(K.overlap === 0 && K.checks > 1000, '2 no claw ever overlapped a piece (' + K.checks + ' checks, ' + K.overlap + ' bad ' + K.overlapWhat + ')');
+  ok(K.where.every(c => c.at === 'pack' || c.at === 'body') && K.where.filter(c => c.at === 'pack').length === 2, '2 at the end every claw is back in the pack or on the body: ' + K.line);
+  ok(kitBad === 0 && ['pack', 'hand', 'joint', 'set'].every(a => kitSeen.has(a)), '2 the claws counted as kit in the step text throughout (' + kitBad + ' bad); places seen: ' + [...kitSeen].join(', '));
   ok(errs.length === 0, '2 zero page errors ' + errs.slice(0, 3).join(' | '));
   await c.close();
 }
