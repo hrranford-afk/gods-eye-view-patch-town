@@ -942,7 +942,7 @@ function* panelUp(id) { const P = PCS[id], i = P.lane, W = AF.W, x = LANES[i];
   /* the hook off (release line from the ground), then the arm nudges it 20 mm into its lane */
   yield* goTo(x < 1 ? -1.0 : 3.0, 3.6, x < 1 ? FACE.px : FACE.nx); yield* change('grip'); yield* turnTo(hangQ()); const tag = P2W([x < 1 ? -.5 : 2.5, 3.4, .05]);
   yield* hand(tag.clone().add(new T.Vector3(0, .3 + TLEN.grip, 0))); yield* hand(tag.clone().add(new T.Vector3(0, TLEN.grip, 0)), .4); if (!P.sup) throw new Error('hook off under load'); P.hook = 'off'; P.line = null; AF.hookAt = null; yield* hand(tag.clone().add(new T.Vector3(0, .5, 0)));
-  yield* goTo(hs[0], hs[1], hs[2]); yield* change('grip'); yield* turnTo(hangQ()); note('The crane arm nudges the panel 20 mm sideways into its lane at its lower edge.');
+  yield* goTo(1, .6, FACE.ny); yield* change('grip'); yield* turnTo(hangQ()); note('The crane arm nudges the panel 20 mm sideways into its lane at its lower edge.');
   const cpt = P2W(slopeC(x + .02 + (x < 1 ? .2 : -.2), -1.475 - .03, 0)); yield* hand(cpt.clone().add(new T.Vector3(0, TLEN.grip + .1, 0))); yield* hand(cpt.clone().add(new T.Vector3(0, TLEN.grip, 0)), .3);
   k = 0; const h0 = DM.hand.clone(), sgn = -1; yield until(dt => { k = Math.min(1, k + .5 * dt); P.live = { up: fin.up, lo: fin.lo, dx: .02 * (1 - k) }; DM.hand.copy(h0).add(dirW([sgn * .02 * k, 0, 0])); DM.handT.copy(DM.hand); return k >= 1; });
   P.live = null; const f = poseOf(id); P.root.position.copy(f.p); P.root.quaternion.copy(f.q); P.state = 'placed'; V.nudged = (V.nudged || 0) + 1; yield* hand(DM.hand.clone().add(new T.Vector3(0, .3, 0)));
