@@ -1,0 +1,2651 @@
+{
+  "name": "A0_Workbench_Frame",
+  "origin": "Original plate-20 datum at ground, x=0 left end and y=0 centreline of the new front board. True new front-left corner (- in y) = (0,-.1125,0).",
+  "axes": "x right, y rearward, z up. Box local axes length,width,thickness. Rotation in degrees, intrinsic orientation represented by Rz(yaw) Ry(pitch) Rx(roll).",
+  "status": "PROPOSED game blueprint. Owner and blueprint A inputs below are fixed. All other dimensions, masses, tools, foundation and choreography are proposed simulation values.",
+  "provenance": {
+    "brief": "games/living-islands/asks/CHATGPT_BRIEF_BENCH_FRAME_7DEC.txt @ 1abaa0cf",
+    "interface": "A_Workbench_Three_Boards.json, joints J1–J4",
+    "fixed": "Four 0.10 × 0.10 m posts at the four specified centres, heads z=.900. A battens .022; boards .038; surface z=.960. One crab, approx. 25 kg per lift. Firm sandy ground.",
+    "proposal": "Steel crossbars and buried post extensions; rail and brace details, reusable jigs, tool capacity checks and terrain handling."
+  },
+  "pieces": [
+    {
+      "id": "bed_Lfront",
+      "kind": "level bed",
+      "material": "packed gravel",
+      "LWT_m": [
+        0.4,
+        0.28,
+        0.05
+      ],
+      "centre_m": [
+        0.1,
+        -0.075,
+        -0.375
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 1700,
+      "mass_kg": 9.52,
+      "source": "camp gravel delivered in small scoops"
+    },
+    {
+      "id": "existing_Lfront",
+      "kind": "leg",
+      "material": "pine",
+      "LWT_m": [
+        1.25,
+        0.1,
+        0.1
+      ],
+      "centre_m": [
+        0.1,
+        -0.075,
+        0.275
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -90,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 6.5,
+      "source": "camp cut square post"
+    },
+    {
+      "id": "key_Lfront",
+      "kind": "buried crossbar",
+      "material": "steel",
+      "LWT_m": [
+        0.32,
+        0.05,
+        0.008
+      ],
+      "centre_m": [
+        0.1,
+        -0.129,
+        -0.24
+      ],
+      "roll_pitch_yaw_deg": [
+        90,
+        0,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 7850,
+      "mass_kg": 1.0048,
+      "source": "camp cut salvaged flat bar"
+    },
+    {
+      "id": "A0_F01",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.06,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        0.074,
+        -0.103,
+        -0.24
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.013317,
+      "source": "salvaged countersunk screws"
+    },
+    {
+      "id": "A0_F02",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.06,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        0.126,
+        -0.103,
+        -0.24
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.013317,
+      "source": "salvaged countersunk screws"
+    },
+    {
+      "id": "fill_Lfront",
+      "kind": "compacted backfill",
+      "material": "compacted site sand",
+      "LWT_m": [
+        0.4,
+        0.28,
+        0.35
+      ],
+      "centre_m": [
+        0.1,
+        -0.075,
+        -0.175
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "difference",
+      "density_kg_m3": 1650,
+      "mass_kg": 58.6938,
+      "source": "reuse excavated sand",
+      "subtract_intersections": [
+        "existing_Lfront",
+        "key_Lfront"
+      ],
+      "net_volume_m3": 0.035572
+    },
+    {
+      "id": "bed_Lrear",
+      "kind": "level bed",
+      "material": "packed gravel",
+      "LWT_m": [
+        0.4,
+        0.28,
+        0.05
+      ],
+      "centre_m": [
+        0.1,
+        0.525,
+        -0.375
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 1700,
+      "mass_kg": 9.52,
+      "source": "camp gravel delivered in small scoops"
+    },
+    {
+      "id": "existing_Lrear",
+      "kind": "leg",
+      "material": "pine",
+      "LWT_m": [
+        1.25,
+        0.1,
+        0.1
+      ],
+      "centre_m": [
+        0.1,
+        0.525,
+        0.275
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -90,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 6.5,
+      "source": "camp cut square post"
+    },
+    {
+      "id": "key_Lrear",
+      "kind": "buried crossbar",
+      "material": "steel",
+      "LWT_m": [
+        0.32,
+        0.05,
+        0.008
+      ],
+      "centre_m": [
+        0.1,
+        0.471,
+        -0.24
+      ],
+      "roll_pitch_yaw_deg": [
+        90,
+        0,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 7850,
+      "mass_kg": 1.0048,
+      "source": "camp cut salvaged flat bar"
+    },
+    {
+      "id": "A0_F03",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.06,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        0.074,
+        0.497,
+        -0.24
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.013317,
+      "source": "salvaged countersunk screws"
+    },
+    {
+      "id": "A0_F04",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.06,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        0.126,
+        0.497,
+        -0.24
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.013317,
+      "source": "salvaged countersunk screws"
+    },
+    {
+      "id": "fill_Lrear",
+      "kind": "compacted backfill",
+      "material": "compacted site sand",
+      "LWT_m": [
+        0.4,
+        0.28,
+        0.35
+      ],
+      "centre_m": [
+        0.1,
+        0.525,
+        -0.175
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "difference",
+      "density_kg_m3": 1650,
+      "mass_kg": 58.6938,
+      "source": "reuse excavated sand",
+      "subtract_intersections": [
+        "existing_Lrear",
+        "key_Lrear"
+      ],
+      "net_volume_m3": 0.035572
+    },
+    {
+      "id": "bed_Rfront",
+      "kind": "level bed",
+      "material": "packed gravel",
+      "LWT_m": [
+        0.4,
+        0.28,
+        0.05
+      ],
+      "centre_m": [
+        1.7,
+        -0.075,
+        -0.375
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 1700,
+      "mass_kg": 9.52,
+      "source": "camp gravel delivered in small scoops"
+    },
+    {
+      "id": "existing_Rfront",
+      "kind": "leg",
+      "material": "pine",
+      "LWT_m": [
+        1.25,
+        0.1,
+        0.1
+      ],
+      "centre_m": [
+        1.7,
+        -0.075,
+        0.275
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -90,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 6.5,
+      "source": "camp cut square post"
+    },
+    {
+      "id": "key_Rfront",
+      "kind": "buried crossbar",
+      "material": "steel",
+      "LWT_m": [
+        0.32,
+        0.05,
+        0.008
+      ],
+      "centre_m": [
+        1.7,
+        -0.129,
+        -0.24
+      ],
+      "roll_pitch_yaw_deg": [
+        90,
+        0,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 7850,
+      "mass_kg": 1.0048,
+      "source": "camp cut salvaged flat bar"
+    },
+    {
+      "id": "A0_F05",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.06,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        1.674,
+        -0.103,
+        -0.24
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.013317,
+      "source": "salvaged countersunk screws"
+    },
+    {
+      "id": "A0_F06",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.06,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        1.726,
+        -0.103,
+        -0.24
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.013317,
+      "source": "salvaged countersunk screws"
+    },
+    {
+      "id": "fill_Rfront",
+      "kind": "compacted backfill",
+      "material": "compacted site sand",
+      "LWT_m": [
+        0.4,
+        0.28,
+        0.35
+      ],
+      "centre_m": [
+        1.7,
+        -0.075,
+        -0.175
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "difference",
+      "density_kg_m3": 1650,
+      "mass_kg": 58.6938,
+      "source": "reuse excavated sand",
+      "subtract_intersections": [
+        "existing_Rfront",
+        "key_Rfront"
+      ],
+      "net_volume_m3": 0.035572
+    },
+    {
+      "id": "bed_Rrear",
+      "kind": "level bed",
+      "material": "packed gravel",
+      "LWT_m": [
+        0.4,
+        0.28,
+        0.05
+      ],
+      "centre_m": [
+        1.7,
+        0.525,
+        -0.375
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 1700,
+      "mass_kg": 9.52,
+      "source": "camp gravel delivered in small scoops"
+    },
+    {
+      "id": "existing_Rrear",
+      "kind": "leg",
+      "material": "pine",
+      "LWT_m": [
+        1.25,
+        0.1,
+        0.1
+      ],
+      "centre_m": [
+        1.7,
+        0.525,
+        0.275
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        -90,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 6.5,
+      "source": "camp cut square post"
+    },
+    {
+      "id": "key_Rrear",
+      "kind": "buried crossbar",
+      "material": "steel",
+      "LWT_m": [
+        0.32,
+        0.05,
+        0.008
+      ],
+      "centre_m": [
+        1.7,
+        0.471,
+        -0.24
+      ],
+      "roll_pitch_yaw_deg": [
+        90,
+        0,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 7850,
+      "mass_kg": 1.0048,
+      "source": "camp cut salvaged flat bar"
+    },
+    {
+      "id": "A0_F07",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.06,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        1.674,
+        0.497,
+        -0.24
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.013317,
+      "source": "salvaged countersunk screws"
+    },
+    {
+      "id": "A0_F08",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.06,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        1.726,
+        0.497,
+        -0.24
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.013317,
+      "source": "salvaged countersunk screws"
+    },
+    {
+      "id": "fill_Rrear",
+      "kind": "compacted backfill",
+      "material": "compacted site sand",
+      "LWT_m": [
+        0.4,
+        0.28,
+        0.35
+      ],
+      "centre_m": [
+        1.7,
+        0.525,
+        -0.175
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "difference",
+      "density_kg_m3": 1650,
+      "mass_kg": 58.6938,
+      "source": "reuse excavated sand",
+      "subtract_intersections": [
+        "existing_Rrear",
+        "key_Rrear"
+      ],
+      "net_volume_m3": 0.035572
+    },
+    {
+      "id": "rail_front",
+      "kind": "rail",
+      "material": "pine",
+      "LWT_m": [
+        1.7,
+        0.225,
+        0.038
+      ],
+      "centre_m": [
+        0.9,
+        -0.144,
+        0.7175
+      ],
+      "roll_pitch_yaw_deg": [
+        90,
+        -0.0,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 7.5582,
+      "source": "camp cut scaffold board"
+    },
+    {
+      "id": "A0_F09",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.08,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        0.1,
+        -0.123,
+        0.64
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.017756,
+      "source": "salvaged countersunk screws"
+    },
+    {
+      "id": "A0_F10",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.08,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        0.1,
+        -0.123,
+        0.79
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.017756,
+      "source": "salvaged countersunk screws"
+    },
+    {
+      "id": "A0_F11",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.08,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        1.7,
+        -0.123,
+        0.64
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.017756,
+      "source": "salvaged countersunk screws"
+    },
+    {
+      "id": "A0_F12",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.08,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        1.7,
+        -0.123,
+        0.79
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.017756,
+      "source": "salvaged countersunk screws"
+    },
+    {
+      "id": "rail_rear",
+      "kind": "rail",
+      "material": "pine",
+      "LWT_m": [
+        1.7,
+        0.225,
+        0.038
+      ],
+      "centre_m": [
+        0.9,
+        0.594,
+        0.7175
+      ],
+      "roll_pitch_yaw_deg": [
+        90,
+        -0.0,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 7.5582,
+      "source": "camp cut scaffold board"
+    },
+    {
+      "id": "A0_F13",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.08,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        0.1,
+        0.573,
+        0.64
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        -90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.017756,
+      "source": "salvaged countersunk screws"
+    },
+    {
+      "id": "A0_F14",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.08,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        0.1,
+        0.573,
+        0.79
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        -90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.017756,
+      "source": "salvaged countersunk screws"
+    },
+    {
+      "id": "A0_F15",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.08,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        1.7,
+        0.573,
+        0.64
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        -90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.017756,
+      "source": "salvaged countersunk screws"
+    },
+    {
+      "id": "A0_F16",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.08,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        1.7,
+        0.573,
+        0.79
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        -90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.017756,
+      "source": "salvaged countersunk screws"
+    },
+    {
+      "id": "rail_left",
+      "kind": "rail",
+      "material": "pine",
+      "LWT_m": [
+        0.68,
+        0.225,
+        0.038
+      ],
+      "centre_m": [
+        0.031,
+        0.225,
+        0.7175
+      ],
+      "roll_pitch_yaw_deg": [
+        90,
+        -0.0,
+        90
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 3.02328,
+      "source": "camp cut scaffold board"
+    },
+    {
+      "id": "A0_F17",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.08,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        0.052,
+        -0.075,
+        0.66
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.017756,
+      "source": "salvaged countersunk screws"
+    },
+    {
+      "id": "A0_F18",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.08,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        0.052,
+        -0.075,
+        0.77
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.017756,
+      "source": "salvaged countersunk screws"
+    },
+    {
+      "id": "A0_F19",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.08,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        0.052,
+        0.525,
+        0.66
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.017756,
+      "source": "salvaged countersunk screws"
+    },
+    {
+      "id": "A0_F20",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.08,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        0.052,
+        0.525,
+        0.77
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        0
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.017756,
+      "source": "salvaged countersunk screws"
+    },
+    {
+      "id": "rail_right",
+      "kind": "rail",
+      "material": "pine",
+      "LWT_m": [
+        0.68,
+        0.225,
+        0.038
+      ],
+      "centre_m": [
+        1.769,
+        0.225,
+        0.7175
+      ],
+      "roll_pitch_yaw_deg": [
+        90,
+        -0.0,
+        90
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 3.02328,
+      "source": "camp cut scaffold board"
+    },
+    {
+      "id": "A0_F21",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.08,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        1.748,
+        -0.075,
+        0.66
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        180
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.017756,
+      "source": "salvaged countersunk screws"
+    },
+    {
+      "id": "A0_F22",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.08,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        1.748,
+        -0.075,
+        0.77
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        180
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.017756,
+      "source": "salvaged countersunk screws"
+    },
+    {
+      "id": "A0_F23",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.08,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        1.748,
+        0.525,
+        0.66
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        180
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.017756,
+      "source": "salvaged countersunk screws"
+    },
+    {
+      "id": "A0_F24",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.08,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        1.748,
+        0.525,
+        0.77
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        180
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.017756,
+      "source": "salvaged countersunk screws"
+    },
+    {
+      "id": "brace_front",
+      "kind": "diagonal brace",
+      "material": "pine",
+      "LWT_m": [
+        1.69,
+        0.111,
+        0.038
+      ],
+      "centre_m": [
+        0.9,
+        -0.144,
+        0.33
+      ],
+      "roll_pitch_yaw_deg": [
+        90,
+        -10.61965528,
+        0
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 3.706778,
+      "source": "camp cut scaffold board"
+    },
+    {
+      "id": "A0_F25",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.08,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        0.1,
+        -0.123,
+        0.158
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.017756,
+      "source": "salvaged countersunk screws"
+    },
+    {
+      "id": "A0_F26",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.08,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        0.1,
+        -0.123,
+        0.202
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.017756,
+      "source": "salvaged countersunk screws"
+    },
+    {
+      "id": "A0_F27",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.08,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        1.7,
+        -0.123,
+        0.458
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.017756,
+      "source": "salvaged countersunk screws"
+    },
+    {
+      "id": "A0_F28",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.08,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        1.7,
+        -0.123,
+        0.502
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        90
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.017756,
+      "source": "salvaged countersunk screws"
+    },
+    {
+      "id": "brace_right",
+      "kind": "diagonal brace",
+      "material": "pine",
+      "LWT_m": [
+        0.735,
+        0.111,
+        0.038
+      ],
+      "centre_m": [
+        1.769,
+        0.225,
+        0.31
+      ],
+      "roll_pitch_yaw_deg": [
+        90,
+        26.56505118,
+        90
+      ],
+      "shape": "box",
+      "density_kg_m3": 520,
+      "mass_kg": 1.61212,
+      "source": "camp cut scaffold board"
+    },
+    {
+      "id": "A0_F29",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.08,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        1.748,
+        -0.075,
+        0.438
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        180
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.017756,
+      "source": "salvaged countersunk screws"
+    },
+    {
+      "id": "A0_F30",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.08,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        1.748,
+        -0.075,
+        0.482
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        180
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.017756,
+      "source": "salvaged countersunk screws"
+    },
+    {
+      "id": "A0_F31",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.08,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        1.748,
+        0.525,
+        0.138
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        180
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.017756,
+      "source": "salvaged countersunk screws"
+    },
+    {
+      "id": "A0_F32",
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.08,
+        0.006,
+        0.006
+      ],
+      "centre_m": [
+        1.748,
+        0.525,
+        0.182
+      ],
+      "roll_pitch_yaw_deg": [
+        0,
+        0,
+        180
+      ],
+      "shape": "cylinder",
+      "density_kg_m3": 7850,
+      "mass_kg": 0.017756,
+      "source": "salvaged countersunk screws"
+    }
+  ],
+  "joints": [
+    {
+      "id": "J0_1",
+      "pieces": [
+        "key_Lfront",
+        "existing_Lfront"
+      ],
+      "kind": "piloted face fixing",
+      "fixing": "A0_F01",
+      "tool": "pilot bit then small driver",
+      "length_m": 0.06,
+      "diameter_m": 0.006,
+      "count": 1
+    },
+    {
+      "id": "J0_2",
+      "pieces": [
+        "key_Lfront",
+        "existing_Lfront"
+      ],
+      "kind": "piloted face fixing",
+      "fixing": "A0_F02",
+      "tool": "pilot bit then small driver",
+      "length_m": 0.06,
+      "diameter_m": 0.006,
+      "count": 1
+    },
+    {
+      "id": "J0_3",
+      "pieces": [
+        "existing_Lfront",
+        "bed_Lfront"
+      ],
+      "kind": "post end bears on compacted gravel",
+      "fixing": null,
+      "tool": "grip"
+    },
+    {
+      "id": "J0_4",
+      "pieces": [
+        "key_Lfront",
+        "fill_Lfront"
+      ],
+      "kind": "compacted cover bears on projecting wings",
+      "fixing": null,
+      "tool": "hand tamper"
+    },
+    {
+      "id": "J0_5",
+      "pieces": [
+        "existing_Lfront",
+        "fill_Lfront"
+      ],
+      "kind": "packed side contact",
+      "fixing": null,
+      "tool": "hand tamper"
+    },
+    {
+      "id": "J0_6",
+      "pieces": [
+        "key_Lrear",
+        "existing_Lrear"
+      ],
+      "kind": "piloted face fixing",
+      "fixing": "A0_F03",
+      "tool": "pilot bit then small driver",
+      "length_m": 0.06,
+      "diameter_m": 0.006,
+      "count": 1
+    },
+    {
+      "id": "J0_7",
+      "pieces": [
+        "key_Lrear",
+        "existing_Lrear"
+      ],
+      "kind": "piloted face fixing",
+      "fixing": "A0_F04",
+      "tool": "pilot bit then small driver",
+      "length_m": 0.06,
+      "diameter_m": 0.006,
+      "count": 1
+    },
+    {
+      "id": "J0_8",
+      "pieces": [
+        "existing_Lrear",
+        "bed_Lrear"
+      ],
+      "kind": "post end bears on compacted gravel",
+      "fixing": null,
+      "tool": "grip"
+    },
+    {
+      "id": "J0_9",
+      "pieces": [
+        "key_Lrear",
+        "fill_Lrear"
+      ],
+      "kind": "compacted cover bears on projecting wings",
+      "fixing": null,
+      "tool": "hand tamper"
+    },
+    {
+      "id": "J0_10",
+      "pieces": [
+        "existing_Lrear",
+        "fill_Lrear"
+      ],
+      "kind": "packed side contact",
+      "fixing": null,
+      "tool": "hand tamper"
+    },
+    {
+      "id": "J0_11",
+      "pieces": [
+        "key_Rfront",
+        "existing_Rfront"
+      ],
+      "kind": "piloted face fixing",
+      "fixing": "A0_F05",
+      "tool": "pilot bit then small driver",
+      "length_m": 0.06,
+      "diameter_m": 0.006,
+      "count": 1
+    },
+    {
+      "id": "J0_12",
+      "pieces": [
+        "key_Rfront",
+        "existing_Rfront"
+      ],
+      "kind": "piloted face fixing",
+      "fixing": "A0_F06",
+      "tool": "pilot bit then small driver",
+      "length_m": 0.06,
+      "diameter_m": 0.006,
+      "count": 1
+    },
+    {
+      "id": "J0_13",
+      "pieces": [
+        "existing_Rfront",
+        "bed_Rfront"
+      ],
+      "kind": "post end bears on compacted gravel",
+      "fixing": null,
+      "tool": "grip"
+    },
+    {
+      "id": "J0_14",
+      "pieces": [
+        "key_Rfront",
+        "fill_Rfront"
+      ],
+      "kind": "compacted cover bears on projecting wings",
+      "fixing": null,
+      "tool": "hand tamper"
+    },
+    {
+      "id": "J0_15",
+      "pieces": [
+        "existing_Rfront",
+        "fill_Rfront"
+      ],
+      "kind": "packed side contact",
+      "fixing": null,
+      "tool": "hand tamper"
+    },
+    {
+      "id": "J0_16",
+      "pieces": [
+        "key_Rrear",
+        "existing_Rrear"
+      ],
+      "kind": "piloted face fixing",
+      "fixing": "A0_F07",
+      "tool": "pilot bit then small driver",
+      "length_m": 0.06,
+      "diameter_m": 0.006,
+      "count": 1
+    },
+    {
+      "id": "J0_17",
+      "pieces": [
+        "key_Rrear",
+        "existing_Rrear"
+      ],
+      "kind": "piloted face fixing",
+      "fixing": "A0_F08",
+      "tool": "pilot bit then small driver",
+      "length_m": 0.06,
+      "diameter_m": 0.006,
+      "count": 1
+    },
+    {
+      "id": "J0_18",
+      "pieces": [
+        "existing_Rrear",
+        "bed_Rrear"
+      ],
+      "kind": "post end bears on compacted gravel",
+      "fixing": null,
+      "tool": "grip"
+    },
+    {
+      "id": "J0_19",
+      "pieces": [
+        "key_Rrear",
+        "fill_Rrear"
+      ],
+      "kind": "compacted cover bears on projecting wings",
+      "fixing": null,
+      "tool": "hand tamper"
+    },
+    {
+      "id": "J0_20",
+      "pieces": [
+        "existing_Rrear",
+        "fill_Rrear"
+      ],
+      "kind": "packed side contact",
+      "fixing": null,
+      "tool": "hand tamper"
+    },
+    {
+      "id": "J0_21",
+      "pieces": [
+        "rail_front",
+        "existing_Lfront"
+      ],
+      "kind": "piloted face fixing",
+      "fixing": "A0_F09",
+      "tool": "pilot bit then small driver",
+      "length_m": 0.08,
+      "diameter_m": 0.006,
+      "count": 1
+    },
+    {
+      "id": "J0_22",
+      "pieces": [
+        "rail_front",
+        "existing_Lfront"
+      ],
+      "kind": "piloted face fixing",
+      "fixing": "A0_F10",
+      "tool": "pilot bit then small driver",
+      "length_m": 0.08,
+      "diameter_m": 0.006,
+      "count": 1
+    },
+    {
+      "id": "J0_23",
+      "pieces": [
+        "rail_front",
+        "existing_Rfront"
+      ],
+      "kind": "piloted face fixing",
+      "fixing": "A0_F11",
+      "tool": "pilot bit then small driver",
+      "length_m": 0.08,
+      "diameter_m": 0.006,
+      "count": 1
+    },
+    {
+      "id": "J0_24",
+      "pieces": [
+        "rail_front",
+        "existing_Rfront"
+      ],
+      "kind": "piloted face fixing",
+      "fixing": "A0_F12",
+      "tool": "pilot bit then small driver",
+      "length_m": 0.08,
+      "diameter_m": 0.006,
+      "count": 1
+    },
+    {
+      "id": "J0_25",
+      "pieces": [
+        "rail_rear",
+        "existing_Lrear"
+      ],
+      "kind": "piloted face fixing",
+      "fixing": "A0_F13",
+      "tool": "pilot bit then small driver",
+      "length_m": 0.08,
+      "diameter_m": 0.006,
+      "count": 1
+    },
+    {
+      "id": "J0_26",
+      "pieces": [
+        "rail_rear",
+        "existing_Lrear"
+      ],
+      "kind": "piloted face fixing",
+      "fixing": "A0_F14",
+      "tool": "pilot bit then small driver",
+      "length_m": 0.08,
+      "diameter_m": 0.006,
+      "count": 1
+    },
+    {
+      "id": "J0_27",
+      "pieces": [
+        "rail_rear",
+        "existing_Rrear"
+      ],
+      "kind": "piloted face fixing",
+      "fixing": "A0_F15",
+      "tool": "pilot bit then small driver",
+      "length_m": 0.08,
+      "diameter_m": 0.006,
+      "count": 1
+    },
+    {
+      "id": "J0_28",
+      "pieces": [
+        "rail_rear",
+        "existing_Rrear"
+      ],
+      "kind": "piloted face fixing",
+      "fixing": "A0_F16",
+      "tool": "pilot bit then small driver",
+      "length_m": 0.08,
+      "diameter_m": 0.006,
+      "count": 1
+    },
+    {
+      "id": "J0_29",
+      "pieces": [
+        "rail_left",
+        "existing_Lfront"
+      ],
+      "kind": "piloted face fixing",
+      "fixing": "A0_F17",
+      "tool": "pilot bit then small driver",
+      "length_m": 0.08,
+      "diameter_m": 0.006,
+      "count": 1
+    },
+    {
+      "id": "J0_30",
+      "pieces": [
+        "rail_left",
+        "existing_Lfront"
+      ],
+      "kind": "piloted face fixing",
+      "fixing": "A0_F18",
+      "tool": "pilot bit then small driver",
+      "length_m": 0.08,
+      "diameter_m": 0.006,
+      "count": 1
+    },
+    {
+      "id": "J0_31",
+      "pieces": [
+        "rail_left",
+        "existing_Lrear"
+      ],
+      "kind": "piloted face fixing",
+      "fixing": "A0_F19",
+      "tool": "pilot bit then small driver",
+      "length_m": 0.08,
+      "diameter_m": 0.006,
+      "count": 1
+    },
+    {
+      "id": "J0_32",
+      "pieces": [
+        "rail_left",
+        "existing_Lrear"
+      ],
+      "kind": "piloted face fixing",
+      "fixing": "A0_F20",
+      "tool": "pilot bit then small driver",
+      "length_m": 0.08,
+      "diameter_m": 0.006,
+      "count": 1
+    },
+    {
+      "id": "J0_33",
+      "pieces": [
+        "rail_right",
+        "existing_Rfront"
+      ],
+      "kind": "piloted face fixing",
+      "fixing": "A0_F21",
+      "tool": "pilot bit then small driver",
+      "length_m": 0.08,
+      "diameter_m": 0.006,
+      "count": 1
+    },
+    {
+      "id": "J0_34",
+      "pieces": [
+        "rail_right",
+        "existing_Rfront"
+      ],
+      "kind": "piloted face fixing",
+      "fixing": "A0_F22",
+      "tool": "pilot bit then small driver",
+      "length_m": 0.08,
+      "diameter_m": 0.006,
+      "count": 1
+    },
+    {
+      "id": "J0_35",
+      "pieces": [
+        "rail_right",
+        "existing_Rrear"
+      ],
+      "kind": "piloted face fixing",
+      "fixing": "A0_F23",
+      "tool": "pilot bit then small driver",
+      "length_m": 0.08,
+      "diameter_m": 0.006,
+      "count": 1
+    },
+    {
+      "id": "J0_36",
+      "pieces": [
+        "rail_right",
+        "existing_Rrear"
+      ],
+      "kind": "piloted face fixing",
+      "fixing": "A0_F24",
+      "tool": "pilot bit then small driver",
+      "length_m": 0.08,
+      "diameter_m": 0.006,
+      "count": 1
+    },
+    {
+      "id": "J0_37",
+      "pieces": [
+        "brace_front",
+        "existing_Lfront"
+      ],
+      "kind": "piloted face fixing",
+      "fixing": "A0_F25",
+      "tool": "pilot bit then small driver",
+      "length_m": 0.08,
+      "diameter_m": 0.006,
+      "count": 1
+    },
+    {
+      "id": "J0_38",
+      "pieces": [
+        "brace_front",
+        "existing_Lfront"
+      ],
+      "kind": "piloted face fixing",
+      "fixing": "A0_F26",
+      "tool": "pilot bit then small driver",
+      "length_m": 0.08,
+      "diameter_m": 0.006,
+      "count": 1
+    },
+    {
+      "id": "J0_39",
+      "pieces": [
+        "brace_front",
+        "existing_Rfront"
+      ],
+      "kind": "piloted face fixing",
+      "fixing": "A0_F27",
+      "tool": "pilot bit then small driver",
+      "length_m": 0.08,
+      "diameter_m": 0.006,
+      "count": 1
+    },
+    {
+      "id": "J0_40",
+      "pieces": [
+        "brace_front",
+        "existing_Rfront"
+      ],
+      "kind": "piloted face fixing",
+      "fixing": "A0_F28",
+      "tool": "pilot bit then small driver",
+      "length_m": 0.08,
+      "diameter_m": 0.006,
+      "count": 1
+    },
+    {
+      "id": "J0_41",
+      "pieces": [
+        "brace_right",
+        "existing_Rfront"
+      ],
+      "kind": "piloted face fixing",
+      "fixing": "A0_F29",
+      "tool": "pilot bit then small driver",
+      "length_m": 0.08,
+      "diameter_m": 0.006,
+      "count": 1
+    },
+    {
+      "id": "J0_42",
+      "pieces": [
+        "brace_right",
+        "existing_Rfront"
+      ],
+      "kind": "piloted face fixing",
+      "fixing": "A0_F30",
+      "tool": "pilot bit then small driver",
+      "length_m": 0.08,
+      "diameter_m": 0.006,
+      "count": 1
+    },
+    {
+      "id": "J0_43",
+      "pieces": [
+        "brace_right",
+        "existing_Rrear"
+      ],
+      "kind": "piloted face fixing",
+      "fixing": "A0_F31",
+      "tool": "pilot bit then small driver",
+      "length_m": 0.08,
+      "diameter_m": 0.006,
+      "count": 1
+    },
+    {
+      "id": "J0_44",
+      "pieces": [
+        "brace_right",
+        "existing_Rrear"
+      ],
+      "kind": "piloted face fixing",
+      "fixing": "A0_F32",
+      "tool": "pilot bit then small driver",
+      "length_m": 0.08,
+      "diameter_m": 0.006,
+      "count": 1
+    }
+  ],
+  "steps": [
+    {
+      "n": 1,
+      "action": "Start with bare ground at the new bench site. At the existing camp workbench, measure usable shell bays and latch the selected small tools. Verify claw clearance with shell closed.",
+      "robot": "crab",
+      "tool": "shell bays and grip",
+      "requires": "arms fix and shell loading available",
+      "support": "camp workbench supports tools during transfer",
+      "release": "each tool retained before drive"
+    },
+    {
+      "n": 2,
+      "action": "At camp, cut the stock in cutting-list order. Drill two clearance holes through each bar and pilot the post, then fit every crossbar with its two screws. Its centre is 110 mm up from the foot. Bundle the offcuts separately.",
+      "robot": "crab",
+      "tool": "clamped camp wood saw, metal saw, drill and small driver",
+      "requires": "stock and shell prepared",
+      "support": "bench vice and outfeed blocks",
+      "release": "release one keyed post only after both screw seats check",
+      "stage_cut_stock": true,
+      "stage_fixings_for": [
+        "key_Lfront",
+        "key_Lrear",
+        "key_Rfront",
+        "key_Rrear"
+      ]
+    },
+    {
+      "n": 3,
+      "action": "Travel from camp. Collector shuttles one member per trip on its bed and brings the reusable supports, small gravel loads and oversized digging/tamping implements as cargo. Park material on chocks. Crab drives with small tools latched beneath shell.",
+      "robot": "collector and crab",
+      "tool": "carrier bed, chocks and shell bays",
+      "requires": "cuts and keyed feet checked",
+      "support": "straps and chocks",
+      "release": "unstrap one item after the bed is parked and level"
+    },
+    {
+      "n": 4,
+      "action": "Probe the four positions. Set out centres, level datum and 1.600 × 0.600 m centre rectangle. Check both diagonals against 1.708801 m.",
+      "robot": "crab",
+      "tool": "probe, measure and protected datum",
+      "requires": "site bare and payload delivered",
+      "support": "ground holds marks outside holes",
+      "release": "accept firm sand and four distinct centres"
+    },
+    {
+      "n": 5,
+      "action": "Dig the marked 400 × 280 mm pocket to 400 mm below grade. Keep excavated sand beside it. Spread and tamp 50 mm of gravel, checking bed elevation −350 mm.",
+      "robot": "crab",
+      "tool": "digging tool, hand tamper and depth gauge",
+      "requires": "set-out accepted for Lfront",
+      "support": "ground confines bed",
+      "release": "accept bed and keep the hole clear",
+      "piece_ids": [
+        "bed_Lfront"
+      ]
+    },
+    {
+      "n": 6,
+      "action": "Lay the split alignment jig across the opening on firm ground. Lower the keyed post until its end bears on gravel. Align the crossbar along x on the front face. Close both guide clamps, probe head and check plumb in two planes.",
+      "robot": "crab",
+      "tool": "grip and split two-height guide",
+      "requires": "bed accepted and keyed foot screwed",
+      "support": "gravel carries weight; two latched guide collars on a braced base restrain tilt",
+      "release": "release grip only after collars latch and post stays put",
+      "piece_ids": [
+        "existing_Lfront",
+        "key_Lfront",
+        "A0_F01",
+        "A0_F02"
+      ]
+    },
+    {
+      "n": 7,
+      "action": "Pack recovered sand around post and both wings in lifts of at most 100 mm to grade. With guide still closed check head at 900 mm. Open guide, recheck and log the post.",
+      "robot": "crab",
+      "tool": "hand tamper and probe",
+      "requires": "post captured in guide",
+      "support": "bed, then compacted sand over and around crossbar",
+      "release": "if post shifts, re-clamp and re-seat bed; recover guide after stable reading",
+      "piece_ids": [
+        "fill_Lfront"
+      ]
+    },
+    {
+      "n": 8,
+      "action": "Dig the marked 400 × 280 mm pocket to 400 mm below grade. Keep excavated sand beside it. Spread and tamp 50 mm of gravel, checking bed elevation −350 mm.",
+      "robot": "crab",
+      "tool": "digging tool, hand tamper and depth gauge",
+      "requires": "set-out accepted for Lrear",
+      "support": "ground confines bed",
+      "release": "accept bed and keep the hole clear",
+      "piece_ids": [
+        "bed_Lrear"
+      ]
+    },
+    {
+      "n": 9,
+      "action": "Lay the split alignment jig across the opening on firm ground. Lower the keyed post until its end bears on gravel. Align the crossbar along x on the front face. Close both guide clamps, probe head and check plumb in two planes.",
+      "robot": "crab",
+      "tool": "grip and split two-height guide",
+      "requires": "bed accepted and keyed foot screwed",
+      "support": "gravel carries weight; two latched guide collars on a braced base restrain tilt",
+      "release": "release grip only after collars latch and post stays put",
+      "piece_ids": [
+        "existing_Lrear",
+        "key_Lrear",
+        "A0_F03",
+        "A0_F04"
+      ]
+    },
+    {
+      "n": 10,
+      "action": "Pack recovered sand around post and both wings in lifts of at most 100 mm to grade. With guide still closed check head at 900 mm. Open guide, recheck and log the post.",
+      "robot": "crab",
+      "tool": "hand tamper and probe",
+      "requires": "post captured in guide",
+      "support": "bed, then compacted sand over and around crossbar",
+      "release": "if post shifts, re-clamp and re-seat bed; recover guide after stable reading",
+      "piece_ids": [
+        "fill_Lrear"
+      ]
+    },
+    {
+      "n": 11,
+      "action": "Dig the marked 400 × 280 mm pocket to 400 mm below grade. Keep excavated sand beside it. Spread and tamp 50 mm of gravel, checking bed elevation −350 mm.",
+      "robot": "crab",
+      "tool": "digging tool, hand tamper and depth gauge",
+      "requires": "set-out accepted for Rfront",
+      "support": "ground confines bed",
+      "release": "accept bed and keep the hole clear",
+      "piece_ids": [
+        "bed_Rfront"
+      ]
+    },
+    {
+      "n": 12,
+      "action": "Lay the split alignment jig across the opening on firm ground. Lower the keyed post until its end bears on gravel. Align the crossbar along x on the front face. Close both guide clamps, probe head and check plumb in two planes.",
+      "robot": "crab",
+      "tool": "grip and split two-height guide",
+      "requires": "bed accepted and keyed foot screwed",
+      "support": "gravel carries weight; two latched guide collars on a braced base restrain tilt",
+      "release": "release grip only after collars latch and post stays put",
+      "piece_ids": [
+        "existing_Rfront",
+        "key_Rfront",
+        "A0_F05",
+        "A0_F06"
+      ]
+    },
+    {
+      "n": 13,
+      "action": "Pack recovered sand around post and both wings in lifts of at most 100 mm to grade. With guide still closed check head at 900 mm. Open guide, recheck and log the post.",
+      "robot": "crab",
+      "tool": "hand tamper and probe",
+      "requires": "post captured in guide",
+      "support": "bed, then compacted sand over and around crossbar",
+      "release": "if post shifts, re-clamp and re-seat bed; recover guide after stable reading",
+      "piece_ids": [
+        "fill_Rfront"
+      ]
+    },
+    {
+      "n": 14,
+      "action": "Dig the marked 400 × 280 mm pocket to 400 mm below grade. Keep excavated sand beside it. Spread and tamp 50 mm of gravel, checking bed elevation −350 mm.",
+      "robot": "crab",
+      "tool": "digging tool, hand tamper and depth gauge",
+      "requires": "set-out accepted for Rrear",
+      "support": "ground confines bed",
+      "release": "accept bed and keep the hole clear",
+      "piece_ids": [
+        "bed_Rrear"
+      ]
+    },
+    {
+      "n": 15,
+      "action": "Lay the split alignment jig across the opening on firm ground. Lower the keyed post until its end bears on gravel. Align the crossbar along x on the front face. Close both guide clamps, probe head and check plumb in two planes.",
+      "robot": "crab",
+      "tool": "grip and split two-height guide",
+      "requires": "bed accepted and keyed foot screwed",
+      "support": "gravel carries weight; two latched guide collars on a braced base restrain tilt",
+      "release": "release grip only after collars latch and post stays put",
+      "piece_ids": [
+        "existing_Rrear",
+        "key_Rrear",
+        "A0_F07",
+        "A0_F08"
+      ]
+    },
+    {
+      "n": 16,
+      "action": "Pack recovered sand around post and both wings in lifts of at most 100 mm to grade. With guide still closed check head at 900 mm. Open guide, recheck and log the post.",
+      "robot": "crab",
+      "tool": "hand tamper and probe",
+      "requires": "post captured in guide",
+      "support": "bed, then compacted sand over and around crossbar",
+      "release": "if post shifts, re-clamp and re-seat bed; recover guide after stable reading",
+      "piece_ids": [
+        "fill_Rrear"
+      ]
+    },
+    {
+      "n": 17,
+      "action": "Clamp two adjustable support blocks to the marked leg faces. Rest rail_front on both ledges and close the retaining clips. Pilot and drive two screws per end using the modelled centres.",
+      "robot": "crab",
+      "tool": "grip, two clamp-on ledges, shell pilot and small driver",
+      "requires": "four packed feet accepted",
+      "support": "both clipped ledges carry the loose member during tool change",
+      "release": "open clips and recover ledges after four screw seats checked",
+      "piece_ids": [
+        "rail_front",
+        "A0_F09",
+        "A0_F10",
+        "A0_F11",
+        "A0_F12"
+      ]
+    },
+    {
+      "n": 18,
+      "action": "Clamp two adjustable support blocks to the marked leg faces. Rest rail_rear on both ledges and close the retaining clips. Pilot and drive two screws per end using the modelled centres.",
+      "robot": "crab",
+      "tool": "grip, two clamp-on ledges, shell pilot and small driver",
+      "requires": "four packed feet accepted",
+      "support": "both clipped ledges carry the loose member during tool change",
+      "release": "open clips and recover ledges after four screw seats checked",
+      "piece_ids": [
+        "rail_rear",
+        "A0_F13",
+        "A0_F14",
+        "A0_F15",
+        "A0_F16"
+      ]
+    },
+    {
+      "n": 19,
+      "action": "Clamp two adjustable support blocks to the marked leg faces. Rest rail_left on both ledges and close the retaining clips. Pilot and drive two screws per end using the modelled centres.",
+      "robot": "crab",
+      "tool": "grip, two clamp-on ledges, shell pilot and small driver",
+      "requires": "four packed feet accepted",
+      "support": "both clipped ledges carry the loose member during tool change",
+      "release": "open clips and recover ledges after four screw seats checked",
+      "piece_ids": [
+        "rail_left",
+        "A0_F17",
+        "A0_F18",
+        "A0_F19",
+        "A0_F20"
+      ]
+    },
+    {
+      "n": 20,
+      "action": "Clamp two adjustable support blocks to the marked leg faces. Rest rail_right on both ledges and close the retaining clips. Pilot and drive two screws per end using the modelled centres.",
+      "robot": "crab",
+      "tool": "grip, two clamp-on ledges, shell pilot and small driver",
+      "requires": "four packed feet accepted",
+      "support": "both clipped ledges carry the loose member during tool change",
+      "release": "open clips and recover ledges after four screw seats checked",
+      "piece_ids": [
+        "rail_right",
+        "A0_F21",
+        "A0_F22",
+        "A0_F23",
+        "A0_F24"
+      ]
+    },
+    {
+      "n": 21,
+      "action": "Clamp two adjustable support blocks to the marked leg faces. Rest brace_front on both ledges and close the retaining clips. Pilot and drive two screws per end using the modelled centres.",
+      "robot": "crab",
+      "tool": "grip, two clamp-on ledges, shell pilot and small driver",
+      "requires": "four packed feet accepted; rails fixed",
+      "support": "both clipped ledges carry the loose member during tool change",
+      "release": "open clips and recover ledges after four screw seats checked",
+      "piece_ids": [
+        "brace_front",
+        "A0_F25",
+        "A0_F26",
+        "A0_F27",
+        "A0_F28"
+      ]
+    },
+    {
+      "n": 22,
+      "action": "Clamp two adjustable support blocks to the marked leg faces. Rest brace_right on both ledges and close the retaining clips. Pilot and drive two screws per end using the modelled centres.",
+      "robot": "crab",
+      "tool": "grip, two clamp-on ledges, shell pilot and small driver",
+      "requires": "four packed feet accepted; rails fixed",
+      "support": "both clipped ledges carry the loose member during tool change",
+      "release": "open clips and recover ledges after four screw seats checked",
+      "piece_ids": [
+        "brace_right",
+        "A0_F29",
+        "A0_F30",
+        "A0_F31",
+        "A0_F32"
+      ]
+    },
+    {
+      "n": 23,
+      "action": "Probe all four bare leg heads from the same datum. Require each within ±1 mm of 900 mm AND highest minus lowest ≤2 mm. Log four measured values. On failure keep A locked, clamp affected members, undo their fixings, unearth and re-bed the affected foot, reassemble and measure all four again.",
+      "robot": "crab",
+      "tool": "datum gauge and probe",
+      "requires": "rails and both braces fixed; guides removed",
+      "support": "four compacted footings and fixed frame",
+      "release": "publish frame_ready only on pass; A takes over at its stock preparation step",
+      "check_leg_heads": true
+    }
+  ],
+  "cutting": [
+    {
+      "stock_id": "post_L",
+      "material": "pine",
+      "operation": "crosscut",
+      "stock_LWT": [
+        2.7,
+        0.1,
+        0.1
+      ],
+      "ordered_crosscuts": [
+        {
+          "piece": "existing_Lfront",
+          "length": 1.25,
+          "kerf": 0.003,
+          "remainder_after": 1.447
+        },
+        {
+          "piece": "existing_Lrear",
+          "length": 1.25,
+          "kerf": 0.003,
+          "remainder_after": 0.194
+        }
+      ],
+      "offcut_LWT": [
+        0.194,
+        0.1,
+        0.1
+      ],
+      "kerf_volume_m3": 6e-05
+    },
+    {
+      "stock_id": "board_front",
+      "material": "pine",
+      "operation": "crosscut",
+      "stock_LWT": [
+        2.4,
+        0.225,
+        0.038
+      ],
+      "ordered_crosscuts": [
+        {
+          "piece": "rail_front",
+          "length": 1.7,
+          "kerf": 0.003,
+          "remainder_after": 0.697
+        },
+        {
+          "piece": "rail_left",
+          "length": 0.68,
+          "kerf": 0.003,
+          "remainder_after": 0.014
+        }
+      ],
+      "offcut_LWT": [
+        0.014,
+        0.225,
+        0.038
+      ],
+      "kerf_volume_m3": 5.13e-05
+    },
+    {
+      "stock_id": "post_R",
+      "material": "pine",
+      "operation": "crosscut",
+      "stock_LWT": [
+        2.7,
+        0.1,
+        0.1
+      ],
+      "ordered_crosscuts": [
+        {
+          "piece": "existing_Rfront",
+          "length": 1.25,
+          "kerf": 0.003,
+          "remainder_after": 1.447
+        },
+        {
+          "piece": "existing_Rrear",
+          "length": 1.25,
+          "kerf": 0.003,
+          "remainder_after": 0.194
+        }
+      ],
+      "offcut_LWT": [
+        0.194,
+        0.1,
+        0.1
+      ],
+      "kerf_volume_m3": 6e-05
+    },
+    {
+      "stock_id": "board_rear",
+      "material": "pine",
+      "operation": "crosscut",
+      "stock_LWT": [
+        2.4,
+        0.225,
+        0.038
+      ],
+      "ordered_crosscuts": [
+        {
+          "piece": "rail_rear",
+          "length": 1.7,
+          "kerf": 0.003,
+          "remainder_after": 0.697
+        },
+        {
+          "piece": "rail_right",
+          "length": 0.68,
+          "kerf": 0.003,
+          "remainder_after": 0.014
+        }
+      ],
+      "offcut_LWT": [
+        0.014,
+        0.225,
+        0.038
+      ],
+      "kerf_volume_m3": 5.13e-05
+    },
+    {
+      "stock_id": "brace_board",
+      "material": "pine",
+      "operation": "rip",
+      "stock_LWT": [
+        2.4,
+        0.225,
+        0.038
+      ],
+      "rip_kerf_m": 0.003,
+      "outputs": {
+        "strip_1": [
+          2.4,
+          0.111,
+          0.038
+        ],
+        "strip_2": [
+          2.4,
+          0.111,
+          0.038
+        ]
+      },
+      "kerf_volume_m3": 0.0002736
+    },
+    {
+      "stock_id": "strip_1",
+      "material": "pine",
+      "operation": "crosscut",
+      "stock_LWT": [
+        2.4,
+        0.111,
+        0.038
+      ],
+      "ordered_crosscuts": [
+        {
+          "piece": "brace_front",
+          "length": 1.69,
+          "kerf": 0.003,
+          "remainder_after": 0.707
+        }
+      ],
+      "offcut_LWT": [
+        0.707,
+        0.111,
+        0.038
+      ],
+      "kerf_volume_m3": 1.265e-05
+    },
+    {
+      "stock_id": "strip_2",
+      "material": "pine",
+      "operation": "crosscut",
+      "stock_LWT": [
+        2.4,
+        0.111,
+        0.038
+      ],
+      "ordered_crosscuts": [
+        {
+          "piece": "brace_right",
+          "length": 0.735,
+          "kerf": 0.003,
+          "remainder_after": 1.662
+        }
+      ],
+      "offcut_LWT": [
+        1.662,
+        0.111,
+        0.038
+      ],
+      "kerf_volume_m3": 1.265e-05
+    },
+    {
+      "stock_id": "key_bar",
+      "material": "steel",
+      "operation": "crosscut",
+      "stock_LWT": [
+        1.4,
+        0.05,
+        0.008
+      ],
+      "ordered_crosscuts": [
+        {
+          "piece": "key_Lfront",
+          "length": 0.32,
+          "kerf": 0.002,
+          "remainder_after": 1.078
+        },
+        {
+          "piece": "key_Lrear",
+          "length": 0.32,
+          "kerf": 0.002,
+          "remainder_after": 0.756
+        },
+        {
+          "piece": "key_Rfront",
+          "length": 0.32,
+          "kerf": 0.002,
+          "remainder_after": 0.434
+        },
+        {
+          "piece": "key_Rrear",
+          "length": 0.32,
+          "kerf": 0.002,
+          "remainder_after": 0.112
+        }
+      ],
+      "offcut_LWT": [
+        0.112,
+        0.05,
+        0.008
+      ],
+      "kerf_volume_m3": 3.2e-06
+    }
+  ],
+  "parts_list": [
+    {
+      "kind": "level bed",
+      "material": "packed gravel",
+      "LWT_m": [
+        0.4,
+        0.28,
+        0.05
+      ],
+      "mass_kg": 9.52,
+      "source": "camp gravel delivered in small scoops",
+      "quantity": 4,
+      "ids": [
+        "bed_Lfront",
+        "bed_Lrear",
+        "bed_Rfront",
+        "bed_Rrear"
+      ]
+    },
+    {
+      "kind": "leg",
+      "material": "pine",
+      "LWT_m": [
+        1.25,
+        0.1,
+        0.1
+      ],
+      "mass_kg": 6.5,
+      "source": "camp cut square post",
+      "quantity": 4,
+      "ids": [
+        "existing_Lfront",
+        "existing_Lrear",
+        "existing_Rfront",
+        "existing_Rrear"
+      ]
+    },
+    {
+      "kind": "buried crossbar",
+      "material": "steel",
+      "LWT_m": [
+        0.32,
+        0.05,
+        0.008
+      ],
+      "mass_kg": 1.0048,
+      "source": "camp cut salvaged flat bar",
+      "quantity": 4,
+      "ids": [
+        "key_Lfront",
+        "key_Lrear",
+        "key_Rfront",
+        "key_Rrear"
+      ]
+    },
+    {
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.06,
+        0.006,
+        0.006
+      ],
+      "mass_kg": 0.013317,
+      "source": "salvaged countersunk screws",
+      "quantity": 8,
+      "ids": [
+        "A0_F01",
+        "A0_F02",
+        "A0_F03",
+        "A0_F04",
+        "A0_F05",
+        "A0_F06",
+        "A0_F07",
+        "A0_F08"
+      ]
+    },
+    {
+      "kind": "compacted backfill",
+      "material": "compacted site sand",
+      "LWT_m": [
+        0.4,
+        0.28,
+        0.35
+      ],
+      "mass_kg": 58.6938,
+      "source": "reuse excavated sand",
+      "quantity": 4,
+      "ids": [
+        "fill_Lfront",
+        "fill_Lrear",
+        "fill_Rfront",
+        "fill_Rrear"
+      ]
+    },
+    {
+      "kind": "rail",
+      "material": "pine",
+      "LWT_m": [
+        1.7,
+        0.225,
+        0.038
+      ],
+      "mass_kg": 7.5582,
+      "source": "camp cut scaffold board",
+      "quantity": 2,
+      "ids": [
+        "rail_front",
+        "rail_rear"
+      ]
+    },
+    {
+      "kind": "wood screw",
+      "material": "steel",
+      "LWT_m": [
+        0.08,
+        0.006,
+        0.006
+      ],
+      "mass_kg": 0.017756,
+      "source": "salvaged countersunk screws",
+      "quantity": 24,
+      "ids": [
+        "A0_F09",
+        "A0_F10",
+        "A0_F11",
+        "A0_F12",
+        "A0_F13",
+        "A0_F14",
+        "A0_F15",
+        "A0_F16",
+        "A0_F17",
+        "A0_F18",
+        "A0_F19",
+        "A0_F20",
+        "A0_F21",
+        "A0_F22",
+        "A0_F23",
+        "A0_F24",
+        "A0_F25",
+        "A0_F26",
+        "A0_F27",
+        "A0_F28",
+        "A0_F29",
+        "A0_F30",
+        "A0_F31",
+        "A0_F32"
+      ]
+    },
+    {
+      "kind": "rail",
+      "material": "pine",
+      "LWT_m": [
+        0.68,
+        0.225,
+        0.038
+      ],
+      "mass_kg": 3.02328,
+      "source": "camp cut scaffold board",
+      "quantity": 2,
+      "ids": [
+        "rail_left",
+        "rail_right"
+      ]
+    },
+    {
+      "kind": "diagonal brace",
+      "material": "pine",
+      "LWT_m": [
+        1.69,
+        0.111,
+        0.038
+      ],
+      "mass_kg": 3.706778,
+      "source": "camp cut scaffold board",
+      "quantity": 1,
+      "ids": [
+        "brace_front"
+      ]
+    },
+    {
+      "kind": "diagonal brace",
+      "material": "pine",
+      "LWT_m": [
+        0.735,
+        0.111,
+        0.038
+      ],
+      "mass_kg": 1.61212,
+      "source": "camp cut scaffold board",
+      "quantity": 1,
+      "ids": [
+        "brace_right"
+      ]
+    }
+  ],
+  "totals": {
+    "installed_instances": 54,
+    "cut_members": 14,
+    "fixings": 32,
+    "terrain_components": 8,
+    "raw_cut_stock": 6,
+    "solid_mass_kg": 57.03374,
+    "packed_gravel_kg": 38.08,
+    "returned_to_holes_sand_kg": 234.7752,
+    "excavation_m3": 0.1792,
+    "loose_spoil_note": "Four nominal pockets before bulking. Surplus soil goes to the camp earth pile.",
+    "max_single_keyed_post_kg": 7.53143
+  },
+  "foundation": {
+    "firm": "Each post bears on a level gravel bed. A buried flat bar extends 110 mm beyond each side. Compacted sand over its wings resists lifting and packed sand around the post limits sway. The crab can preassemble and lower each keyed leg with its existing grip and driver. Needs no poured base or screw-pile torque head.",
+    "soft": "If probing finds a soft or saturated pocket, stop before installing and choose another firm patch.",
+    "stock_assumption": "Sound ground-contact-suitable salvaged posts, drilled flat bar, and corrosion-resistant screws. Long-term timber decay and real anchorage capacity are outside the game model.",
+    "jig": "Reusable split guide on a weighted outrigger base. Two openable collars above grade at z=.12 and .44 keep the post plumb. Base feet stand beyond the pocket with openings for backfilling. Return to carrier after each leg.",
+    "release_rule": "A member must touch its support and its clamps must latch before the holding claw opens. Only the crab drives fasteners. Stage one part at a time."
+  },
+  "handoff": {
+    "event": "frame_ready",
+    "initial_state": "bare_ground",
+    "target": "A_Workbench_Three_Boards",
+    "existing_anchor_ids": [
+      "existing_Lfront",
+      "existing_Lrear",
+      "existing_Rfront",
+      "existing_Rrear"
+    ],
+    "head_z_m": 0.9,
+    "tolerance_spread_m": 0.002,
+    "absolute_tolerance_m": 0.001,
+    "old_step_1": "Replace A step 1 with this measured readiness gate. Resolve J1–J4 to these very same leg IDs. Run A steps 2–12 with small tool swaps at the shell and saw work at camp.",
+    "tool_storage": "Full-size saw remains at the existing camp workbench for this sequence. Verify bay fit for each small tool. The build site has material chocks and workholding jigs. Return hand tools to shell bays. Large implements travel as collector cargo.",
+    "timing": "Work through contact and seating events. Travel, repeated tamping and retries contribute to total elapsed time; measure runtime in game."
+  },
+  "checks": [
+    "No frame part installed on start. Each of four physical feet follows excavation, bedding, alignment and packing.",
+    "All screws have one owner joint. Mark each fixing installed once, including on resume.",
+    "Check both bearing contacts before releasing each rail or brace.",
+    "Drive A fixing F1–F4 through the corresponding batten into the head centre.",
+    "Keep frame_ready false until the four measured readings pass the level gate."
+  ]
+}

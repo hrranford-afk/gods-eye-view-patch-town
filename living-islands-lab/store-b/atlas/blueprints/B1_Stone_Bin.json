@@ -1,0 +1,1105 @@
+{
+ "name": "B1_Stone_Bin",
+ "status": "Derived by the game's Claude from B_Stone_Store.json (steps 42 to 50, the bin only). Every piece, size and position is copied unchanged from B. The shelf is cut (it shares a board with the bin ends) but is NOT installed here: it needs the shed posts, so it stays staged.",
+ "origin": "Front-left post centre at ground. Positive y towards high rear; x across doorway. The bin stands on gravel inside where the shed will be; without the shed, at the same place on open level ground.",
+ "axes": "x right, y rearward, z up. Box local axes length,width,thickness. Rotation in degrees, intrinsic orientation represented by Rz(yaw) Ry(pitch) Rx(roll).",
+ "pieces": [
+  {
+   "id": "shelf",
+   "kind": "parts shelf",
+   "material": "pine",
+   "LWT_m": [
+    1.2,
+    0.225,
+    0.038
+   ],
+   "centre_m": [
+    0.2405,
+    1.45,
+    0.919
+   ],
+   "roll_pitch_yaw_deg": [
+    0,
+    0,
+    90
+   ],
+   "shape": "box",
+   "density_kg_m3": 520,
+   "mass_kg": 5.3352,
+   "source": "camp cut scaffold stock"
+  },
+  {
+   "id": "wallL",
+   "kind": "bin long side",
+   "material": "pine",
+   "LWT_m": [
+    1.2,
+    0.225,
+    0.038
+   ],
+   "centre_m": [
+    1.519,
+    1.45,
+    0.1125
+   ],
+   "roll_pitch_yaw_deg": [
+    90,
+    0,
+    90
+   ],
+   "shape": "box",
+   "density_kg_m3": 520,
+   "mass_kg": 5.3352,
+   "source": "camp cut scaffold stock"
+  },
+  {
+   "id": "wallR",
+   "kind": "bin long side",
+   "material": "pine",
+   "LWT_m": [
+    1.2,
+    0.225,
+    0.038
+   ],
+   "centre_m": [
+    1.881,
+    1.45,
+    0.1125
+   ],
+   "roll_pitch_yaw_deg": [
+    90,
+    0,
+    90
+   ],
+   "shape": "box",
+   "density_kg_m3": 520,
+   "mass_kg": 5.3352,
+   "source": "camp cut scaffold stock"
+  },
+  {
+   "id": "endF",
+   "kind": "bin end",
+   "material": "pine",
+   "LWT_m": [
+    0.324,
+    0.225,
+    0.038
+   ],
+   "centre_m": [
+    1.7,
+    0.869,
+    0.1125
+   ],
+   "roll_pitch_yaw_deg": [
+    90,
+    0,
+    0
+   ],
+   "shape": "box",
+   "density_kg_m3": 520,
+   "mass_kg": 1.440504,
+   "source": "camp cut scaffold stock"
+  },
+  {
+   "id": "endR",
+   "kind": "bin end",
+   "material": "pine",
+   "LWT_m": [
+    0.324,
+    0.225,
+    0.038
+   ],
+   "centre_m": [
+    1.7,
+    2.031,
+    0.1125
+   ],
+   "roll_pitch_yaw_deg": [
+    90,
+    0,
+    0
+   ],
+   "shape": "box",
+   "density_kg_m3": 520,
+   "mass_kg": 1.440504,
+   "source": "camp cut scaffold stock"
+  },
+  {
+   "id": "cleatLF",
+   "kind": "bin internal cleat",
+   "material": "pine",
+   "LWT_m": [
+    0.225,
+    0.05,
+    0.05
+   ],
+   "centre_m": [
+    1.563,
+    0.913,
+    0.1125
+   ],
+   "roll_pitch_yaw_deg": [
+    0,
+    -90,
+    0
+   ],
+   "shape": "box",
+   "density_kg_m3": 520,
+   "mass_kg": 0.2925,
+   "source": "camp cut NEW .05 square stock"
+  },
+  {
+   "id": "F68",
+   "kind": "bin screw",
+   "material": "steel",
+   "LWT_m": [
+    0.07,
+    0.006,
+    0.006
+   ],
+   "centre_m": [
+    1.535,
+    0.913,
+    0.055
+   ],
+   "roll_pitch_yaw_deg": [
+    0,
+    0,
+    0
+   ],
+   "shape": "cylinder",
+   "density_kg_m3": 7850,
+   "mass_kg": 0.015537,
+   "source": "scavenged hardware"
+  },
+  {
+   "id": "F69",
+   "kind": "bin screw",
+   "material": "steel",
+   "LWT_m": [
+    0.07,
+    0.006,
+    0.006
+   ],
+   "centre_m": [
+    1.563,
+    0.885,
+    0.08
+   ],
+   "roll_pitch_yaw_deg": [
+    0,
+    0,
+    90
+   ],
+   "shape": "cylinder",
+   "density_kg_m3": 7850,
+   "mass_kg": 0.015537,
+   "source": "scavenged hardware"
+  },
+  {
+   "id": "F70",
+   "kind": "bin screw",
+   "material": "steel",
+   "LWT_m": [
+    0.07,
+    0.006,
+    0.006
+   ],
+   "centre_m": [
+    1.535,
+    0.913,
+    0.165
+   ],
+   "roll_pitch_yaw_deg": [
+    0,
+    0,
+    0
+   ],
+   "shape": "cylinder",
+   "density_kg_m3": 7850,
+   "mass_kg": 0.015537,
+   "source": "scavenged hardware"
+  },
+  {
+   "id": "F71",
+   "kind": "bin screw",
+   "material": "steel",
+   "LWT_m": [
+    0.07,
+    0.006,
+    0.006
+   ],
+   "centre_m": [
+    1.563,
+    0.885,
+    0.19
+   ],
+   "roll_pitch_yaw_deg": [
+    0,
+    0,
+    90
+   ],
+   "shape": "cylinder",
+   "density_kg_m3": 7850,
+   "mass_kg": 0.015537,
+   "source": "scavenged hardware"
+  },
+  {
+   "id": "cleatLR",
+   "kind": "bin internal cleat",
+   "material": "pine",
+   "LWT_m": [
+    0.225,
+    0.05,
+    0.05
+   ],
+   "centre_m": [
+    1.563,
+    1.987,
+    0.1125
+   ],
+   "roll_pitch_yaw_deg": [
+    0,
+    -90,
+    0
+   ],
+   "shape": "box",
+   "density_kg_m3": 520,
+   "mass_kg": 0.2925,
+   "source": "camp cut NEW .05 square stock"
+  },
+  {
+   "id": "F72",
+   "kind": "bin screw",
+   "material": "steel",
+   "LWT_m": [
+    0.07,
+    0.006,
+    0.006
+   ],
+   "centre_m": [
+    1.535,
+    1.987,
+    0.055
+   ],
+   "roll_pitch_yaw_deg": [
+    0,
+    0,
+    0
+   ],
+   "shape": "cylinder",
+   "density_kg_m3": 7850,
+   "mass_kg": 0.015537,
+   "source": "scavenged hardware"
+  },
+  {
+   "id": "F73",
+   "kind": "bin screw",
+   "material": "steel",
+   "LWT_m": [
+    0.07,
+    0.006,
+    0.006
+   ],
+   "centre_m": [
+    1.563,
+    2.0149999999999997,
+    0.08
+   ],
+   "roll_pitch_yaw_deg": [
+    0,
+    0,
+    90
+   ],
+   "shape": "cylinder",
+   "density_kg_m3": 7850,
+   "mass_kg": 0.015537,
+   "source": "scavenged hardware"
+  },
+  {
+   "id": "F74",
+   "kind": "bin screw",
+   "material": "steel",
+   "LWT_m": [
+    0.07,
+    0.006,
+    0.006
+   ],
+   "centre_m": [
+    1.535,
+    1.987,
+    0.165
+   ],
+   "roll_pitch_yaw_deg": [
+    0,
+    0,
+    0
+   ],
+   "shape": "cylinder",
+   "density_kg_m3": 7850,
+   "mass_kg": 0.015537,
+   "source": "scavenged hardware"
+  },
+  {
+   "id": "F75",
+   "kind": "bin screw",
+   "material": "steel",
+   "LWT_m": [
+    0.07,
+    0.006,
+    0.006
+   ],
+   "centre_m": [
+    1.563,
+    2.0149999999999997,
+    0.19
+   ],
+   "roll_pitch_yaw_deg": [
+    0,
+    0,
+    90
+   ],
+   "shape": "cylinder",
+   "density_kg_m3": 7850,
+   "mass_kg": 0.015537,
+   "source": "scavenged hardware"
+  },
+  {
+   "id": "cleatRF",
+   "kind": "bin internal cleat",
+   "material": "pine",
+   "LWT_m": [
+    0.225,
+    0.05,
+    0.05
+   ],
+   "centre_m": [
+    1.837,
+    0.913,
+    0.1125
+   ],
+   "roll_pitch_yaw_deg": [
+    0,
+    -90,
+    0
+   ],
+   "shape": "box",
+   "density_kg_m3": 520,
+   "mass_kg": 0.2925,
+   "source": "camp cut NEW .05 square stock"
+  },
+  {
+   "id": "F76",
+   "kind": "bin screw",
+   "material": "steel",
+   "LWT_m": [
+    0.07,
+    0.006,
+    0.006
+   ],
+   "centre_m": [
+    1.865,
+    0.913,
+    0.055
+   ],
+   "roll_pitch_yaw_deg": [
+    0,
+    0,
+    0
+   ],
+   "shape": "cylinder",
+   "density_kg_m3": 7850,
+   "mass_kg": 0.015537,
+   "source": "scavenged hardware"
+  },
+  {
+   "id": "F77",
+   "kind": "bin screw",
+   "material": "steel",
+   "LWT_m": [
+    0.07,
+    0.006,
+    0.006
+   ],
+   "centre_m": [
+    1.837,
+    0.885,
+    0.08
+   ],
+   "roll_pitch_yaw_deg": [
+    0,
+    0,
+    90
+   ],
+   "shape": "cylinder",
+   "density_kg_m3": 7850,
+   "mass_kg": 0.015537,
+   "source": "scavenged hardware"
+  },
+  {
+   "id": "F78",
+   "kind": "bin screw",
+   "material": "steel",
+   "LWT_m": [
+    0.07,
+    0.006,
+    0.006
+   ],
+   "centre_m": [
+    1.865,
+    0.913,
+    0.165
+   ],
+   "roll_pitch_yaw_deg": [
+    0,
+    0,
+    0
+   ],
+   "shape": "cylinder",
+   "density_kg_m3": 7850,
+   "mass_kg": 0.015537,
+   "source": "scavenged hardware"
+  },
+  {
+   "id": "F79",
+   "kind": "bin screw",
+   "material": "steel",
+   "LWT_m": [
+    0.07,
+    0.006,
+    0.006
+   ],
+   "centre_m": [
+    1.837,
+    0.885,
+    0.19
+   ],
+   "roll_pitch_yaw_deg": [
+    0,
+    0,
+    90
+   ],
+   "shape": "cylinder",
+   "density_kg_m3": 7850,
+   "mass_kg": 0.015537,
+   "source": "scavenged hardware"
+  },
+  {
+   "id": "cleatRR",
+   "kind": "bin internal cleat",
+   "material": "pine",
+   "LWT_m": [
+    0.225,
+    0.05,
+    0.05
+   ],
+   "centre_m": [
+    1.837,
+    1.987,
+    0.1125
+   ],
+   "roll_pitch_yaw_deg": [
+    0,
+    -90,
+    0
+   ],
+   "shape": "box",
+   "density_kg_m3": 520,
+   "mass_kg": 0.2925,
+   "source": "camp cut NEW .05 square stock"
+  },
+  {
+   "id": "F80",
+   "kind": "bin screw",
+   "material": "steel",
+   "LWT_m": [
+    0.07,
+    0.006,
+    0.006
+   ],
+   "centre_m": [
+    1.865,
+    1.987,
+    0.055
+   ],
+   "roll_pitch_yaw_deg": [
+    0,
+    0,
+    0
+   ],
+   "shape": "cylinder",
+   "density_kg_m3": 7850,
+   "mass_kg": 0.015537,
+   "source": "scavenged hardware"
+  },
+  {
+   "id": "F81",
+   "kind": "bin screw",
+   "material": "steel",
+   "LWT_m": [
+    0.07,
+    0.006,
+    0.006
+   ],
+   "centre_m": [
+    1.837,
+    2.0149999999999997,
+    0.08
+   ],
+   "roll_pitch_yaw_deg": [
+    0,
+    0,
+    90
+   ],
+   "shape": "cylinder",
+   "density_kg_m3": 7850,
+   "mass_kg": 0.015537,
+   "source": "scavenged hardware"
+  },
+  {
+   "id": "F82",
+   "kind": "bin screw",
+   "material": "steel",
+   "LWT_m": [
+    0.07,
+    0.006,
+    0.006
+   ],
+   "centre_m": [
+    1.865,
+    1.987,
+    0.165
+   ],
+   "roll_pitch_yaw_deg": [
+    0,
+    0,
+    0
+   ],
+   "shape": "cylinder",
+   "density_kg_m3": 7850,
+   "mass_kg": 0.015537,
+   "source": "scavenged hardware"
+  },
+  {
+   "id": "F83",
+   "kind": "bin screw",
+   "material": "steel",
+   "LWT_m": [
+    0.07,
+    0.006,
+    0.006
+   ],
+   "centre_m": [
+    1.837,
+    2.0149999999999997,
+    0.19
+   ],
+   "roll_pitch_yaw_deg": [
+    0,
+    0,
+    90
+   ],
+   "shape": "cylinder",
+   "density_kg_m3": 7850,
+   "mass_kg": 0.015537,
+   "source": "scavenged hardware"
+  }
+ ],
+ "joints": [
+  {
+   "id": "J66",
+   "pieces": [
+    "shelf",
+    "bracketF"
+   ],
+   "kind": "face fixing",
+   "fixing": "F66",
+   "diameter_m": 0.005,
+   "length_m": 0.044,
+   "count": 1,
+   "tool": "small socket driver"
+  },
+  {
+   "id": "J67",
+   "pieces": [
+    "shelf",
+    "bracketR"
+   ],
+   "kind": "face fixing",
+   "fixing": "F67",
+   "diameter_m": 0.005,
+   "length_m": 0.044,
+   "count": 1,
+   "tool": "small socket driver"
+  },
+  {
+   "id": "J68",
+   "pieces": [
+    "wallL",
+    "cleatLF"
+   ],
+   "kind": "face fixing",
+   "fixing": "F68",
+   "diameter_m": 0.006,
+   "length_m": 0.07,
+   "count": 1,
+   "tool": "small socket driver"
+  },
+  {
+   "id": "J69",
+   "pieces": [
+    "endF",
+    "cleatLF"
+   ],
+   "kind": "face fixing",
+   "fixing": "F69",
+   "diameter_m": 0.006,
+   "length_m": 0.07,
+   "count": 1,
+   "tool": "small socket driver"
+  },
+  {
+   "id": "J70",
+   "pieces": [
+    "wallL",
+    "cleatLF"
+   ],
+   "kind": "face fixing",
+   "fixing": "F70",
+   "diameter_m": 0.006,
+   "length_m": 0.07,
+   "count": 1,
+   "tool": "small socket driver"
+  },
+  {
+   "id": "J71",
+   "pieces": [
+    "endF",
+    "cleatLF"
+   ],
+   "kind": "face fixing",
+   "fixing": "F71",
+   "diameter_m": 0.006,
+   "length_m": 0.07,
+   "count": 1,
+   "tool": "small socket driver"
+  },
+  {
+   "id": "J72",
+   "pieces": [
+    "wallL",
+    "cleatLR"
+   ],
+   "kind": "face fixing",
+   "fixing": "F72",
+   "diameter_m": 0.006,
+   "length_m": 0.07,
+   "count": 1,
+   "tool": "small socket driver"
+  },
+  {
+   "id": "J73",
+   "pieces": [
+    "endR",
+    "cleatLR"
+   ],
+   "kind": "face fixing",
+   "fixing": "F73",
+   "diameter_m": 0.006,
+   "length_m": 0.07,
+   "count": 1,
+   "tool": "small socket driver"
+  },
+  {
+   "id": "J74",
+   "pieces": [
+    "wallL",
+    "cleatLR"
+   ],
+   "kind": "face fixing",
+   "fixing": "F74",
+   "diameter_m": 0.006,
+   "length_m": 0.07,
+   "count": 1,
+   "tool": "small socket driver"
+  },
+  {
+   "id": "J75",
+   "pieces": [
+    "endR",
+    "cleatLR"
+   ],
+   "kind": "face fixing",
+   "fixing": "F75",
+   "diameter_m": 0.006,
+   "length_m": 0.07,
+   "count": 1,
+   "tool": "small socket driver"
+  },
+  {
+   "id": "J76",
+   "pieces": [
+    "wallR",
+    "cleatRF"
+   ],
+   "kind": "face fixing",
+   "fixing": "F76",
+   "diameter_m": 0.006,
+   "length_m": 0.07,
+   "count": 1,
+   "tool": "small socket driver"
+  },
+  {
+   "id": "J77",
+   "pieces": [
+    "endF",
+    "cleatRF"
+   ],
+   "kind": "face fixing",
+   "fixing": "F77",
+   "diameter_m": 0.006,
+   "length_m": 0.07,
+   "count": 1,
+   "tool": "small socket driver"
+  },
+  {
+   "id": "J78",
+   "pieces": [
+    "wallR",
+    "cleatRF"
+   ],
+   "kind": "face fixing",
+   "fixing": "F78",
+   "diameter_m": 0.006,
+   "length_m": 0.07,
+   "count": 1,
+   "tool": "small socket driver"
+  },
+  {
+   "id": "J79",
+   "pieces": [
+    "endF",
+    "cleatRF"
+   ],
+   "kind": "face fixing",
+   "fixing": "F79",
+   "diameter_m": 0.006,
+   "length_m": 0.07,
+   "count": 1,
+   "tool": "small socket driver"
+  },
+  {
+   "id": "J80",
+   "pieces": [
+    "wallR",
+    "cleatRR"
+   ],
+   "kind": "face fixing",
+   "fixing": "F80",
+   "diameter_m": 0.006,
+   "length_m": 0.07,
+   "count": 1,
+   "tool": "small socket driver"
+  },
+  {
+   "id": "J81",
+   "pieces": [
+    "endR",
+    "cleatRR"
+   ],
+   "kind": "face fixing",
+   "fixing": "F81",
+   "diameter_m": 0.006,
+   "length_m": 0.07,
+   "count": 1,
+   "tool": "small socket driver"
+  },
+  {
+   "id": "J82",
+   "pieces": [
+    "wallR",
+    "cleatRR"
+   ],
+   "kind": "face fixing",
+   "fixing": "F82",
+   "diameter_m": 0.006,
+   "length_m": 0.07,
+   "count": 1,
+   "tool": "small socket driver"
+  },
+  {
+   "id": "J83",
+   "pieces": [
+    "endR",
+    "cleatRR"
+   ],
+   "kind": "face fixing",
+   "fixing": "F83",
+   "diameter_m": 0.006,
+   "length_m": 0.07,
+   "count": 1,
+   "tool": "small socket driver"
+  }
+ ],
+ "cutting": [
+  {
+   "stock_id": "scaffold1",
+   "stock_LWT": [
+    2.4,
+    0.225,
+    0.038
+   ],
+   "ordered_crosscuts": [
+    {
+     "piece": "shelf",
+     "length": 1.2,
+     "kerf": 0.003,
+     "remainder_after": 1.197
+    },
+    {
+     "piece": "endF",
+     "length": 0.324,
+     "kerf": 0.003,
+     "remainder_after": 0.87
+    },
+    {
+     "piece": "endR",
+     "length": 0.324,
+     "kerf": 0.003,
+     "remainder_after": 0.543
+    }
+   ],
+   "offcut_LWT": [
+    0.543,
+    0.225,
+    0.038
+   ],
+   "kerf_volume_m3": 7.695000000000001e-05
+  },
+  {
+   "stock_id": "scaffold2",
+   "stock_LWT": [
+    2.4,
+    0.225,
+    0.038
+   ],
+   "ordered_crosscuts": [
+    {
+     "piece": "wallL",
+     "length": 1.2,
+     "kerf": 0.003,
+     "remainder_after": 1.197
+    }
+   ],
+   "offcut_LWT": [
+    1.197,
+    0.225,
+    0.038
+   ],
+   "kerf_volume_m3": 2.565e-05
+  },
+  {
+   "stock_id": "scaffold3",
+   "stock_LWT": [
+    2.4,
+    0.225,
+    0.038
+   ],
+   "ordered_crosscuts": [
+    {
+     "piece": "wallR",
+     "length": 1.2,
+     "kerf": 0.003,
+     "remainder_after": 1.197
+    }
+   ],
+   "offcut_LWT": [
+    1.197,
+    0.225,
+    0.038
+   ],
+   "kerf_volume_m3": 2.565e-05
+  },
+  {
+   "stock_id": "cleat_blank",
+   "stock_LWT": [
+    1,
+    0.05,
+    0.05
+   ],
+   "ordered_crosscuts": [
+    {
+     "piece": "cleatLF",
+     "length": 0.225,
+     "kerf": 0.003,
+     "remainder_after": 0.772
+    },
+    {
+     "piece": "cleatLR",
+     "length": 0.225,
+     "kerf": 0.003,
+     "remainder_after": 0.544
+    },
+    {
+     "piece": "cleatRF",
+     "length": 0.225,
+     "kerf": 0.003,
+     "remainder_after": 0.316
+    },
+    {
+     "piece": "cleatRR",
+     "length": 0.225,
+     "kerf": 0.003,
+     "remainder_after": 0.088
+    }
+   ],
+   "offcut_LWT": [
+    0.088,
+    0.05,
+    0.05
+   ],
+   "kerf_volume_m3": 3.0000000000000004e-05
+  }
+ ],
+ "steps": [
+  {
+   "n": 1,
+   "action": "Check the bin site is level gravel beside the camp; stage stock, screws and the reusable four-corner jig.",
+   "robot": "crab",
+   "tool": "probe",
+   "support": "stock on dunnage",
+   "installs": []
+  },
+  {
+   "n": 2,
+   "action": "Cut the four stock rows in cutting-list order. The shelf is cut too and kept, staged, for the shed job later.",
+   "robot": "sole crab; collector carries",
+   "tool": "clamped camp saw",
+   "support": "clamp and outfeed bed",
+   "installs": []
+  },
+  {
+   "n": 3,
+   "action": "Stage, place cleatLF; verify seated and restrained",
+   "robot": "crab",
+   "tool": "grip; park in cradle, fit driver",
+   "support": "four-corner reusable jig holds upright until all bin joints fixed",
+   "installs": [
+    "cleatLF"
+   ],
+   "was_step": 42
+  },
+  {
+   "n": 4,
+   "action": "Stage, place cleatLR; verify seated and restrained",
+   "robot": "crab",
+   "tool": "grip; park in cradle, fit driver",
+   "support": "four-corner reusable jig holds upright until all bin joints fixed",
+   "installs": [
+    "cleatLR"
+   ],
+   "was_step": 43
+  },
+  {
+   "n": 5,
+   "action": "Stage, place cleatRF; verify seated and restrained",
+   "robot": "crab",
+   "tool": "grip; park in cradle, fit driver",
+   "support": "four-corner reusable jig holds upright until all bin joints fixed",
+   "installs": [
+    "cleatRF"
+   ],
+   "was_step": 44
+  },
+  {
+   "n": 6,
+   "action": "Stage, place cleatRR; verify seated and restrained",
+   "robot": "crab",
+   "tool": "grip; park in cradle, fit driver",
+   "support": "four-corner reusable jig holds upright until all bin joints fixed",
+   "installs": [
+    "cleatRR"
+   ],
+   "was_step": 45
+  },
+  {
+   "n": 7,
+   "action": "Stage, place wallL; install F68, F70, F72, F74",
+   "robot": "crab",
+   "tool": "grip; park in cradle, fit driver",
+   "support": "jig and gravel bed",
+   "installs": [
+    "wallL",
+    "F68",
+    "F70",
+    "F72",
+    "F74"
+   ],
+   "was_step": 46
+  },
+  {
+   "n": 8,
+   "action": "Stage, place wallR; install F76, F78, F80, F82",
+   "robot": "crab",
+   "tool": "grip; park in cradle, fit driver",
+   "support": "jig and gravel bed",
+   "installs": [
+    "wallR",
+    "F76",
+    "F78",
+    "F80",
+    "F82"
+   ],
+   "was_step": 47
+  },
+  {
+   "n": 9,
+   "action": "Stage, place endF; install F69, F71, F77, F79",
+   "robot": "crab",
+   "tool": "grip; park in cradle, fit driver",
+   "support": "jig and gravel bed",
+   "installs": [
+    "endF",
+    "F69",
+    "F71",
+    "F77",
+    "F79"
+   ],
+   "was_step": 48
+  },
+  {
+   "n": 10,
+   "action": "Stage, place endR; install F73, F75, F81, F83",
+   "robot": "crab",
+   "tool": "grip; park in cradle, fit driver",
+   "support": "jig and gravel bed",
+   "installs": [
+    "endR",
+    "F73",
+    "F75",
+    "F81",
+    "F83"
+   ],
+   "was_step": 49
+  },
+  {
+   "n": 11,
+   "action": "Remove bin jig and tip first weighed stone load inside bin.",
+   "robot": "collector",
+   "tool": "hopper",
+   "support": "stones rest directly on gravel",
+   "installs": [],
+   "was_step": 50
+  }
+ ],
+ "totals": {
+  "tracked_pieces": 25,
+  "installed_at_end": 24,
+  "kept_staged": [
+   "shelf"
+  ],
+  "fixings": 16,
+  "steps": 11
+ },
+ "provenance": "From B_Stone_Store.json, ChatGPT 6 Dec. Bin outside 1.20 x 0.40, ends 0.324, four cleats, 16 screws."
+}
