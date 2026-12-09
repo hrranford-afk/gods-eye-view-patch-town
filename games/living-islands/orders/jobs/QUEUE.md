@@ -14,9 +14,13 @@ Do the jobs in this order. One job at a time. All commands run from `games/livin
 | 8 | L9 | glass sorted, crushed, laid (`glass/sort_model.js`) | `node orders/jobs/L9/check.js` |
 | 9 | L10 | film shot score (`film/shot_score.js`) | `node orders/jobs/L10/check.js` |
 | 10 | B1 | five Blender props (orders/blender/README.md) | `node orders/blender/check.js` |
+| 11 | B2 | rigging kit: clamp, snatch block, sling, chock, winch, trestle (orders/blender2/README.md) | `node orders/blender2/B2/check.js` |
+| 12 | B3 | island pieces: rocks, driftwood, jetty pile, dune grass, sapling | `node orders/blender2/B3/check.js` |
+| 13 | B4 | finished buildings for far views: stone store, bin, bench | `node orders/blender2/B4/check.js` |
+| 14 | B5 | the crab in detail, with 2 spare claws and a rear PTO | `node orders/blender2/B5/check.js` |
 
 ## The rules (every job)
-1. Read the job's `README.md` first: `orders/jobs/<ID>/README.md` (B1: `orders/blender/README.md`).
+1. Read the job's `README.md` first: `orders/jobs/<ID>/README.md` (B1: `orders/blender/README.md`; B2-B5: `orders/blender2/README.md`, read its SHAPE RULES).
 2. Work on your own branch `town/<ID>` (for example `town/L1`), made from `citylab/cloud-islands`.
 3. NEVER edit a job's `check.js` or `README.md`, nor `orders/jobs/lib.js`. If you think a check is wrong, say why in your answer file and go on.
 4. Write your answer file: `orders/jobs/<ID>/answers/<model>.md` (what you made, test count, what you could NOT do, one "Flaws" line).
