@@ -24,6 +24,6 @@ Do the jobs in this order. One job at a time. All commands run from `games/livin
 2. Work on your own branch `town/<ID>` (for example `town/L1`), made from `citylab/cloud-islands`.
 3. NEVER edit a job's `check.js` or `README.md`, nor `orders/jobs/lib.js`. If you think a check is wrong, say why in your answer file and go on.
 4. Write your answer file: `orders/jobs/<ID>/answers/<model>.md` (what you made, test count, what you could NOT do, one "Flaws" line).
-5. A job is DONE only when its check prints `RESULT PASS` as the last line AND you have done at least 3 improvement rounds after that (look at your own pictures, list the worst things, fix them): read `orders/METHOD.md`. RESULT PASS is the floor, not the goal.
+5. A job is DONE only when its check prints `RESULT PASS` as the last line AND the look-and-fix rounds in `orders/METHOD.md` have no BIG problem left (about 20 rounds for a piece). You may move on after 3 rounds if jobs are waiting, but mark it ROUNDS OPEN and return when the queue is empty. RESULT PASS is the floor, not the goal.
 6. Then commit, push your branch, and move to the next job.
 7. No magic (every change is a robot action), every piece counted, no brands, in-game money only.
