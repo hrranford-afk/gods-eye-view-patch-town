@@ -378,3 +378,6 @@ Close-up camera moments so the eyes show on the iPad.
 ## Owner decision 8 Dec: every part has a history
 - Every piece shows where it came from (e.g. "salvaged solar panel, washed up at the tide line; cut at the bench on day 1"). Nothing appears from nowhere.
 - In developer previews this plays automatically. In the full game the player's job becomes getting the operation working (choosing, rigging, fixing), while the robots do the physical work.
+
+## 9 Dec: THE METHOD is set in stone
+orders/METHOD.md: every town job passes its strict check, then does at least 3 look-and-fix rounds (screenshots, "worst things I saw", fix, commit "Round N"), the way the Qwen4 games were made. QUEUE.md rule 5 points to it.
