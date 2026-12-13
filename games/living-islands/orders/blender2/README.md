@@ -49,3 +49,14 @@ The head stays at the FRONT (+Z).
 
 ## Answers
 Each order: `orders/blender2/<ID>/answers/<ID>_<model>.md` (what you made, check result, what looks wrong) and the picture. Branch `town/<ID>`. NEVER edit check.js, shape_lib.js or prove.js. `node orders/blender2/prove.js` shows the shape rules catching wrong models.
+
+## B6 the cliff railway kit -> assets/rail/<name>/   check: node orders/blender2/B6/check.js
+For the World 99 cliff railway (see orders/jobs/L11/README.md). The track runs along Z; uphill is the FRONT (+Z). Gauge 0.6 m.
+| name | what | size | must have objects |
+|---|---|---|---|
+| sleeper | timber sleeper LYING across the track | x 1.0-1.4, height 0.08-0.20, z 0.15-0.30 m | hold |
+| rail_length | one 5 m steel rail lying along Z | z 4.9-5.1, height 0.06-0.16, x 0.04-0.12 m | hold_a, hold_b (two lifting points) |
+| fishplate | joint plate with 4 bolts | longest 0.3-0.7 m | hold, bolt_1..bolt_4 |
+| spike | rail spike, POINT DOWN, head at the top | height 0.08-0.20 m | |
+| wagon | flat wagon with 4 wheels and 4 strap points, hitch on the uphill (+Z) end | x 0.8-1.4, height 0.4-1.0, z 1.2-2.2 m | bed (above the wheels), wheel_1..4, strap_point_1..4, hitch |
+| winch_frame | the top-of-slope winch: frame, drum, brake, a sheave above the drum, 2 ground anchors | height 0.8-2.0 m | drum, brake, sheave, anchor_1, anchor_2 |

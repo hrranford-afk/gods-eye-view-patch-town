@@ -18,6 +18,8 @@ Do the jobs in this order. One job at a time. All commands run from `games/livin
 | 12 | B3 | island pieces: rocks, driftwood, jetty pile, dune grass, sapling | `node orders/blender2/B3/check.js` |
 | 13 | B4 | finished buildings for far views: stone store, bin, bench | `node orders/blender2/B4/check.js` |
 | 14 | B5 | the crab in detail, with 2 spare claws and a rear PTO | `node orders/blender2/B5/check.js` |
+| 15 | B6 | cliff railway kit: sleeper, rail, fishplate, spike, wagon, winch frame (orders/blender2/README.md) | `node orders/blender2/B6/check.js` |
+| 16 | L11 | the robots lay the World 99 cliff railway, piece by piece (`rail/rail_model.js`) | `node orders/jobs/L11/check.js` |
 
 ## The rules (every job)
 1. Read the job's `README.md` first: `orders/jobs/<ID>/README.md` (B1: `orders/blender/README.md`; B2-B5: `orders/blender2/README.md`, read its SHAPE RULES).
