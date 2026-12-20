@@ -4,6 +4,7 @@ Do the jobs in this order. One job at a time. All commands run from `games/livin
 
 | # | job | what | check command |
 |---|---|---|---|
+| 0 | C1 | MILL ONLY, first: commission the RX 580 (orders/commission/MILL.md) | `node orders/commission/check.js` (run on the mill) |
 | 1 | L1 | crab rear PTO rules (`pto/pto_model.js`) | `node orders/jobs/L1/check.js` |
 | 2 | L2 | Stone Store from bare ground (`store/store_model.js`) | `node orders/jobs/L2/check.js` |
 | 3 | L3 | hoe and rake (`garden/soil_tools.js`) | `node orders/jobs/L3/check.js` |

@@ -23,6 +23,7 @@ git clone -b citylab/cloud-islands https://github.com/hrranford-afk/gods-eye-vie
 ## 4. Lanes
 - Radeon (fast lane): Blender jobs, trailer recording, anything that renders.
 - Dell: L-jobs (rules code) and checks.
+- Mill (RX 580): after C1 passes, Blender jobs, D1 design pictures, video recording, small-model drafts, re-running checks.
 - Never leave a machine idle while a job is ROUNDS OPEN.
 
 ## 5. Hand-in
